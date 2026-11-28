@@ -1,0 +1,1650 @@
+<!doctype html>
+<html lang="uk" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laterna: макети</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* ===== Токени (дзеркало HANDOFF.md → «Токени») ===== */
+:root, [data-theme="light"] {
+  --bg:#F6F4F0; --surface:#FFFFFF; --surface-2:#EFECE6; --border:#DDD8CF; --border-strong:#8C857A;
+  --text:#1E1C19; --muted:#625D55; --accent:#A8431A; --accent-hover:#923815; --on-accent:#FFFFFF;
+  --accent-soft:#F8E7DE; --danger:#B3261E; --danger-soft:#FBE9E7; --warn:#7A5300; --warn-soft:#FBF0D9;
+  --ok:#2B6B30; --focus:#A8431A; --shadow:0 8px 28px rgba(30,28,25,.16);
+  --chrome:#EDEAE4; --taskbar:#F3F3F3; --menu:#F9F9F9; --menu-hover:#EAE7E2;
+}
+[data-theme="dark"] {
+  --bg:#191816; --surface:#24221F; --surface-2:#2E2B27; --border:#3D3A35; --border-strong:#8E877C;
+  --text:#F2EFEA; --muted:#ABA59B; --accent:#F2915F; --accent-hover:#F5A57B; --on-accent:#1E1C19;
+  --accent-soft:#3A2A21; --danger:#FF8A80; --danger-soft:#3B2321; --warn:#E8B44A; --warn-soft:#352C19;
+  --ok:#86C98A; --focus:#F2915F; --shadow:0 8px 28px rgba(0,0,0,.5);
+  --chrome:#141311; --taskbar:#202020; --menu:#2C2C2C; --menu-hover:#383838;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/20px Inter,"Segoe UI",system-ui,sans-serif;background:var(--page,#E9E6E0);color:var(--text)}
+[data-theme="dark"] body{--page:#0F0E0D}
+.tool{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.tool b{font-weight:600}
+.seg-tool{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg-tool button{font:inherit;border:0;background:transparent;color:var(--text);padding:0 14px;min-height:36px;cursor:pointer}
+.seg-tool button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+main{padding:24px 16px 64px;max-width:1600px;margin:0 auto}
+h2.group{font-size:18px;line-height:24px;margin:32px 0 4px}
+p.group-note{margin:0 0 16px;color:var(--muted);max-width:760px}
+.grid{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cell{display:flex;flex-direction:column;gap:8px}
+.cap{font-size:12px;line-height:16px;color:var(--muted)}
+.cap b{color:var(--text);font-weight:600}
+
+/* ===== Вікно Windows (системна рамка) ===== */
+.win{background:var(--bg);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.titlebar{height:32px;display:flex;align-items:center;gap:8px;padding-left:12px;background:var(--chrome);font-size:12px;color:var(--text);flex:none}
+.titlebar .tb-ico{width:16px;height:16px}
+.titlebar .tb-sp{flex:1}
+.titlebar .tb-btn{width:46px;height:32px;display:grid;place-items:center;color:var(--muted)}
+.body{flex:1;display:flex;flex-direction:column;min-height:0}
+.scroll{flex:1;overflow:auto;padding:24px}
+.foot{flex:none;display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 24px;border-top:1px solid var(--border);background:var(--surface)}
+
+/* ===== Телефон ===== */
+.phone{width:360px;height:760px;border-radius:28px;border:8px solid #2a2826;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.statusbar{height:28px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:12px;color:var(--text)}
+.appbar{height:56px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px 0 4px;font-size:18px;font-weight:600}
+.phone .scroll{padding:8px 16px 24px}
+.phone .foot{padding:12px 16px 16px;border-top:1px solid var(--border)}
+.phone .foot .btn{flex:1}
+
+/* ===== Типографіка ===== */
+.h1{font-size:20px;line-height:28px;font-weight:600;margin:0}
+.lead{color:var(--muted);margin:4px 0 0}
+.label{font-size:14px;line-height:20px;font-weight:600;margin:0 0 8px;display:block}
+.help{font-size:13px;line-height:18px;color:var(--muted);margin:6px 0 0}
+.err{font-size:13px;line-height:18px;color:var(--danger);margin:6px 0 0;display:flex;gap:6px;align-items:flex-start}
+.err svg{flex:none;margin-top:1px}
+.small{font-size:12px;line-height:16px;color:var(--muted)}
+.sec{margin:0 0 24px}
+.sec:last-child{margin-bottom:0}
+
+/* ===== Іконки ===== */
+.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i16{width:16px;height:16px}
+.i24{width:24px;height:24px}
+.i40{width:40px;height:40px;stroke-width:1.5}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+
+/* ===== Кнопки й поля ===== */
+.btn{font:inherit;font-weight:500;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent);padding:0 12px}
+.btn.danger-ghost{border-color:transparent;background:transparent;color:var(--danger);padding:0 12px}
+.btn[disabled]{opacity:.7;cursor:default}
+.btn.icon{width:44px;padding:0}
+.btn.block{width:100%}
+.link{color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:500;cursor:pointer;background:none;border:0;font:inherit;padding:0;min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.input{display:flex;align-items:center;min-height:44px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);padding:0 12px;gap:6px;color:var(--text);min-width:0}
+.input .val{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.input .pre{color:var(--muted)}
+.input .ph{color:var(--muted)}
+.input.focus{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.input.bad{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.input.area{align-items:flex-start;padding:10px 12px;min-height:88px;flex-direction:column;gap:0}
+.input.area .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.input.area .ln.badln{color:var(--danger);text-decoration:wavy underline;text-underline-offset:3px}
+.num{width:96px;flex:none}
+.num .val{text-align:right}
+.num .spinbtn{display:flex;flex-direction:column;color:var(--muted)}
+.row{display:flex;gap:12px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+
+/* радіо */
+.radios{display:flex;flex-direction:column;gap:4px}
+.radio{border:1px solid transparent;border-radius:12px;padding:0 12px}
+.radio.on{background:var(--surface);border-color:var(--border)}
+.radio .rhead{display:flex;align-items:center;gap:12px;min-height:44px}
+.dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border-strong);flex:none;display:grid;place-items:center;background:var(--surface)}
+.radio.on .dot{border-color:var(--accent);border-width:2px}
+.radio.on .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.radio .rbody{padding:0 0 14px 32px}
+
+/* перемикач */
+.tgl-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 0}
+.tgl-row .txt{flex:1;min-width:0}
+.tgl{width:40px;height:20px;border-radius:10px;border:1.5px solid var(--border-strong);position:relative;flex:none}
+.tgl::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:var(--border-strong);top:2.5px;left:3px}
+.tgl.on{background:var(--accent);border-color:var(--accent)}
+.tgl.on::after{background:var(--on-accent);left:22px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:4px 16px}
+.card .tgl-row+.tgl-row{border-top:1px solid var(--border)}
+
+/* сегменти */
+.segs{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;background:var(--surface)}
+.segs span{min-height:44px;display:grid;place-items:center;font-weight:500;border-left:1px solid var(--border);padding:0 2px;text-align:center;font-size:13px;line-height:16px}
+.segs span:first-child{border-left:0}
+.segs span.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* розгортання */
+.exp{border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.exp-h{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;font-weight:600}
+.exp-h .grow{font-weight:600}
+.exp.open .exp-h svg.chev{transform:rotate(180deg)}
+.exp-b{padding:4px 16px 16px;border-top:1px solid var(--border)}
+.exp-b .sub{margin-top:16px}
+.exp-b .sub:first-child{margin-top:12px}
+
+/* банери */
+.banner{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;font-size:13px;line-height:18px}
+.banner.warn{background:var(--warn-soft);color:var(--warn)}
+.banner.bad{background:var(--danger-soft);color:var(--danger)}
+.banner.info{background:var(--accent-soft);color:var(--text)}
+.banner svg{flex:none;margin-top:0}
+
+/* статус-рядок налаштувань */
+.status{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:24px}
+.thumb{width:72px;height:44px;border-radius:6px;flex:none;background:linear-gradient(180deg,#F3B47C 0%,#E07A4F 38%,#6A3B4E 62%,#2B2238 100%);position:relative;overflow:hidden}
+.thumb::after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(170deg,transparent 30%,#1E1A26 31%),linear-gradient(195deg,transparent 40%,#2A2232 41%)}
+.status .st{flex:1;min-width:0}
+.nextbtn{padding:0 14px}
+.phone .nextbtn{width:44px;padding:0}.phone .nextbtn span{display:none}
+.phone .thumb{width:56px}
+.status .st b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* вхід */
+.login{padding:28px 28px 20px;display:flex;flex-direction:column;gap:16px;flex:1}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .nm{font-weight:600;font-size:15px}
+.qrbox{display:flex;gap:20px;align-items:center}
+.qr{width:184px;height:184px;flex:none;background:#fff;border-radius:12px;padding:12px;border:1px solid var(--border);position:relative;display:grid;place-items:center}
+.qr svg{width:160px;height:160px}
+.qr .life{position:absolute;left:12px;right:12px;bottom:5px;height:3px;border-radius:2px;background:#E7E2DA;overflow:hidden}
+.qr .life i{display:block;height:100%;width:62%;background:#A8431A}
+.qr.loading{background:var(--surface-2)}
+.qr.loading .life{display:none}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;counter-reset:s}
+.steps li{display:flex;gap:10px;counter-increment:s;align-items:flex-start}
+.steps li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--text);font-size:12px;font-weight:600;display:grid;place-items:center;margin-top:-1px}
+.auto{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;line-height:16px}
+.privacy{display:flex;gap:8px;align-items:flex-start;color:var(--muted);font-size:12px;line-height:16px;margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+.center{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.progress{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.progress li{display:flex;gap:12px;align-items:center}
+.progress li.todo{color:var(--muted)}
+.progress .ok{color:var(--ok)}
+.progress .now{color:var(--accent)}
+.preview{height:150px;border-radius:12px;background:linear-gradient(180deg,#F3B47C 0%,#E07A4F 38%,#6A3B4E 62%,#2B2238 100%);position:relative;overflow:hidden;border:1px solid var(--border)}
+.preview::after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(170deg,transparent 30%,#1E1A26 31%),linear-gradient(195deg,transparent 40%,#2A2232 41%)}
+
+/* трей */
+.desk{width:520px;height:400px;border-radius:8px;overflow:hidden;position:relative;background:linear-gradient(180deg,#F3B47C 0%,#E07A4F 38%,#6A3B4E 62%,#2B2238 100%);box-shadow:var(--shadow)}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:40px;background:var(--taskbar);display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:0 10px;font-size:11px;color:var(--text)}
+.taskbar .tray-ico{width:32px;height:32px;border-radius:4px;display:grid;place-items:center;background:var(--menu-hover)}
+.taskbar .clock{text-align:right;line-height:14px;padding:0 4px}
+.menu{position:absolute;right:56px;bottom:46px;min-width:268px;background:var(--menu);border:1px solid var(--border);border-radius:8px;padding:4px;box-shadow:var(--shadow);font-size:13px}
+.menu .mi{display:flex;align-items:center;gap:12px;min-height:32px;padding:0 12px;border-radius:4px;white-space:nowrap}
+.menu .mi.hov{background:var(--menu-hover)}
+.menu .mi.dis{color:var(--muted)}
+.menu .mi.st{min-height:36px;color:var(--muted);font-size:12px}
+.menu .mi.st.bad{color:var(--danger)}
+.menu .mi.st.warn{color:var(--warn)}
+.menu .mi.strong{} /* Win32-меню не виділяє пункти кольором: акцент — лише місце одразу під статусом */
+.menu .sep{height:1px;background:var(--border);margin:4px 8px}
+.menu .mi svg{width:16px;height:16px}
+.tip{position:absolute;right:30px;bottom:46px;background:var(--menu);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:12px;box-shadow:var(--shadow);white-space:nowrap}
+
+/* лист значків */
+.iconsheet{display:grid;grid-template-columns:auto repeat(4,72px);gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface)}
+.iconsheet>div{padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;border-top:1px solid var(--border);font-size:12px}
+.iconsheet>div.hd{font-weight:600;border-top:0}
+.iconsheet>div.rl{justify-content:flex-start;padding-left:12px}
+.iconsheet .tb-l{background:#F3F3F3}
+.iconsheet .tb-d{background:#202020}
+
+/* модальне підтвердження */
+.dlg{position:absolute;z-index:5;inset:32px 0 0 0;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:24px}
+.dlg-c{background:var(--surface);border-radius:12px;padding:20px;box-shadow:var(--shadow);width:100%;max-width:380px}
+.dlg-c .row{justify-content:flex-end;margin-top:20px}
+.banner.ok{background:var(--accent-soft);color:var(--text)}
+.banner.ok svg{color:var(--ok)}
+.brand .tg{font-size:12px;line-height:16px;color:var(--muted)}
+.unof{display:flex;gap:8px;align-items:flex-start;color:var(--muted);font-size:12px;line-height:16px}
+.privacy+.unof{margin-top:-8px}
+.path{font:12px/16px "Cascadia Mono",Consolas,monospace;background:var(--surface-2);border-radius:6px;padding:6px 8px;word-break:break-all;color:var(--text)}
+/* про застосунок */
+.about{padding:28px 28px 20px;display:flex;flex-direction:column;gap:16px;flex:1;min-height:0}
+.links{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
+.links .ln{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;color:var(--text);border-top:1px solid var(--border)}
+.links .ln:first-child{border-top:0}
+.links .ln .grow{font-weight:500}
+.links .ln svg.side{color:var(--muted)}
+.notices{flex:1;min-height:0;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:10px 12px;font:12px/16px "Cascadia Mono",Consolas,monospace;white-space:pre-wrap;color:var(--text)}
+.scrollbar{position:absolute;right:3px;top:8px;width:4px;height:64px;border-radius:2px;background:var(--border-strong);opacity:.6}
+
+/* ===== Етап 2 ===== */
+.chlist{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.chrow{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 4px 6px 16px;border-top:1px solid var(--border)}
+.chrow:first-child{border-top:0}
+.chrow .grow b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrow .grow .small{display:flex;gap:6px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chrow .bad{color:var(--danger)} .chrow .warnc{color:var(--warn)}
+.chrow .btn.icon{color:var(--muted)}
+.chrow .btn.icon.off{opacity:.45}
+.addrow{display:flex;gap:8px;margin-top:8px}
+.addrow .input{flex:1}
+.pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pick .small{flex:1 1 160px}
+.tt{position:absolute;z-index:3;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:var(--shadow);width:256px}
+.tt .pv{height:135px;border-radius:6px;position:relative;overflow:hidden}
+.tt .cap2{font-size:12px;line-height:16px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt .pv.ph{background:var(--surface-2);display:grid;place-items:center;color:var(--muted)}
+.tt.plain{width:auto;padding:6px 10px;font-size:12px;line-height:16px;white-space:nowrap}
+.custom{display:flex;gap:8px;align-items:center;margin-top:8px}
+.custom .unit{width:112px}
+/* Розташування шпалери (9r–9t) */
+.fitrow .fitcb{width:148px;flex:none;position:relative}
+.fitrow .fitcb .val{font-weight:400}
+.fitdd{position:absolute;z-index:3;right:0;top:48px;width:148px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px;box-shadow:var(--shadow)}
+.fitdd .it{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:4px;position:relative;white-space:nowrap}
+.fitdd .it.on{background:var(--accent-soft)}
+.fitdd .it.on::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:2px;background:var(--accent)}
+.fitdd .it.hov{background:var(--surface-2)}
+.narrow .fitrow{flex-wrap:wrap;row-gap:8px;padding:12px 0}.narrow .fitrow .txt{flex-basis:100%}.narrow .fitrow .fitcb{width:100%}
+.narrow .nextbtn{width:44px;padding:0}.narrow .nextbtn span{display:none}
+/* галерея */
+.tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--border);background:var(--surface);flex:none;overflow:hidden}
+.tab{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+.tab.on{color:var(--text);border-bottom-color:var(--accent)}
+.tab .bdg{font-size:12px;line-height:16px;padding:0 6px;border-radius:8px;background:var(--accent-soft);color:var(--text);font-weight:600}
+.tab .bdg.bad{background:var(--danger-soft);color:var(--danger)}
+.gbar{display:flex;gap:8px;align-items:center;padding:12px 16px;flex:none;flex-wrap:wrap}
+.gbar .input{flex:1 1 220px;max-width:340px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:8px;font-weight:500;background:var(--surface)}
+.chip .box{width:18px;height:18px;border-radius:4px;border:1.5px solid var(--border-strong);display:grid;place-items:center}
+.chip.on .box{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.gscroll{flex:1;min-height:0;overflow:hidden;padding:0 16px 16px;position:relative}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.tile{aspect-ratio:16/10;border-radius:8px;position:relative;overflow:hidden}
+.tile.sk{background:var(--surface-2)}
+.tile.sel::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 3px var(--accent)}
+.tile .ck{position:absolute;top:6px;right:6px;width:28px;height:28px;line-height:0;overflow:hidden;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);display:grid;place-items:center;color:#fff}
+.tile.sel .ck{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tile.focus{outline:2px solid var(--focus);outline-offset:2px}
+.tile .portrait{position:absolute;left:6px;bottom:6px;font-size:11px;line-height:14px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.55);color:#fff}
+.gnote{display:flex;justify-content:center;align-items:center;gap:8px;color:var(--muted);font-size:13px;line-height:18px;padding:16px 0 4px}
+.gfoot{flex:none;display:flex;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface)}
+.gfoot .grow{font-weight:500}
+.gempty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;color:var(--muted)}
+.gempty .h1{color:var(--text);font-size:18px;line-height:24px}
+.viewer{position:absolute;inset:32px 0 0 0;background:#0F0E0D;color:#F2EFEA;display:flex;flex-direction:column}
+.vbar{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
+.vbar .grow{font-size:13px;line-height:18px;color:#CFC9BF;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vbtn{min-height:44px;min-width:44px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;color:#F2EFEA;font-weight:500;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
+.vbtn.ghost{border-color:transparent;background:transparent}
+.vbtn.on{background:#F2915F;border-color:#F2915F;color:#1E1C19}
+.vstage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:0 64px}
+.vimg{width:100%;aspect-ratio:16/9;max-height:100%;border-radius:4px;position:relative;overflow:hidden}
+.vimg.blur{filter:blur(6px) saturate(.8)}
+.varrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.vcap{flex:none;padding:8px 16px 14px;font-size:13px;line-height:18px;color:#CFC9BF;text-align:center}
+.vload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:#F2EFEA;font-size:13px}
+.vbanner{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#F2EFEA;border-radius:8px;padding:8px 12px;font-size:13px;line-height:18px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+/* оновлення */
+.upd{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;font-size:13px;line-height:18px;border:1px solid var(--border);background:var(--surface)}
+.upd.hot{background:var(--accent-soft);border-color:transparent}
+.upd .grow{display:flex;flex-direction:column;gap:6px}
+.upd .btn{min-height:36px;padding:0 14px}
+.bar{height:4px;border-radius:2px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.tile.hid{filter:grayscale(.8) brightness(.8)}
+.tile .ck.link{background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.7)}
+.tile.bylink::after{box-shadow:inset 0 0 0 3px var(--border-strong)}
+.splash{width:480px;height:300px;border-radius:8px;background:#F6F4F0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.splash .sp-mark svg rect:first-child{fill:#A8431A}
+.splash .sp-mark svg g{stroke:#FFFFFF}
+.splash .sp-name{font:600 28px/36px Inter,sans-serif;color:#1E1C19;letter-spacing:.5px}
+.splash .sp-bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:#E7E2DA}
+.splash .sp-bar i{display:block;height:100%;width:40%;background:#A8431A}
+/* інсталятор (системний вигляд Inno Setup, не стилізуємо) */
+.inno{width:500px;height:390px;background:#F0F0F0;color:#000;font:12px/16px "Segoe UI",Inter,sans-serif;border:1px solid #9A9A9A;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.inno .ti{height:30px;display:flex;align-items:center;padding:0 10px;background:#fff;border-bottom:1px solid #DADADA}
+.inno .hd{background:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #DADADA}
+.inno .hd b{display:block;font-weight:600}
+.inno .bd{flex:1;padding:16px 24px;display:flex;flex-direction:column;gap:10px}
+.inno .ft{border-top:1px solid #DADADA;padding:10px 12px;display:flex;justify-content:flex-end;gap:8px}
+.inno .ib{min-width:76px;height:24px;border:1px solid #ADADAD;background:#E1E1E1;display:grid;place-items:center;padding:0 10px}
+.inno .ib.def{border-color:#0078D7}
+.inno .cb{display:flex;gap:8px;align-items:center}
+.inno .cb i{width:13px;height:13px;border:1px solid #333;background:#fff;display:grid;place-items:center;font-style:normal;font-size:11px;line-height:11px}
+.inno .pg{height:16px;border:1px solid #BCBCBC;background:#E6E6E6}
+.inno .pg i{display:block;height:100%;width:64%;background:#06B025}
+.inno.msg{height:auto;width:420px}
+.inno.msg .bd{flex-direction:row;gap:14px;align-items:flex-start;padding:20px}
+
+/* ===== 0.2.0 після rc.2 (розділ 8) ===== */
+.status .st b.syncl{display:flex;gap:6px;align-items:center}
+.status .st b.syncl .sp{color:var(--accent);display:flex}
+.status .st b.syncl span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* вкладки: аватарка + назва, стрілки при переповненні */
+.tabs{position:relative;padding:0}
+.tabrow{display:flex;gap:4px;padding:0 16px}
+.tab .av{width:24px;height:24px;border-radius:50%;flex:none;overflow:hidden}
+.tab .av.ph{background:var(--accent-soft);color:var(--text);font-size:12px;line-height:24px;font-weight:600;text-align:center}
+.tab .tflag{display:flex;color:var(--muted)}.tab .tflag.bad{color:var(--danger)}
+.tab .tn{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tarr{position:absolute;top:0;bottom:1px;width:44px;display:grid;place-items:center;background:var(--surface);color:var(--text);z-index:2}
+.tarr.l{left:0;box-shadow:12px 0 12px -4px var(--surface)}
+.tarr.r{right:0;box-shadow:-12px 0 12px -4px var(--surface)}
+/* панель фільтрів */
+.gbar{flex-wrap:nowrap}
+.fseg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;background:var(--surface);flex:none}
+.fseg>span{min-height:42px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-weight:500;border-left:1px solid var(--border);white-space:nowrap}
+.fseg>span:first-child{border-left:0}
+.fseg>span.ic{width:44px;justify-content:center;padding:0}
+.fseg>span.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.gbar .fcb{width:184px;flex:none;max-width:none;position:relative}
+.sizedd{width:240px;left:0;right:auto;top:48px}
+.sizedd .it{gap:12px}
+.sizedd .res{font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chip{flex:none;white-space:nowrap}
+/* футер: дії вибору */
+.gfoot{position:relative}
+.gfoot .btn.sm{padding:0 12px}
+.gfoot .cnt{font-weight:500;white-space:nowrap}
+.selpop{position:absolute;left:16px;bottom:62px;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px;box-shadow:var(--shadow);z-index:3}
+.selpop .it{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:4px}
+.selpop .it.hov{background:var(--surface-2)}
+.btn.focus{outline:2px solid var(--focus);outline-offset:2px}
+/* кадри значка синку */
+.framesheet{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.frames{display:flex;gap:10px;align-items:flex-end;padding:12px;flex-wrap:wrap;max-width:720px}
+.frames .fl{flex-basis:100%;font-size:12px}
+.frames.tb-l{background:#F3F3F3;color:#1E1C19}.frames.tb-d{background:#202020;color:#F2EFEA}
+.frames .fr{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-style:normal}
+.frames .fr i{font-style:normal;opacity:.7}
+.frames .fr.live{flex-direction:row;align-items:center;gap:8px;margin-left:12px}
+/* специфікації Д1/Д2 */
+.spec{display:flex;flex-wrap:wrap;gap:24px;padding:20px;background:var(--bg);border:1px solid var(--border);border-radius:8px;max-width:720px}
+.sp-col{display:flex;flex-direction:column;gap:10px}
+.sp-h{font-size:12px;line-height:16px;color:var(--muted);font-weight:600}
+.sp-list{width:296px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px}
+.sp-it{height:80px;display:flex;align-items:center;padding:0 24px;font-size:28px;line-height:40px;border-radius:8px;position:relative;
+  background-image:linear-gradient(rgba(232,120,74,.18),rgba(232,120,74,.18)),linear-gradient(rgba(232,120,74,.18),rgba(232,120,74,.18));background-size:100% 20px,100% 20px;background-position:top,bottom;background-repeat:no-repeat}
+.sp-it.on{background-color:var(--accent-soft)}.sp-it.on::before{content:"";position:absolute;left:0;top:24px;bottom:24px;width:6px;border-radius:3px;background:var(--accent)}
+.sp-it.hov{background-color:var(--surface-2)}
+.sp-it span{outline:1px dashed var(--muted)}
+.sp-field{width:296px;height:88px;border:2px solid var(--border-strong);border-radius:16px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:0 20px 0 24px;font-size:28px;line-height:40px}
+.sp-field svg{width:32px;height:32px}
+.sp-notes{display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:16px;color:var(--muted);max-width:300px}
+.sp-notes b{color:var(--text);font-weight:600;display:inline-block;min-width:64px}
+.sp-num{width:240px;height:88px;border:2px solid var(--border-strong);border-radius:16px;background:var(--surface);display:flex;align-items:stretch;position:relative;font-size:28px}
+.sp-num .v{flex:1;display:flex;align-items:center;justify-content:flex-end;padding-right:16px}
+.sp-num .b{width:64px;display:flex;flex-direction:column;border-left:2px solid var(--border)}
+.sp-num .b svg{flex:1;width:32px;height:auto;margin:0 auto;color:var(--muted)}
+.sp-num.focus,.sp-num.bad{box-shadow:0 0 0 4px var(--accent)}
+.sp-num.focus{outline:0}
+.sp-num.bad{box-shadow:0 0 0 4px var(--danger)}
+.sp-num.focus::after,.sp-num.bad::after{content:"";position:absolute;inset:-6px;border-radius:20px;pointer-events:none}
+/* ===== Ф11 «Що брати» (13a–13m) ===== */
+.srcrow{display:flex;gap:8px;align-items:center;position:relative}
+.srcrow .srccb{flex:1;min-width:0;position:relative}
+.srcrow .srccb .val{font-weight:400}
+.srcrow .btn{flex:none;padding:0 16px}
+.narrow .srcrow .btn{width:44px;padding:0}.narrow .srcrow .btn span{display:none}
+.srcsum{font-size:13px;line-height:18px;color:var(--muted);margin:6px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srcdd{position:absolute;z-index:3;left:0;top:48px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px;box-shadow:var(--shadow)}
+.srcdd .it{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:4px;position:relative;white-space:nowrap}
+.srcdd .it.on{background:var(--accent-soft)}
+.srcdd .it.on::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:2px;background:var(--accent)}
+.srcdd .it.hov{background:var(--surface-2)}
+.dlg-c.cfg{display:flex;flex-direction:column;max-height:100%;padding:20px 0}
+.dlg-c.cfg>.h1{padding:0 20px;flex:none}
+.cfg-b{overflow:hidden;padding:0 20px;min-height:0;position:relative}
+.cfg-b .sub{margin-top:16px}
+.dlg-c.cfg>.row{padding:0 20px;flex:none}
+.oradios{display:flex;flex-direction:column}
+.orow{display:flex;align-items:center;gap:12px;min-height:44px}
+.orow.on .dot{border-color:var(--accent);border-width:2px}
+.orow.on .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.orow.focus{outline:2px solid var(--focus);outline-offset:-2px;border-radius:8px}
+.narrow .dlg{padding:16px}
+/* ===== Етап 3: Android (розділ 9, 14a–18e) ===== */
+/* Рамка телефону: вміст 360×800 dp, edge-to-edge — сторінка малюється під статус-панеллю й навігацією */
+.pf{--sb:32px;--nb:24px;--kb:0px;width:372px;height:812px;border-radius:34px;border:6px solid #2a2826;background:var(--bg);overflow:hidden;position:relative;box-shadow:var(--shadow);flex:none}
+.ph-sb{position:absolute;z-index:8;top:0;left:0;right:0;height:var(--sb);display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 22px;font-size:13px;font-weight:500;color:var(--text);pointer-events:none}
+.ph-sb.lt{color:#F2EFEA}
+.ph-sb .sbi{display:flex;gap:5px;align-items:center}
+.ph-sb .cam{position:absolute;left:50%;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#111}
+.ph-nav{position:absolute;z-index:8;left:0;right:0;bottom:0;height:var(--nb);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.ph-nav .hdl{width:108px;height:4px;border-radius:2px;background:var(--text);opacity:.55}
+.ph-nav.lt .hdl{background:#F2EFEA}
+.ph-nav.b3{justify-content:space-around;color:var(--muted)}
+.ph-nav.b3 span{width:18px;height:18px;border:2px solid currentColor}
+.ph-nav.b3 span.tri{border:0;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-right:14px solid currentColor}
+.ph-nav.b3 span.ci{border-radius:50%}
+.ph-nav.b3 span.sq{border-radius:3px}
+.pg{position:absolute;left:0;right:0;top:0;bottom:var(--kb);display:flex;flex-direction:column;padding-top:var(--sb);background:var(--bg)}
+.pg-bar{height:56px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px}
+.pg-bar .ttl{flex:1;min-width:0;font-size:18px;line-height:24px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-bar.brand{padding-left:16px;gap:10px}
+.pg-bar .btn.icon{color:var(--text);border-color:transparent;background:transparent;position:relative}
+.pg-bar .btn.icon .dotb{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+.pg-scroll{flex:1;min-height:0;overflow:hidden;padding:8px 16px calc(24px + var(--nb));position:relative}
+.pg-scroll.flex{display:flex;flex-direction:column}
+.pg-foot{flex:none;display:flex;gap:8px;padding:12px 16px calc(12px + var(--nb));border-top:1px solid var(--border);background:var(--surface)}
+.pg-foot .btn{flex:1}
+.pf .kbd{position:absolute;z-index:7;left:0;right:0;bottom:0;height:var(--kb);background:#DCD9D4;padding:8px 4px calc(var(--nb) + 6px);display:flex;flex-direction:column;gap:7px}
+[data-theme="dark"] .pf .kbd{background:#1B1A18}
+.kbd .kr{display:flex;gap:5px;flex:1;justify-content:center}
+.kbd .k{flex:1;max-width:34px;border-radius:6px;background:#FFFFFF;display:grid;place-items:center;font-size:15px;color:#1E1C19;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+[data-theme="dark"] .kbd .k{background:#3A3835;color:#F2EFEA;box-shadow:none}
+.kbd.knum .k{max-width:none;font-size:20px}
+.kbd .k.w{max-width:none;flex:5}
+.kbd .k.fn{background:#BDB9B2}
+[data-theme="dark"] .kbd .k.fn{background:#2A2826}
+/* головна */
+.hcard{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:24px}
+.hcard.warn{border-color:var(--warn)}
+.hcard.bad{border-color:var(--danger)}
+.hrow{display:flex;gap:14px;align-items:center}
+.hthumb{width:72px;height:128px;border-radius:8px;flex:none;position:relative;overflow:hidden}
+.hthumb.ph0{background:var(--surface-2);display:grid;place-items:center;color:var(--muted)}
+.htxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.hst{font-weight:600;display:flex;gap:6px;align-items:flex-start}
+.hst svg{margin-top:2px}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hst .acc{color:var(--accent);display:flex}.hst .wc{color:var(--warn);display:flex}.hst .bc{color:var(--danger);display:flex}
+.hnote{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:16px;color:var(--muted)}
+.hnote svg{flex:none;margin-top:0}
+.hacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.hact{font:inherit;min-height:56px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;padding:0 4px;white-space:nowrap}
+.hact.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.hact[disabled]{opacity:.45}
+.hlist{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.hli{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 8px 8px 16px;border-top:1px solid var(--border)}
+.hli:first-child{border-top:0}
+.hli .grow>div:first-child{font-weight:500}
+.hli .grow .small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:18px}
+.hli>svg{color:var(--muted)}
+.ubanner{display:flex;align-items:center;gap:8px;padding:6px 4px 6px 12px;border-radius:12px;background:var(--accent-soft);margin-bottom:12px;font-size:13px;line-height:18px;font-weight:500}
+.ubanner>svg:first-child{color:var(--accent)}
+.ubanner .btn{min-height:44px;padding:0 10px;color:var(--accent);border-color:transparent;background:transparent}
+.ubanner .btn.icon{color:var(--muted);width:44px;padding:0}
+/* вхід на телефоні */
+.lphone .brand{margin:4px 0 20px}
+.lphone .h1{margin-bottom:4px}
+.lphone .sec{margin:20px 0 0}
+.lfoot{margin-top:auto;padding-top:16px;display:flex;flex-direction:column;gap:8px}
+.lfoot .privacy{margin-top:0}
+.lfoot .privacy+.unof{margin-top:0}
+.codein{font-size:24px;line-height:32px;letter-spacing:10px;font-variant-numeric:tabular-nums;font-weight:500;padding-left:16px}
+.codein .pf{letter-spacing:10px}
+.caret{display:inline-block;width:2px;height:22px;background:var(--accent);vertical-align:middle;margin-left:1px}
+.codeacts{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.codeacts .small{font-size:13px;line-height:18px}
+.orsep{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:20px 0 4px}
+.orsep::before,.orsep::after{content:"";flex:1;height:1px;background:var(--border)}
+.lcenter{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;margin:auto 0}
+.pthumb{width:150px;height:266px;border-radius:12px;margin:8px auto 20px;border:1px solid var(--border)}
+/* налаштування на телефоні */
+.pf .chrow .grow b{font-weight:500}
+.pf .narrow>.sec{margin-bottom:24px}
+.pf .addrow .btn{padding:0 14px}
+.segs.s3{grid-template-columns:repeat(3,1fr)}
+.segs.s3 span{font-size:14px}
+.pdlg{position:absolute;z-index:6;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+[data-theme="dark"] .pdlg{background:rgba(0,0,0,.6)}
+.pdlg .dlg-c{max-width:none}
+[data-theme="dark"] .pdlg .dlg-c,[data-theme="dark"] .psheet{border:1px solid var(--border)}
+.pdlg .dlg-c .row{flex-wrap:wrap}
+/* нижня панель (фільтри галереї) */
+.pscrim{position:absolute;z-index:6;inset:0;background:rgba(0,0,0,.35)}
+[data-theme="dark"] .pscrim{background:rgba(0,0,0,.6)}
+.psheet{position:absolute;z-index:7;left:0;right:0;bottom:0;background:var(--surface);border-radius:20px 20px 0 0;padding:8px 16px calc(16px + var(--nb));box-shadow:var(--shadow)}
+.psheet .hd{width:32px;height:4px;border-radius:2px;background:var(--border-strong);margin:4px auto 12px;opacity:.6}
+.psheet .h1{font-size:18px;line-height:24px}
+.psheet .oradios .orow .res{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.psheet .row{margin-top:12px}
+.psheet .row .btn{flex:1}
+/* галерея на телефоні */
+.pf .tabs{background:var(--bg);border-bottom:1px solid var(--border)}
+.pf .tab .tn{max-width:140px}
+.fsum{display:flex;align-items:center;gap:8px;padding:0 4px 0 16px;min-height:44px;font-size:13px;line-height:18px;color:var(--muted);border-bottom:1px solid var(--border);flex:none}
+.fsum b{color:var(--text);font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fsum .btn{min-height:44px;padding:0 12px;color:var(--accent);border-color:transparent;background:transparent}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.pgrid .tile{aspect-ratio:1/1;border-radius:6px}
+.pgrid .tile.sel::after{border-radius:6px}
+.pgrid .tile .ck{top:8px;right:8px}
+.pgrid .tile .portrait{left:4px;bottom:4px}
+.pmenu{position:absolute;z-index:7;right:8px;top:calc(var(--sb) + 52px);width:248px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:4px;box-shadow:var(--shadow)}
+.pmenu .it{display:flex;align-items:center;min-height:48px;padding:0 12px;border-radius:8px}
+.pmenu .it.dis{color:var(--muted);opacity:.7}
+.pmenu .note{font-size:12px;line-height:16px;color:var(--muted);padding:8px 12px 8px;border-top:1px solid var(--border);margin-top:4px}
+.pview{position:absolute;inset:0;background:#0F0E0D;color:#F2EFEA;display:flex;flex-direction:column;padding-top:var(--sb)}
+.pview .vbar{padding:4px 4px}
+.pview .vstage{padding:0;flex:1}
+.pview .vimg{aspect-ratio:9/16;width:auto;height:100%;max-width:100%}
+.pview .vfoot{flex:none;padding:8px 16px calc(12px + var(--nb));display:flex;flex-direction:column;gap:8px}
+.pview .vfoot .vbtn{width:100%;min-height:48px}
+.pview .vnote{font-size:12px;line-height:16px;color:#CFC9BF;display:flex;gap:6px;align-items:flex-start}
+/* інсети й значок */
+.inset{position:absolute;z-index:9;left:0;right:0;display:flex;align-items:center;justify-content:center;font:600 11px/14px Inter,sans-serif;color:#7A2E10;background:repeating-linear-gradient(45deg,rgba(242,145,95,.42) 0 6px,rgba(242,145,95,.22) 6px 12px);pointer-events:none;text-align:center}
+.inset.b{color:#14405A;background:repeating-linear-gradient(45deg,rgba(110,170,210,.45) 0 6px,rgba(110,170,210,.22) 6px 12px)}
+.inset.k{color:#2B5A1E;background:repeating-linear-gradient(45deg,rgba(134,201,138,.40) 0 6px,rgba(134,201,138,.18) 6px 12px)}
+.isheet{display:flex;flex-wrap:wrap;gap:20px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:12px;max-width:760px}
+.isheet .ic{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--muted);text-align:center;width:150px}
+.isheet .ic .wrap{width:144px;height:144px;display:grid;place-items:center;position:relative}
+.isheet .lay{width:144px;height:144px;position:relative;border-radius:4px;overflow:hidden;outline:1px dashed var(--border-strong)}
+.isheet .lay img,.isheet .msk img{position:absolute;inset:0;width:100%;height:100%}
+.isheet .msk{width:96px;height:96px;position:relative;overflow:hidden}
+.isheet .msk img{inset:-24px;width:144px;height:144px}
+.isheet .zone{position:absolute;border:1px dashed #E2483D;border-radius:50%}
+.isheet .zone.v{border-color:#2F7FBF;border-radius:0}
+.isheet .wall{border-radius:16px;padding:16px;display:flex;gap:18px;align-items:flex-end}
+.isheet .lbl{font-size:12px;line-height:16px;margin-top:6px;text-align:center}
+.splashp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.splashp .sic{width:160px;height:160px;border-radius:50%;background:#A8431A;position:relative;overflow:hidden}
+.splashp .sic img{position:absolute;inset:-40px;width:240px;height:240px}
+</style>
+</head>
+<body>
+<div class="tool">
+  <b>Laterna · макети: MVP (1–8), етап 2 (9–13), етап 3 — Android (14–18)</b>
+  <span class="seg-tool" id="langSw"><button data-l="uk" aria-pressed="true">Українська</button><button data-l="en" aria-pressed="false">English</button></span>
+  <span class="seg-tool" id="themeSw"><button data-t="light" aria-pressed="true">Світла</button><button data-t="dark" aria-pressed="false">Темна</button></span>
+  <span class="small">Назва продукту — лише в strings.js → app.*</span>
+</div>
+<main id="root"></main>
+
+<script src="strings.js"></script>
+<script>
+let LANG = 'uk';
+const CH = 'vizualhub';
+/* Рядки, прибрані з strings.js у Ф11 (0.2.0), — лише для історичних станів 4a–4h і 9a–9w. У застосунок не переносити. */
+const LEGACY = {
+  'set.pcOnly':      { uk: 'Лише для ПК', en: 'Desktop only' },
+  'set.pcOnlyHelp':  { uk: 'Горизонтальні зображення', en: 'Landscape images' },
+  'set.pcOnlyPosts': { uk: 'Не діє для вибраних: показую все, що позначено в галереї.', en: 'Not used for selected images: I show everything ticked in the gallery.' },
+  /* Прибрано в етапі 3 (Д5): на телефоні орієнтація — у діалогах «Нові»/«За словом», типово «Вертикальні». Лише для 5a–5c. */
+  'set.mobilePortrait':     { uk: 'Лише для телефону', en: 'Phone only' },
+  'set.mobilePortraitHelp': { uk: 'Вертикальні зображення', en: 'Portrait images' },
+};
+function t(k, v = {}) {
+  const e = STR[k] || LEGACY[k]; if (!e) return '⟨' + k + '⟩';
+  let s = e[LANG];
+  const all = Object.assign({ app: STR['app.name'][LANG], device: STR['app.device'][LANG], channel: CH, version: '0.1.0', path: 'C:\\Users\\olena\\AppData\\Local\\Laterna\\session.dat' }, v);
+  return s.replace(/\{(\w+)\}/g, (m, n) => all[n] ?? m);
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const T = (k, v) => esc(t(k, v));
+
+/* Лінійні іконки, сітка 24, штрих 1.75 (стиль Lucide, ISC) */
+const P = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  wifiOff: '<path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M5 12.86a10 10 0 0 1 5.17-2.69"/><path d="M19 12.86a10 10 0 0 0-2-1.52"/><path d="M2 8.82a15 15 0 0 1 4.18-2.64"/><path d="M22 8.82a15 15 0 0 0-11.29-3.76"/><path d="m2 2 20 20"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  next: '<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>',
+  eyeOff: '<path d="M10.73 5.08a10.74 10.74 0 0 1 11.2 6.57 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.44 2.49"/><path d="M14.08 14.16a3 3 0 0 1-4.24-4.24"/><path d="M17.48 17.5a10.75 10.75 0 0 1-15.42-5.15 1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14"/><path d="m2 2 20 20"/>',
+  eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+  folder: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  sliders: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.22-8.56"/>',
+  pending: '<circle cx="12" cy="12" r="9"/>',
+  back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  minus: '<path d="M5 12h14"/>',
+  square: '<rect x="5" y="5" width="14" height="14" rx="1"/>',
+  up: '<path d="m18 15-6-6-6 6"/>',
+  ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  okc: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
+  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  images: '<path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"/><circle cx="12" cy="8" r="2"/><rect x="6" y="2" width="16" height="16" rx="2"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  rectH: '<rect width="20" height="12" x="2" y="6" rx="2"/>',
+  rectV: '<rect width="12" height="20" x="6" y="2" rx="2"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  /* Власний знак «рамка з пейзажем» — не літачок і не синій */
+  mark: '<rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M3 16.5 8.3 11.6a1.6 1.6 0 0 1 2.2 0L16 17"/><path d="m14 15 1.6-1.4a1.6 1.6 0 0 1 2.1 0L21 16.5"/><circle cx="15.5" cy="9" r="1.6"/>',
+};
+const I = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const logo = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="var(--accent)"/><g transform="translate(8 8) scale(1.333)" fill="none" stroke="var(--on-accent)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P.mark}</g></svg>`;
+
+/* QR-заглушка (детермінований візерунок) */
+function qr() {
+  const n = 29, c = 160 / n; let r = '', seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const finder = (x, y) => x < 7 && y < 7 || x >= n - 7 && y < 7 || x < 7 && y >= n - 7;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (finder(x, y)) continue;
+    if (rnd() > .52) r += `<rect x="${(x * c).toFixed(2)}" y="${(y * c).toFixed(2)}" width="${(c + .3).toFixed(2)}" height="${(c + .3).toFixed(2)}"/>`;
+  }
+  const f = (x, y) => `<rect x="${x * c + c / 2}" y="${y * c + c / 2}" width="${6 * c}" height="${6 * c}" fill="none" stroke="#1E1C19" stroke-width="${c}"/><rect x="${(x + 2) * c}" y="${(y + 2) * c}" width="${3 * c}" height="${3 * c}"/>`;
+  return `<svg viewBox="0 0 160 160" fill="#1E1C19" aria-label="QR">${r}${f(0, 0)}${f(n - 7, 0)}${f(0, n - 7)}</svg>`;
+}
+
+const win = (title, w, h, inner, extra = '') => `<div class="win" style="width:${w}px;height:${h}px;position:relative">
+  <div class="titlebar"><svg class="tb-ico" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="var(--accent)"/><g transform="translate(8 8) scale(1.333)" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${P.mark}</g></svg><span>${esc(title)}</span><span class="tb-sp"></span><span class="tb-btn">${I('minus', 'i16')}</span><span class="tb-btn">${I('x', 'i16')}</span></div>
+  <div class="body">${inner}</div>${extra}</div>`;
+const phone = (title, inner, foot = '') => `<div class="phone"><div class="statusbar"><span>12:30</span><span>▮▮ 82%</span></div>
+  <div class="appbar"><span class="btn icon ghost" style="color:var(--text)">${I('back')}</span>${esc(title)}</div>
+  <div class="body"><div class="scroll">${inner}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</div></div>`;
+
+/* ================= ВХІД ================= */
+const LW = 440, LH = 600;
+const loginTitle = () => t('app.full');
+function brand() { return `<div class="brand">${logo(40)}<div><div class="nm">${T('app.name')}</div><div class="tg">${T('app.tagline')}</div></div></div>`; }
+const unof = () => `<div class="unof">${I('info', 'i16')}<span>${T('app.unofficial')}</span></div>`;
+const foot = () => `<div class="privacy">${I('lock', 'i16')}<span>${T('login.privacy')}</span></div>${unof()}`;
+function qrScreen(state) {
+  const qrEl = state === 'loading'
+    ? `<div class="qr loading"><div class="center small">${I('loader', 'spin i24')}<span>${T('login.qrLoading')}</span></div></div>`
+    : `<div class="qr">${qr()}<div class="life"><i></i></div></div>`;
+  const banner = state === 'revoked' ? `<div class="banner warn">${I('warn')}<span>${T('login.revoked')}</span></div>`
+    : state === 'signedout' ? `<div class="banner ok">${I('okc')}<span>${T('logout.done')}</span></div>`
+    : state === 'localonly' ? `<div class="banner warn">${I('warn')}<span>${T('logout.localOnly')}</span></div>` : '';
+  return `<div class="login">${brand()}${banner}
+    <div><h1 class="h1">${T('login.title')}</h1>${state === 'signedout' || state === 'localonly' ? '' : `<p class="lead">${T('login.lead')}</p>`}</div>
+    <div class="qrbox">${qrEl}<ol class="steps"><li>${T('login.step1')}</li><li>${T('login.step2')}</li><li>${T('login.step3')}</li></ol></div>
+    <div class="auto">${I('refresh', 'i16')}${T('login.qrAuto')}</div>
+    ${foot()}</div>`;
+}
+function offlineScreen() {
+  return `<div class="login">${brand()}
+    <div class="center" style="margin:auto 0;gap:12px"><span style="color:var(--muted)">${I('wifiOff', 'i40')}</span>
+      <h1 class="h1">${T('offline.title')}</h1><p class="lead" style="max-width:300px">${T('offline.body', { s: 10 })}</p>
+      <button class="btn primary">${I('refresh')}${T('offline.retry')}</button></div>
+    ${foot()}</div>`;
+}
+function errorScreen() {
+  return `<div class="login">${brand()}
+    <div class="center" style="margin:auto 0;gap:12px"><span style="color:var(--danger)">${I('alert', 'i40')}</span>
+      <h1 class="h1">${T('login.errTitle')}</h1><p class="lead" style="max-width:300px">${T('login.errBody')}</p>
+      <button class="btn primary">${I('refresh')}${T('login.retry')}</button></div>
+    ${foot()}</div>`;
+}
+function pwdScreen(state) {
+  const bad = state === 'wrong' || state === 'flood';
+  const msg = state === 'wrong' ? T('pwd.wrong') : state === 'flood' ? T('pwd.flood', { min: 5 }) : '';
+  const btn = state === 'checking'
+    ? `<button class="btn primary block" disabled>${I('loader', 'spin')}${T('pwd.checking')}</button>`
+    : `<button class="btn primary block"${state === 'flood' ? ' disabled' : ''}>${T('pwd.submit')}</button>`;
+  return `<div class="login">${brand()}
+    <div><h1 class="h1">${T('pwd.title')}</h1><p class="lead">${T('pwd.lead')}</p></div>
+    <div><label class="label">${T('pwd.label')}</label>
+      <div class="input ${bad ? 'bad' : 'focus'}"><span class="val">${state === 'empty' ? '' : '••••••••••'}</span><span class="btn icon ghost" style="color:var(--muted);margin-right:-10px" title="${T('pwd.show')}">${I('eye')}</span></div>
+      ${bad ? `<p class="err">${I('alert', 'i16')}<span>${msg}</span></p>` : `<p class="help">${T('pwd.hint', { hint: LANG === 'uk' ? 'ім’я кота' : 'cat’s name' })}</p>`}</div>
+    ${btn}
+    <button class="link" style="align-self:center">${I('back', 'i16')}${T('pwd.back')}</button>
+    <div class="privacy">${I('info', 'i16')}<span>${T('pwd.forgot')}</span></div></div>`;
+}
+function firstScreen(state) {
+  if (state === 'done') return `<div class="login">${brand()}
+    <div class="preview"></div>
+    <div><h1 class="h1">${T('first.doneTitle')}</h1><p class="lead">${T('first.doneBody')}</p></div>
+    <div class="row" style="margin-top:auto;justify-content:flex-end"><button class="btn">${T('first.settings')}</button><button class="btn primary">${T('first.ok')}</button></div></div>`;
+  if (state === 'empty') return `<div class="login">${brand()}
+    <div class="center" style="margin:auto 0;gap:12px"><span style="color:var(--muted)">${I('mark', 'i40')}</span>
+      <h1 class="h1">${T('first.title')}</h1><div class="banner warn" style="text-align:left">${I('warn')}<span>${T('first.empty')}</span></div></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn">${T('first.settings')}</button><button class="btn primary">${T('first.ok')}</button></div></div>`;
+  return `<div class="login">${brand()}
+    <div><h1 class="h1">${T('first.title')}</h1></div>
+    <ul class="progress">
+      <li><span class="ok">${I('check')}</span>${T('first.s1')}</li>
+      <li><span class="now">${I('loader', 'spin')}</span>${T('first.s2')}</li>
+      <li class="todo">${I('pending')}${T('first.s3')}</li></ul>
+    <div class="preview" style="opacity:.25;filter:grayscale(1);margin-top:auto"></div></div>`;
+}
+
+/* ================= НАЛАШТУВАННЯ ================= */
+function settings(o = {}) {
+  const src = o.src || 'new', mobile = !!o.mobile;
+  const chanVal = o.longChan ? 'kartyny_ta_shpalery_dlia_robochoho_stolu_4k_ultrawide' : CH;
+  const chan = `<div class="sec"><label class="label">${T('set.channel')}</label>
+    <div class="input ${o.chanErr ? 'bad' : ''}"><span class="pre">@</span><span class="val">${chanVal}</span></div>
+    ${o.chanErr ? `<p class="err">${I('alert', 'i16')}<span>${T('set.channelErr', { channel: 'vizualhab' })}</span></p>` : `<p class="help">${T('set.channelHelp')}</p>`}</div>`;
+  const links = o.longText
+    ? ['t.me/vizualhub/1184', 't.me/vizualhub/1179', 't.me/vizualhub/1102', 't.me/vizualhub/987', 'https://t.me/vizualhub/954?single']
+    : ['t.me/vizualhub/1184', 't.me/vizualhub/1179'];
+  if (o.postsErr) links.splice(1, 0, 'vizualhub 1170');
+  const words = o.longText ? (LANG === 'uk' ? 'осінь, #ліс, гори, туман, мінімалізм, ніч, місто, неон, океан' : 'autumn, #forest, mountains, fog, minimalism, night, city, neon, ocean') : (LANG === 'uk' ? 'осінь' : 'autumn');
+  const radio = (k, body) => `<div class="radio ${src === k ? 'on' : ''}"><div class="rhead"><span class="dot"></span><span>${T(k === 'posts' ? 'set.src.selected' : 'set.src.' + k)}</span></div>${src === k ? `<div class="rbody">${body}</div>` : ''}</div>`;
+  const srcSec = `<div class="sec"><span class="label">${T('set.source')}</span><div class="radios">
+    ${radio('new', `<div class="row"><span>${T('set.src.newField')}</span><div class="input num"><span class="val">100</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T('set.src.newUnit')}</span></div>`)}
+    ${radio('posts', `<div class="input area ${o.postsErr ? 'bad' : 'focus'}">${links.map(l => `<div class="ln ${l.includes(' ') ? 'badln' : ''}">${esc(l)}</div>`).join('')}</div>
+       ${o.postsErr ? `<p class="err">${I('alert', 'i16')}<span>${T('set.src.postsErr', { link: 'vizualhub 1170' })}</span></p>` : `<p class="help">${T('set.src.postsHelp')}</p>`}`)}
+    ${radio('word', `<div class="input"><span class="val">${esc(words)}</span></div><p class="help">${T('set.src.wordHelp')}</p>
+       ${o.wordEmpty ? `<div class="banner warn" style="margin-top:8px">${I('warn')}<span>${T('set.src.wordEmpty', { word: words })}</span></div>` : ''}`)}
+  </div></div>`;
+  const ints = ['15', '30', '60', '180', '1440'];
+  const intSec = `<div class="sec"><span class="label">${T('set.interval')}</span><div class="segs">${ints.map(i => `<span class="${i === '30' ? 'on' : ''}">${T('set.int.' + i)}</span>`).join('')}</div></div>`;
+  const toggles = `<div class="sec card">
+    <div class="tgl-row"><div class="txt"><div>${T(mobile ? 'set.mobilePortrait' : 'set.pcOnly')}</div><div class="small">${T(mobile ? 'set.mobilePortraitHelp' : 'set.pcOnlyHelp')}</div></div><span class="tgl on"></span></div>
+    ${mobile ? '' : `<div class="tgl-row"><div class="txt">${T('set.autostart')}</div><span class="tgl on"></span></div>`}</div>`;
+  const more = o.more ? `<div class="sec exp open"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div><div class="exp-b">
+      <div class="sub"><label class="label">${T('set.lang')}</label><div class="input"><span class="val">${T('set.lang.system')}</span>${I('chev', 'i16')}</div></div>
+      <div class="sub"><label class="label">${T('set.cache')}</label><div class="row wrap"><div class="input num"><span class="val">2</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T('set.cacheUnit')}</span><span class="small grow">${T('set.cacheUsed', { used: LANG === 'uk' ? '1,3' : '1.3', limit: 2 })}</span></div>
+        <button class="link">${I('folder', 'i16')}${T('set.openFolder')}</button></div>
+      <div class="sub"><label class="label">${T('set.keys')}</label><div class="row wrap"><div class="input" style="flex:1 1 110px"><span class="ph">${T('set.apiId')}</span></div><div class="input" style="flex:2 1 180px"><span class="ph">${T('set.apiHash')}</span></div></div><p class="help">${T('set.keysHelp')}</p><p class="help">${T('set.keysTerms')}</p></div>
+      <div class="sub"><button class="link">${I('info', 'i16')}${T('set.about')}</button></div>
+      <div class="sub" style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><button class="btn danger-ghost" style="margin-left:-12px">${I('logout')}${T('set.logout')}</button></div>
+    </div></div>`
+    : `<div class="sec exp"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div></div>`;
+  const status = o.statusEmpty
+    ? `<div class="status" style="border-color:var(--warn)"><div class="thumb"></div><div class="st"><b>${T('tray.st.empty', { word: words })}</b><span class="small">${T('set.src.wordEmpty', { word: words })}</span></div></div>`
+    : `<div class="status"><div class="thumb"></div><div class="st"><b>${T('set.statusTime', { time: '14:20' })}</b><span class="small">${T('set.statusCount', { n: 96 })}</span></div><button class="btn nextbtn" aria-label="${T('set.next')}">${I('next', 'i16')}<span>${T('set.next')}</span></button></div>`;
+  const body = status + chan + srcSec + intSec + toggles + more;
+  const saveBtn = o.saving ? `<button class="btn primary" disabled>${I('loader', 'spin')}${T('set.saving')}</button>` : `<button class="btn primary">${T('set.save')}</button>`;
+  if (mobile) return phone(t('set.title'), body, saveBtn);
+  return win(t('set.title') + ' — ' + t('app.name'), 480, o.h || 820,
+    `<div class="scroll">${body}</div><div class="foot"><button class="btn">${T('set.cancel')}</button>${saveBtn}</div>`,
+    logoutDlg(o.logout));
+}
+function logoutDlg(st) {
+  if (!st) return '';
+  const dangerBtn = (inner, dis) => `<button class="btn primary" style="background:var(--danger);border-color:var(--danger);color:var(--surface)"${dis ? ' disabled' : ''}>${inner}</button>`;
+  if (st === 'busy') return `<div class="dlg"><div class="dlg-c" role="alertdialog" aria-busy="true"><h1 class="h1" style="font-size:18px;display:flex;gap:10px;align-items:center"><span style="color:var(--accent)">${I('loader', 'spin')}</span>${T('logout.busy')}</h1><p class="lead">${T('logout.busyBody')}</p><div class="row"><button class="btn" disabled>${T('set.cancel')}</button>${dangerBtn(T('logout.ok'), true)}</div></div></div>`;
+  if (st === 'fail') return `<div class="dlg"><div class="dlg-c" role="alertdialog"><h1 class="h1" style="font-size:18px;display:flex;gap:10px;align-items:center"><span style="color:var(--danger)">${I('alert')}</span>${T('logout.failTitle')}</h1><p class="lead">${T('logout.failBody')}</p><div class="path" style="margin-top:12px">${T('logout.failPath')}</div><div class="row"><button class="btn">${I('folder', 'i16')}${T('set.openFolder')}</button><button class="btn primary">${T('first.ok')}</button></div></div></div>`;
+  return `<div class="dlg"><div class="dlg-c"><h1 class="h1" style="font-size:18px">${T('logout.title')}</h1><p class="lead">${T('logout.body')}</p><div class="row"><button class="btn">${T('set.cancel')}</button>${dangerBtn(T('logout.ok'))}</div></div></div>`;
+}
+/* ================= ПРО ЗАСТОСУНОК ================= */
+const NOTICES = `Avalonia 11.3.x
+MIT License
+Copyright (c) AvaloniaUI OÜ
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software…
+
+──────────
+WTelegramClient 4.x
+MIT License
+Copyright (c) 2021 Olivier Marcoux
+
+Permission is hereby granted, free of charge, to any person obtaining a copy…
+
+──────────
+QRCoder 1.6.x
+MIT License
+Copyright (c) 2013–2018 Raffael Herrmann
+
+──────────
+.NET Runtime 10.0
+MIT License
+Copyright (c) .NET Foundation and Contributors
+…`;
+function about(view) {
+  const ln = (ic, k, side = 'ext') => `<div class="ln">${I(ic)}<span class="grow">${T(k)}</span>${I(side, 'i16 side')}</div>`;
+  if (view === 'notices') return `<div class="about">
+    <button class="link" style="align-self:flex-start;margin:-12px 0 -8px -2px">${I('back', 'i16')}${T('about.back')}</button>
+    <div><h1 class="h1">${T('about.notices')}</h1><p class="lead">${T('about.noticesLead')}</p></div>
+    <div style="position:relative;flex:1;min-height:0;display:flex"><div class="notices" tabindex="0">${esc(NOTICES)}</div><span class="scrollbar"></span></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn">${T('about.close')}</button></div></div>`;
+  return `<div class="about">${brand()}
+    <div class="small">${T('about.version')}</div>
+    <div class="banner info">${I('info')}<span>${T('about.disclaimer')}</span></div>
+    <div class="links">${ln('code', 'about.github')}${ln('msg', 'about.discussions')}${ln('shield', 'about.privacy')}${ln('scale', 'about.license')}${ln('file', 'about.notices', 'right')}</div>
+    <div class="row" style="margin-top:auto;justify-content:flex-end"><button class="btn primary">${T('about.close')}</button></div></div>`;
+}
+
+/* ================= ТРЕЙ ================= */
+function trayIcon(state, dark, z = 16) { const th = dark ? 'dark' : 'light'; return state === 'sync' ? `<img class="syncanim" data-th="${th}" src="icons/tray-sync-${th}-0.svg" width="${z}" height="${z}" alt="">` : `<img src="icons/tray-${state}-${th}.svg" width="${z}" height="${z}" alt="">`; }
+function tray(state, opts = {}) {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const sts = {
+    ok: ['st', I('check'), T('tray.st.ok', { time: '14:20', n: 96 })],
+    sync: ['st', I('loader', 'spin'), T('tray.st.sync', { n: 4 })],
+    offline: ['st warn', I('wifiOff'), T('tray.st.offline')],
+    login: ['st bad', I('alert'), T('tray.st.login')],
+    empty: ['st warn', I('warn'), T('tray.st.empty', { word: LANG === 'uk' ? 'осінь' : 'autumn' })],
+    flood: ['st warn', I('pending'), T('tray.st.flood', { min: 12 })],
+  }[state];
+  const icoState = { ok: 'normal', sync: 'sync', offline: 'offline', login: 'error', empty: 'normal', flood: 'normal' }[state];
+  const loggedOut = state === 'login';
+  const it = (ic, k, cls = '') => `<div class="mi ${cls}"><span>${T(k)}</span></div>`;
+  const menu = `<div class="menu">
+    <div class="mi ${sts[0]}"><span>${sts[2]}</span></div>
+    ${loggedOut ? it('logout', 'tray.signin', 'strong') : ''}
+    <div class="sep"></div>
+    ${it('next', 'tray.next', (opts.hover ? 'hov ' : '') + (state === 'empty' && false ? 'dis' : ''))}
+    ${it('eyeOff', 'tray.hide')}
+    <div class="sep"></div>
+    ${it('refresh', 'tray.refresh', state === 'sync' || state === 'offline' || loggedOut || state === 'flood' ? 'dis' : '')}
+    ${it('folder', 'tray.folder')}
+    ${it('sliders', 'tray.settings')}
+    <div class="sep"></div>
+    ${it('info', 'tray.about')}
+    ${loggedOut ? '' : it('logout', 'tray.logout')}
+    ${it('power', 'tray.quit')}</div>`;
+  return `<div class="desk"><div class="taskbar"><span class="tray-ico">${trayIcon(icoState, dark)}</span><span class="clock">14:32<br>24.11.2026</span></div>${opts.tip ? `<div class="tip">${T('tray.tip', { time: '14:20' })}</div>` : menu}</div>`;
+}
+function iconSheet() {
+  const states = [['normal', 'звичайний'], ['sync', 'синк'], ['offline', 'офлайн'], ['error', 'помилка входу']];
+  let h = `<div class="hd rl">стан</div><div class="hd">16</div><div class="hd">20</div><div class="hd">24</div><div class="hd">32</div>`;
+  for (const [s, n] of states) for (const d of [0, 1]) {
+    h += `<div class="rl">${n} · ${d ? 'темна' : 'світла'} панель</div>`;
+    for (const z of [16, 20, 24, 32]) h += `<div class="${d ? 'tb-d' : 'tb-l'}"><img src="icons/tray-${s}-${d ? 'dark' : 'light'}.svg" width="${z}" height="${z}" alt=""></div>`;
+  }
+  return `<div class="iconsheet">${h}</div>`;
+}
+/* 6h: кадри анімації синку (0.2.0, Ф2) */
+function syncFrames() {
+  let h = '';
+  for (const d of [0, 1]) {
+    const th = d ? 'dark' : 'light';
+    h += `<div class="frames ${d ? 'tb-d' : 'tb-l'}"><span class="fl">${d ? 'темна' : 'світла'} панель · 16 px ×3 · кадри 0–7, по 100 мс</span>`;
+    for (let f = 0; f < 8; f++) h += `<span class="fr"><img src="icons/tray-sync-${th}-${f}.svg" width="48" height="48" alt="" style="image-rendering:pixelated"><i>${f}</i></span>`;
+    h += `<span class="fr live"><img class="syncanim" data-th="${th}" src="icons/tray-sync-${th}-0.svg" width="16" height="16" alt=""><img class="syncanim" data-th="${th}" src="icons/tray-sync-${th}-0.svg" width="32" height="32" alt=""><i>живий</i></span></div>`;
+  }
+  return `<div class="framesheet">${h}</div>`;
+}
+
+/* ================= ЕТАП 2 ================= */
+/* Умовні «фото» для сітки (градієнтні пейзажі) */
+const PICS = [
+  ['#F3B47C', '#E07A4F', '#6A3B4E', '#2B2238', '#1E1A26'],
+  ['#BFD8E6', '#8DB6CF', '#4C7A8F', '#27485A', '#1B2F3A'],
+  ['#D9E4C8', '#9DB98A', '#5C7F52', '#2F4A2E', '#1F311F'],
+  ['#1D1B33', '#2E2A57', '#4B3F7A', '#151327', '#0D0C18'],
+  ['#F1E3C6', '#E2C08C', '#B98A52', '#7A5634', '#4E3620'],
+  ['#E8EDF0', '#C9D3DA', '#9AA9B4', '#6B7C88', '#4A5863'],
+  ['#0E2B2E', '#1E6F62', '#3FB28F', '#13302F', '#0A1C1D'],
+  ['#F6D7D2', '#E8A99F', '#B76E73', '#6E3E52', '#3E2535'],
+];
+const pic = i => { const c = PICS[i % PICS.length];
+  return `background:linear-gradient(170deg,transparent 58%,${c[4]} 59%),linear-gradient(195deg,transparent 52%,${c[3]} 53%),linear-gradient(180deg,${c[0]} 0%,${c[1]} 38%,${c[2]} 70%)`; };
+const N = n => LANG === 'uk' ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0') : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/* ---- «Що показувати», етап 2 ---- */
+const CHS = () => [
+  { u: 'vizualhub', t: LANG === 'uk' ? 'Візуальний хаб' : 'Visual Hub' },
+  { u: 'mountain_walls', t: LANG === 'uk' ? 'Гори · шпалери 4K' : 'Mountains · 4K wallpapers' },
+  { u: 'nightcity_art', t: 'Night City Art' },
+];
+function chanSec(o) {
+  const list = CHS().slice(0, o.one ? 1 : 3);
+  if (o.add === 'checking' || o.add === 'newBad' || o.add === 'offline') list.push({ u: o.add === 'newBad' ? 'vizualhab' : 'forest_daily', t: '' });
+  const row = (c, i) => {
+    let sub = `<span>${esc(c.t)}</span>`, cls = '';
+    if (o.broken && i === 2) sub = `<span class="bad">${I('alert', 'i16')}</span><span class="bad">${T('set.ch.notFound')}</span>`;
+    if (o.protectedRow && i === 1) sub = `<span class="bad">${I('alert', 'i16')}</span><span class="bad">${T('set.ch.protected')}</span>`;
+    if (i === 3 && o.add === 'checking') sub = `<span style="color:var(--accent)">${I('loader', 'spin i16')}</span><span>${T('set.ch.checking')}</span>`;
+    if (i === 3 && o.add === 'newBad') { sub = `<span class="bad">${I('alert', 'i16')}</span><span class="bad">${T('set.ch.notFound')}</span>`; cls = ' style="box-shadow:inset 3px 0 0 var(--danger)"'; }
+    if (i === 3 && o.add === 'offline') sub = `<span class="warnc">${I('wifiOff', 'i16')}</span><span class="warnc">${T('set.ch.unchecked')}</span>`;
+    const last = list.length === 1;
+    const focus = i === 3 && o.add === 'newBad' ? ' style="outline:2px solid var(--focus);outline-offset:-4px"' : '';
+    return `<div class="chrow"${cls}><div class="grow"><b>@${c.u}</b><div class="small">${sub}</div></div>
+      <span class="btn icon ghost${last ? ' off' : ''}"${focus} title="${last ? T('set.channelLast') : T('set.channelRemove', { channel: c.u })}">${I('x')}</span></div>`;
+  };
+  const bad = o.add === 'dup' || o.add === 'invalid';
+  const addVal = o.add === 'dup' ? 'vizualhub' : o.add === 'invalid' ? 'vizual hub!' : '';
+  const msg = o.add === 'dup' ? T('set.channelDup', { channel: 'vizualhub' }) : o.add === 'invalid' ? T('set.channelInvalid') : '';
+  return `<div class="sec"><span class="label">${T('set.channels')}</span>
+    <div class="chlist">${list.map(row).join('')}</div>
+    <div class="addrow"><div class="input ${bad ? 'bad' : ''}"><span class="pre">@</span>${addVal ? `<span class="val">${esc(addVal)}</span>` : `<span class="ph">${T('set.channelAddPh')}</span>`}</div><button class="btn">${I('plus', 'i16')}${T('set.channelAdd')}</button></div>
+    ${bad ? `<p class="err">${I('alert', 'i16')}<span>${msg}</span></p>` : `<p class="help">${T('set.channelsHelp')}</p>`}</div>`;
+}
+function srcSec2(o) {
+  const src = o.src || 'new', multi = !o.one;
+  const radio = (k, body, lbl) => `<div class="radio ${src === k ? 'on' : ''}"><div class="rhead"><span class="dot"></span><span>${lbl || T('set.src.' + k)}</span></div>${src === k ? `<div class="rbody">${body}</div>` : ''}</div>`;
+  const words = LANG === 'uk' ? 'осінь, #ліс' : 'autumn, #forest';
+  const picked = o.picked ?? 24;
+  const pickBody = `<div class="pick"><span class="small" style="font-size:13px;line-height:18px;color:${picked ? 'var(--text)' : 'var(--muted)'}">${picked ? T('set.src.picked', { n: picked }) : T('set.src.pickedNone')}</span>
+      <button class="btn"${o.galDis ? ' disabled title="' + T('set.src.galleryUnsaved') + '"' : ''}>${I('images', 'i16')}${T('set.src.galleryOpen')}</button></div>
+      ${o.galDis ? `<p class="help" style="text-align:right;margin-top:4px">${T('set.src.galleryUnsaved')}</p>` : ''}
+      ${o.pickErr ? `<p class="err">${I('alert', 'i16')}<span>${T('set.src.postsEmpty')}</span></p>` : ''}`;
+  return `<div class="sec"><span class="label">${T('set.source')}</span><div class="radios">
+    ${radio('new', `<div class="row"><span>${T('set.src.newField')}</span><div class="input num"><span class="val">100</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T(multi ? 'set.src.newEach' : 'set.src.newUnit')}</span></div>`, multi ? T('set.src.newMulti') : '')}
+    ${radio('posts', pickBody, T('set.src.selected'))}
+    ${radio('word', `<div class="input"><span class="val">${esc(words)}</span></div><p class="help">${T('set.src.wordHelp')}${multi ? ' ' + T('set.src.wordAllChannels') : ''}</p>`)}
+  </div></div>`;
+}
+function intSec2(o) {
+  const segs = ['30', '60', '180', '1440', 'custom'];
+  const on = o.custom ? 'custom' : '30';
+  const val = o.intErr === 'min' ? '90' : o.intErr ? '0' : '45';
+  const custom = o.custom ? `<div class="custom"><div class="input num ${o.intErr ? 'bad' : 'focus'}"><span class="val">${val}</span><span class="spinbtn">${I('chev', 'i16')}</span></div>
+      <div class="input unit"><span class="val">${T('set.int.unitMin')}</span>${I('chev', 'i16')}</div></div>
+      ${o.intErr ? `<p class="err">${I('alert', 'i16')}<span>${T(o.intErr === 'min' ? 'set.int.errMinutes' : 'set.int.errMin')}</span></p>` : `<p class="help">${T('set.int.help')}</p>`}` : '';
+  return `<div class="sec"><span class="label">${T('set.interval')}</span><div class="segs">${segs.map(i => `<span class="${i === on ? 'on' : ''}">${T('set.int.' + i)}</span>`).join('')}</div>${custom}</div>`;
+}
+const FITS = ['fill', 'fit', 'stretch', 'tile', 'center', 'span'];
+function fitRow(o) {
+  const v = o.fit || 'fill';
+  const help = v === 'span' && o.oneMon ? 'set.fit.spanOneHelp' : `set.fit.${v}Help`;
+  const dd = o.fitOpen ? `<div class="fitdd">${FITS.map(k => `<div class="it${k === v ? ' on' : ''}${k === o.fitOpen ? ' hov' : ''}">${T('set.fit.' + k)}</div>`).join('')}</div>` : '';
+  return `<div class="tgl-row fitrow"><div class="txt"><div>${T('set.fit')}</div><div class="small">${T(help)}</div></div>
+    <div class="input fitcb${o.fitOpen ? ' focus' : ''}"><span class="val">${T('set.fit.' + v)}</span>${I('chev', 'i16')}${dd}</div></div>`;
+}
+function settings2(o = {}) {
+  const status = `<div class="status" style="position:relative"><div class="thumb"></div><div class="st">${o.sync ? `<b class="syncl"><span class="sp">${I('loader', 'spin i16')}</span><span>${T('set.statusSync')}</span></b>` : `<b>${T('set.statusTime', { time: '14:20' })}</b>`}<span class="small">${T('set.statusCount', { n: 284 })}</span></div><button class="btn nextbtn${o.tip ? ' focus' : ''}" ${o.tip === 'none' ? 'disabled' : ''}>${I('next', 'i16')}<span>${T('set.next')}</span></button></div>`;
+  const toggles = `<div class="sec card">
+    ${fitRow(o)}
+    ${o.f11 ? '' : `<div class="tgl-row"><div class="txt"><div>${T('set.pcOnly')}</div><div class="small">${T(o.src === 'posts' ? 'set.pcOnlyPosts' : 'set.pcOnlyHelp')}</div></div><span class="tgl on"${o.src === 'posts' ? ' style="opacity:.5"' : ''}></span></div>`}
+    <div class="tgl-row"><div class="txt">${T('set.autostart')}</div><span class="tgl on"></span></div></div>`;
+  const more = o.more ? `<div class="sec exp open"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div><div class="exp-b">
+      <div class="sub"><label class="label">${T('set.lang')}</label><div class="input"><span class="val">${T('set.lang.system')}</span>${I('chev', 'i16')}</div></div>
+      <div class="sub card" style="padding:0 16px;margin-top:16px"><div class="tgl-row"><div class="txt"><div>${T('upd.auto')}</div><div class="small">${T('upd.autoHelp')}</div></div><span class="tgl on"></span></div></div>
+      <div class="sub small">${T('set.more')}: ${LANG === 'uk' ? 'кеш, ключі API, про застосунок, вихід — як в етапі 1 (4d)' : 'cache, API keys, about, sign out — as in stage 1 (4d)'}</div>
+    </div></div>` : `<div class="sec exp"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div></div>`;
+  const body = status + chanSec(o) + (o.f11 ? srcSec3(o) : srcSec2(o)) + intSec2(o) + toggles + more;
+  const tip = !o.tip ? '' : o.tip === 'ok'
+    ? `<div class="tt" style="right:28px;top:${32 + 24 + 62}px"><div class="pv" style="${pic(1)}"></div><div class="cap2">${T('set.nextTip', { name: LANG === 'uk' ? 'Туман над Карпатами' : 'Fog over the Carpathians' })}</div></div>`
+    : o.tip === 'post'
+    ? `<div class="tt" style="right:28px;top:${32 + 24 + 62}px"><div class="pv" style="${pic(6)}"></div><div class="cap2">${T('set.nextTip', { name: T('set.nextTipPost', { channel: 'nightcity_art', post: '2207' }) })}</div></div>`
+    : o.tip === 'loading'
+    ? `<div class="tt" style="right:28px;top:${32 + 24 + 62}px"><div class="pv ph"><div class="center small">${I('loader', 'spin i24')}<span>${T('set.nextTipLoading')}</span></div></div><div class="cap2">${T('set.nextTip', { name: LANG === 'uk' ? 'Туман над Карпатами' : 'Fog over the Carpathians' })}</div></div>`
+    : `<div class="tt plain" style="right:28px;top:${32 + 24 + 62}px">${T('set.nextTipNone')}</div>`;
+  const inner = `<div class="scroll"><div style="margin-top:${-(o.scroll || 0)}px">${body}</div></div><div class="foot">${o.footErr ? `<span class="err" style="margin:0;flex:1">${I('alert', 'i16')}<span>${T('set.channelsFix')}</span></span>` : ''}<button class="btn">${T('set.cancel')}</button><button class="btn primary">${T('set.save')}</button></div>`;
+  const nw = o.w && o.w < 440;
+  return win(t('set.title') + ' — ' + t('app.name'), o.w || 480, o.h || 820, nw ? `<div class="narrow" style="display:contents">${inner}</div>` : inner, tip + (o.dlg ? (nw ? `<div class="narrow">${cfgDlg(o)}</div>` : cfgDlg(o)) : ''));
+}
+
+/* ---- Ф11 «Що брати»: список + «Налаштувати» (13a–13m) ---- */
+const F11W = () => LANG === 'uk' ? 'море, гори' : 'sea, mountains';
+const F11WL = () => LANG === 'uk' ? 'осінь, #ліс, гори, туман, мінімалізм, ніч, місто, неон, океан, Карпати' : 'autumn, #forest, mountains, fog, minimalism, night, city, neon, ocean, Carpathians';
+const orientSum = v => t(v === 'all' ? 'set.src.sumAll' : v === 'port' ? 'gal.f.port' : 'gal.f.land');
+const modeName = (k, multi) => t(k === 'new' ? (multi ? 'set.src.newMulti' : 'set.src.new') : k === 'posts' ? 'set.src.selected' : 'set.src.word');
+function srcSec3(o) {
+  const mode = o.src || 'new', multi = !o.one;
+  let sum;
+  if (mode === 'new') sum = T(multi ? 'set.src.sumNew' : 'set.src.sumNewOne', { orient: orientSum(o.orNew || 'land'), n: o.n || 100 });
+  else if (mode === 'posts') sum = (o.picked ?? 24) ? T('set.src.picked', { n: o.picked ?? 24 }) : T('set.src.pickedNone');
+  else { const w = o.words === '' ? '' : (o.longWords ? F11WL() : F11W()); sum = w ? T('set.src.sumWord', { orient: orientSum(o.orWord || 'all'), word: w }) : T('set.src.sumWordNone', { orient: orientSum(o.orWord || 'all') }); }
+  const dd = o.srcOpen ? `<div class="srcdd" style="left:-1px;right:-1px">${['new', 'posts', 'word'].map(k => `<div class="it${k === mode ? ' on' : ''}${k === o.srcOpen ? ' hov' : ''}">${esc(modeName(k, multi))}</div>`).join('')}</div>` : '';
+  const dis = mode === 'posts' && o.galDis;
+  const btnFocus = o.cfgFocus ? ' focus' : '';
+  const err = o.srcErr ? `<p class="err">${I('alert', 'i16')}<span>${T(mode === 'posts' ? 'set.src.postsEmpty' : 'set.src.wordNone')}</span></p>` : '';
+  return `<div class="sec"><span class="label">${T('set.source')}</span>
+    <div class="srcrow"><div class="input srccb${o.srcOpen ? ' focus' : ''}"><span class="val">${esc(modeName(mode, multi))}</span>${I('chev', 'i16')}${dd}</div>
+      <button class="btn${btnFocus}"${dis ? ' disabled' : ''} aria-label="${T('set.src.configureName', { mode: modeName(mode, multi) })}">${I('sliders', 'i16')}<span>${T('set.src.configure')}</span></button></div>
+    <p class="srcsum" style="${mode === 'posts' && (o.picked ?? 24) ? 'color:var(--text)' : ''}">${sum}</p>
+    ${dis ? `<p class="help" style="margin-top:2px">${T('set.src.galleryUnsaved')}</p>` : ''}${err}
+    ${o.wordEmpty ? `<div class="banner warn" style="margin-top:8px">${I('warn')}<span>${T('set.src.wordEmpty', { word: o.longWords ? F11WL() : F11W() })}</span></div>` : ''}</div>`;
+}
+function cfgDlg(o) {
+  const k = o.dlg, multi = !o.one, or = o.dlgOr || (k === 'new' ? 'land' : 'all'), bad = !!o.dlgErr;
+  let field;
+  if (k === 'new') field = `<label class="label">${T('set.cfg.count')}</label>
+      <div style="display:flex;gap:8px;align-items:center"><span>${T('set.src.newField')}</span><div class="input num ${bad ? 'bad' : 'focus'}" style="width:120px"><span class="val">${bad ? '5' : '100'}</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T(multi ? 'set.src.newEach' : 'set.src.newUnit')}</span></div>
+      ${bad ? `<p class="err">${I('alert', 'i16')}<span>${T('set.cfg.countErr')}</span></p>` : `<p class="help">${T('set.cfg.countHelp')}</p>`}`;
+  else field = `<label class="label">${T('set.cfg.words')}</label>
+      <div class="input ${bad ? 'bad' : o.orFocus ? '' : 'focus'}">${bad ? `<span class="ph">${T('set.src.wordPh')}</span>` : `<span class="val">${esc(o.longWords ? F11WL() : F11W())}</span>`}</div>
+      ${bad ? `<p class="err">${I('alert', 'i16')}<span>${T('set.src.wordNone')}</span></p>` : `<p class="help">${T('set.src.wordHelp')}${multi ? ' ' + T('set.src.wordAllChannels') : ''}</p>`}`;
+  const radios = ['all', 'land', 'port'].map(v => `<div class="orow${v === or ? ' on' : ''}${o.orFocus === v ? ' focus' : ''}"><span class="dot"></span><span>${T('gal.f.' + v)}</span></div>`).join('');
+  const sb = o.dlgScroll ? '<div class="scrollbar" style="top:4px;right:4px;height:120px"></div>' : '';
+  return `<div class="dlg"><div class="dlg-c cfg" role="dialog" aria-modal="true"><h1 class="h1" style="font-size:18px;line-height:24px">${esc(modeName(k, multi))}</h1>
+    <div class="cfg-b">${sb}<div style="margin-top:${-(o.dlgScroll || 0)}px"><div class="sub">${field}</div>
+      <div class="sub"><span class="label" style="margin-bottom:0">${T('gal.f.orient')}</span><div class="oradios" role="radiogroup">${radios}</div><p class="help" style="margin-top:2px">${T('set.cfg.' + or + 'Help')}</p></div></div></div>
+    <div class="row"><button class="btn">${T('set.cancel')}</button><button class="btn primary">${T('set.cfg.done')}</button></div></div></div>`;
+}
+
+/* ---- Галерея ---- */
+/* Канали для вкладок галереї (0.2.0: назва з Telegram + аватарка) */
+const GCH = () => [
+  { u: 'vizualhub', t: LANG === 'uk' ? 'Візуальний хаб' : 'Visual Hub', av: 1, n: 12 },
+  { u: 'mountain_walls', t: LANG === 'uk' ? 'Гори · шпалери 4K' : 'Mountains · 4K wallpapers', av: 2, n: 9 },
+  { u: 'nightcity_art', t: 'Night City Art', av: 0, n: 3 },
+  { u: 'forest_daily', t: '', av: 0, n: 0, bad: true },
+  { u: 'minimal_walls_ua', t: LANG === 'uk' ? 'Мінімалізм — шпалери для робочого столу й телефону щодня' : 'Minimalism — desktop and phone wallpapers every day', av: 6, n: 0 },
+];
+/* Аватарка 24: фото каналу або заглушка з першою літерою (назви, інакше @name) на AccentSoft */
+const avatar = c => c.av ? `<span class="av" style="${pic(c.av)}"></span>` : `<span class="av ph">${esc(((c.t || c.u).match(/\p{L}|\d/u) || ['?'])[0].toUpperCase())}</span>`;
+function gallery(o = {}) {
+  const st = o.st || 'grid', W = o.w || 760, H = o.h || 620, narrow = W < 720;
+  const chs = GCH();
+  const active = o.tab ?? (st === 'protected' ? 1 : 0);
+  const tabs = chs.map((c, i) => {
+    const badge = st === 'protected' && i === 1 ? 0 : c.n;
+    const name = c.t ? esc(c.t) : '@' + c.u;
+    const flag = c.bad ? `<span class="tflag bad">${I('alert', 'i16')}</span>` : st === 'protected' && i === 1 ? `<span class="tflag">${I('lock', 'i16')}</span>` : '';
+    return `<span class="tab ${i === active ? 'on' : ''}" title="${c.t ? esc(c.t) + ' · ' : ''}@${c.u}">${avatar(c)}<span class="tn">${name}</span>${flag}${badge && st !== 'empty' ? `<span class="bdg">${badge}</span>` : ''}</span>`;
+  }).join('');
+  const scrollX = o.tabScroll || 0;
+  const arrows = `${scrollX > 0 ? `<span class="tarr l" title="${T('gal.tabsPrev')}">${I('left')}</span>` : ''}${o.tabEnd ? '' : `<span class="tarr r" title="${T('gal.tabsNext')}">${I('right')}</span>`}`;
+  const tabsHtml = `<div class="tabs"><div class="tabrow" style="transform:translateX(${-scrollX}px)">${tabs}</div>${arrows}</div>`;
+  /* Панель: орієнтація · розмір · «Лише вибрані» */
+  const orient = o.orient || 'all', size = o.size || 'any';
+  const seg = ['all', 'land', 'port'].map(k => {
+    const icon = k === 'land' ? I('rectH', 'i16') : k === 'port' ? I('rectV', 'i16') : '';
+    const lbl = narrow && k !== 'all' ? icon : `<span>${T('gal.f.' + k)}</span>`;
+    return `<span class="${k === orient ? 'on' : ''}${narrow && k !== 'all' ? ' ic' : ''}" title="${T('gal.f.' + k)}">${lbl}</span>`;
+  }).join('');
+  const SIZES = [['any', ''], ['fhd', '1920×1080'], ['qhd', '2560×1440'], ['4k', '3840×2160']];
+  const sizeDd = o.sizeOpen ? `<div class="fitdd sizedd">${SIZES.map(([k, r]) => `<div class="it${k === size ? ' on' : ''}${k === o.sizeOpen ? ' hov' : ''}"><span class="grow">${T('gal.size.' + k)}</span>${r ? `<span class="res">${r}</span>` : ''}</div>`).join('')}</div>` : '';
+  const bar = `<div class="gbar"><div class="fseg" role="group" aria-label="${T('gal.f.orient')}">${seg}</div>
+    <div class="input fcb${o.sizeOpen ? ' focus' : ''}" title="${T('gal.sizeTip')}"><span class="val">${T('gal.size.' + size)}</span>${I('chev', 'i16')}${sizeDd}</div>
+    <span class="grow"></span>
+    <span class="chip ${o.only ? 'on' : ''}"><span class="box">${o.only ? I('check', 'i16') : ''}</span>${T('gal.onlyPicked')}</span></div>`;
+  /* Сітка */
+  const sel = new Set(o.allSel ? Array.from({ length: 40 }, (_, i) => i) : o.none ? [] : [1, 4, 5, 9, 12]);
+  const isPort = i => i % 5 === 3, isHidden = i => !o.only && i === 6;
+  const pass = i => (orient === 'all' || (orient === 'port') === isPort(i)) && !(o.only && !sel.has(i));
+  const tiles = (n, from = 0) => { let out = '', i = from, k = 0;
+    while (k < n && i < from + 200) { if (pass(i)) { k++;
+      const s = sel.has(i) && !isHidden(i), hidden = isHidden(i) && !o.allSel;
+      out += `<div class="tile ${s ? 'sel' : ''} ${hidden ? 'hid' : ''} ${i === 2 && st === 'grid' && !o.only ? 'focus' : ''}" style="${pic(i)}"${hidden ? ` title="${T('gal.hiddenTip')}"` : ''}>${isPort(i) ? `<span class="portrait">${T('gal.portrait')}</span>` : ''}${hidden ? `<span class="portrait">${T('gal.hidden')}</span>` : ''}<span class="ck">${s ? I('check', 'i16') : ''}</span></div>`; }
+      i++; }
+    return out; };
+  const banner = (cls, ic, txt, btn) => `<div class="banner ${cls}" style="margin-bottom:12px;align-items:center">${I(ic)}<span class="grow">${txt}</span>${btn ? `<button class="btn" style="min-height:36px">${btn}</button>` : ''}</div>`;
+  let content;
+  if (st === 'loading') content = `<div class="ggrid">${Array.from({ length: 12 }, () => '<div class="tile sk"></div>').join('')}</div>`;
+  else if (st === 'more') content = `<div class="ggrid">${tiles(12, 8)}</div><div class="gnote">${I('loader', 'spin i16')}${T('gal.more')}</div>`;
+  else if (st === 'end') content = `<div class="ggrid">${tiles(7, 3)}</div><div class="gnote">${T('gal.end', { n: N(1184), channel: 'vizualhub' })}</div>`;
+  else if (st === 'empty') content = `<div class="gempty">${I('mark', 'i40')}<div class="h1">${T('gal.empty', { channel: 'vizualhub' })}</div></div>`;
+  else if (st === 'protected') content = `<div class="gempty">${I('lock', 'i40')}<div class="h1" style="max-width:420px">${T('gal.protected', { channel: 'mountain_walls' })}</div></div>`;
+  else if (st === 'filterEmpty') content = `<div class="gempty">${I('images', 'i40')}<div class="h1">${T('gal.filterEmpty')}</div><div class="row"><button class="btn">${T('gal.filterReset')}</button><button class="btn primary">${T('gal.filterMore')}</button></div></div>`;
+  else if (st === 'notFound') content = `<div class="gempty">${I('alert', 'i40')}<div class="h1">${T('gal.notFound', { channel: 'forest_daily' })}</div></div>`;
+  else if (st === 'pickedEmpty') content = `<div class="gempty">${I('images', 'i40')}<div class="h1">${T('gal.pickedEmpty')}</div><button class="btn">${T('gal.filterReset')}</button></div>`;
+  else if (st === 'error') content = banner('bad', 'alert', T('gal.err'), I('refresh', 'i16') + T('login.retry')) + `<div class="ggrid">${tiles(8)}</div>`;
+  else if (st === 'flood') content = `<div class="banner warn" style="margin-bottom:12px">${I('pending')}<span>${T('gal.flood', { min: 4 })}</span></div><div class="ggrid">${tiles(8)}</div>`;
+  else if (st === 'offline') content = `<div class="banner warn" style="margin-bottom:12px">${I('wifiOff')}<span>${T('gal.offline')}</span></div><div class="ggrid">${tiles(8)}</div>`;
+  else if (st === 'mode') content = `<div class="banner info" style="margin-bottom:12px">${I('info')}<span>${T('gal.modeHint')}</span></div><div class="ggrid">${tiles(12)}</div>`;
+  else if (st === 'limit') content = `<div class="banner warn" style="margin-bottom:12px">${I('warn')}<span>${T('gal.limit')}</span></div><div class="ggrid">${tiles(12)}</div>`;
+  else if (st === 'limitPartial') content = `<div class="banner warn" style="margin-bottom:12px">${I('warn')}<span>${T('gal.limitPartial', { n: N(214) })}</span></div><div class="ggrid">${tiles(12)}</div>`;
+  else content = `<div class="ggrid">${tiles(o.only ? 5 : 16)}</div>`;
+  /* Футер: дії вибору (діють на завантажене у вкладці з фільтрами) · лічильник · «Готово» */
+  const total = st === 'limit' || st === 'limitPartial' ? N(1000) : o.allSel ? 40 : o.none ? 12 : 24;
+  const nothing = ['loading', 'empty', 'protected', 'filterEmpty', 'pickedEmpty', 'notFound'].includes(st);
+  const offAll = nothing || o.only || st === 'limit' || st === 'limitPartial' || o.allSel, offNone = nothing || o.none, offInv = nothing || o.only;
+  const dis = (off, extra = '') => off ? ` disabled title="${extra || T('gal.selTip')}"` : ` title="${T('gal.selTip')}"`;
+  const selBtns = narrow
+    ? `<button class="btn selmenu${o.selOpen ? ' focus' : ''}" title="${T('gal.selTip')}">${T('gal.selMenu')}${I('chev', 'i16')}</button>${o.selOpen ? `<div class="selpop"><div class="it">${T('gal.selAll')}</div><div class="it hov">${T('gal.selNone')}</div><div class="it">${T('gal.selInvert')}</div></div>` : ''}`
+    : `<button class="btn sm"${dis(offAll, st.startsWith('limit') ? T('gal.limit') : '')}>${T('gal.selAll')}</button><button class="btn sm"${dis(offNone)}>${T('gal.selNone')}</button><button class="btn sm"${dis(offInv)}>${T('gal.selInvert')}</button>`;
+  const foot = `<div class="gfoot">${selBtns}<span class="grow"></span><span class="cnt">${T('gal.picked', { n: total })}</span><button class="btn primary">${T('gal.done')}</button></div>`;
+  let viewer = '';
+  if (o.confirm) {
+    const inv = o.confirm === 'invert';
+    viewer = `<div class="dlg"><div class="dlg-c"><div class="h1" style="font-size:18px;line-height:24px">${T(inv ? 'gal.confirmInvert' : 'gal.confirmNone')}</div>
+      <p style="margin:8px 0 0">${T(inv ? 'gal.confirmInvertBody' : 'gal.confirmNoneBody', { n: 12, m: 4 })}</p>
+      <div class="row"><button class="btn focus">${T('set.cancel')}</button><button class="btn primary">${T(inv ? 'gal.selInvert' : 'gal.confirmNoneOk')}</button></div></div></div>`;
+  }
+  if (o.view) {
+    viewer = `<div class="viewer"><div class="vbar"><span class="vbtn ghost">${I('back')}${T('about.back')}</span><span class="grow">${T('gal.viewPost', { post: '1184', date: '12.11.2026' })}</span><span class="vbtn ${o.view === 'unpicked' ? '' : 'on'}">${o.view === 'unpicked' ? '' : I('check', 'i16')}${T(o.view === 'unpicked' ? 'gal.select' : 'gal.selected')}</span></div>
+      <div class="vstage"><div class="vimg ${o.view === 'loading' ? 'blur' : ''}" style="${pic(1)}"></div>
+        <span class="varrow" style="left:10px">${I('left')}</span><span class="varrow" style="right:10px">${I('right')}</span>
+        ${o.view === 'loading' ? `<div class="vload"><div style="display:flex;flex-direction:column;gap:8px;align-items:center;background:rgba(0,0,0,.55);padding:12px 16px;border-radius:8px"><span style="display:flex;gap:8px;align-items:center">${I('loader', 'spin i16')}${T('gal.viewLoading', { done: LANG === 'uk' ? '2,4' : '2.4', total: LANG === 'uk' ? '6,1' : '6.1' })}</span><div class="bar" style="width:220px;background:rgba(255,255,255,.2)"><i style="width:39%;background:#F2915F"></i></div></div></div>` : ''}
+        ${o.view === 'err' ? `<div class="vbanner">${I('warn', 'i16')}${T('gal.viewOrigErr')}</div>` : ''}</div>
+      <div class="vcap">${LANG === 'uk' ? 'Туман над Карпатами, світанок. #гори #осінь' : 'Fog over the Carpathians at dawn. #mountains #autumn'}</div></div>`;
+  }
+  const inner = `${tabsHtml}${bar}<div class="gscroll">${content}</div>${foot}`;
+  return win(t('gal.title') + ' — ' + t('app.name'), W, H, narrow ? `<div class="gnarrow" style="display:contents">${inner}</div>` : inner, viewer);
+}
+
+/* ---- Специфікації Д1/Д2 (0.2.0, розділ 8) ---- */
+function specCombo() {
+  const it = (k, cls = '') => `<div class="sp-it ${cls}"><span>${T('set.fit.' + k)}</span></div>`;
+  return `<div class="spec"><div class="sp-col"><div class="sp-h">Пункт списку ×2</div>
+    <div class="sp-list">${it('fill', 'on')}${it('fit', 'hov')}${it('stretch')}</div>
+    <div class="sp-notes"><div><b>40</b> MinHeight пункту</div><div><b>12 · 0</b> Padding (Fluent: 11,5,11,7)</div><div><b>Center</b> VerticalContentAlignment</div><div><b>14/20</b> текст: по 10 зверху й знизу</div></div></div>
+    <div class="sp-col"><div class="sp-h">Закрите поле ×2</div>
+    <div class="sp-field"><span>${T('set.fit.fill')}</span>${I('chev', 'i16')}</div>
+    <div class="sp-notes"><div><b>44</b> висота</div><div><b>12,0,0,0</b> Padding (Fluent: 12,5,0,7)</div><div><b>Center</b> VerticalContentAlignment</div></div></div></div>`;
+}
+function specNum() {
+  const f = (cls, lbl) => `<div class="sp-col"><div class="sp-h">${lbl}</div><div class="sp-num ${cls}"><span class="v">75</span><span class="b">${I('up', 'i16')}${I('chev', 'i16')}</span></div></div>`;
+  return `<div class="spec">${f('', 'звичайне ×2')}${f('focus', 'фокус ×2')}${f('bad', 'помилка ×2')}
+    <div class="sp-notes" style="flex-basis:100%"><div><b>8</b> CornerRadius самого NumericUpDown (як у TextBox і ComboBox; зараз Fluent 4)</div><div><b>10 = 8 + 2</b> CornerRadius Border.numframe, Margin −2, товщина 2</div><div><b>0,7,7,0</b> кути кнопок спінера праворуч (верхня 0,7,0,0, нижня 0,0,7,0) і фон Transparent — кнопки не зафарбовують кути</div></div></div>`;
+}
+
+/* ---- Оновлення ---- */
+function aboutUpd(st) {
+  const ln = (ic, k, side = 'ext') => `<div class="ln">${I(ic)}<span class="grow">${T(k)}</span>${I(side, 'i16 side')}</div>`;
+  const v = '0.2.0';
+  const line = {
+    checking: `<span style="display:flex;gap:6px;align-items:center">${I('loader', 'spin i16')}${T('upd.checking')}</span>`,
+    latest: `<span style="display:flex;gap:6px;align-items:center"><span style="color:var(--ok);display:flex">${I('okc', 'i16')}</span>${T('upd.latest')}</span>`,
+    downloading: `<span style="display:flex;gap:6px;align-items:center">${I('download', 'i16')}${T('upd.downloading', { version: v })}</span>`,
+    ready: `<span style="display:flex;gap:6px;align-items:center;color:var(--text)"><span style="color:var(--accent);display:flex">${I('download', 'i16')}</span>${T('upd.ready', { version: v })}</span>`,
+    off: `<span>${T('upd.off')}</span>`,
+    err: `<span style="display:flex;gap:6px;align-items:center"><span style="color:var(--warn);display:flex">${I('warn', 'i16')}</span>${T('upd.err')}</span>`,
+  }[st];
+  return `<div class="about">${brand()}
+    <div class="small" style="display:flex;flex-direction:column;gap:4px">${T('about.version', { version: '0.1.0' })}${line}</div>
+    <div class="banner info">${I('info')}<span>${T('about.disclaimer')}</span></div>
+    <div class="links">${ln('code', 'about.github')}${ln('msg', 'about.discussions')}${ln('shield', 'about.privacy')}${ln('scale', 'about.license')}${ln('file', 'about.notices', 'right')}</div>
+    <div class="row" style="margin-top:auto;justify-content:flex-end"><button class="btn primary">${T('about.close')}</button></div></div>`;
+}
+function trayUpd() {
+  const it = (k, v) => `<div class="mi"><span>${T(k, v)}</span></div>`;
+  const menu = `<div class="menu">
+    <div class="mi st"><span>${T('tray.st.ok', { time: '14:20', n: 284 })}</span></div>
+    ${it('tray.updateReady', { version: '0.2.0' })}
+    <div class="sep"></div>${it('tray.next')}${it('tray.hide')}
+    <div class="sep"></div>${it('tray.refresh')}${it('tray.folder')}${it('tray.settings')}
+    <div class="sep"></div>${it('tray.about')}${it('tray.logout')}${it('tray.quit')}</div>`;
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return `<div class="desk" style="height:440px"><div class="taskbar"><span class="tray-ico">${trayIcon('normal', dark)}</span><span class="clock">14:32<br>25.11.2026</span></div>${menu}</div>`;
+}
+function trayIssue() {
+  const it = k => `<div class="mi${k === 'tray.refresh' ? '' : ''}"><span>${T(k)}</span></div>`;
+  const menu = `<div class="menu"><div class="mi st warn"><span>${T('tray.st.channelsIssue', { n: 2 })}</span></div>
+    <div class="sep"></div>${it('tray.next')}${it('tray.hide')}<div class="sep"></div>${it('tray.refresh')}${it('tray.folder')}${it('tray.settings')}
+    <div class="sep"></div>${it('tray.about')}${it('tray.logout')}${it('tray.quit')}</div>`;
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return `<div class="desk" style="height:420px"><div class="taskbar"><span class="tray-ico">${trayIcon('normal', dark)}</span><span class="clock">14:32<br>25.11.2026</span></div>${menu}</div>`;
+}
+/* ---- Заставка інсталятора (Velopack --splashImage; мовно-нейтральна) ---- */
+function splash() {
+  return `<div class="splash"><div class="sp-mark">${logo(72)}</div><div class="sp-name">Laterna</div><div class="sp-bar"><i></i></div></div>`;
+}
+/* ================= ЕТАП 3: ANDROID (розділ 9, 14a–18e) ================= */
+Object.assign(P, {
+  wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+  clip: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+  filter: '<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
+  dots: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+});
+const PHN = () => '+380 67 123 45 67';
+const sbIcons = '<svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx=".6"/><rect x="4.3" y="5.5" width="3" height="6.5" rx=".6"/><rect x="8.6" y="3" width="3" height="9" rx=".6"/><rect x="12.9" y="0" width="3" height="12" rx=".6"/></svg><svg width="22" height="12" viewBox="0 0 22 12"><rect x=".5" y=".5" width="18" height="11" rx="3" fill="none" stroke="currentColor" opacity=".6"/><rect x="2" y="2" width="12" height="8" rx="1.6" fill="currentColor"/><rect x="19.6" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".6"/></svg>';
+/* Рамка: o.kbd 'num'|'text' — клавіатура (висота з навігацією 300); o.nav3 — три кнопки (48); o.lt — світлі значки (темне тло); o.over — шар поверх; o.ins — смуги інсетів */
+function ph(page, o = {}) {
+  const nb = o.nav3 ? 48 : 24, kb = o.kbd ? 300 : 0;
+  const keys = o.kbd === 'num'
+    ? ['1 2 3', '4 5 6', '7 8 9', '+ 0 ⌫'].map(r => `<div class="kr">${r.split(' ').map(k => `<span class="k">${k}</span>`).join('')}</div>`).join('')
+    : (LANG === 'uk' ? ['й ц у к е н г ш щ з х', 'ф і в а п р о л д ж є', '⇧ я ч с м и т ь б ⌫'] : ['q w e r t y u i o p', 'a s d f g h j k l', '⇧ z x c v b n m ⌫']).map(r => `<div class="kr">${r.split(' ').map(k => `<span class="k${/⇧|⌫/.test(k) ? ' fn' : ''}">${k}</span>`).join('')}</div>`).join('') + `<div class="kr"><span class="k fn">?123</span><span class="k fn">,</span><span class="k w"></span><span class="k fn">.</span><span class="k fn">↵</span></div>`;
+  const nav = o.nav3 ? `<div class="ph-nav b3"><span class="tri"></span><span class="ci"></span><span class="sq"></span></div>` : `<div class="ph-nav${o.lt ? ' lt' : ''}"><span class="hdl"></span></div>`;
+  const ins = o.ins ? `<div class="inset" style="top:0;height:32px">status bar · SafeAreaPadding.Top = 32</div>`
+    + (o.kbd ? `<div class="inset k" style="bottom:0;height:${kb}px">клавіатура · InputPane.OccludedRect = ${kb} (з навігацією)</div>` : `<div class="inset b" style="bottom:0;height:${nb}px">${o.nav3 ? 'три кнопки · Bottom = 48' : 'жести · Bottom = 24'}</div>`) : '';
+  return `<div class="pf" style="--nb:${o.kbd ? 0 : nb}px;--kb:${kb}px">${page}
+    <div class="ph-sb${o.lt ? ' lt' : ''}"><span>12:30</span><span class="cam"></span><span class="sbi">${sbIcons}</span></div>
+    ${o.kbd ? `<div class="kbd k${o.kbd}" style="--nb:${nb}px">${keys}</div>` : ''}${nav}${o.over || ''}${ins}</div>`;
+}
+const bar = (title, right = '', back = true) => `<div class="pg-bar">${back ? `<span class="btn icon" aria-label="${T('about.back')}">${I('back')}</span>` : ''}<span class="ttl">${esc(title)}</span>${right}</div>`;
+const page = (barHtml, body, foot = '', cls = '') => `<div class="pg">${barHtml}<div class="pg-scroll ${cls}">${body}</div>${foot ? `<div class="pg-foot">${foot}</div>` : ''}</div>`;
+
+/* ---- 14: головна ---- */
+function home(o = {}) {
+  const st = o.st || 'ok';
+  const S = {
+    ok: ['', '', T('set.statusTime', { time: '14:20' })],
+    sync: ['acc', I('loader', 'spin i16'), T('set.statusSync')],
+    first: ['acc', I('loader', 'spin i16'), T('set.statusSync')],
+    offline: ['wc', I('wifiOff', 'i16'), T('tray.st.offline')],
+    flood: ['wc', I('pending', 'i16'), T('tray.st.flood', { min: 12 })],
+    issue: ['wc', I('warn', 'i16'), T('tray.st.channelsIssue', { n: 1 })],
+    empty: ['wc', I('warn', 'i16'), T('tray.st.empty', { word: o.long ? F11WL() : F11W() })],
+    external: ['', '', T('set.statusTime', { time: '14:20' })],
+    wifi: ['', '', T('set.statusTime', { time: '08:10' })],
+  }[st] || [];
+  let card;
+  if (st === 'login') card = `<div class="hcard bad"><div class="hst"><span class="bc">${I('alert', 'i16')}</span><span>${T('tray.st.login')}</span></div>
+      <p class="help" style="margin:6px 0 12px">${T('home.loginBody')}</p><button class="btn primary block">${T('home.signin')}</button></div>`;
+  else {
+    const noPic = st === 'first' || st === 'external';
+    const note = st === 'external' ? `<div class="hnote">${I('info', 'i16')}<span>${T('home.external')}</span></div>`
+      : st === 'wifi' ? `<div class="hnote">${I('wifi', 'i16')}<span>${T('home.waitWifi')}</span></div>`
+      : '';
+    const dis = { next: st === 'first', hide: st === 'first' || st === 'external', ref: ['sync', 'first', 'offline', 'flood'].includes(st) };
+    card = `<div class="hcard${st === 'empty' ? ' warn' : ''}"><div class="hrow">
+      <div class="hthumb${noPic ? ' ph0' : ''}" style="${noPic ? '' : pic(o.long ? 3 : 1)}">${noPic ? I('image', 'i24') : ''}</div>
+      <div class="htxt"><div class="hst">${S[1] ? `<span class="${S[0]}">${S[1]}</span>` : ''}<span class="clamp2">${S[2]}</span></div>
+        ${st === 'first' ? '' : `<span class="small">${T('set.statusCount', { n: 284 })}</span>`}${note}</div></div>
+      <div class="hacts"><button class="hact primary"${dis.next ? ' disabled' : ''} aria-label="${T('set.next')}">${I('next')}${T('set.next')}</button>
+        <button class="hact"${dis.hide ? ' disabled' : ''} aria-label="${T('home.hideName')}">${I('eyeOff')}${T('home.hide')}</button>
+        <button class="hact"${dis.ref ? ' disabled' : ''} aria-label="${T('home.refreshName')}">${I('refresh')}${T('home.refresh')}</button></div></div>`;
+  }
+  const ub = o.upd ? `<div class="ubanner">${I('download')}<span class="grow">${T('upd.banner', { version: '0.3.0' })}</span><button class="btn" aria-label="${T('upd.openName', { version: '0.3.0' })}">${T('upd.open')}${I('ext', 'i16')}</button><button class="btn icon" aria-label="${T('upd.dismiss')}">${I('x', 'i16')}</button></div>` : '';
+  const ch = o.long ? 'kartyny_ta_shpalery_dlia_robochoho_stolu_4k' : 'vizualhub';
+  const row = (k, v, bad) => `<div class="hli"><div class="grow"><div>${T(k)}</div><div class="small"${bad ? ' style="color:var(--danger)"' : ''}>${v}</div></div>${I('right')}</div>`;
+  const sum = o.long ? T('set.src.sumWord', { orient: t('gal.f.port'), word: F11WL() }) : T('set.src.sumNew', { orient: t('gal.f.port'), n: 100 });
+  const rows = `<span class="label">${T('set.title')}</span><div class="hlist">
+    ${row('set.channels', T('home.chMore', { channel: ch, n: 2 }))}${row('set.source', sum)}${row('set.interval', T('every.30'))}${row('set.target', T('home.target.' + (o.target || 'both')))}</div>`;
+  return ph(page(`<div class="pg-bar brand">${logo(28)}<span class="ttl">${T('app.name')}</span></div>`, ub + card + rows), o);
+}
+
+/* ---- 15: вхід на телефоні ---- */
+const lFoot = (phonePriv = true) => `<div class="lfoot">${phonePriv ? `<div class="privacy">${I('lock', 'i16')}<span>${T('login.phonePrivacy')}</span></div>` : ''}${unof()}</div>`;
+const lBrand = () => `<div class="row" style="align-items:flex-start;margin:4px 0 20px">${brand()}<span class="grow"></span><span class="btn icon ghost" style="color:var(--muted);margin:-2px -12px 0 0" aria-label="${T('about.title')}">${I('info')}</span></div>`;
+function lPhone(o = {}) {
+  const val = o.val ?? (o.st === 'empty' ? '+380 ' : PHN());
+  const bad = ['invalid', 'flood', 'banned'].includes(o.st);
+  const msg = o.st === 'invalid' ? T('login.phoneInvalid') : o.st === 'banned' ? T('login.phoneBanned') : o.st === 'flood' ? T('login.flood', { wait: LANG === 'uk' ? '3 год' : '3 hours' }) : '';
+  const banner = o.banner === 'revoked' ? `<div class="banner warn" style="margin-bottom:16px">${I('warn')}<span>${T('login.revoked')}</span></div>`
+    : o.banner === 'done' ? `<div class="banner ok" style="margin-bottom:16px">${I('okc')}<span>${T('logout.done')}</span></div>`
+    : o.banner === 'local' ? `<div class="banner warn" style="margin-bottom:16px">${I('warn')}<span>${T('logout.localOnlyPhone', { device: t('app.deviceAndroid') })}</span></div>` : '';
+  if (o.st === 'email') return ph(page('', `${lBrand()}<div class="lcenter"><span style="color:var(--warn)">${I('warn', 'i40')}</span><h1 class="h1">${T('login.emailTitle')}</h1><p class="lead" style="margin:0">${T('login.emailBody')}</p></div>${lFoot()}`, `<button class="btn">${T('login.otherNumber')}</button><button class="btn primary">${T('login.retry')}</button>`, 'flex'), o);
+  const field = `<div class="sec"><label class="label">${T('login.phoneLabel')}</label>
+      <div class="input ${bad ? 'bad' : o.kbd || o.st === 'empty' ? 'focus' : ''}"><span class="val">${esc(val)}${o.kbd || o.st === 'empty' ? '<span class="caret"></span>' : ''}</span>${o.st === 'empty' ? '' : `<span class="btn icon ghost" style="color:var(--muted);margin-right:-10px" aria-label="×">${I('x', 'i16')}</span>`}</div>
+      ${bad ? `<p class="err">${I('alert', 'i16')}<span>${msg}</span></p>` : `<p class="help">${T('login.phoneHelp')}</p>`}</div>`;
+  const tg = o.tg ? `<button class="btn primary block" style="margin-top:20px">${I('phone', 'i16')}${T('login.tg')}</button><div class="orsep">${T('login.tgOr')}</div>` : '';
+  const next = o.st === 'sending' ? `<button class="btn primary" disabled>${I('loader', 'spin')}${T('login.phoneSending')}</button>`
+    : `<button class="btn ${o.tg ? '' : 'primary'}"${o.st === 'empty' || o.st === 'flood' ? ' disabled' : ''}>${T('login.phoneNext')}</button>`;
+  const body = `${lBrand()}${banner}<h1 class="h1">${T('login.title')}</h1>${o.banner ? '' : `<p class="lead">${T('login.leadPhone')}</p>`}${tg}${field}${o.kbd ? '' : lFoot()}`;
+  return ph(page('', body, next, 'flex'), o);
+}
+function lCode(o = {}) {
+  const st = o.st || 'app';
+  const lead = st === 'sms' ? T('code.leadSms', { phone: PHN() }) : st === 'email' ? T('code.leadEmail', { email: 'o•••a@gmail.com' }) : T('code.leadApp');
+  if (st === 'noacc') return ph(page(bar('', '', true), `<div class="lcenter"><span style="color:var(--danger)">${I('alert', 'i40')}</span><h1 class="h1">${T('login.noAccountTitle')}</h1><p class="lead" style="margin:0">${T('login.noAccountBody')}</p><p class="small">${esc(PHN())}</p></div>${lFoot(false)}`, `<button class="btn primary">${T('login.otherNumber')}</button>`, 'flex'), o);
+  const bad = ['wrong', 'expired', 'flood'].includes(st);
+  const code = st === 'empty' || st === 'sms' && o.kbd ? '' : st === 'wrong' ? '41270' : st === 'expired' ? '83615' : st === 'checking' ? '52914' : '529';
+  const msg = st === 'wrong' ? T('code.wrong') : st === 'expired' ? T('code.expired') : st === 'flood' ? T('login.flood', { wait: LANG === 'uk' ? '12 хв' : '12 min' }) : '';
+  const canResend = st === 'expired' || st === 'sms';
+  const resend = st === 'checking' ? '' : canResend ? `<button class="link">${T(st === 'sms' ? 'code.resend' : 'code.resend')}</button>`
+    : st === 'app' || st === 'empty' ? `<span class="small">${T('code.resendIn', { s: 42 })}</span>` : st === 'flood' ? '' : `<button class="link">${T('code.resendSms')}</button>`;
+  const field = `<div class="sec"><div class="codeacts" style="margin:0 0 8px"><span class="small">${T('code.phone', { phone: PHN() })}</span><button class="link">${T('code.changePhone')}</button></div>
+    <label class="label">${T('code.label')}</label>
+    <div class="input codein ${bad ? 'bad' : 'focus'}"><span class="val">${code ? esc(code) : ''}${bad ? '' : '<span class="caret"></span>'}${code.length < 5 && !bad ? `<span class="ph">${'•'.repeat(5 - code.length)}</span>` : ''}</span>
+      <button class="btn ghost" style="font-size:14px;letter-spacing:0;margin-right:-8px">${I('clip', 'i16')}${T('code.paste')}</button></div>
+    ${bad ? `<p class="err">${I('alert', 'i16')}<span>${msg}</span></p>` : ''}
+    <div class="codeacts">${resend}</div></div>`;
+  const btn = st === 'checking' ? `<button class="btn primary" disabled>${I('loader', 'spin')}${T('pwd.checking')}</button>` : `<button class="btn primary"${code.length < 5 || bad ? ' disabled' : ''}>${T('pwd.submit')}</button>`;
+  return ph(page(bar('', '', true), `<h1 class="h1">${T('code.title')}</h1><p class="lead">${lead}</p>${field}`, btn), o);
+}
+function lPwd(o = {}) {
+  const st = o.st || 'typed', bad = st === 'wrong' || st === 'flood';
+  const msg = st === 'wrong' ? T('pwd.wrong') : T('pwd.flood', { min: 5 });
+  return ph(page(bar(''), `<h1 class="h1">${T('pwd.title')}</h1><p class="lead">${T('pwd.lead')}</p>
+    <div class="sec"><label class="label">${T('pwd.label')}</label><div class="input ${bad ? 'bad' : 'focus'}"><span class="val">••••••••••</span><span class="btn icon ghost" style="color:var(--muted);margin-right:-10px" aria-label="${T('pwd.show')}">${I('eye')}</span></div>
+    ${bad ? `<p class="err">${I('alert', 'i16')}<span>${msg}</span></p>` : ''}</div>
+    <button class="link" style="margin-top:12px">${I('back', 'i16')}${T('pwd.backPhone')}</button>
+    <div class="lfoot"><div class="privacy">${I('info', 'i16')}<span>${T('pwd.forgot')}</span></div></div>`,
+    `<button class="btn primary"${st === 'flood' ? ' disabled' : ''}>${T('pwd.submit')}</button>`, 'flex'), o);
+}
+function lFirst(o = {}) {
+  const st = o.st || 'work';
+  if (st === 'done') return ph(page('', `${brand()}<div class="pthumb" style="${pic(1)}"></div><h1 class="h1">${T('first.doneTitle')}</h1><p class="lead">${T('first.doneBodyPhone', { interval: t('every.30') })}</p>`, `<button class="btn">${T('first.settings')}</button><button class="btn primary">${T('first.ok')}</button>`), o);
+  if (st === 'empty') return ph(page('', `${brand()}<div class="lcenter"><span style="color:var(--muted)">${I('mark', 'i40')}</span><h1 class="h1">${T('first.title')}</h1><div class="banner warn" style="text-align:left">${I('warn')}<span>${T('first.emptyPhone')}</span></div></div>`, `<button class="btn">${T('first.settings')}</button><button class="btn primary">${T('first.ok')}</button>`, 'flex'), o);
+  return ph(page('', `${brand()}<h1 class="h1" style="margin-top:20px">${T('first.title')}</h1>
+    <ul class="progress" style="margin-top:20px"><li><span class="ok">${I('check')}</span>${T('first.s1')}</li><li><span class="now">${I('loader', 'spin')}</span>${T('first.s2', { channel: 'androidwalls' })}</li><li class="todo">${I('pending')}${T('first.s3')}</li></ul>
+    <div class="pthumb" style="opacity:.25;filter:grayscale(1);${pic(1)};margin-top:28px"></div>`), o);
+}
+function lOffline(o = {}) {
+  return ph(page('', `${lBrand()}<div class="lcenter"><span style="color:var(--muted)">${I('wifiOff', 'i40')}</span><h1 class="h1">${T('offline.title')}</h1><p class="lead" style="margin:0">${T('offline.body', { s: 10 })}</p></div>${lFoot()}`, `<button class="btn primary">${I('refresh')}${T('offline.retry')}</button>`, 'flex'), o);
+}
+
+/* ---- 16: «Що показувати» на телефоні ---- */
+function intSecPhone(o) {
+  const segs = ['30', '60', '180', '1440', 'custom'], on = o.custom ? 'custom' : '30';
+  const custom = o.custom ? `<div class="custom"><div class="input num ${o.intErr ? 'bad' : 'focus'}" style="width:120px"><span class="val">${o.intErr ? '10' : '15'}</span><span class="spinbtn">${I('chev', 'i16')}</span></div><div class="input unit"><span class="val">${T('set.int.unitMin')}</span>${I('chev', 'i16')}</div></div>
+    ${o.intErr ? `<p class="err">${I('alert', 'i16')}<span>${T('set.int.errMinPhone')}</span></p>` : `<p class="help">${T('set.int.helpPhone')}</p>`}` : '';
+  return `<div class="sec"><span class="label">${T('set.interval')}</span><div class="segs">${segs.map(i => `<span class="${i === on ? 'on' : ''}">${T('set.int.' + i)}</span>`).join('')}</div>${custom}<p class="help">${T('set.int.phoneNote')}</p></div>`;
+}
+function targetSec(o) {
+  const v = o.target || 'both';
+  return `<div class="sec"><span class="label">${T('set.target')}</span><div class="segs s3" role="radiogroup" aria-label="${T('set.target')}">${['home', 'lock', 'both'].map(k => `<span class="${k === v ? 'on' : ''}">${T('set.target.' + k)}</span>`).join('')}</div><p class="help">${T('set.target.' + v + 'Help')}</p></div>`;
+}
+function morePhone(o) {
+  if (!o.more) return `<div class="sec exp"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div></div>`;
+  return `<div class="sec exp open"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div><div class="exp-b">
+    <div class="sub"><label class="label">${T('set.lang')}</label><div class="input"><span class="val">${T('set.lang.system')}</span>${I('chev', 'i16')}</div></div>
+    <div class="sub card" style="padding:0 16px;margin-top:16px"><div class="tgl-row"><div class="txt"><div>${T('upd.autoPhone')}</div><div class="small">${T('upd.autoHelpPhone')}</div></div><span class="tgl on"></span></div></div>
+    <div class="sub"><label class="label">${T('set.cache')}</label><div class="row wrap"><div class="input num" style="width:120px"><span class="val">2</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T('set.cacheUnit')}</span><span class="small grow">${T('set.cacheUsed', { used: LANG === 'uk' ? '1,3' : '1.3', limit: 2 })}</span></div></div>
+    <div class="sub"><button class="link">${I('info', 'i16')}${T('set.about')}</button></div>
+    <div class="sub" style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><button class="btn danger-ghost" style="margin-left:-12px">${I('logout')}${T('set.logout')}</button></div></div></div>`;
+}
+function setPage(o = {}) {
+  let src = srcSec3({ f11: true, ...o });
+  if (o.later) src = src.replace(`<div class="it">${esc(t('set.src.selected'))}</div>`, `<div class="it" aria-disabled="true" style="flex-direction:column;align-items:flex-start;justify-content:center;white-space:normal;padding:6px 12px;min-height:56px"><span style="color:var(--muted)">${esc(t('set.src.selected'))}</span><span class="small">${T('set.src.selectedLater')}</span></div>`);
+  const body = `<div style="margin-top:${-(o.scroll || 0)}px">${chanSec(o)}<div class="narrow">${src}</div>${intSecPhone(o)}${targetSec(o)}${morePhone(o)}</div>`;
+  let over = '';
+  const dlg = (title, text, b1, b2, danger) => `<div class="pdlg"><div class="dlg-c"><h1 class="h1" style="font-size:18px;line-height:24px">${title}</h1><p class="lead">${text}</p><div class="row"><button class="btn${danger ? '' : ' focus'}">${b1}</button><button class="btn primary"${danger ? ' style="background:var(--danger);border-color:var(--danger);color:var(--surface)"' : ''}>${b2}</button></div></div></div>`;
+  if (o.discard) over = dlg(T('set.discardTitle'), T('set.discardBody'), T('set.discardKeep'), T('set.discardOk'));
+  if (o.logout) over = dlg(T('logout.title'), T('logout.bodyPhone'), T('set.cancel'), T('logout.ok'), true);
+  if (o.srcOpen) { /* список режимів: малюється srcSec3 */ }
+  return ph(page(bar(t('set.title')), body, o.saving ? `<button class="btn primary" disabled>${I('loader', 'spin')}${T('set.saving')}</button>` : `<button class="btn primary">${T('set.save')}</button>`), { ...o, over });
+}
+function cfgPage(o = {}) {
+  const k = o.dlg, or = o.dlgOr || 'port', bad = !!o.dlgErr;
+  let field;
+  if (k === 'new') field = `<label class="label">${T('set.cfg.count')}</label><div style="display:flex;gap:8px;align-items:center"><span>${T('set.src.newField')}</span><div class="input num ${bad ? 'bad' : 'focus'}" style="width:120px"><span class="val">${bad ? '5' : '100'}</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T('set.src.newEach')}</span></div>
+      ${bad ? `<p class="err">${I('alert', 'i16')}<span>${T('set.cfg.countErr')}</span></p>` : `<p class="help">${T('set.cfg.countHelp')}</p>`}`;
+  else field = `<label class="label">${T('set.cfg.words')}</label><div class="input focus"><span class="val">${esc(F11W())}<span class="caret"></span></span></div><p class="help">${T('set.src.wordHelp')} ${T('set.src.wordAllChannels')}</p>`;
+  const help = or === 'all' ? 'set.cfg.allHelp' : or === 'land' ? 'set.cfg.landHelpPhone' : 'set.cfg.portHelpPhone';
+  const radios = ['all', 'land', 'port'].map(v => `<div class="orow${v === or ? ' on' : ''}"><span class="dot"></span><span>${T('gal.f.' + v)}</span></div>`).join('');
+  return ph(page(bar(modeName(k, true)), `<div class="sub">${field}</div><div class="sub" style="margin-top:20px"><span class="label" style="margin-bottom:0">${T('gal.f.orient')}</span><div class="oradios" role="radiogroup">${radios}</div><p class="help" style="margin-top:2px">${T(help)}</p></div>`,
+    `<button class="btn primary">${T('set.cfg.done')}</button>`), o);
+}
+function aboutPage(o = {}) {
+  const ln = (ic, k, side = 'ext') => `<div class="ln">${I(ic)}<span class="grow">${T(k)}</span>${I(side, 'i16 side')}</div>`;
+  const upd = o.upd ? `<span style="display:flex;gap:6px;align-items:center;color:var(--text);flex-wrap:wrap"><span style="color:var(--accent);display:flex">${I('download', 'i16')}</span>${T('upd.available', { version: '0.3.0' })}<button class="link" style="min-height:32px;font-size:12px">${T('upd.releasePage')}${I('ext', 'i16')}</button></span>`
+    : `<span style="display:flex;gap:6px;align-items:center"><span style="color:var(--ok);display:flex">${I('okc', 'i16')}</span>${T('upd.latest')}</span>`;
+  return ph(page(bar(t('about.title')), `<div class="about" style="padding:4px 0 0">${brand()}
+    <div class="small" style="display:flex;flex-direction:column;gap:4px">${T('about.version', { version: '0.2.0' })}${upd}</div>
+    <div class="banner info">${I('info')}<span>${T('about.disclaimer')}</span></div>
+    <div class="links">${ln('code', 'about.github')}${ln('msg', 'about.discussions')}${ln('shield', 'about.privacy')}${ln('scale', 'about.license')}${ln('file', 'about.notices', 'right')}</div></div>`), o);
+}
+
+/* ---- 17: галерея на телефоні ---- */
+function galPage(o = {}) {
+  const chs = GCH(), active = o.tab ?? 0, fon = !!(o.orient && o.orient !== 'all' || o.size && o.size !== 'any' || o.only);
+  const tabs = `<div class="tabs"><div class="tabrow">${chs.map((c, i) => `<span class="tab ${i === active ? 'on' : ''}">${avatar(c)}<span class="tn">${c.t ? esc(c.t) : '@' + c.u}</span>${c.bad ? `<span class="tflag bad">${I('alert', 'i16')}</span>` : ''}${c.n ? `<span class="bdg">${c.n}</span>` : ''}</span>`).join('')}</div></div>`;
+  const fsum = fon ? `<div class="fsum">${I('filter', 'i16')}<b>${[o.orient && o.orient !== 'all' ? t('gal.f.' + o.orient) : '', o.size && o.size !== 'any' ? t('gal.size.' + o.size) : '', o.only ? t('gal.onlyPicked') : ''].filter(Boolean).map(esc).join(' · ')}</b><button class="btn">${T('gal.filterReset')}</button></div>` : '';
+  const sel = new Set(o.none ? [] : [1, 4, 5, 9, 12]);
+  const isPort = i => i % 5 === 3 || i % 7 === 2;
+  const tiles = n => { let out = ''; for (let i = 0, k = 0; k < n && i < 200; i++) { if (o.orient === 'port' && !isPort(i)) continue; if (o.only && !sel.has(i)) continue; k++;
+    const s = sel.has(i), hid = i === 6 && !o.only;
+    out += `<div class="tile ${s ? 'sel' : ''} ${hid ? 'hid' : ''}" style="${pic(i)}">${hid ? `<span class="portrait">${T('gal.hidden')}</span>` : ''}<span class="ck">${s ? I('check', 'i16') : ''}</span></div>`; } return out; };
+  const banner = (cls, ic, txt, btn) => `<div class="banner ${cls}" style="margin-bottom:12px;align-items:center">${I(ic)}<span class="grow">${txt}</span>${btn ? `<button class="btn" style="min-height:44px;padding:0 12px">${btn}</button>` : ''}</div>`;
+  const st = o.st || 'grid';
+  let content;
+  if (st === 'loading') content = `<div class="pgrid">${Array.from({ length: 18 }, () => '<div class="tile sk"></div>').join('')}</div>`;
+  else if (st === 'filterEmpty') content = `<div class="gempty">${I('images', 'i40')}<div class="h1">${T('gal.filterEmpty')}</div><div class="row" style="flex-wrap:wrap;justify-content:center"><button class="btn">${T('gal.filterReset')}</button><button class="btn primary">${T('gal.filterMore')}</button></div></div>`;
+  else if (st === 'error') content = banner('bad', 'alert', T('gal.err'), I('refresh', 'i16') + T('login.retry')) + `<div class="pgrid">${tiles(12)}</div>`;
+  else if (st === 'offline') content = `<div class="banner warn" style="margin-bottom:12px">${I('wifiOff')}<span>${T('gal.offline')}</span></div><div class="pgrid">${tiles(12)}</div>`;
+  else if (st === 'mode') content = `<div class="banner info" style="margin-bottom:12px">${I('info')}<span>${T('gal.modeHint')}</span></div><div class="pgrid">${tiles(15)}</div>`;
+  else content = `<div class="pgrid">${tiles(o.only ? 5 : 24)}</div>${st === 'more' ? `<div class="gnote">${I('loader', 'spin i16')}${T('gal.more')}</div>` : ''}`;
+  const right = `<span class="btn icon" aria-label="${T(fon ? 'gal.filtersOn' : 'gal.filters')}">${I('filter')}${fon ? '<span class="dotb"></span>' : ''}</span><span class="btn icon" aria-label="${T('gal.selMenuName')}">${I('dots')}</span>`;
+  const foot = `<span class="cnt" style="font-weight:500;align-self:center;flex:1">${T('gal.picked', { n: o.none ? 0 : 24 })}</span><button class="btn primary" style="flex:none">${T('gal.done')}</button>`;
+  let over = '';
+  if (o.sheet) {
+    const SZ = [['any', ''], ['fhd', '1920×1080'], ['qhd', '2560×1440'], ['4k', '3840×2160']];
+    const r = (on, txt, res = '') => `<div class="orow${on ? ' on' : ''}"><span class="dot"></span><span>${txt}</span>${res ? `<span class="res">${res}</span>` : ''}</div>`;
+    over = `<div class="pscrim"></div><div class="psheet" role="dialog" aria-label="${T('gal.filters')}"><div class="hd"></div><div class="h1">${T('gal.filters')}</div>
+      <div class="sub" style="margin-top:12px"><span class="label" style="margin-bottom:0">${T('gal.f.orient')}</span><div class="oradios">${['all', 'land', 'port'].map(k => r(k === (o.orient || 'all'), T('gal.f.' + k))).join('')}</div></div>
+      <div class="sub" style="margin-top:12px"><span class="label" style="margin-bottom:0">${T('gal.size')}</span><div class="oradios">${SZ.map(([k, res]) => r(k === (o.size || 'any'), T('gal.size.' + k), res)).join('')}</div></div>
+      <div class="tgl-row" style="border-top:1px solid var(--border);margin-top:8px"><div class="txt">${T('gal.onlyPicked')}</div><span class="tgl${o.only ? ' on' : ''}"></span></div>
+      <div class="row"><button class="btn">${T('gal.filterReset')}</button><button class="btn primary">${T('gal.done')}</button></div></div>`;
+  }
+  if (o.menu) over = `<div class="pmenu" role="menu"><div class="it">${T('gal.selAll')}</div><div class="it">${T('gal.selNone')}</div><div class="it">${T('gal.selInvert')}</div><div class="note">${T('gal.selTip')}</div></div>`;
+  if (o.confirm) over = `<div class="pdlg"><div class="dlg-c"><div class="h1" style="font-size:18px;line-height:24px">${T('gal.confirmNone')}</div><p style="margin:8px 0 0">${T('gal.confirmNoneBody', { n: 12 })}</p><div class="row"><button class="btn focus">${T('set.cancel')}</button><button class="btn primary">${T('gal.confirmNoneOk')}</button></div></div></div>`;
+  if (o.view) {
+    const picked = o.view === 'picked';
+    over = `<div class="pview"><div class="vbar"><span class="vbtn ghost" aria-label="${T('about.back')}">${I('back')}</span><span class="grow">${T('gal.viewPost', { post: '1184', date: '12.11.2026' })}</span></div>
+      <div class="vstage"><div class="vimg ${o.view === 'loading' ? 'blur' : ''}" style="${pic(o.view === 'hidden' ? 2 : 1)}${o.view === 'hidden' ? ';filter:grayscale(.8) brightness(.8)' : ''}"></div>
+        ${o.view === 'loading' ? `<div class="vload"><div style="display:flex;flex-direction:column;gap:8px;align-items:center;background:rgba(0,0,0,.55);padding:12px 16px;border-radius:8px"><span style="display:flex;gap:8px;align-items:center">${I('loader', 'spin i16')}${T('gal.viewLoading', { done: LANG === 'uk' ? '2,4' : '2.4', total: LANG === 'uk' ? '6,1' : '6.1' })}</span><div class="bar" style="width:200px;background:rgba(255,255,255,.2)"><i style="width:39%;background:#F2915F"></i></div></div></div>` : ''}</div>
+      <div class="vfoot">${o.view === 'hidden' ? `<div class="vnote">${I('eyeOff', 'i16')}<span>${T('gal.hiddenPhone')}</span></div>` : `<div class="vcap" style="padding:0">${LANG === 'uk' ? 'Туман над Карпатами, світанок. #гори #осінь' : 'Fog over the Carpathians at dawn. #mountains #autumn'}</div>`}
+        <span class="vbtn ${picked ? 'on' : ''}">${picked ? I('check', 'i16') : ''}${T(picked ? 'gal.selected' : 'gal.select')}</span></div></div>`;
+  }
+  const pg = `<div class="pg">${bar(t('gal.title'), right)}${tabs}${fsum}<div class="pg-scroll" style="padding:12px 16px">${content}</div><div class="pg-foot">${foot}</div></div>`;
+  return ph(pg, { ...o, over, lt: !!o.view });
+}
+
+/* ---- 18: значок і заставка ---- */
+function iconAndroid() {
+  const A = 'icons/android/';
+  const lay = (cap, imgs, zones, dk) => `<div class="ic"><div class="lay"${dk ? ' style="background:#3D3A35"' : ''}>${imgs.map(f => `<img src="${A}${f}" alt="">`).join('')}${zones ? '<span class="zone v" style="inset:24px"></span><span class="zone" style="inset:28px"></span>' : ''}</div><span>${cap}</span></div>`;
+  const msk = (cap, r) => `<div class="ic"><div class="wrap"><div class="msk" style="border-radius:${r}"><img src="${A}ic_launcher_background.svg" alt=""><img src="${A}ic_launcher_foreground.svg" alt=""></div></div><span>${cap}</span></div>`;
+  return `<div class="isheet">${lay('тло · 108 dp', ['ic_launcher_background.svg'])}${lay('передній план · 108 dp; синя — видима 72, червона — безпечна 66', ['ic_launcher_foreground.svg'], true, true)}${lay('разом', ['ic_launcher_background.svg', 'ic_launcher_foreground.svg'], true)}
+    ${msk('коло', '50%')}${msk('сквіркл', '34%')}${msk('заокруглений квадрат', '18%')}</div>`;
+}
+/* Та сама геометрія, що в tools/android-icons.js (CSS-маска з file:// не працює, тож тут вбудовано) */
+const monoMark = (c, z) => { const S = 38 / 18, T = 54 - 12 * S; return `<svg width="${z}" height="${z}" viewBox="0 0 108 108"><g transform="translate(${T} ${T}) scale(${S})"><g fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M3 16.5 8.3 11.6a1.6 1.6 0 0 1 2.2 0L16 17"/><path d="m14 15 1.6-1.4a1.6 1.6 0 0 1 2.1 0L21 16.5"/></g><circle cx="15.5" cy="9" r="1.8" fill="${c}"/></g></svg>`; };
+function iconThemed() {
+  const A = 'icons/android/';
+  const one = (bg, fg, wall, lbl) => `<div><div class="wall" style="background:${wall}"><div style="width:56px;height:56px;border-radius:50%;background:${bg};position:relative;overflow:hidden"><span style="position:absolute;inset:-14px">${monoMark(fg, 84)}</span></div>
+    <div style="width:56px;height:56px;border-radius:50%;position:relative;overflow:hidden"><img src="${A}ic_launcher_background.svg" style="position:absolute;inset:-14px;width:84px;height:84px" alt=""><img src="${A}ic_launcher_foreground.svg" style="position:absolute;inset:-14px;width:84px;height:84px" alt=""></div></div><div class="lbl">${lbl}</div></div>`;
+  return `<div class="isheet">
+    <div class="ic" style="width:auto"><div class="lay"><img src="${A}ic_launcher_monochrome.svg" alt="" style="opacity:.85"><span class="zone v" style="inset:24px"></span><span class="zone" style="inset:28px"></span></div><span>monochrome · 108 dp, один колір (альфа)</span></div>
+    ${one('#DCE8D0', '#26401A', 'linear-gradient(160deg,#C9DABB,#8FAE7C)', 'тематичний, світла тема (кольори дає система)')}
+    ${one('#2E3A28', '#CBE3B8', 'linear-gradient(160deg,#1E2A1A,#36502C)', 'тематичний, темна тема')}</div>`;
+}
+function splashPhone(dark) {
+  const bg = dark ? '#191816' : '#F6F4F0';
+  return `<div class="pf" style="--nb:24px;--kb:0px;background:${bg}"><div class="splashp"><div class="sic"><img src="icons/android/ic_launcher_foreground.svg" alt=""></div></div>
+    <div class="ph-sb" style="color:${dark ? '#F2EFEA' : '#1E1C19'}"><span>12:30</span><span class="cam"></span><span class="sbi">${sbIcons}</span></div><div class="ph-nav${dark ? ' lt' : ''}"><span class="hdl"></span></div></div>`;
+}
+function insetsDemo(kind) {
+  if (kind === 'nav3') return home({ nav3: true, ins: true });
+  if (kind === 'kbd') return lCode({ st: 'sms', kbd: 'num', ins: true });
+  return home({ ins: true });
+}
+/* ================= Сторінка ================= */
+const G = [];
+const cell = (cap, html) => `<div class="cell"><div class="cap">${cap}</div>${html}</div>`;
+function render() {
+  document.documentElement.lang = LANG;
+  const L = (cap, inner) => cell(cap, win(loginTitle(), LW, LH, inner));
+  const html = `
+  <h2 class="group">1. Перший запуск і вхід</h2>
+  <p class="group-note">Вікно ${LW}×${LH}, не змінює розмір, по центру екрана. Закриття хрестиком до входу — застосунок лишається в треї зі станом «Потрібно увійти».</p>
+  <div class="grid">
+    ${L('<b>1a</b> QR готується', qrScreen('loading'))}
+    ${L('<b>1b</b> QR — смужка внизу показує, скільки коду лишилось; оновлюється сам', qrScreen('ready'))}
+    ${L('<b>1c</b> Немає мережі (замість QR)', offlineScreen())}
+    ${L('<b>1d</b> Сесію завершено в Telegram', qrScreen('revoked'))}
+    ${L('<b>1e</b> Помилка входу: QR сховано, «Спробувати знову»', errorScreen())}
+    ${L('<b>1f</b> Після виходу: «Ви вийшли»', qrScreen('signedout'))}
+    ${L('<b>1g</b> Після виходу без зв’язку з Telegram', qrScreen('localonly'))}
+    ${L('<b>2a</b> Пароль 2FA', pwdScreen('typed'))}
+    ${L('<b>2b</b> Перевірка', pwdScreen('checking'))}
+    ${L('<b>2c</b> Невірний пароль', pwdScreen('wrong'))}
+    ${L('<b>2d</b> Забагато спроб', pwdScreen('flood'))}
+    ${L('<b>3a</b> Ставлю першу шпалеру', firstScreen('work'))}
+    ${L('<b>3b</b> Готово', firstScreen('done'))}
+    ${L('<b>3c</b> У каналі нічого для ПК', firstScreen('empty'))}
+  </div>
+  <h2 class="group">2. «Що показувати»</h2>
+  <p class="group-note">Одне вікно без вкладок. Типово 480×820 (не більше 90 % висоти екрана), мінімум 400×520, змінює розмір, вміст прокручується, кнопки знизу закріплені. На телефоні той самий порядок блоків в одну колонку; «Запускати з Windows» прибрано, «Лише для ПК» → «Лише для телефону».</p>
+  <div class="grid">
+    ${cell('<b>4a</b> Типово: нові з каналу', settings())}
+    ${cell('<b>4c</b> За словом — нічого не знайдено', settings({ src: 'word', wordEmpty: true, statusEmpty: true }))}
+    ${cell('<b>4d</b> «Додатково» розгорнуто', settings({ more: true, h: 1440 }))}
+    ${cell('<b>4e</b> Довгі тексти + канал не знайдено + збереження', settings({ src: 'word', longText: true, longChan: true, chanErr: true, saving: true }))}
+    ${cell('<b>4f</b> «Вийти з Telegram» — підтвердження', settings({ more: true, logout: 'ask' }))}
+    ${cell('<b>4g</b> Виходжу… (до 15 с)', settings({ more: true, logout: 'busy' }))}
+    ${cell('<b>4h</b> Не вдалося видалити файл сесії', settings({ more: true, logout: 'fail' }))}
+    ${cell('<b>5a</b> Телефон: типово', settings({ mobile: true }))}
+    ${cell('<b>5b</b> Телефон: за словом, довгий текст', settings({ mobile: true, src: 'word', longText: true, wordEmpty: true }))}
+    ${cell('<b>5c</b> Телефон: «Додатково»', settings({ mobile: true, more: true }))}
+  </div>
+  <h2 class="group">3. Трей</h2>
+  <p class="group-note">Меню — системне (NativeMenu); тут показано лише вміст і стани пунктів. Перший рядок — статус, неактивний. Ліва кнопка й подвійний клік по значку відкривають вікно: до входу — вхід, після входу — «Що показувати». «Наступна шпалера» — лише в меню (права кнопка). Сповіщень Windows в етапі 1 немає.</p>
+  <div class="grid">
+    ${cell('<b>6a</b> Звичайний', tray('ok', { hover: true }))}
+    ${cell('<b>6b</b> Синк (значок анімований, 6h)', tray('sync'))}
+    ${cell('<b>6c</b> Офлайн', tray('offline'))}
+    ${cell('<b>6d</b> Помилка входу', tray('login'))}
+    ${cell('<b>6e</b> Нічого не знайдено', tray('empty'))}
+    ${cell('<b>6f</b> FLOOD_WAIT', tray('flood'))}
+    ${cell('<b>6g</b> Підказка над значком', tray('ok', { tip: true }))}
+    ${cell('<b>7</b> Значок трею (icons/*.svg, .ico)', iconSheet())}
+  </div>
+  <h2 class="group">4. Про застосунок</h2>
+  <p class="group-note">Вікно ${LW}×${LH}, не змінює розмір. Відкривається з меню трею («Про застосунок…», є й до входу) і з «Додатково». Посилання відкриваються в браузері.</p>
+  <div class="grid">
+    ${cell('<b>8a</b> Про застосунок', win(t('about.title'), LW, LH, about()))}
+    ${cell('<b>8b</b> Сторонні бібліотеки (довгий текст, прокрутка)', win(t('about.title'), LW, LH, about('notices')))}
+  </div>
+  <h2 class="group">5. Етап 2: «Що показувати»</h2>
+  <p class="group-note">Список каналів (до 10) замість одного поля; «Вибрані» = галки в галереї ∪ посилання; інтервал — пресети й «Свій…»; підказка «Наступна» з прев’ю; «Розташування шпалери» першим рядком картки перемикачів (9r–9t). Решта вікна — як в етапі 1 (4a–4h). Вміщується в 480×820 і 400×520 (прокрутка).</p>
+  <div class="grid">
+    ${cell('<b>9a</b> Кілька каналів, «Нові» — N з кожного; один канал зламався', settings2({ broken: true }))}
+    ${cell('<b>9b</b> Новий канал перевіряється в рядку', settings2({ add: 'checking' }))}
+    ${cell('<b>9c</b> Новий канал не знайдено → «Зберегти» не пройшло, фокус на ×', settings2({ add: 'newBad', footErr: true }))}
+    ${cell('<b>9d</b> Без зв’язку: перевірю під час збереження', settings2({ add: 'offline' }))}
+    ${cell('<b>9e</b> Уже є у списку; один канал — × неактивний', settings2({ add: 'dup', one: true }))}
+    ${cell('<b>9f</b> «Вибрані»: лише лічильник і кнопка «Галерея» (0.2.0: без посилань)', settings2({ src: 'posts', scroll: 260 }))}
+    ${cell('<b>9g</b> «Вибрані»: без галок → помилка; «Галерея» неактивна (список не збережено)', settings2({ src: 'posts', picked: 0, pickErr: true, galDis: true, scroll: 260 }))}
+    ${cell('<b>9h</b> «За словом» в усіх каналах', settings2({ src: 'word', scroll: 260 }))}
+    ${cell('<b>9i</b> Інтервал «Свій…»', settings2({ custom: true, scroll: 330 }))}
+    ${cell('<b>9j</b> Інтервал: менше 1 хв', settings2({ custom: true, intErr: true, scroll: 330 }))}
+    ${cell('<b>9k</b> Інтервал: понад 59 хв', settings2({ custom: true, intErr: 'min', scroll: 330 }))}
+    ${cell('<b>9l</b> Підказка «Наступна»: прев’ю', settings2({ tip: 'ok', h: 460 }))}
+    ${cell('<b>9m</b> Підказка: допис без підпису', settings2({ tip: 'post', h: 460 }))}
+    ${cell('<b>9n</b> Підказка: прев’ю готується', settings2({ tip: 'loading', h: 460 }))}
+    ${cell('<b>9o</b> Підказка: наступної немає (кнопка неактивна)', settings2({ tip: 'none', h: 460 }))}
+    ${cell('<b>9p</b> «Додатково»: оновлення', settings2({ more: true, scroll: 820 }))}
+    ${cell('<b>9q</b> Трей: частина каналів недоступна', trayIssue())}
+    ${cell('<b>9r</b> Розташування шпалери: типово «Заповнити»', settings2({ scroll: 520, h: 620 }))}
+    ${cell('<b>9s</b> Розташування: список відкрито', settings2({ scroll: 600, h: 680, fit: 'fill', fitOpen: 'fit' }))}
+    ${cell('<b>9t</b> «Розширити» з одним монітором, вікно 400×520', settings2({ scroll: 540, w: 400, h: 520, fit: 'span', oneMon: true }))}
+  </div>
+  <h2 class="group">6. Етап 2: Галерея</h2>
+  <p class="group-note">Окреме вікно 760×620, мінімум 560×440, змінює розмір. Вкладка на кожен збережений канал; сітка мініатюр Telegram із довантаженням при прокрутці; галка = «показувати в режимі «Вибрані зображення»», зберігається одразу. Клік по мініатюрі — перегляд у тому ж вікні (Esc / «Назад» / клік поза картинкою — до сітки).</p>
+  <div class="grid">
+    ${cell('<b>10a</b> Сітка: вкладки з назвою й аватаркою, фільтри, дії вибору, «сховано», фокус на 3-й', gallery())}
+    ${cell('<b>10b</b> Перше завантаження', gallery({ st: 'loading' }))}
+    ${cell('<b>10c</b> Довантаження внизу', gallery({ st: 'more' }))}
+    ${cell('<b>10d</b> Кінець каналу', gallery({ st: 'end' }))}
+    ${cell('<b>10e</b> Порожньо', gallery({ st: 'empty' }))}
+    ${cell('<b>10f</b> Помилка', gallery({ st: 'error' }))}
+    ${cell('<b>10g</b> FLOOD_WAIT', gallery({ st: 'flood' }))}
+    ${cell('<b>10h</b> Немає зв’язку', gallery({ st: 'offline' }))}
+    ${cell('<b>10i</b> Канал забороняє збереження', gallery({ st: 'protected' }))}
+    ${cell('<b>10j</b> Режим не «Вибрані» — нагадування', gallery({ st: 'mode' }))}
+    ${cell('<b>10k</b> Лише вибрані: «Виділити всі» й «Інвертувати» неактивні', gallery({ only: true }))}
+    ${cell('<b>10l</b> Ліміт 1000', gallery({ st: 'limit' }))}
+    ${cell('<b>10n</b> Перегляд: вибрано', gallery({ view: 'picked' }))}
+    ${cell('<b>10o</b> Перегляд: не вибрано', gallery({ view: 'unpicked' }))}
+    ${cell('<b>10p</b> Перегляд: оригінал завантажується (МБ)', gallery({ view: 'loading' }))}
+    ${cell('<b>10q</b> Перегляд: оригінал не завантажився', gallery({ view: 'err' }))}
+  </div>
+  <h2 class="group">7. Етап 2: оновлення й інсталятор</h2>
+  <p class="group-note">Оновлення завантажуються у фоні й ставляться при наступному запуску. Кнопок «Оновити» немає: пункт трею з’являється, лише коли оновлення готове; у «Про застосунок» — один рядок тексту. Інсталятор без власних екранів; заставка — лише якщо інструмент її має (Velopack).</p>
+  <div class="grid">
+    ${cell('<b>11a</b> Трей: оновлення готове', trayUpd())}
+    ${cell('<b>11b</b> «Про»: остання версія', win(t('about.title'), LW, LH, aboutUpd('latest')))}
+    ${cell('<b>11c</b> «Про»: перевіряю', win(t('about.title'), LW, LH, aboutUpd('checking')))}
+    ${cell('<b>11d</b> «Про»: завантажую', win(t('about.title'), LW, LH, aboutUpd('downloading')))}
+    ${cell('<b>11e</b> «Про»: встановиться під час запуску', win(t('about.title'), LW, LH, aboutUpd('ready')))}
+    ${cell('<b>11f</b> «Про»: не вдалося', win(t('about.title'), LW, LH, aboutUpd('err')))}
+    ${cell('<b>11g</b> «Про»: автооновлення вимкнено', win(t('about.title'), LW, LH, aboutUpd('off')))}
+    ${cell('<b>12a</b> Заставка інсталятора 480×300 (icons/splash.png)', splash())}
+  </div>
+  <h2 class="group">8. Етап 2, rc.3 (І8): правки після rc.2</h2>
+  <p class="group-note">І8. Посилань на дописи більше немає: вибір лише галками в галереї. Вкладки — назва каналу й аватарка; фільтри орієнтації й розміру (живуть до виходу з застосунку); «Виділити всі / Зняти всі / Інвертувати» на завантаженому у вкладці. Картка статусу й значок трею показують синк. Д1/Д2 — специфікації для стилів (масштаб ×2). Галерея вміщується в 760×620 і в мінімум 560×440.</p>
+  <div class="grid">
+    ${cell('<b>9u</b> «Що показувати» під час синку: «Оновлюю канали…», «Наступна» активна', settings2({ sync: true, h: 460 }))}
+    ${cell('<b>9v</b> Д1: пункт випадного списку — текст по центру', specCombo())}
+    ${cell('<b>9w</b> Д2: числове поле — кути рамки фокуса й помилки', specNum())}
+    ${cell('<b>6h</b> Трей: синк — круглі стрілки, 8 кадрів по 100 мс', syncFrames())}
+    ${cell('<b>10r</b> Вкладки не вміщуються: стрілка праворуч; аватарка-літера', gallery({ size: 'any' }))}
+    ${cell('<b>10s</b> Вкладки прокручено: стрілки з обох боків; канал не знайдено (без назви); довга назва обрізана', gallery({ tabScroll: 300, tab: 3, st: 'notFound' }))}
+    ${cell('<b>10t</b> Фільтри: «Горизонтальні» + розмір, список розмірів відкрито', gallery({ orient: 'land', size: 'fhd', sizeOpen: 'fhd' }))}
+    ${cell('<b>10u</b> Мінімум 560×440: орієнтація іконками, «Вибір» — меню', gallery({ w: 560, h: 440, orient: 'port', selOpen: true }))}
+    ${cell('<b>10v</b> «Виділити всі» / «Інвертувати» уперлися в ліміт 1000', gallery({ st: 'limitPartial' }))}
+    ${cell('<b>10w</b> У завантаженому нічого не підходить (після 3 сторінок)', gallery({ st: 'filterEmpty', orient: 'port', size: '4k' }))}
+    ${cell('<b>10x</b> «Зняти всі» знімає ≥ 10 — підтвердження', gallery({ confirm: 'none' }))}
+    ${cell('<b>10y</b> «Лише вибрані», а у вкладці нічого не вибрано', gallery({ st: 'pickedEmpty', only: true, tab: 4, tabScroll: 300 }))}
+    ${cell('<b>10z</b> «Інвертувати» знімає ≥ 10 — підтвердження', gallery({ confirm: 'invert' }))}
+  </div>
+  <h2 class="group">9. Етап 2, rc.3 (І8д): «Що брати» — список і «Налаштувати» (Ф11)</h2>
+  <p class="group-note">Три картки-радіо й «Лише для ПК» прибрано. У блоці — випадний список режиму, праворуч «Налаштувати», під ними один рядок-зведення. «Нові» і «За словом» налаштовуються в модальній картці всередині вікна (як 4f), «Вибрані» — у вікні галереї. Значення діалогу — чернетка до «Зберегти». Орієнтація — правило <code>ImageClassifier</code>, те саме, що у фільтрі галереї.</p>
+  <div class="grid">
+    ${cell('<b>13a</b> Типово: «Нові з каналів», зведення під списком; «Лише для ПК» немає', settings2({ f11: true }))}
+    ${cell('<b>13b</b> Список режимів відкрито', settings2({ f11: true, srcOpen: 'posts' }))}
+    ${cell('<b>13c</b> «Вибрані зображення»: «Налаштувати» відкриває галерею', settings2({ f11: true, src: 'posts', h: 620, scroll: 150 }))}
+    ${cell('<b>13d</b> «Вибрані» без галок → «Зберегти»: помилка під списком, фокус на «Налаштувати»', settings2({ f11: true, src: 'posts', picked: 0, srcErr: true, cfgFocus: true, h: 620, scroll: 150 }))}
+    ${cell('<b>13e</b> «Вибрані»: список каналів не збережено — «Налаштувати» неактивна', settings2({ f11: true, src: 'posts', galDis: true, add: 'checking', h: 620, scroll: 210 }))}
+    ${cell('<b>13f</b> «За словом»: довгий список слів обрізано в зведенні; нічого не знайдено', settings2({ f11: true, src: 'word', longWords: true, wordEmpty: true, h: 620, scroll: 150 }))}
+    ${cell('<b>13g</b> «За словом» без слів → «Зберегти»: помилка під списком', settings2({ f11: true, src: 'word', words: '', srcErr: true, cfgFocus: true, h: 620, scroll: 150 }))}
+    ${cell('<b>13h</b> Діалог «Нові»: фокус на числі', settings2({ f11: true, dlg: 'new' }))}
+    ${cell('<b>13i</b> Діалог «Нові»: число поза межами, вибрано «Вертикальні»', settings2({ f11: true, dlg: 'new', dlgErr: true, dlgOr: 'port' }))}
+    ${cell('<b>13j</b> Діалог «За словом»: фокус на полі слів', settings2({ f11: true, src: 'word', dlg: 'word' }))}
+    ${cell('<b>13k</b> Діалог «За словом»: порожньо → «Готово» не закриває', settings2({ f11: true, src: 'word', words: '', dlg: 'word', dlgErr: true }))}
+    ${cell('<b>13l</b> Мінімум 400×520: «Налаштувати» лише іконкою', settings2({ f11: true, src: 'word', longWords: true, w: 400, h: 520, scroll: 300 }))}
+    ${cell('<b>13m</b> Мінімум 400×520: діалог «За словом» — вміст прокручується, кнопки на місці', settings2({ f11: true, src: 'word', longWords: true, w: 400, h: 520, scroll: 300, dlg: 'word', dlgScroll: 40, orFocus: 'land', dlgOr: 'land' }))}
+  </div>
+  <h2 class="group">10. Етап 3 (Android): головна (п. 1, 6, 9)</h2>
+  <p class="group-note">Телефон 360×800 dp, лише портрет, edge-to-edge: сторінка малюється під статус-панеллю (32) і навігацією (жести 24 / три кнопки 48). Трею немає — усе з його меню тут: статус у картці, «Наступна», «Сховати», «Оновити» під нею. Нижче — що зараз налаштовано; рядок відкриває «Що показувати» на своєму блоці. «Назад» на головній закриває застосунок, фонова робота лишається.</p>
+  <div class="grid">
+    ${cell('<b>14a</b> Головна: усе гаразд', home())}
+    ${cell('<b>14b</b> Синк: «Оновити» неактивна, «Наступна» працює', home({ st: 'sync' }))}
+    ${cell('<b>14c</b> Немає зв’язку', home({ st: 'offline' }))}
+    ${cell('<b>14d</b> FLOOD_WAIT', home({ st: 'flood' }))}
+    ${cell('<b>14e</b> Частина каналів недоступна', home({ st: 'issue' }))}
+    ${cell('<b>14f</b> За словом нічого не знайдено (рамка Warn)', home({ st: 'empty' }))}
+    ${cell('<b>14g</b> Шпалеру змінено поза Laterna: «Сховати» неактивна', home({ st: 'external' }))}
+    ${cell('<b>14h</b> Перший синк, картинок ще немає', home({ st: 'first' }))}
+    ${cell('<b>14i</b> Потрібно увійти знову (п. 9, без сповіщень)', home({ st: 'login' }))}
+    ${cell('<b>14j</b> Є нова версія (п. 6, банер)', home({ upd: true }))}
+    ${cell('<b>14k</b> Чекаю Wi-Fi для автоматичного синку', home({ st: 'wifi' }))}
+    ${cell('<b>14l</b> Довгі тексти: слова, назва каналу', home({ st: 'empty', long: true }))}
+  </div>
+  <h2 class="group">11. Етап 3: вхід номером (п. 2)</h2>
+  <p class="group-note">Номер → код → пароль 2FA. Код країни підставлено з SIM (без дозволів), вставка повного номера замінює поле. «Далі» й «Увійти» закріплені над клавіатурою. «Неофіційний» — на першому екрані. Кнопка tg://login — лише якщо проба І2.1 вдасться (15n).</p>
+  <div class="grid">
+    ${cell('<b>15a</b> Номер: код країни з SIM, «Далі» неактивна', lPhone({ st: 'empty' }))}
+    ${cell('<b>15b</b> Номер введено, клавіатура відкрита', lPhone({ kbd: 'num' }))}
+    ${cell('<b>15c</b> Невірний номер', lPhone({ st: 'invalid', val: '+380 67 12' }))}
+    ${cell('<b>15d</b> Запитую код…', lPhone({ st: 'sending' }))}
+    ${cell('<b>15e</b> Код прийшов у Telegram, відлік до повтору', lCode({ st: 'app' }))}
+    ${cell('<b>15f</b> Код у SMS, клавіатура; «Надіслати ще раз» доступна', lCode({ st: 'sms', kbd: 'num' }))}
+    ${cell('<b>15g</b> Невірний код', lCode({ st: 'wrong' }))}
+    ${cell('<b>15h</b> Код застарів', lCode({ st: 'expired' }))}
+    ${cell('<b>15i</b> FLOOD_WAIT на номері (години)', lPhone({ st: 'flood' }))}
+    ${cell('<b>15j</b> Акаунта немає — створіть у Telegram', lCode({ st: 'noacc' }))}
+    ${cell('<b>15k</b> Telegram вимагає пошту для входу', lPhone({ st: 'email' }))}
+    ${cell('<b>15l</b> Пароль 2FA (2a на телефоні)', lPwd())}
+    ${cell('<b>15m</b> Невірний пароль (2c)', lPwd({ st: 'wrong' }))}
+    ${cell('<b>15n</b> Умовно: «Увійти через Telegram на цьому телефоні»', lPhone({ tg: true, st: 'empty' }))}
+    ${cell('<b>15o</b> Ставлю першу шпалеру (3a)', lFirst())}
+    ${cell('<b>15p</b> Готово (3b)', lFirst({ st: 'done' }))}
+    ${cell('<b>15q</b> Нічого вертикального (3c)', lFirst({ st: 'empty' }))}
+    ${cell('<b>15r</b> Немає мережі (1c)', lOffline())}
+    ${cell('<b>15s</b> Сесію завершено (з 14i)', lPhone({ banner: 'revoked', st: 'empty' }))}
+    ${cell('<b>15t</b> Після «Вийти з Telegram»', lPhone({ banner: 'done', st: 'empty' }))}
+  </div>
+  <h2 class="group">12. Етап 3: «Що показувати» (п. 3, 4)</h2>
+  <p class="group-note">Сторінка замість вікна. «Зберегти» закріплена знизу, «Скасувати» = «Назад» (з незбереженими змінями — питання 16h). «Налаштувати» — окрема сторінка, не нижня панель. Немає: «Розташування», «Запускати з Windows», «Відкрити теку». Є: «Куди ставити», інтервал від 15 хв.</p>
+  <div class="grid">
+    ${cell('<b>16a</b> Верх: канали, «Що брати» (вертикальні типово)', setPage({ srcOpen: false, orNew: 'port' }))}
+    ${cell('<b>16b</b> Інтервал і «Куди ставити» (типово «Обидва»)', setPage({ scroll: 300, orNew: 'port' }))}
+    ${cell('<b>16c</b> Інтервал «Свій…»: менше 15 хв', setPage({ scroll: 300, custom: true, intErr: true, orNew: 'port' }))}
+    ${cell('<b>16d</b> «Куди ставити»: лише головний', setPage({ scroll: 300, target: 'home', orNew: 'port' }))}
+    ${cell('<b>16e</b> «Додатково» розгорнуто', setPage({ scroll: 560, more: true, orNew: 'port' }))}
+    ${cell('<b>16f</b> «Налаштувати» → «Нові» (сторінка)', cfgPage({ dlg: 'new' }))}
+    ${cell('<b>16g</b> «Налаштувати» → «За словом», клавіатура', cfgPage({ dlg: 'word', dlgOr: 'all', kbd: 'text' }))}
+    ${cell('<b>16h</b> «Назад» з незбереженими змінями', setPage({ discard: true, orNew: 'port' }))}
+    ${cell('<b>16i</b> «Вийти з Telegram» — підтвердження', setPage({ scroll: 560, more: true, logout: true, orNew: 'port' }))}
+    ${cell('<b>16j</b> Якщо галерею перенесено: «Вибрані» неактивні', setPage({ srcOpen: 'new', later: true, orNew: 'port' }))}
+    ${cell('<b>16k</b> Про застосунок: є нова версія (п. 6)', aboutPage({ upd: true }))}
+  </div>
+  <h2 class="group">13. Етап 3: галерея (п. 5)</h2>
+  <p class="group-note">Сторінка. Вкладки гортаються пальцем (без стрілок), сітка 3 колонки квадратних плиток. Фільтри — нижня панель з іконки, дії з вибором — меню «⋮». Тап по плитці — перегляд, по галці або довгий натиск — вибір. «Назад»: панель/меню → закрити; перегляд → сітка; сітка → «Що показувати».</p>
+  <div class="grid">
+    ${cell('<b>17a</b> Сітка', galPage())}
+    ${cell('<b>17b</b> Перше завантаження', galPage({ st: 'loading' }))}
+    ${cell('<b>17c</b> Фільтри (нижня панель)', galPage({ sheet: true, orient: 'port' }))}
+    ${cell('<b>17d</b> Фільтр увімкнено: рядок зведення, крапка на іконці', galPage({ orient: 'port', size: 'fhd' }))}
+    ${cell('<b>17e</b> Фільтр: у завантаженому нічого', galPage({ orient: 'port', size: '4k', st: 'filterEmpty' }))}
+    ${cell('<b>17f</b> Меню «⋮»: дії з вибором', galPage({ menu: true }))}
+    ${cell('<b>17g</b> «Зняти всі» ≥ 10 — підтвердження', galPage({ confirm: true }))}
+    ${cell('<b>17h</b> Перегляд: вибрано', galPage({ view: 'picked' }))}
+    ${cell('<b>17i</b> Перегляд: сховане зображення', galPage({ view: 'hidden' }))}
+    ${cell('<b>17j</b> Перегляд: оригінал завантажується', galPage({ view: 'loading' }))}
+    ${cell('<b>17k</b> Помилка завантаження', galPage({ st: 'error' }))}
+    ${cell('<b>17l</b> Режим не «Вибрані» — нагадування', galPage({ st: 'mode' }))}
+  </div>
+  <h2 class="group">14. Етап 3: edge-to-edge, значок, заставка (п. 7, 8)</h2>
+  <p class="group-note">Смуги показують інсети, які сторінка мусить врахувати. Значок — adaptive icon (тло + передній план) і monochrome; файли в <code>icons/android/</code>. Заставка — системний SplashScreen: тло Bg, значок на теракотовому колі, без тексту.</p>
+  <div class="grid">
+    ${cell('<b>18a</b> Інсети: навігація жестами', insetsDemo())}
+    ${cell('<b>18b</b> Інсети: три кнопки', insetsDemo('nav3'))}
+    ${cell('<b>18c</b> Інсети: клавіатура (поле й кнопка над нею)', insetsDemo('kbd'))}
+    ${cell('<b>18d</b> Значок: шари й маски лаунчерів', iconAndroid())}
+    ${cell('<b>18e</b> Значок: monochrome і тематичний вигляд', iconThemed())}
+    ${cell('<b>18f</b> Заставка запуску: світла', splashPhone(false))}
+    ${cell('<b>18g</b> Заставка запуску: темна', splashPhone(true))}
+  </div>
+`;
+  document.getElementById('root').innerHTML = html;
+}
+function sw(id, attr, fn) {
+  document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#' + id + ' button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    fn(b.dataset[attr]); render();
+  });
+}
+sw('langSw', 'l', v => { LANG = v; });
+sw('themeSw', 't', v => { document.documentElement.dataset.theme = v; });
+const q = new URLSearchParams(location.search);
+if (q.get('lang')) { LANG = q.get('lang'); document.querySelectorAll('#langSw button').forEach(x => x.setAttribute('aria-pressed', x.dataset.l === LANG)); }
+if (q.get('theme')) { document.documentElement.dataset.theme = q.get('theme'); document.querySelectorAll('#themeSw button').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === q.get('theme'))); }
+render();
+/* Анімація значка синку в макеті (кадри 0–7 по 100 мс; при reduced motion — кадр 0) */
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { let f = 0; setInterval(() => { f = (f + 1) % 8; document.querySelectorAll('img.syncanim').forEach(im => { im.src = `icons/tray-sync-${im.dataset.th}-${f}.svg`; }); }, 100); }
+</script>
+</body>
+</html>

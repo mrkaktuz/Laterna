@@ -1,0 +1,187 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Twp.App.Controls"
+        x:Class="Twp.App.Views.LoginWindow"
+        Width="440" Height="600" CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Icon="avares://Twp.App/Assets/app.ico">
+  <Window.Styles>
+    <Style Selector="Border.step">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+    </Style>
+    <Style Selector="Border.step > TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*,Auto" Margin="28,28,28,20">
+    <!-- Header: mark + Laterna + tagline -->
+    <Grid ColumnDefinitions="Auto,*">
+      <Image Source="avares://Twp.App/Assets/app-64.png" Width="40" Height="40" VerticalAlignment="Top" />
+      <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+        <TextBlock x:Name="AppName" FontSize="15" LineHeight="20" FontWeight="SemiBold" />
+        <TextBlock x:Name="Tagline" Classes="small muted" />
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1" Margin="0,24,0,16" RowDefinitions="Auto,*">
+      <!-- 1d / 1f / 1g banner: above the QR and also above "No connection" (a sign-out offline must say so at once) -->
+      <Border x:Name="Banner" Classes="banner" IsVisible="False" Margin="0,0,0,16">
+        <Grid ColumnDefinitions="Auto,*">
+          <c:LineIcon x:Name="BannerIcon" Size="20" VerticalAlignment="Top" />
+          <TextBlock x:Name="BannerText" Grid.Column="1" Margin="8,0,0,0" Classes="hint" />
+        </Grid>
+      </Border>
+      <!-- 1a/1b/1d/1f/1g QR -->
+      <StackPanel x:Name="QrPanel" Grid.Row="1" Spacing="0" IsVisible="False">
+        <TextBlock x:Name="QrTitle" Classes="h1" />
+        <TextBlock x:Name="QrLead" Classes="muted" Margin="0,4,0,0" />
+        <Grid ColumnDefinitions="Auto,*" Margin="0,20,0,0">
+          <Border Width="184" Height="184" CornerRadius="12" Background="White" BorderBrush="{DynamicResource Border}" BorderThickness="1">
+            <Grid>
+              <!-- 144 px code in a 184 px white card: 19 px ≥ 4 modules of quiet zone (version 4, 33 modules) -->
+              <Image x:Name="QrImage" Width="144" Height="144" />
+              <!-- expiry bar inside the white card: track #E7E2DA, fill terracotta (card is always white) -->
+              <Border x:Name="QrTrack" Height="3" CornerRadius="2" Background="#E7E2DA" Margin="12,0,12,5" VerticalAlignment="Bottom">
+                <Border x:Name="QrFill" CornerRadius="2" Background="#A8431A" HorizontalAlignment="Left" Width="0" />
+              </Border>
+              <Border x:Name="QrLoading" Background="{DynamicResource Surface2}" CornerRadius="12">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                  <c:LineIcon Classes="spin" Data="{StaticResource Icon.loader}" Foreground="{DynamicResource Accent}" Size="24" HorizontalAlignment="Center" />
+                  <TextBlock x:Name="QrLoadingText" Classes="small muted" TextAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="20,0,0,0" Spacing="12" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="Auto,*"><Border Classes="step"><TextBlock Text="1" /></Border><TextBlock x:Name="Step1" Grid.Column="1" Margin="8,1,0,0" LineHeight="20" /></Grid>
+            <Grid ColumnDefinitions="Auto,*"><Border Classes="step"><TextBlock Text="2" /></Border><TextBlock x:Name="Step2" Grid.Column="1" Margin="8,1,0,0" LineHeight="20" /></Grid>
+            <Grid ColumnDefinitions="Auto,*"><Border Classes="step"><TextBlock Text="3" /></Border><TextBlock x:Name="Step3" Grid.Column="1" Margin="8,1,0,0" LineHeight="20" /></Grid>
+          </StackPanel>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,0">
+          <c:LineIcon Data="{StaticResource Icon.refresh}" Foreground="{DynamicResource Muted}" Size="16" />
+          <TextBlock x:Name="QrAuto" Classes="small muted" VerticalAlignment="Center" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- 1c offline / 1e error / flood before the password: centred -->
+      <StackPanel x:Name="OfflinePanel" Grid.Row="1" Spacing="12" IsVisible="False" VerticalAlignment="Center" MaxWidth="300">
+        <c:LineIcon Data="{StaticResource Icon.wifiOff}" Foreground="{DynamicResource Muted}" Size="40" HorizontalAlignment="Center" />
+        <TextBlock x:Name="OfflineTitle" Classes="h1" TextAlignment="Center" />
+        <TextBlock x:Name="OfflineBody" Classes="muted" TextAlignment="Center" />
+        <Button x:Name="OfflineRetry" Classes="primary" HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="8"><c:LineIcon Data="{StaticResource Icon.refresh}" Size="16" /><TextBlock x:Name="OfflineRetryText" /></StackPanel>
+        </Button>
+      </StackPanel>
+      <StackPanel x:Name="ErrorPanel" Grid.Row="1" Spacing="12" IsVisible="False" VerticalAlignment="Center" MaxWidth="300">
+        <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="40" HorizontalAlignment="Center" />
+        <TextBlock x:Name="ErrorTitle" Classes="h1" TextAlignment="Center" />
+        <TextBlock x:Name="ErrorBody" Classes="muted" TextAlignment="Center" />
+        <Button x:Name="ErrorRetry" Classes="primary" HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="8"><c:LineIcon Data="{StaticResource Icon.refresh}" Size="16" /><TextBlock x:Name="ErrorRetryText" /></StackPanel>
+        </Button>
+        <Button x:Name="ErrorAlt" Classes="link" HorizontalAlignment="Center" IsVisible="False" />
+        <TextBlock x:Name="ErrorNote" Classes="small muted" TextAlignment="Center" IsVisible="False" />
+      </StackPanel>
+
+      <!-- 2a–2d password -->
+      <StackPanel x:Name="PasswordPanel" Grid.Row="1" IsVisible="False">
+        <TextBlock x:Name="PwdTitle" Classes="h1" />
+        <TextBlock x:Name="PwdLead" Classes="muted" Margin="0,4,0,0" />
+        <TextBlock x:Name="PwdLabel" FontWeight="SemiBold" Margin="0,24,0,8" />
+        <TextBox x:Name="PwdBox" PasswordChar="•">
+          <TextBox.InnerRightContent>
+            <Button x:Name="PwdEye" Classes="ghost">
+              <c:LineIcon x:Name="PwdEyeIcon" Data="{StaticResource Icon.eye}" Foreground="{DynamicResource Muted}" />
+            </Button>
+          </TextBox.InnerRightContent>
+        </TextBox>
+        <Grid x:Name="PwdErrorRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+          <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+          <TextBlock x:Name="PwdError" Grid.Column="1" Margin="6,0,0,0" Classes="hint" Foreground="{DynamicResource Danger}" />
+        </Grid>
+        <Button x:Name="PwdSubmit" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsDefault="True" Margin="0,16,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon x:Name="PwdSpinner" Classes="spin" Data="{StaticResource Icon.loader}" Size="16" IsVisible="False" />
+            <TextBlock x:Name="PwdSubmitText" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="PwdBack" Classes="link" HorizontalAlignment="Center" Margin="0,12,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="6"><c:LineIcon Data="{StaticResource Icon.back}" Size="16" /><TextBlock x:Name="PwdBackText" /></StackPanel>
+        </Button>
+      </StackPanel>
+
+      <!-- 3a setting the first wallpaper -->
+      <Grid x:Name="First3a" Grid.Row="1" RowDefinitions="Auto,Auto,*" IsVisible="False">
+        <TextBlock x:Name="FirstTitle" Classes="h1" />
+        <StackPanel Grid.Row="1" Spacing="14" Margin="0,16,0,0">
+          <Grid ColumnDefinitions="Auto,*"><c:LineIcon x:Name="FirstS1Icon" Size="20" VerticalAlignment="Top" /><TextBlock x:Name="FirstS1" Grid.Column="1" Margin="12,0,0,0" /></Grid>
+          <Grid ColumnDefinitions="Auto,*"><c:LineIcon x:Name="FirstS2Icon" Size="20" VerticalAlignment="Top" /><TextBlock x:Name="FirstS2" Grid.Column="1" Margin="12,0,0,0" /></Grid>
+          <Grid ColumnDefinitions="Auto,*"><c:LineIcon x:Name="FirstS3Icon" Size="20" VerticalAlignment="Top" /><TextBlock x:Name="FirstS3" Grid.Column="1" Margin="12,0,0,0" /></Grid>
+        </StackPanel>
+        <Border Grid.Row="2" Height="150" CornerRadius="12" VerticalAlignment="Bottom" Background="{DynamicResource Surface2}" Opacity="0.25" />
+      </Grid>
+
+      <!-- 3b done: preview on top, text, buttons at the bottom -->
+      <Grid x:Name="First3b" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" IsVisible="False">
+        <Border Height="150" CornerRadius="12" ClipToBounds="True" BorderBrush="{DynamicResource Border}" BorderThickness="1" Background="{DynamicResource Surface2}">
+          <Image x:Name="PreviewImage" Stretch="UniformToFill" />
+        </Border>
+        <StackPanel Grid.Row="1" Spacing="4" Margin="0,20,0,0">
+          <TextBlock x:Name="DoneTitle" Classes="h1" />
+          <TextBlock x:Name="DoneBody" Classes="muted" />
+        </StackPanel>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button x:Name="FirstSettings" />
+          <Button x:Name="FirstOk" Classes="primary" />
+        </StackPanel>
+      </Grid>
+
+      <!-- 3c nothing for desktop: centred mark, title, warning banner; button at the bottom -->
+      <Grid x:Name="First3c" Grid.Row="1" RowDefinitions="*,Auto" IsVisible="False">
+        <StackPanel VerticalAlignment="Center" Spacing="12">
+          <c:LineIcon Data="{StaticResource Icon.mark}" Foreground="{DynamicResource Muted}" Size="40" HorizontalAlignment="Center" />
+          <TextBlock x:Name="EmptyTitle" Classes="h1" TextAlignment="Center" />
+          <Border Classes="banner" Background="{DynamicResource WarnSoft}">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:LineIcon Data="{StaticResource Icon.warn}" Foreground="{DynamicResource Warn}" VerticalAlignment="Top" />
+              <TextBlock x:Name="EmptyText" Grid.Column="1" Margin="8,0,0,0" Classes="hint" Foreground="{DynamicResource Warn}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button x:Name="EmptySettings" />
+          <Button x:Name="EmptyOk" Classes="primary" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+
+    <!-- Footer on 1a–1g: privacy + unofficial notice -->
+    <StackPanel x:Name="Footer" Grid.Row="2" Spacing="8">
+      <Border Height="1" Background="{DynamicResource Border}" Margin="0,0,0,4" />
+      <Grid x:Name="PrivacyRow" ColumnDefinitions="Auto,*">
+        <c:LineIcon Data="{StaticResource Icon.lock}" Foreground="{DynamicResource Muted}" Size="16" VerticalAlignment="Top" />
+        <TextBlock x:Name="Privacy" Grid.Column="1" Margin="8,0,0,0" Classes="small muted" />
+      </Grid>
+      <Grid ColumnDefinitions="Auto,*">
+        <c:LineIcon Data="{StaticResource Icon.info}" Foreground="{DynamicResource Muted}" Size="16" VerticalAlignment="Top" />
+        <TextBlock x:Name="Unofficial" Grid.Column="1" Margin="8,0,0,0" Classes="small muted" />
+      </Grid>
+    </StackPanel>
+    <!-- Footer on 2a–2d: "forgot password" only -->
+    <StackPanel x:Name="PwdFooter" Grid.Row="2" Spacing="8" IsVisible="False">
+      <Border Height="1" Background="{DynamicResource Border}" Margin="0,0,0,4" />
+      <Grid ColumnDefinitions="Auto,*">
+        <c:LineIcon Data="{StaticResource Icon.info}" Foreground="{DynamicResource Muted}" Size="16" VerticalAlignment="Top" />
+        <TextBlock x:Name="PwdForgot" Grid.Column="1" Margin="8,0,0,0" Classes="small muted" />
+      </Grid>
+    </StackPanel>
+  </Grid>
+</Window>

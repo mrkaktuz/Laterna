@@ -1,0 +1,207 @@
+using System.Globalization;
+using System.Reflection;
+using Android.App;
+using Android.Content;
+using Android.Runtime;
+using Avalonia;
+using Avalonia.Android;
+using Twp.Android.Platform;
+using Twp.App;
+using Twp.Core;
+using Twp.Core.Settings;
+using Twp.Shared;
+using Twp.Telegram;
+
+namespace Twp.Android;
+
+/// <summary>
+/// The Android application: the platform services (AppHost) once per process, then the shared Avalonia app (Twp.App).
+/// </summary>
+[Application]
+public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
+{
+    public AndroidApp(IntPtr javaReference, JniHandleOwnership transfer) : base(javaReference, transfer) { }
+
+    public override void OnCreate()
+    {
+        try { AppHost.Current = CreateHost(this); }
+        catch (Exception ex) { global::Android.Util.Log.Error("Laterna", $"Host not created: {ex.GetType().Name}"); throw; }
+        base.OnCreate();
+        // The background work follows the settings: scheduled at every start (an update, a cleared job), re-planned on
+        // a new interval. The same job ids replace the old jobs.
+        var engine = AppHost.Current.Engine;
+        var host = AppHost.Current;
+        engine.AutoSyncAllowedProbe = () => !host.NetworkMetered();
+        BackgroundJobs.Schedule(this, engine.Settings);
+        engine.SettingsApplied += s => BackgroundJobs.Schedule(this, s);
+#if TWP_TEST_APK
+        SelfChecks.Jobs(this, engine.Settings);
+#endif
+    }
+
+    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => base.CustomizeAppBuilder(builder).WithInterFont();
+
+    private static AppHost CreateHost(Context context)
+    {
+        // Internal storage of the app: not readable by other apps, no storage permission, excluded from backups
+        // (data_extraction_rules.xml, allowBackup=false).
+        var paths = new AppPaths(Path.Combine(context.FilesDir!.AbsolutePath, "Laterna"));
+        paths.EnsureCreated();
+        AppLog.Init(paths.LogDir);
+        var build = typeof(AndroidApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+        var version = build.Split('+')[0];
+        var release = global::Android.OS.Build.VERSION.Release;
+        var api = (int)global::Android.OS.Build.VERSION.SdkInt;
+        AppLog.Info($"Start Laterna {build} on Android {release} (API {api}).");
+        // A phone: portrait images and at least 15 minutes by default (owner's decision 26.11.2026).
+        TwpSettings.PlatformOrientation = ImageOrientation.Portrait;
+        TwpSettings.PlatformMinInterval = 15;
+        var settings = new SettingsStore(paths.SettingsFile).LoadOrCreate();
+        Localization.Apply(settings.Language);
+#if TWP_TEST_APK
+        KeystoreSelfCheck(paths);
+#endif
+        return new AppHost
+        {
+            Paths = paths,
+            Protector = new KeystoreProtector(),
+            Wallpaper = new AndroidWallpaperSetter(context, paths),
+            AutoStart = new NoAutoStart(),
+            TelegramFor = keys => Telegram(keys, version),
+            OpenFolder = _ => { },   // no file manager hand-off on a phone (HANDOFF 9: no "Open folder")
+            Version = version,
+            OpenUrl = uri =>
+            {
+                if (uri.Scheme != Uri.UriSchemeHttps) return; // only the fixed https addresses of About
+                var intent = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(uri.AbsoluteUri));
+                intent.AddFlags(ActivityFlags.NewTask);
+                try { context.StartActivity(intent); }
+                catch (ActivityNotFoundException) { AppLog.Warn("No browser to open a link."); }
+            },
+            // 15a: the calling code of the SIM's country, else of the network, else of the system region (no permission).
+            CountryIso = () =>
+            {
+                try
+                {
+                    var tm = (global::Android.Telephony.TelephonyManager?)context.GetSystemService(Context.TelephonyService);
+                    var iso = tm?.SimCountryIso is { Length: 2 } sim ? sim : tm?.NetworkCountryIso is { Length: 2 } net ? net : Java.Util.Locale.Default.Country;
+                    return string.IsNullOrEmpty(iso) ? null : iso.ToUpperInvariant();
+                }
+                catch (Java.Lang.Exception) { return null; }
+            },
+            SecureScreen = on =>
+            {
+                MainActivity.SecureWanted = on; // a recreated activity applies it again (review I2)
+                MainActivity.Current?.ApplySecure();
+            },
+#if TWP_TEST_APK
+            SecureCheck = () =>
+            {
+                if (MainActivity.Current?.Window is not { } w) return false;
+                w.AddFlags(global::Android.Views.WindowManagerFlags.Secure);
+                var took = (w.Attributes!.Flags & global::Android.Views.WindowManagerFlags.Secure) != 0;
+                MainActivity.Current.ApplySecure(); // back to what the page wants
+                return took;
+            },
+#endif
+            DeviceLog = line => global::Android.Util.Log.Info("Laterna", line),
+            // I3 (review): the pages start with the first activity, not in a process started for a background job.
+            StartWithActivity = MainActivity.StartPagesWith,
+            PagesVisible = () => MainActivity.Resumed,
+            NetworkMetered = () =>
+            {
+                try
+                {
+                    var cm = (global::Android.Net.ConnectivityManager?)context.GetSystemService(Context.ConnectivityService);
+                    return cm?.IsActiveNetworkMetered ?? false;
+                }
+                catch (Java.Lang.Exception) { return false; }
+            },
+            OpenTelegramLink = uri =>
+            {
+                if (uri.Scheme != "tg") return;
+                var intent = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(uri.AbsoluteUri));
+                intent.AddFlags(ActivityFlags.NewTask);
+                try { context.StartActivity(intent); }
+                catch (ActivityNotFoundException) { AppLog.Warn("No Telegram app for a tg:// link."); }
+            },
+#if TWP_TEST_APK
+            LoginProbe = true, // I2.1: the tg://login probe button on the sign-in page
+#endif
+            // I5: "is there a newer version" (P6 b) — reported on the home page and in About, never downloaded. Test APKs
+            // and builds without the built-in keys ask nothing (the same rule as on Windows).
+            Updater = CreateUpdater(paths, version, settings.AutoUpdate),
+            ThirdPartyNotices = () =>
+            {
+                try
+                {
+                    using var s = context.Assets!.Open("THIRD-PARTY-NOTICES.txt");
+                    using var r = new StreamReader(s);
+                    return r.ReadToEnd();
+                }
+                catch (Java.IO.IOException) { return null; }
+            },
+#if TWP_OWN_KEYS
+            OwnKeysEnabled = true,
+#endif
+        };
+    }
+
+#if TWP_TEST_APK
+    /// <summary>
+    /// Test APKs only (I1.5, checked by tools/android-smoke.sh in logcat): a session written through SecureSessionStream
+    /// with the Keystore protector has no plain text in the file and reads back with a fresh protector (the key from the
+    /// store). One line "Keystore self-check ok" / "failed (…)"; the files are removed.
+    /// </summary>
+    private static void KeystoreSelfCheck(AppPaths paths)
+    {
+        var file = Path.Combine(paths.Root, "keystore-selfcheck.dat");
+        string result;
+        try
+        {
+            var marker = System.Text.Encoding.UTF8.GetBytes("Laterna-SELFCHECK-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)));
+            using (var write = new SecureSessionStream(file, new KeystoreProtector())) write.Write(marker, 0, marker.Length);
+            var onDisk = File.ReadAllBytes(file);
+            using var read = new SecureSessionStream(file, new KeystoreProtector());
+            var back = new byte[marker.Length + 1];
+            var n = read.Read(back, 0, back.Length);
+            result = onDisk.AsSpan().IndexOf(marker) >= 0 ? "failed (plain text in the file)"
+                : read.LoadFailed || !back.AsSpan(0, n).SequenceEqual(marker) ? "failed (did not read back)" : "ok";
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        finally
+        {
+            try { SecureSessionStream.Delete(file); } catch (Exception) { }
+        }
+        global::Android.Util.Log.Info("Laterna", $"Keystore self-check {result}");
+        AppLog.Info($"Keystore self-check {result}.");
+    }
+#endif
+
+    /// <summary>I5: the phone's update check — reports a newer APK, downloads nothing; test builds ask nothing.</summary>
+    private static Twp.Core.Update.Updater CreateUpdater(AppPaths paths, string version, bool enabled)
+    {
+        Twp.Core.Update.SemVer.TryParse(version, out var current);
+        var builtIn = BuiltInKeys.Get();
+        var hasKeys = ApiKeyResolver.Resolve(CustomApiKeys.None, null, null, builtIn.Id, builtIn.Hash) is { Source: ApiKeySource.BuiltIn };
+        return new Twp.Core.Update.Updater(paths.UpdateDir, current, "android", new Twp.Core.Update.GitHubReleaseFeed(version), enabled,
+            Twp.Core.Update.Updater.IsTestBuild(version, hasKeys), downloads: false);
+    }
+
+    /// <summary>Telegram options: own keys (Advanced, if built in) → built into the official build. Null without keys.</summary>
+    private static TelegramOptions? Telegram(CustomApiKeys custom, string version)
+    {
+        var builtIn = BuiltInKeys.Get();
+        var keys = ApiKeyResolver.Resolve(custom, null, null, builtIn.Id, builtIn.Hash);
+        if (keys is null) { AppLog.Info("Telegram API keys: none."); return null; }
+        AppLog.Info($"Telegram API keys: {keys.Source}."); // which level only, never the values
+        return new TelegramOptions
+        {
+            ApiId = keys.ApiId,
+            ApiHash = keys.ApiHash,
+            DeviceModel = AppNames.DeviceAndroid,
+            AppVersion = version,
+            LangCode = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "uk" ? "uk" : "en",
+        };
+    }
+}

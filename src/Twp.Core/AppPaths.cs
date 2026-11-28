@@ -1,0 +1,34 @@
+namespace Twp.Core;
+
+/// <summary>Where the app keeps its data. The root is provided by the platform head.</summary>
+public sealed class AppPaths(string root)
+{
+    public string Root { get; } = root;
+    public string SessionFile => Path.Combine(Root, "session.dat");
+    /// <summary>Session of a QR sign-in in progress; becomes <see cref="SessionFile"/> only when the sign-in succeeds.</summary>
+    public string PendingSessionFile => Path.Combine(Root, "session.pending.dat");
+    public string SettingsFile => Path.Combine(Root, "settings.json");
+    public string ApiKeysFile => Path.Combine(Root, "keys.dat");
+    public string HiddenFile => Path.Combine(Root, "hidden.json");
+    public string IndexFile => Path.Combine(Root, "index.json");
+    public string StateFile => Path.Combine(Root, "state.json");
+    /// <summary>Android: the ids of the wallpaper Laterna set last (<see cref="Engine.WallpaperIdTracker"/>).</summary>
+    public string WallpaperIdsFile => Path.Combine(Root, "wallpaper-ids.json");
+    /// <summary>Images ticked in the gallery (stage 2).</summary>
+    public string SelectionFile => Path.Combine(Root, "selection.json");
+    /// <summary>Gallery thumbnails (stage 2), with their own size limit.</summary>
+    public string ThumbsDir => Path.Combine(Root, "thumbs");
+    /// <summary>Small profile photos of the channels (stage 2 gallery tabs), one per channel.</summary>
+    public string AvatarsDir => Path.Combine(Root, "avatars");
+    public string CacheDir => Path.Combine(Root, "cache");
+    public string LogDir => Path.Combine(Root, "logs");
+    /// <summary>Stage 2: a downloaded new version waiting for the next start.</summary>
+    public string UpdateDir => Path.Combine(Root, "update");
+
+    public void EnsureCreated()
+    {
+        Directory.CreateDirectory(Root);
+        Directory.CreateDirectory(CacheDir);
+        Directory.CreateDirectory(LogDir);
+    }
+}

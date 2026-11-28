@@ -1,0 +1,92 @@
+using Android.App;
+using Android.Content.PM;
+using Avalonia.Android;
+
+namespace Twp.Android;
+
+/// <summary>The one Activity: the shared UI in a single view, portrait only (stage 3).</summary>
+[Activity(Name = "yydev.laterna.MainActivity", Theme = "@style/TwpTheme", Icon = "@drawable/icon", MainLauncher = true,
+    ScreenOrientation = ScreenOrientation.Portrait,
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.Density)]
+public sealed class MainActivity : AvaloniaMainActivity
+{
+    /// <summary>The activity on screen (one at a time), for window flags such as FLAG_SECURE.</summary>
+    internal static MainActivity? Current { get; private set; }
+
+    /// <summary>FLAG_SECURE wanted by the page on screen (a number or a code shown, privacy review В1).</summary>
+    internal static bool SecureWanted { get; set; }
+
+    private static Action? _startPages;
+    private static bool _created;
+
+    /// <summary>
+    /// The pages' start (session, sync, timers): run at the first activity. Avalonia builds the app in every process,
+    /// also in one the system started only for a background job, where nothing of the pages must run (review I3).
+    /// </summary>
+    internal static void StartPagesWith(Action start)
+    {
+        bool now;
+        lock (typeof(MainActivity))
+        {
+            _startPages = start;
+            now = _created;
+        }
+        if (now) RunStart();
+    }
+
+    private static void RunStart()
+    {
+        Action? start;
+        lock (typeof(MainActivity))
+        {
+            start = _startPages;
+            _startPages = null;
+        }
+        start?.Invoke();
+    }
+
+    /// <summary>An activity is in the foreground.</summary>
+    internal static bool Resumed { get; private set; }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        Resumed = true;
+    }
+
+    protected override void OnPause()
+    {
+        Resumed = false;
+        base.OnPause();
+    }
+
+    protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
+    {
+        Current = this;
+        base.OnCreate(savedInstanceState);
+        ApplySecure(); // a recreated activity (multi-window, a configuration change) gets the protection too
+        lock (typeof(MainActivity)) _created = true;
+        RunStart();
+#if TWP_TEST_APK
+        // I3: adb shell am start -n yydev.laterna/yydev.laterna.MainActivity --es laterna.selftest wallpaper (tools/android-smoke.sh)
+        var selfTest = savedInstanceState is null ? Intent?.GetStringExtra("laterna.selftest") : null;
+        if (selfTest == "wallpaper") _ = Task.Run(() => Platform.SelfChecks.WallpaperAsync(this));
+        if (selfTest == "seed") _ = Task.Run(Platform.SelfChecks.SeedAsync);
+        if (selfTest == "jobs") _ = Task.Run(() => Platform.SelfChecks.JobsReplace(this));
+        if (selfTest == "gallery") _ = Task.Run(Platform.SelfChecks.GalleryAsync);
+#endif
+    }
+
+    internal void ApplySecure()
+    {
+        if (Window is not { } w) return;
+        if (SecureWanted) w.AddFlags(global::Android.Views.WindowManagerFlags.Secure);
+        else w.ClearFlags(global::Android.Views.WindowManagerFlags.Secure);
+    }
+
+    protected override void OnDestroy()
+    {
+        if (Current == this) Current = null;
+        base.OnDestroy();
+    }
+}

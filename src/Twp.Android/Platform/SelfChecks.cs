@@ -1,0 +1,255 @@
+#if TWP_TEST_APK
+using Android.App;
+using Android.App.Job;
+using Android.Content;
+using Twp.App;
+using Twp.Core;
+using Twp.Core.Abstractions;
+
+namespace Twp.Android.Platform;
+
+/// <summary>
+/// Test APKs only (I3, checked by tools/android-smoke.sh in logcat), one line each, "… self-check ok (…)" or
+/// "… failed (…)": the background jobs are planned as intended and a new interval replaces them (I3.3); the cache filled
+/// from <see cref="TestSource"/> and "Next" within 3 s (I3.8); the rotation job changes the wallpaper (I3.4); a huge
+/// image goes onto every screen through the real setter without running out of memory (I3.1, I3.2).
+/// </summary>
+internal static class SelfChecks
+{
+    /// <summary>The seed check leaves this file: the next rotation job counts as due (the smoke test forces it).</summary>
+    private static string RotateNowMarker => Path.Combine(AppHost.Current.Paths.Root, "selfcheck-rotate-now");
+
+    /// <summary>At every start: the jobs are planned for the settings (nothing is scheduled again here).</summary>
+    public static void Jobs(Context context, Twp.Core.Settings.TwpSettings settings)
+    {
+        string result;
+        try
+        {
+            var scheduler = (JobScheduler)context.GetSystemService(Context.JobSchedulerService)!;
+            result = Planned(scheduler, settings.IntervalMinutes) ?? "ok";
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        Log($"Jobs self-check {result}");
+    }
+
+    /// <summary>
+    /// Intent extra laterna.selftest=jobs (I3.3): 15 min, then 1 h — exactly one rotation job each time, with that period;
+    /// then back to the settings. Only on request: replacing the jobs at every start would cancel a job being started.
+    /// </summary>
+    public static void JobsReplace(Context context)
+    {
+        var settings = AppHost.Current.Engine.Settings;
+        string result;
+        try
+        {
+            var scheduler = (JobScheduler)context.GetSystemService(Context.JobSchedulerService)!;
+            result = Planned(scheduler, settings.IntervalMinutes) ?? "ok";
+            if (result == "ok")
+            {
+                BackgroundJobs.Schedule(context, settings with { IntervalMinutes = 15 });
+                result = Planned(scheduler, 15) ?? "ok";
+                if (result == "ok")
+                {
+                    BackgroundJobs.Schedule(context, settings with { IntervalMinutes = 60 });
+                    result = Planned(scheduler, 60) ?? "ok";
+                }
+                BackgroundJobs.Schedule(context, settings);
+                result = result == "ok" ? Planned(scheduler, settings.IntervalMinutes) ?? "ok" : result;
+            }
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        Log($"Jobs replace self-check {result}");
+    }
+
+    /// <summary>Null when the jobs are as they should be for this interval, else why not.</summary>
+    private static string? Planned(JobScheduler scheduler, int intervalMinutes)
+    {
+        var all = scheduler.AllPendingJobs.ToList();
+        var rotations = all.Count(j => j.Id == BackgroundJobs.RotationJob);
+        var syncs = all.Count(j => j.Id == BackgroundJobs.SyncJob);
+        var rotation = scheduler.GetPendingJob(BackgroundJobs.RotationJob);
+        var sync = scheduler.GetPendingJob(BackgroundJobs.SyncJob);
+        var wanted = (long)TimeSpan.FromMinutes(Math.Max(15, intervalMinutes)).TotalMilliseconds;
+        return rotation is null || sync is null ? "failed (not planned)"
+            : rotations != 1 || syncs != 1 ? $"failed ({rotations} rotation and {syncs} sync jobs)"
+            : !rotation.IsPersisted || !sync.IsPersisted ? "failed (not kept over a reboot)"
+            : rotation.IntervalMillis != wanted ? $"failed (rotation every {rotation.IntervalMillis / 60000} min, not {intervalMinutes})"
+            : sync.IntervalMillis != (long)TimeSpan.FromHours(6).TotalMilliseconds ? "failed (sync interval)"
+            : sync.RequiredNetwork?.HasCapability(global::Android.Net.NetCapability.NotMetered) != true ? "failed (sync without the Wi-Fi constraint)"
+            : rotation.RequiredNetwork is not null ? "failed (rotation needs a network)"
+            : null;
+    }
+
+    /// <summary>
+    /// Intent extra laterna.selftest=seed (not signed in): fills the cache from <see cref="TestSource"/> through the engine's
+    /// own sync, times "Next" (I3.8: ≤ 3 s for a picture of about 5 MB), drops the stand-in and leaves the marker for
+    /// the rotation job.
+    /// </summary>
+    public static async Task SeedAsync()
+    {
+        var engine = AppHost.Current.Engine;
+        string result;
+        try
+        {
+            if (engine.HasSource) { Log("Seed self-check skipped (signed in)"); return; }
+            var source = new TestSource();
+            engine.OnNetworkChanged(true);
+            engine.SetSource(source, syncNow: false);
+            try
+            {
+                await engine.SyncNowAsync();
+                await engine.WhenIdleAsync();
+                var count = engine.Status.ImageCount;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var changed = await engine.NextAsync();
+                clock.Stop();
+                var size = engine.CurrentFilePath() is { } path ? new FileInfo(path).Length / 1024.0 / 1024 : 0;
+                result = count < 2 ? $"failed ({count} images)"
+                    : !changed ? "failed (Next did not change)"
+                    : clock.Elapsed > TimeSpan.FromSeconds(3) ? $"failed (Next took {clock.Elapsed.TotalSeconds:0.0} s)"
+                    : $"ok ({count} images, Next {clock.Elapsed.TotalSeconds:0.0} s, {size:0.0} MB)";
+            }
+            finally
+            {
+                if (engine.SourceIs(source)) engine.SetSource(null, syncNow: false);
+            }
+            File.WriteAllText(RotateNowMarker, "");
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        Log($"Seed self-check {result}");
+    }
+
+    /// <summary>The rotation job of a test APK: as in a real one, due at once after the seed check; logs the ids.</summary>
+    public static async Task RotationJobAsync(Context context, TimeSpan? early)
+    {
+        var due = File.Exists(RotateNowMarker);
+        if (due) File.Delete(RotateNowMarker);
+        var wm = WallpaperManager.GetInstance(context)!;
+        var before = wm.GetWallpaperId(WallpaperManagerFlags.System);
+        var changed = await BackgroundWork.RotateAsync(AppHost.Current, due ? TimeSpan.FromDays(2) : early);
+        var after = wm.GetWallpaperId(WallpaperManagerFlags.System);
+        Log($"Rotation job: {(changed ? "changed" : "not due")}, wallpaper id {before} -> {after}");
+    }
+
+    /// <summary>Started by the test intent extra laterna.selftest=wallpaper (the smoke script; changes the wallpaper).</summary>
+    public static async Task WallpaperAsync(Context context)
+    {
+        var host = AppHost.Current;
+        var file = Path.Combine(host.Paths.Root, "selfcheck-6000x3990.png");
+        string result;
+        try
+        {
+            // A noisy picture: as big on disk as a real 6000×3990 photo as PNG and decoded like one (I3.2: 35 MB).
+            await using (var fs = File.Create(file)) TestSource.WritePicture(fs, 7, 6000, 3990, noise: 8);
+            var wm = WallpaperManager.GetInstance(context)!;
+            var failures = new List<string>();
+            var slowest = TimeSpan.Zero;
+            // I3.1: "Home" changes the home screen and leaves the lock screen, "Lock" the other way round, "Both"
+            // both. A lock screen that mirrored the home one (id −1) gets the old home image moved to it by the system:
+            // a new id, the same picture — not a change by Laterna.
+            foreach (var screen in new[] { WallpaperScreen.Both, WallpaperScreen.Home, WallpaperScreen.Lock })
+            {
+                int home = wm.GetWallpaperId(WallpaperManagerFlags.System), lockId = wm.GetWallpaperId(WallpaperManagerFlags.Lock);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                await host.Wallpaper.SetAsync(file, screen);
+                clock.Stop();
+                if (clock.Elapsed > slowest) slowest = clock.Elapsed;
+                int homeAfter = wm.GetWallpaperId(WallpaperManagerFlags.System), lockAfter = wm.GetWallpaperId(WallpaperManagerFlags.Lock);
+                var homeChanged = homeAfter != home;
+                var lockChanged = lockAfter != lockId && !(screen == WallpaperScreen.Home && lockId < 0);
+                if (screen != WallpaperScreen.Lock && !homeChanged) failures.Add($"{screen}: home unchanged");
+                if (screen == WallpaperScreen.Lock && homeChanged) failures.Add("Lock: home changed");
+                if (screen == WallpaperScreen.Lock && lockAfter == lockId) failures.Add("Lock: lock unchanged");
+                if (screen == WallpaperScreen.Home && lockChanged) failures.Add("Home: lock changed");
+                if (host.Wallpaper.CurrentPath() != file) failures.Add($"{screen}: not recognised as ours");
+            }
+            if (slowest > TimeSpan.FromSeconds(10)) failures.Add($"slowest {slowest.TotalSeconds:0.0} s");                // I3.2
+            var size = new FileInfo(file).Length / 1024.0 / 1024;
+            var sample = (host.Wallpaper as AndroidWallpaperSetter)?.LastSampleSize ?? 0;
+            result = failures.Count == 0 ? $"ok (6000×3990 PNG {size:0} MB, decoded at 1/{sample}, slowest {slowest.TotalSeconds:0.0} s)" : $"failed ({string.Join("; ", failures)})";
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        finally
+        {
+            try { File.Delete(file); } catch (Exception) { }
+        }
+        Log($"Wallpaper self-check {result}");
+    }
+
+    /// <summary>
+    /// Intent extra laterna.selftest=gallery (I4.3, not signed in): the gallery page over a stand-in with 1000 previews per
+    /// channel scrolls to the end without a crash, the process stays under <see cref="GalleryPssLimitMb"/> (PSS), few
+    /// pictures are held at once; "Back" goes from the view to the grid and from the grid to the page before.
+    /// </summary>
+    public static async Task GalleryAsync()
+    {
+        var engine = AppHost.Current.Engine;
+        string result;
+        try
+        {
+            if (engine.HasSource) { Log("Gallery self-check skipped (signed in)"); return; }
+            var phone = Twp.App.App.PhoneController?.Phone;
+            if (phone is null) { Log("Gallery self-check failed (no pages)"); return; }
+            var source = new TestSource(1000);
+            engine.OnNetworkChanged(true);
+            engine.SetSource(source, syncNow: false);
+            try
+            {
+                Twp.App.Views.GalleryView? view = null;
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { phone.ShowGallery(); view = phone.Gallery; });
+                if (view is null) { Log("Gallery self-check failed (no gallery)"); return; }
+                var maxLive = 0;
+                var loaded = 0;
+                long peakPss = 0, step = 0;
+                var until = DateTime.UtcNow.AddMinutes(4);
+                while (DateTime.UtcNow < until)
+                {
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        view.ScrollToEnd();
+                        maxLive = Math.Max(maxLive, view.LiveBitmaps);
+                        loaded = view.LoadedCount;
+                    });
+                    if (loaded >= 1000) break;
+                    if (step++ % 10 == 0) peakPss = Math.Max(peakPss, global::Android.OS.Debug.Pss); // the peak while scrolling (QA, I4)
+                    await Task.Delay(40);
+                }
+                await Task.Delay(1000);
+                GC.Collect();
+                var pssMb = Math.Max(peakPss, global::Android.OS.Debug.Pss) / 1024;
+                var backOk = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var first = view.LiveTiles.FirstOrDefault(t => t.Image is not null)?.Image;
+                    if (first is null) return false;
+                    view.OpenViewer(first);
+                    var top = phone.Shell.Top;
+                    var viewerClosed = phone.Shell.GoBack() && !view.ViewerOpen && phone.Shell.Top == top;
+                    var pageClosed = phone.Shell.GoBack() && phone.Gallery is null;
+                    return viewerClosed && pageClosed;
+                });
+                var cols = Twp.App.Views.GalleryView.PhoneColumns;
+                result = loaded < 1000 ? $"failed ({loaded} of 1000 loaded)"
+                    : pssMb > GalleryPssLimitMb ? $"failed (PSS {pssMb} MB > {GalleryPssLimitMb})"
+                    : maxLive > cols * 12 ? $"failed ({maxLive} pictures at once)"
+                    : !backOk ? "failed (Back)"
+                    : $"ok (1000 previews, at most {maxLive} pictures, peak PSS {pssMb} MB)";
+            }
+            finally
+            {
+                if (engine.SourceIs(source)) engine.SetSource(null, syncNow: false);
+            }
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        Log($"Gallery self-check {result}");
+    }
+
+    /// <summary>The memory bound of I4.3 (the executor's choice): the whole process after scrolling 1000 previews.</summary>
+    public const long GalleryPssLimitMb = 450;
+
+    private static void Log(string line)
+    {
+        global::Android.Util.Log.Info("Laterna", line);
+        AppLog.Info(line + ".");
+    }
+}
+#endif

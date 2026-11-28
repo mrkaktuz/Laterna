@@ -1,0 +1,197 @@
+using System.Text.Json;
+using Twp.Core.Settings;
+
+namespace Twp.Core.Engine;
+
+/// <summary>What is known about one channel: images found and the scanned range of message ids.</summary>
+public sealed class ChannelIndex
+{
+    public string Channel { get; set; } = "";
+    /// <summary>Telegram id of the channel; if the username now points to another channel, the index is reset.</summary>
+    public long ChannelId { get; set; }
+    /// <summary>Newest scanned message id; the next sync asks only for newer messages.</summary>
+    public int NewestScannedId { get; set; }
+    /// <summary>Oldest scanned message id (0 = nothing scanned yet).</summary>
+    public int OldestScannedId { get; set; }
+    /// <summary>The scan reached the first message of the channel.</summary>
+    public bool ReachedStart { get; set; }
+    /// <summary>
+    /// An unfinished scan of new messages (more than one sync's budget): the newest id seen at its start and the
+    /// id to continue below. 0 = none. <see cref="NewestScannedId"/> moves only when the gap is closed.
+    /// </summary>
+    public int GapNewestId { get; set; }
+    public int GapBeforeId { get; set; }
+    /// <summary>The channel's title in Telegram (stage 2, shown under its name in the settings); null = unknown.</summary>
+    public string? Title { get; set; }
+    /// <summary>The channel's profile photo id from the last sync (I8 Ф5): null = unknown, 0 = none (or protected).</summary>
+    public long? PhotoId { get; set; }
+    public List<ChannelImage> Images { get; set; } = [];
+}
+
+public sealed class IndexFile
+{
+    public int Version { get; set; } = 1;
+    public List<ChannelIndex> Channels { get; set; } = [];
+}
+
+/// <summary>
+/// index.json: images found per channel, so syncs are incremental. Rebuilt from Telegram if lost.
+/// The file is not trusted: invalid entries are dropped on load. Thread-safe.
+/// </summary>
+public sealed class ImageIndex
+{
+    public const long MaxBytes = 32L * 1024 * 1024;
+    private readonly string _path;
+    private readonly IndexFile _file;
+    private readonly Lock _lock = new();
+
+    private ImageIndex(string path, IndexFile file)
+    {
+        _path = path;
+        _file = file;
+    }
+
+    public static ImageIndex Load(string path)
+    {
+        JsonFile.CleanStaleTemps(path);
+        try
+        {
+            var bytes = JsonFile.ReadLimited(path, MaxBytes, "Image index");
+            if (bytes is not null)
+            {
+                var f = JsonSerializer.Deserialize(bytes, CoreJsonContext.Default.IndexFile);
+                if (f is { Version: 1, Channels: not null })
+                {
+                    var dropped = Clean(f);
+                    if (dropped > 0) AppLog.Warn($"Image index: {dropped} invalid entries dropped.");
+                    return new ImageIndex(path, f);
+                }
+                JsonFile.SetAside(path, "Image index", "unknown format");
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            JsonFile.SetAside(path, "Image index", ex.GetType().Name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn($"Image index cannot be read ({ex.GetType().Name}); it will be rebuilt.");
+        }
+        return new ImageIndex(path, new IndexFile());
+    }
+
+    /// <summary>Drops entries a damaged or edited file may contain. Returns how many were dropped.</summary>
+    private static int Clean(IndexFile f)
+    {
+        var dropped = 0;
+        var channels = new List<ChannelIndex>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in f.Channels)
+        {
+            if (c is null || !TelegramNames.TryParseChannel(c.Channel, out var name) || c.Images is null || !seen.Add(name))
+            {
+                dropped++;
+                continue;
+            }
+            c.Channel = name.ToLowerInvariant();
+            c.Title = ChannelTitle.Clean(c.Title);
+            var valid = c.Images
+                .Where(i => i is not null && i.Channel is not null && i.Channel.Equals(c.Channel, StringComparison.OrdinalIgnoreCase)
+                    && i.MessageId is > 0 and <= TelegramNames.MaxMessageId && i.Caption is not null && i.FileName is not null && MimeTypes.IsSupportedImage(i.MimeType))
+                .Select(i => i with { Channel = c.Channel })
+                .DistinctBy(i => (i.MessageId, i.DocumentId))
+                .ToList();
+            dropped += c.Images.Count - valid.Count;
+            c.Images = valid;
+            int[] marks = [c.NewestScannedId, c.OldestScannedId, c.GapNewestId, c.GapBeforeId];
+            if (marks.Any(m => m is < 0 or > TelegramNames.MaxMessageId))
+            {
+                dropped++;
+                c.NewestScannedId = c.OldestScannedId = c.GapNewestId = c.GapBeforeId = 0;
+                c.ReachedStart = false;
+            }
+            channels.Add(c);
+        }
+        f.Channels = channels;
+        return dropped;
+    }
+
+    /// <summary>The (mutable) index of a channel, created if missing. For the sync thread.</summary>
+    public ChannelIndex For(string channel)
+    {
+        lock (_lock)
+        {
+            var c = Find(channel);
+            if (c is null)
+            {
+                c = new ChannelIndex { Channel = channel.ToLowerInvariant() };
+                _file.Channels.Add(c);
+            }
+            return c;
+        }
+    }
+
+    /// <summary>Adds scanned images (replacing same message ids) and re-spreads album captions.</summary>
+    public void Merge(string channel, IEnumerable<ChannelImage> images)
+    {
+        var incoming = images.ToList();
+        lock (_lock)
+        {
+            var c = For(channel);
+            var byId = new Dictionary<(int, long), ChannelImage>();
+            foreach (var i in c.Images) byId[(i.MessageId, i.DocumentId)] = i;
+            foreach (var i in incoming) byId[(i.MessageId, i.DocumentId)] = i with { Channel = c.Channel };
+            c.Images = AlbumCaptions.Spread(byId.Values).OrderByDescending(i => i.MessageId).ToList();
+        }
+    }
+
+    /// <summary>Forgets everything known about a channel (its username now belongs to another channel).</summary>
+    public void Reset(string channel, long channelId)
+    {
+        lock (_lock)
+        {
+            var c = For(channel);
+            c.ChannelId = channelId;
+            c.Images = [];
+            c.NewestScannedId = c.OldestScannedId = c.GapNewestId = c.GapBeforeId = 0;
+            c.ReachedStart = false;
+        }
+    }
+
+    public void SetTitle(string channel, string? title)
+    {
+        if (title is null) return;
+        lock (_lock) For(channel).Title = title;
+    }
+
+    public string? TitleOf(string channel)
+    {
+        lock (_lock) return Find(channel)?.Title;
+    }
+
+    public void SetPhoto(string channel, long photoId)
+    {
+        lock (_lock) For(channel).PhotoId = photoId;
+    }
+
+    public long? PhotoOf(string channel)
+    {
+        lock (_lock) return Find(channel)?.PhotoId;
+    }
+
+    /// <summary>Snapshot of a channel's images (empty if unknown). Safe from any thread; creates nothing.</summary>
+    public IReadOnlyList<ChannelImage> Images(string channel)
+    {
+        lock (_lock) return Find(channel)?.Images.ToList() ?? [];
+    }
+
+    public void Save()
+    {
+        byte[] bytes;
+        lock (_lock) bytes = JsonSerializer.SerializeToUtf8Bytes(_file, CoreJsonContext.Default.IndexFile);
+        JsonFile.WriteAtomic(_path, bytes);
+    }
+
+    private ChannelIndex? Find(string channel) =>
+        _file.Channels.FirstOrDefault(x => x.Channel.Equals(channel, StringComparison.OrdinalIgnoreCase));
+}

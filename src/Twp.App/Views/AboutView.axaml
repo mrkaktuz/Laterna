@@ -1,0 +1,144 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Twp.App.Controls"
+             x:Class="Twp.App.Views.AboutView">
+  <!-- "About Laterna" (8a, 8b): in a window on Windows, a page on a phone (16k). -->
+  <UserControl.Styles>
+    <!-- 8a list rows: 44 px, icon + text + trailing icon, separators between rows -->
+    <Style Selector="Button.row">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <!-- Own focus ring inside the row: the card clips the default one (Margin -3). -->
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="6" Margin="2" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.row:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <Style Selector="Button.row.first"><Setter Property="CornerRadius" Value="11,11,0,0" /></Style>
+    <Style Selector="Button.row.last"><Setter Property="CornerRadius" Value="0,0,11,11" /></Style>
+    <!-- Read-only notices box: no accent frame just because it has focus; keyboard focus still shows. -->
+    <Style Selector="TextBox.notices, TextBox.notices:focus">
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="TextBox.notices:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox.notices:focus-visible /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*,Auto" Margin="28,28,28,20">
+    <!-- Header as on the sign-in window (8a only) -->
+    <Grid x:Name="HeaderPanel" ColumnDefinitions="Auto,*">
+      <Image Source="avares://Twp.App/Assets/app-64.png" Width="40" Height="40" VerticalAlignment="Top" />
+      <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+        <TextBlock x:Name="AppName" FontSize="15" LineHeight="20" FontWeight="SemiBold" />
+        <TextBlock x:Name="Tagline" Classes="small muted" />
+      </StackPanel>
+    </Grid>
+
+    <!-- 8a Main -->
+    <StackPanel x:Name="MainPanel" Grid.Row="1" Margin="0,16,0,16" Spacing="16">
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="VersionText" FontSize="12" LineHeight="16" Foreground="{DynamicResource Muted}" />
+        <!-- 11b–11g: the state of automatic updates -->
+        <Grid x:Name="UpdateRow" ColumnDefinitions="Auto,*" IsVisible="False">
+          <c:LineIcon x:Name="UpdateIcon" Size="16" VerticalAlignment="Center" />
+          <c:LineIcon x:Name="UpdateSpinner" Size="16" Classes="spin" Data="{StaticResource Icon.loader}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" IsVisible="False" />
+          <!-- 16k (phone, I5): the release page link follows the text in its line, or goes under it when a long version
+               does not leave room (a 44 touch area that does not make the line taller) -->
+          <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock x:Name="UpdateText" Margin="4,0,0,0" FontSize="12" LineHeight="16" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button x:Name="ReleaseLink" Classes="link" IsVisible="False" HorizontalAlignment="Left" MinHeight="44"
+                  Margin="4,-14,0,-14" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock x:Name="ReleaseLinkText" VerticalAlignment="Center" FontWeight="Medium" TextDecorations="Underline" />
+              <c:LineIcon Data="{StaticResource Icon.ext}" Size="16" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          </WrapPanel>
+        </Grid>
+      </StackPanel>
+      <Border Classes="banner" Background="{DynamicResource AccentSoft}">
+        <Grid ColumnDefinitions="Auto,*">
+          <c:LineIcon Data="{StaticResource Icon.info}" Foreground="{DynamicResource Text}" Size="20" VerticalAlignment="Top" />
+          <TextBlock x:Name="Disclaimer" Grid.Column="1" Margin="8,0,0,0" Classes="hint" TextWrapping="Wrap" />
+        </Grid>
+      </Border>
+      <Border Classes="card" ClipToBounds="True">
+        <StackPanel x:Name="Rows">
+          <Button x:Name="GithubRow" Classes="row first">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <c:LineIcon Data="{StaticResource Icon.code}" Size="20" />
+              <TextBlock x:Name="GithubText" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+              <c:LineIcon Grid.Column="2" Data="{StaticResource Icon.ext}" Size="16" Foreground="{DynamicResource Muted}" />
+            </Grid>
+          </Button>
+          <Border Height="1" Background="{DynamicResource Border}" />
+          <Button x:Name="DiscussionsRow" Classes="row">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <c:LineIcon Data="{StaticResource Icon.msg}" Size="20" />
+              <TextBlock x:Name="DiscussionsText" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+              <c:LineIcon Grid.Column="2" Data="{StaticResource Icon.ext}" Size="16" Foreground="{DynamicResource Muted}" />
+            </Grid>
+          </Button>
+          <Border Height="1" Background="{DynamicResource Border}" />
+          <Button x:Name="PrivacyRow" Classes="row">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <c:LineIcon Data="{StaticResource Icon.shield}" Size="20" />
+              <TextBlock x:Name="PrivacyText" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+              <c:LineIcon Grid.Column="2" Data="{StaticResource Icon.ext}" Size="16" Foreground="{DynamicResource Muted}" />
+            </Grid>
+          </Button>
+          <Border Height="1" Background="{DynamicResource Border}" />
+          <Button x:Name="LicenseRow" Classes="row">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <c:LineIcon Data="{StaticResource Icon.scale}" Size="20" />
+              <TextBlock x:Name="LicenseText" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+              <c:LineIcon Grid.Column="2" Data="{StaticResource Icon.ext}" Size="16" Foreground="{DynamicResource Muted}" />
+            </Grid>
+          </Button>
+          <Border Height="1" Background="{DynamicResource Border}" />
+          <Button x:Name="NoticesRow" Classes="row last">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <c:LineIcon Data="{StaticResource Icon.file}" Size="20" />
+              <TextBlock x:Name="NoticesText" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+              <c:LineIcon Grid.Column="2" Data="{StaticResource Icon.right}" Size="16" Foreground="{DynamicResource Muted}" />
+            </Grid>
+          </Button>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- 8b Third-party libraries -->
+    <Grid x:Name="NoticesPanel" Grid.Row="0" Grid.RowSpan="2" Margin="0,-4,0,16" RowDefinitions="Auto,Auto,Auto,*" IsVisible="False">
+      <Button x:Name="BackButton" Classes="link edge" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal" Spacing="6"><c:LineIcon Data="{StaticResource Icon.back}" Size="16" /><TextBlock x:Name="BackText" /></StackPanel>
+      </Button>
+      <TextBlock x:Name="NoticesTitle" Grid.Row="1" Classes="h1" Margin="0,8,0,4" />
+      <TextBlock x:Name="NoticesLead" Grid.Row="2" Classes="hint muted" Margin="0,0,0,8" TextWrapping="Wrap" />
+      <!-- The app's TextBox style gives the frame (radius 8, Surface, accent border when focused). -->
+      <TextBox x:Name="NoticesBox" Grid.Row="3" Classes="notices" IsReadOnly="True" CaretBrush="Transparent" TextWrapping="Wrap" AcceptsReturn="True"
+               FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12" LineHeight="16"
+               VerticalContentAlignment="Top" VerticalAlignment="Stretch"
+               ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+    </Grid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <Button x:Name="CloseButton" Grid.Column="1" Classes="primary" />
+    </Grid>
+  </Grid>
+</UserControl>

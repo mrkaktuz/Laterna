@@ -1,0 +1,346 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Twp.App.Controls"
+             x:Class="Twp.App.Views.GalleryView">
+  <!-- The gallery's content: hosted by GalleryWindow on Windows and by a page on the phone (stage 3, I4). -->
+  <UserControl.Styles>
+    <!-- Tabs (10a): @name 14 Medium, active = Text + 2 px Accent line at the bottom, inactive = Muted. -->
+    <Style Selector="Button.tab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="6" Margin="2" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.tab:pointerover /template/ ContentPresenter, Button.tab:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <Style Selector="Button.tab.active">
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Border.count">
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Margin" Value="8,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Tiles (10a): radius 8, the picture fills (UniformToFill); click = view. -->
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="10" Margin="-4" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.tile:pointerover /template/ ContentPresenter, Button.tile:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <!-- The grey tiles of the first page (10b) are inactive but must not fade like a disabled button. -->
+    <Style Selector="Button.tile:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <!-- The size list (10t): 240 wide, its left edge at the box's (Fluent centres a wider list under the box). -->
+    <Style Selector="ComboBox#SizeBox /template/ Popup#PART_Popup">
+      <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
+    </Style>
+    <Style Selector="ComboBox#SizeBox /template/ Border#PopupBorder">
+      <Setter Property="MinWidth" Value="240" />
+    </Style>
+    <!-- Tab arrows (Ф8, 10r): 44×44 on Surface over the strip's edges. -->
+    <Style Selector="Button.tabarrow">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="IsTabStop" Value="False" />
+    </Style>
+    <Style Selector="Button.tabarrow:pointerover /template/ ContentPresenter, Button.tabarrow:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <!-- The tick: a 28 px circle in a 44×44 hit area, top right. -->
+    <Style Selector="Button.check">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <!-- 44×44 in the tile's corner, the 28 px circle in its centre (8 px from the tile's edges) -->
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="22" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.check:pointerover /template/ ContentPresenter, Button.check:pressed /template/ ContentPresenter, Button.check:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter, ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- The zoomed view is always dark (photos read better on dark). -->
+    <Style Selector="Grid#Viewer Button">
+      <Setter Property="Foreground" Value="#F2EFEA" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.arrow">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="22" />
+      <Setter Property="Background" Value="#73000000" />
+      <Setter Property="BorderBrush" Value="#40FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.arrow:pointerover /template/ ContentPresenter, Grid#Viewer Button.arrow:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#A6000000" />
+      <Setter Property="BorderBrush" Value="#66FFFFFF" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.flat">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.flat:pointerover /template/ ContentPresenter, Grid#Viewer Button.flat:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#26FFFFFF" />
+      <Setter Property="Foreground" Value="#F2EFEA" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.pick">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#CFC9BF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="16,0" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.pick:pointerover /template/ ContentPresenter, Grid#Viewer Button.pick:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#26FFFFFF" />
+      <Setter Property="BorderBrush" Value="#F2EFEA" />
+      <Setter Property="Foreground" Value="#F2EFEA" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.pick.on">
+      <Setter Property="Background" Value="#F2915F" />
+      <Setter Property="BorderBrush" Value="#F2915F" />
+      <Setter Property="Foreground" Value="#1E1C19" />
+    </Style>
+    <Style Selector="Grid#Viewer Button.pick.on:pointerover /template/ ContentPresenter, Grid#Viewer Button.pick.on:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F5A57B" />
+      <Setter Property="BorderBrush" Value="#F5A57B" />
+      <Setter Property="Foreground" Value="#1E1C19" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid x:Name="Root" RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <!-- 1. Tabs (Ф5: avatar and title; Ф8: arrows only on the side where tabs are hidden) -->
+    <Border x:Name="TabBar" Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+      <!-- [←][tabs with a 16 px fade at a hidden side][→]: the arrows take their own room, never lie over a tab -->
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="TabsPrev" Classes="tabarrow" IsVisible="False">
+          <Path Data="M15,18 l-6-6 6-6" Width="24" Height="24" Stroke="{DynamicResource Text}" StrokeThickness="1.75" StrokeLineCap="Round" StrokeJoin="Round" />
+        </Button>
+        <ScrollViewer x:Name="TabScroll" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="16,0" />
+        </ScrollViewer>
+        <Border x:Name="TabsPrevFade" Grid.Column="1" Width="16" HorizontalAlignment="Left" IsHitTestVisible="False" IsVisible="False">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+              <GradientStop Offset="0" Color="{DynamicResource SurfaceColor}" />
+              <GradientStop Offset="1" Color="{DynamicResource SurfaceClear}" />
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+        <Border x:Name="TabsNextFade" Grid.Column="1" Width="16" HorizontalAlignment="Right" IsHitTestVisible="False" IsVisible="False">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+              <GradientStop Offset="0" Color="{DynamicResource SurfaceClear}" />
+              <GradientStop Offset="1" Color="{DynamicResource SurfaceColor}" />
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+        <Button x:Name="TabsNext" Grid.Column="2" Classes="tabarrow" IsVisible="False">
+          <Path Data="M9,18 l6-6-6-6" Width="24" Height="24" Stroke="{DynamicResource Text}" StrokeThickness="1.75" StrokeLineCap="Round" StrokeJoin="Round" />
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- 2. Panel: orientation and size filters on the left (Ф7), "Selected only" on the right -->
+    <Grid x:Name="FilterPanel" Grid.Row="1" Margin="16,12,16,8" ColumnDefinitions="Auto,8,Auto,*,Auto">
+      <Border x:Name="OrientGroup" Classes="segs" Height="44">
+        <StackPanel x:Name="Orients" Orientation="Horizontal" />
+      </Border>
+      <ComboBox x:Name="SizeBox" Grid.Column="2" Width="184" MinHeight="44" />
+      <Border Grid.Column="4" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1" CornerRadius="8" Height="44"
+              Padding="12,0" VerticalAlignment="Top" Margin="8,0,0,0">
+        <CheckBox x:Name="OnlyPicked" VerticalAlignment="Center" />
+      </Border>
+    </Grid>
+
+    <!-- 3. Banners -->
+    <StackPanel x:Name="Banners" Grid.Row="2" Margin="16,0,16,8" Spacing="8">
+      <Border x:Name="ModeHint" Classes="banner" Background="{DynamicResource AccentSoft}" IsVisible="False">
+        <Grid ColumnDefinitions="Auto,*">
+          <c:LineIcon Data="{StaticResource Icon.info}" Foreground="{DynamicResource Accent}" VerticalAlignment="Top" />
+          <TextBlock x:Name="ModeHintText" Grid.Column="1" Margin="8,0,0,0" Classes="hint" />
+        </Grid>
+      </Border>
+      <Border x:Name="LimitBanner" Classes="banner" Background="{DynamicResource WarnSoft}" IsVisible="False">
+        <Grid ColumnDefinitions="Auto,*">
+          <c:LineIcon Data="{StaticResource Icon.warn}" Foreground="{DynamicResource Warn}" VerticalAlignment="Top" />
+          <TextBlock x:Name="LimitText" Grid.Column="1" Margin="8,0,0,0" Classes="hint" Foreground="{DynamicResource Warn}" />
+        </Grid>
+      </Border>
+      <Border x:Name="ErrBanner" Classes="banner" Background="{DynamicResource DangerSoft}" IsVisible="False">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" VerticalAlignment="Center" />
+          <TextBlock x:Name="ErrText" Grid.Column="1" Margin="8,0" Classes="hint" Foreground="{DynamicResource Danger}" VerticalAlignment="Center" />
+          <Button x:Name="RetryButton" Grid.Column="2" Classes="link" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:LineIcon Data="{StaticResource Icon.refresh}" Size="16" VerticalAlignment="Center" />
+              <TextBlock x:Name="RetryText" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
+      </Border>
+      <Border x:Name="WaitBanner" Classes="banner" Background="{DynamicResource WarnSoft}" IsVisible="False">
+        <Grid ColumnDefinitions="Auto,*">
+          <c:LineIcon x:Name="WaitIcon" Data="{StaticResource Icon.pending}" Foreground="{DynamicResource Warn}" VerticalAlignment="Top" />
+          <TextBlock x:Name="WaitText" Grid.Column="1" Margin="8,0,0,0" Classes="hint" Foreground="{DynamicResource Warn}" />
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <!-- 4. The grid of thumbnails (rows are virtualized) and the centred states -->
+    <Grid Grid.Row="3">
+      <ListBox x:Name="Rows" Background="Transparent" Padding="16,0,8,8" SelectionMode="Single"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+      <StackPanel x:Name="CenterState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="24" IsVisible="False">
+        <c:LineIcon x:Name="CenterIcon" Size="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
+        <TextBlock x:Name="CenterText" FontSize="18" LineHeight="24" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" />
+        <!-- 10w / 10y: nothing loaded matches the filters -->
+        <StackPanel x:Name="CenterButtons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" IsVisible="False">
+          <Button x:Name="FilterReset" />
+          <Button x:Name="FilterMore" Classes="primary" />
+        </StackPanel>
+        <TextBlock x:Name="CenterEnd" Classes="small muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="False" />
+      </StackPanel>
+    </Grid>
+
+    <!-- 5. Footer -->
+    <Border x:Name="Footer" Grid.Row="4" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="16,12">
+      <Grid ColumnDefinitions="Auto,*,Auto,12,Auto">
+        <!-- Ф6: actions on the loaded images of this tab that pass the filters; one "Selection" menu below 720 px -->
+        <StackPanel x:Name="SelButtons" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="SelAll" />
+          <Button x:Name="SelNone" />
+          <Button x:Name="SelInvert" />
+        </StackPanel>
+        <Button x:Name="SelMenu" IsVisible="False">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock x:Name="SelMenuText" VerticalAlignment="Center" />
+            <c:LineIcon Data="{StaticResource Icon.chev}" Size="16" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button.Flyout>
+            <MenuFlyout Placement="TopEdgeAlignedLeft">
+              <MenuItem x:Name="SelAllItem" />
+              <MenuItem x:Name="SelNoneItem" />
+              <MenuItem x:Name="SelInvertItem" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <TextBlock x:Name="PickedText" Grid.Column="2" FontWeight="Medium" VerticalAlignment="Center" />
+        <Button x:Name="DoneButton" Grid.Column="4" Classes="primary" />
+      </Grid>
+    </Border>
+
+    <!-- Ф6 (10x, 10z): confirm a mass action that clears 10 or more ticks; "Cancel" has the focus -->
+    <Border x:Name="ConfirmOverlay" Classes="modal" Grid.RowSpan="5" Background="{DynamicResource Scrim}" IsVisible="False">
+      <Border x:Name="ConfirmCard" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ModalBorder}" BorderThickness="1"
+              CornerRadius="12" MaxWidth="380" Margin="16" Padding="20" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Spacing="12">
+          <TextBlock x:Name="ConfirmTitle" FontSize="18" LineHeight="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="ConfirmBody" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+            <Button x:Name="ConfirmCancel" />
+            <Button x:Name="ConfirmOk" Classes="primary" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- The zoomed view (10n–10q), over everything -->
+    <Grid x:Name="Viewer" Grid.RowSpan="5" Background="#0F0E0D" RowDefinitions="Auto,*,Auto" IsVisible="False">
+      <Grid x:Name="ViewTop" Grid.Row="0" Margin="8,8,16,8" ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="ViewBack" Classes="flat">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon Data="{StaticResource Icon.back}" Size="20" VerticalAlignment="Center" />
+            <TextBlock x:Name="ViewBackText" VerticalAlignment="Center" Foreground="#F2EFEA" FontWeight="Medium" />
+          </StackPanel>
+        </Button>
+        <TextBlock x:Name="ViewPost" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" FontSize="13" LineHeight="18"
+                   Foreground="#CFC9BF" TextTrimming="CharacterEllipsis" Classes="may-trim" />
+        <Button x:Name="ViewPick" Grid.Column="2" Classes="pick">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon x:Name="ViewPickIcon" Data="{StaticResource Icon.check}" Size="16" VerticalAlignment="Center" />
+            <TextBlock x:Name="ViewPickText" VerticalAlignment="Center" FontWeight="Medium" />
+          </StackPanel>
+        </Button>
+      </Grid>
+      <Grid x:Name="ViewStage" Grid.Row="1" Background="#0F0E0D">
+        <Image x:Name="ViewImage" Stretch="Uniform" Margin="64,0" />
+        <Border x:Name="ViewLoading" Background="#8C000000" CornerRadius="8" Padding="16,12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False">
+          <StackPanel Spacing="10" MinWidth="240">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+              <c:LineIcon Data="{StaticResource Icon.loader}" Classes="spin" Size="16" Foreground="#F2915F" VerticalAlignment="Center" />
+              <TextBlock x:Name="ViewLoadingText" Foreground="#F2EFEA" FontSize="13" LineHeight="18" VerticalAlignment="Center" />
+            </StackPanel>
+            <ProgressBar x:Name="ViewProgress" Height="4" MinHeight="4" Minimum="0" Maximum="1" Foreground="#F2915F" Background="#33FFFFFF" CornerRadius="2" />
+          </StackPanel>
+        </Border>
+        <Border x:Name="ViewErr" Background="#B3000000" CornerRadius="8" Padding="12,8" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" IsVisible="False">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon Data="{StaticResource Icon.warn}" Size="16" Foreground="#E8B44A" VerticalAlignment="Center" />
+            <TextBlock x:Name="ViewErrText" Foreground="#F2EFEA" FontSize="13" LineHeight="18" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+        <Button x:Name="ViewPrev" Classes="arrow" HorizontalAlignment="Left" Margin="12,0,0,0">
+          <c:LineIcon Data="{StaticResource Icon.left}" Size="20" />
+        </Button>
+        <Button x:Name="ViewNext" Classes="arrow" HorizontalAlignment="Right" Margin="0,0,12,0">
+          <c:LineIcon Data="{StaticResource Icon.right}" Size="20" />
+        </Button>
+      </Grid>
+      <TextBlock x:Name="ViewCaption" Grid.Row="2" Margin="64,8,64,16" FontSize="13" LineHeight="18" Foreground="#F2EFEA"
+                 TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Classes="may-trim" />
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@drawable/icon" android:supportsRtl="true" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- WallpaperManager (a normal permission, granted at install; no storage permission) -->
+  <uses-permission android:name="android.permission.SET_WALLPAPER" />
+  <!-- The background jobs are kept over a reboot (JobInfo.setPersisted; a normal permission, no receiver of ours) -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+</manifest>

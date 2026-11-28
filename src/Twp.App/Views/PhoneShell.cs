@@ -1,0 +1,293 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Platform;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Twp.App.Controls;
+
+namespace Twp.App.Views;
+
+/// <summary>A page of the phone shell (HANDOFF 9, "Page anatomy").</summary>
+public sealed class PhonePage
+{
+    public required Control Content { get; init; }
+    /// <summary>The title of the page bar (read again on <see cref="PhoneShell.RefreshBar"/>).</summary>
+    public required Func<string> Title { get; init; }
+    /// <summary>The root of the stack shows the app's mark and name instead of "back" (14a).</summary>
+    public bool Brand { get; init; }
+    /// <summary>No page bar (15a: the sign-in page has its own header); the room under the status bar stays.</summary>
+    public bool NoBar { get; init; }
+    /// <summary>The bar hidden on some states of the page (the sign-in: on the number only, 15a).</summary>
+    public Func<bool>? BarHidden { get; init; }
+    /// <summary>"Back" in the bar also on the root page (the sign-in: from the code or the password to the number).</summary>
+    public Func<bool>? BackOnRoot { get; init; }
+    /// <summary>The system "Back" or the bar's back button: true when the page handled it (it stays).</summary>
+    public Func<bool>? Back { get; init; }
+    /// <summary>The room the system takes at the bottom (navigation bar, or the keyboard when it is open).</summary>
+    public Action<double>? BottomInset { get; init; }
+    public Action? Shown { get; init; }
+    public Action? Closed { get; init; }
+    /// <summary>Buttons at the right of the page bar (the gallery's filter and "⋮", 17a).</summary>
+    public Control? Actions { get; init; }
+    /// <summary>The page is dark right now (the gallery's view, 17h): a dark bar behind the system's, light icons.</summary>
+    public Func<bool>? Dark { get; init; }
+}
+
+/// <summary>
+/// The phone's single view (stage 3, I1): a stack of pages under a page bar, a layer for modal cards, the system bars
+/// drawn over the page (edge to edge, insets applied here) and the system "Back" (HANDOFF 18a–18c).
+/// </summary>
+public sealed class PhoneShell : UserControl
+{
+    private readonly List<PhonePage> _stack = [];
+    private readonly Border _bar;
+    private readonly Button _back;
+    private readonly TextBlock _title;
+    private readonly Panel _brand;
+    private readonly ContentControl _host;
+    private readonly Panel _modal;
+    private readonly Grid _barGrid;
+    private readonly ContentControl _actions = new() { Name = "PageActions", VerticalAlignment = VerticalAlignment.Center };
+    private Thickness _safe;
+    private double _keyboard;
+
+    public PhoneShell()
+    {
+        Name = "PhoneShell";
+        this[!BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
+        _back = new Button { Name = "PageBack", Classes = { "ghost" }, Width = 44, Height = 44, Padding = default,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+        var backIcon = new LineIcon { Size = 24 };
+        backIcon[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.back").ToBinding();
+        _back.Content = backIcon;
+        Avalonia.Automation.AutomationProperties.SetName(_back, T.Get("about.back"));
+        _back.Click += (_, _) => GoBack();
+        _title = new TextBlock { Name = "PageTitle", FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "may-trim" } };
+        var mark = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), ClipToBounds = true,
+            Child = new Image { Source = new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Twp.App/Assets/app-64.png"))) } };
+        _brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+            Children = { mark, new TextBlock { Text = T.Raw("app.name"), FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center } } };
+        var barGrid = _barGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 56 };
+        Grid.SetColumn(_actions, 2);
+        barGrid.Children.Add(_actions);
+        Grid.SetColumn(_title, 1);
+        _title.Margin = new Thickness(4, 0, 16, 0);
+        barGrid.Children.Add(_back);
+        barGrid.Children.Add(_brand);
+        barGrid.Children.Add(_title);
+        _bar = new Border { Name = "PageBar", Padding = new Thickness(4, 0, 4, 0), Child = barGrid };
+        _bar[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
+        _host = new ContentControl { Name = "PageHost", HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        _modal = new Panel { Name = "ModalLayer", IsVisible = false };
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        Grid.SetRow(_host, 1);
+        Grid.SetRowSpan(_modal, 2);
+        root.Children.Add(_bar);
+        root.Children.Add(_host);
+        root.Children.Add(_modal);
+        Content = root;
+        AttachedToVisualTree += (_, _) => OnAttached();
+    }
+
+    /// <summary>The page on top (null before the first one).</summary>
+    public PhonePage? Top => _stack.Count > 0 ? _stack[^1] : null;
+
+    internal int Depth => _stack.Count;
+
+    /// <summary>Opens a page over the current one.</summary>
+    public void Push(PhonePage page)
+    {
+        _stack.Add(page);
+        Show(page);
+    }
+
+    /// <summary>Replaces the whole stack (the root after sign-in, or the sign-in after a sign-out).</summary>
+    public void ResetTo(PhonePage page)
+    {
+        CloseModal();
+        foreach (var p in _stack.AsEnumerable().Reverse()) p.Closed?.Invoke();
+        _stack.Clear();
+        Push(page);
+    }
+
+    /// <summary>Closes the top page (if it is not the root).</summary>
+    public void Pop()
+    {
+        if (_stack.Count <= 1) return;
+        var top = _stack[^1];
+        _stack.RemoveAt(_stack.Count - 1);
+        top.Closed?.Invoke();
+        Show(_stack[^1]);
+    }
+
+    /// <summary>Closes every page above the root.</summary>
+    public void PopToRoot()
+    {
+        while (_stack.Count > 1) Pop();
+    }
+
+    /// <summary>Closes the given page wherever it is in the stack (e.g. after "Save").</summary>
+    public void Close(PhonePage page)
+    {
+        if (Top == page) { Pop(); return; }
+        if (_stack.IndexOf(page) is var i and > 0) { _stack.RemoveAt(i); page.Closed?.Invoke(); }
+    }
+
+    /// <summary>A modal card over the pages (confirmations, 4f-like); the scrim takes the whole screen.</summary>
+    public void ShowModal(Control card, Action? scrimTapped = null)
+    {
+        _modal.Children.Clear();
+        var scrim = new Border { Name = "ModalScrim", Classes = { "modal" }, Child = card };
+        // A bottom sheet closes on a tap on the dimmed page (17c); a card asks its question (no tap-away).
+        if (scrimTapped is not null) scrim.PointerPressed += (_, e) => { if (e.Source == scrim) { e.Handled = true; scrimTapped(); } };
+        scrim[!Border.BackgroundProperty] = this.GetResourceObservable("Scrim").ToBinding();
+        _modal.Children.Add(scrim);
+        _modal.IsVisible = true;
+        ApplyInsets();
+    }
+
+    public void CloseModal()
+    {
+        _modal.Children.Clear();
+        _modal.IsVisible = false;
+    }
+
+    /// <summary>A modal card is open (its own "Back" decides, see <see cref="ModalBack"/>).</summary>
+    public bool ModalOpen => _modal.IsVisible;
+
+    /// <summary>"Back" while a modal card is open: true = the card handled it (null closes it).</summary>
+    public Func<bool>? ModalBack { get; set; }
+
+    /// <summary>The bar's title again (a page changed it, e.g. "Set up" opened).</summary>
+    public void RefreshBar()
+    {
+        if (Top is not { } p) return;
+        _title.Text = p.Title();
+        var root = _stack.Count == 1 && p.BackOnRoot?.Invoke() != true;
+        _back.IsVisible = !root;
+        _brand.IsVisible = p.Brand;
+        _title.IsVisible = !p.Brand;
+        _title.Margin = new Thickness(root ? 12 : 4, 0, 16, 0);
+        _barGrid.IsVisible = !p.NoBar && p.BarHidden?.Invoke() != true;
+        _actions.Content = p.Actions;
+        _actions.IsVisible = p.Actions is not null;
+        SetDark(p.Dark?.Invoke() == true);
+    }
+
+    private static readonly Avalonia.Media.Color DarkColor = Avalonia.Media.Color.Parse("#0F0E0D");
+    private bool _dark;
+
+    /// <summary>A bottom sheet's own padding, before the navigation bar's room is added (per sheet, not in its Tag).</summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Border, System.Runtime.CompilerServices.StrongBox<Thickness>> _sheetPadding = [];
+
+    /// <summary>17h: the bar's strip under the status bar dark too, the system's icons light; back to the theme after.</summary>
+    private void SetDark(bool dark)
+    {
+        if (dark == _dark) return;
+        _dark = dark;
+        if (dark) _bar.Background = new SolidColorBrush(DarkColor);
+        else _bar[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
+        if (TopLevel.GetTopLevel(this)?.InsetsManager is { } insets) insets.SystemBarColor = dark ? DarkColor : null;
+    }
+
+    /// <summary>The bar is dark now (tests).</summary>
+    internal bool BarDark => _dark;
+
+    /// <summary>
+    /// The system "Back" (or the bar's button): the modal card, then the page decide; else the page closes. On the root
+    /// nothing is handled and the system closes the app (the background work stays registered, I1.6). True = handled.
+    /// </summary>
+    public bool GoBack()
+    {
+        if (ModalOpen)
+        {
+            if (ModalBack is { } b && b()) return true;
+            ModalBack = null;
+            CloseModal();
+            return true;
+        }
+        if (Top is not { } top) return false;
+        if (top.Back is { } back && back()) return true;
+        if (_stack.Count <= 1) return false;
+        Pop();
+        return true;
+    }
+
+    private void Show(PhonePage page)
+    {
+        _host.Content = page.Content;
+        page.Shown?.Invoke(); // first: a page fills itself on its first showing, the insets go over that
+        RefreshBar();
+        ApplyInsets();
+    }
+
+    // ---- System bars, keyboard, "Back" (HANDOFF 18a–18c) -------------------------------------------------------
+
+    private void OnAttached()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top) return;
+        // The page paints under the system bars itself; the insets go to the bar (top) and the footers (bottom).
+        TopLevel.SetAutoSafeAreaPadding(this, false);
+        TopLevel.SetAutoSafeAreaPadding(top, false);
+        if (top.InsetsManager is { } insets)
+        {
+            insets.DisplayEdgeToEdgePreference = true;
+            insets.SafeAreaChanged += (_, e) => { _safe = e.SafeAreaPadding; ApplyInsets(); };
+            _safe = insets.SafeAreaPadding;
+        }
+        if (top.InputPane is { } pane)
+        {
+            pane.StateChanged += (_, e) =>
+            {
+                _keyboard = e.NewState == InputPaneState.Open ? e.EndRect.Height : 0;
+                ApplyInsets();
+                // The focused field stays above the keyboard (18c).
+                if (_keyboard > 0 && top.FocusManager?.GetFocusedElement() is Control focused)
+                    Dispatcher.UIThread.Post(() => focused.BringIntoView(new Rect(0, -16, focused.Bounds.Width, focused.Bounds.Height + 32)), DispatcherPriority.Background);
+            };
+        }
+        top.BackRequested += OnBackRequested;
+        ApplyInsets();
+    }
+
+    private void OnBackRequested(object? sender, RoutedEventArgs e)
+    {
+        if (GoBack()) e.Handled = true;
+    }
+
+    /// <summary>The room taken at the bottom: the keyboard (it covers the navigation bar too) or the navigation bar.</summary>
+    internal double BottomInset => Math.Max(_keyboard, _safe.Bottom);
+
+    /// <summary>For tests and the emulator check: set the insets as the system would.</summary>
+    internal void SetInsetsForTests(Thickness safe, double keyboard = 0)
+    {
+        _safe = safe;
+        _keyboard = keyboard;
+        ApplyInsets();
+    }
+
+    private void ApplyInsets()
+    {
+        _bar.Padding = new Thickness(4 + _safe.Left, _safe.Top, 4 + _safe.Right, 0);
+        _host.Margin = new Thickness(_safe.Left, 0, _safe.Right, 0);
+        Top?.BottomInset?.Invoke(BottomInset);
+        if (_modal.Children.FirstOrDefault() is Border scrim)
+        {
+            // A bottom sheet (17c) reaches the bottom edge; its own content stays above the navigation bar.
+            if (scrim.Child is Border { } sheet && sheet.Classes.Contains("sheet"))
+            {
+                scrim.Padding = new Thickness(_safe.Left, _safe.Top, _safe.Right, 0);
+                if (!_sheetPadding.TryGetValue(sheet, out var box)) _sheetPadding.Add(sheet, box = new System.Runtime.CompilerServices.StrongBox<Thickness>(sheet.Padding));
+                var basePadding = box.Value;
+                sheet.Padding = new Thickness(basePadding.Left, basePadding.Top, basePadding.Right, basePadding.Bottom + BottomInset);
+            }
+            else scrim.Padding = new Thickness(_safe.Left, _safe.Top, _safe.Right, BottomInset);
+        }
+    }
+}

@@ -1,0 +1,89 @@
+using System.Net.Sockets;
+using TL;
+using WTelegram;
+
+namespace Twp.Telegram.Tests;
+
+public class ConnectionFailureTests
+{
+    private static readonly CancellationToken None = CancellationToken.None;
+
+    [Fact]
+    public void ServerAnswersDoNotResetTheConnection()
+    {
+        Assert.False(ConnectionFailure.Is(new RpcException(400, "USERNAME_NOT_OCCUPIED"), None));
+        Assert.False(ConnectionFailure.Is(new RpcException(400, "FILE_REFERENCE_EXPIRED"), None));
+        Assert.False(ConnectionFailure.Is(new RpcException(401, "AUTH_KEY_UNREGISTERED"), None));
+    }
+
+    [Fact]
+    public void NetworkErrorsAndTimeoutsDo()
+    {
+        Assert.True(ConnectionFailure.Is(new IOException("transport", new SocketException((int)SocketError.TimedOut)), None));
+        Assert.True(ConnectionFailure.Is(new TimeoutException(), None));
+        Assert.True(ConnectionFailure.Is(new WTException("Connection shut down"), None));
+    }
+
+    [Fact]
+    public void CallerCancellationIsNotAFailure()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.False(ConnectionFailure.Is(new OperationCanceledException(cts.Token), cts.Token));
+        // Cancelled by our own watchdog while the caller did not cancel: connection is stuck.
+        Assert.True(ConnectionFailure.Is(new OperationCanceledException(), None));
+    }
+
+    [Fact]
+    public void OtherErrorsAreNot()
+    {
+        Assert.False(ConnectionFailure.Is(new InvalidOperationException(), None));
+        Assert.False(ConnectionFailure.Is(new IOException("disk full"), None));
+    }
+}
+
+public class LibraryLogTests
+{
+    [Theory]
+    [InlineData("This account has enabled 2FA. A password is needed. my dog name", "This account has enabled 2FA. A password is needed. [hint hidden]")]
+    [InlineData("This account has enabled 2FA. A password is needed.", "This account has enabled 2FA. A password is needed. [hint hidden]")]
+    [InlineData("Wrong password!", "Wrong password!")]
+    public void PasswordHintNeverReachesTheLog(string input, string expected) =>
+        Assert.Equal(expected, WTelegramSource.RedactLibraryMessage(input));
+}
+
+public class LibraryLogThrottleTests
+{
+    [Fact]
+    public void SameMessageOncePerWindow()
+    {
+        var t = new DateTime(2026, 11, 24, 18, 27, 38, DateTimeKind.Utc);
+        var msg = $"SocketException HostUnreachable (10065): A socket operation was attempted {Guid.NewGuid()}";
+        Assert.False(LibraryLogThrottle.ShouldSkip(msg, t));
+        Assert.True(LibraryLogThrottle.ShouldSkip(msg, t.AddSeconds(10)));
+        Assert.True(LibraryLogThrottle.ShouldSkip(msg, t.AddMinutes(4)));
+        Assert.False(LibraryLogThrottle.ShouldSkip(msg, t.AddMinutes(6)));
+        Assert.False(LibraryLogThrottle.ShouldSkip("another " + msg, t.AddSeconds(10)));
+    }
+}
+
+public class LibraryStackTraceTests
+{
+    [Fact]
+    public void StackFramesAreDropped()
+    {
+        var msg = "An exception occured in the reactor: System.IO.IOException: Unable to read data\r\n" +
+                  "   at WTelegram.Helpers.FullReadAsync(Stream stream)\r\n" +
+                  "   at WTelegram.Client.Reactor(Stream stream)\r\n" +
+                  "--- End of stack trace from previous location ---\r\n" +
+                  "   at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess(Task task)";
+        var s = WTelegramSource.WithoutStackTrace(msg);
+        Assert.Equal("An exception occured in the reactor: System.IO.IOException: Unable to read data [stack: 4 lines]", s);
+        Assert.Equal("→ RpcError 420 FLOOD_WAIT_5", WTelegramSource.WithoutStackTrace("→ RpcError 420 FLOOD_WAIT_5"));
+        Assert.Equal("x [stack: 1 lines]", WTelegramSource.WithoutStackTrace("x\n   at A.B()"));
+        Assert.Equal("Looks like at start at noon we leave", WTelegramSource.WithoutStackTrace("Looks like at start\nat noon we leave"));
+        // Order used by the log hook: frames first, then the password hint is cut.
+        Assert.Equal("A password is needed. [hint hidden]",
+            WTelegramSource.RedactLibraryMessage(WTelegramSource.WithoutStackTrace("A password is needed. h\r\n   at A.B()")));
+    }
+}

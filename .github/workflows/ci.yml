@@ -1,0 +1,618 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  AVALONIA_TELEMETRY_OPTOUT: '1' # Avalonia.BuildServices: no build telemetry from CI
+
+jobs:
+  core:
+    name: Core tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Core is shared by Windows, Android and iOS heads: test it on every host OS.
+        # While the repository is private (paid Actions minutes, macOS = 10x) only Linux + Windows 2025.
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04","windows-2022","windows-2025","macos-15"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet test --project tests/Twp.Core.Tests -c Release
+      - run: dotnet test --project tests/Twp.Telegram.Tests -c Release
+      - run: dotnet test --project tests/Twp.App.Tests -c Release
+      # UI checks (stage 2, I1): every window state rendered with Skia + Inter and checked for layout mistakes.
+      - name: UI checks and renders
+        if: runner.os == 'Linux'
+        env:
+          TWP_UI_RENDERS: ${{ github.workspace }}/ui-renders
+        run: dotnet test --project tests/Twp.App.UiTests -c Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux' && always()
+        with:
+          name: ui-renders
+          path: ui-renders/
+          retention-days: 14
+      - name: Generated UI strings and icons are up to date
+        if: runner.os == 'Linux'
+        run: |
+          python3 -I tools/strings_resx.py
+          python3 -I tools/icons_axaml.py
+          test -z "$(git status --porcelain -- src/Twp.App/Resources src/Twp.App/Assets/Icons.axaml)" || { git status --porcelain; git diff; exit 1; }
+
+  windows:
+    name: Windows head (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # GitHub has no Windows 10 client runners; Server 2022 shares the Windows 10 21H2 code base,
+        # Server 2025 the Windows 11 24H2 one. Windows 10/11 desktops are checked by hand (docs/TESTING.md).
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Platform tests
+        run: dotnet test --project tests/Twp.Desktop.Tests -c Release
+      - name: Publish (no API keys)
+        run: dotnet publish src/Twp.Desktop -c Release -r win-x64 -o publish -p:TwpOwnKeys=false -p:TwpUpdateTestFeed=false
+      # The notices of both heads are generated and checked in the Android job (it has both package trees and the
+      # workload packs); here: the committed file names the .NET runtime CI really bundles into Laterna.exe.
+      - name: Third-party notices
+        shell: pwsh
+        run: |
+          $rt = (dotnet msbuild src/Twp.Desktop -getProperty:BundledNETCoreAppPackageVersion).Trim()
+          if (-not (Select-String -Path THIRD-PARTY-NOTICES.txt -Pattern ".NET runtime $rt (Microsoft.NETCore.App" -SimpleMatch -Quiet)) {
+            Write-Host "::warning::THIRD-PARTY-NOTICES.txt does not name the bundled runtime ${rt}: run tools/notices.py (DEVELOPMENT, Third-party notices) and commit it."
+          }
+          Copy-Item THIRD-PARTY-NOTICES.txt publish\
+      - name: Smoke test — app starts, stays up, writes its log
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish\Laterna.exe -PassThru
+          Start-Sleep -Seconds 15
+          $log = Join-Path $env:LOCALAPPDATA 'Laterna\logs\laterna.log'
+          Write-Host '----- laterna.log -----'
+          if (Test-Path $log) { Get-Content $log } else { Write-Host '(no log file)' }
+          Write-Host '-------------------'
+          if ($p.HasExited) { throw "Laterna.exe exited with code $($p.ExitCode)" }
+          if (-not (Select-String -Path $log -Pattern 'Start Laterna' -Quiet)) { throw 'No start line in log' }
+          if (Select-String -Path $log -Pattern '^\S+ \S+ ERROR ' -CaseSensitive -Quiet) { throw 'Errors in log' }
+          Stop-Process -Id $p.Id -Force
+          $k = Start-Process -FilePath publish\Laterna.exe -ArgumentList '--has-builtin-keys' -PassThru
+          if (-not $k.WaitForExit(30000)) { Stop-Process -Id $k.Id -Force; throw '--has-builtin-keys did not exit in 30 s' }
+          if ($k.ExitCode -ne 3) { throw "A build without secrets reports built-in keys (exit $($k.ExitCode))" }
+      # Self-update (stage 2, I5.4): version A takes B from a local release folder, installs it on its next start and B
+      # runs; the data folder stays as it was and Laterna.old.exe is gone. Builds with -p:TwpUpdateTestFeed=true accept
+      # --update-feed; releases never set it (see the release job).
+      - name: Update test — A updates itself to B
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        run: |
+          foreach ($v in '0.0.1', '0.0.2') {
+            dotnet publish src/Twp.Desktop -c Release -r win-x64 -o "e2e\$v" "-p:Version=$v" -p:TwpUpdateTestFeed=true -p:TwpOwnKeys=false
+            if ($LASTEXITCODE -ne 0) { throw "publish $v failed" }
+          }
+          $feed = (New-Item -ItemType Directory e2e\feed).FullName
+          $zip = 'Laterna-0.0.2-win-x64.zip'
+          "# Laterna Source-Available License`nlicense of 0.0.2" | Out-File -Encoding ascii e2e\0.0.2\LICENSE.txt
+          "THIRD-PARTY SOFTWARE NOTICES AND INFORMATION`nnotices of 0.0.2" | Out-File -Encoding ascii e2e\0.0.2\THIRD-PARTY-NOTICES.txt
+          Compress-Archive -Path e2e\0.0.2\Laterna.exe, e2e\0.0.2\LICENSE.txt, e2e\0.0.2\THIRD-PARTY-NOTICES.txt -DestinationPath "$feed\$zip"
+          (Get-FileHash "$feed\$zip" -Algorithm SHA256).Hash.ToLower() + "  $zip" | Out-File -Encoding ascii "$feed\$zip.sha256"
+          '[{"tag":"v0.0.2","prerelease":false,"assets":["' + $zip + '","' + $zip + '.sha256"]}]' | Out-File -Encoding ascii "$feed\releases.json"
+          $app = (New-Item -ItemType Directory e2e\app).FullName
+          Copy-Item e2e\0.0.1\Laterna.exe $app
+          "# Laterna Source-Available License`nlicense of 0.0.1" | Out-File -Encoding ascii "$app\LICENSE.txt"
+          "THIRD-PARTY SOFTWARE NOTICES AND INFORMATION`nnotices of 0.0.1" | Out-File -Encoding ascii "$app\THIRD-PARTY-NOTICES.txt"
+          $data = Join-Path $env:LOCALAPPDATA 'Laterna'
+          $log = Join-Path $data 'logs\laterna.log'
+          function Snapshot { Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(logs|update)\\' } | Get-FileHash | ForEach-Object { "$($_.Path)=$($_.Hash)" } }
+          function WaitLog($pattern, $seconds) {
+            for ($i = 0; $i -lt $seconds; $i++) { if ((Test-Path $log) -and (Select-String -Path $log -Pattern $pattern -SimpleMatch -Quiet)) { return }; Start-Sleep 1 }
+            Write-Host '----- laterna.log -----'; if (Test-Path $log) { Get-Content $log }
+            Write-Host '----- Laterna processes -----'; Get-Process Laterna -ErrorAction SilentlyContinue | Format-Table Id, StartTime, Path -AutoSize | Out-String | Write-Host
+            Write-Host '----- app folder -----'; Get-ChildItem $app | Format-Table Name, Length, LastWriteTime -AutoSize | Out-String | Write-Host
+            Write-Host '----- Application event log (errors, last 15 min) -----'
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-15) } -MaxEvents 10 -ErrorAction SilentlyContinue |
+              ForEach-Object { "$($_.TimeCreated) $($_.ProviderName): $($_.Message)" } | Write-Host
+            throw "Not in the log after $seconds s: $pattern"
+          }
+          $before = Snapshot
+          Remove-Item (Join-Path $data 'logs') -Recurse -Force -ErrorAction SilentlyContinue
+          # 1) A checks the folder and downloads B.
+          $a = Start-Process "$app\Laterna.exe" -ArgumentList '--update-feed', "`"$feed`"" -PassThru
+          WaitLog 'Update 0.0.2 downloaded and verified' 120
+          Stop-Process -Id $a.Id -Force; $a.WaitForExit()
+          # 2) The next start of A puts B in place and starts it.
+          Start-Process "$app\Laterna.exe" -ArgumentList '--update-feed', "`"$feed`""
+          WaitLog 'Start Laterna 0.0.2' 120
+          WaitLog 'Running after an update: Laterna 0.0.2' 30
+          $pv = (Get-Item "$app\Laterna.exe").VersionInfo.ProductVersion
+          if (-not $pv.StartsWith('0.0.2')) { throw "Laterna.exe is $pv after the update" }
+          for ($i = 0; $i -lt 90 -and (Test-Path "$app\Laterna.old.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$app\Laterna.old.exe") { throw 'Laterna.old.exe is still there' }
+          if (-not (Select-String -Path "$app\LICENSE.txt" -Pattern 'license of 0.0.2' -SimpleMatch -Quiet)) { throw 'LICENSE.txt was not updated' }
+          if (-not (Select-String -Path "$app\THIRD-PARTY-NOTICES.txt" -Pattern 'notices of 0.0.2' -SimpleMatch -Quiet)) { throw 'THIRD-PARTY-NOTICES.txt was not updated' }
+          if (Test-Path "$app\Laterna.new.exe") { throw 'Laterna.new.exe was left behind' }
+          if (Select-String -Path $log -Pattern '^\S+ \S+ ERROR ' -CaseSensitive -Quiet) { Get-Content $log; throw 'Errors in log' }
+          Get-Process Laterna -ErrorAction SilentlyContinue | Stop-Process -Force
+          $after = Snapshot
+          if (Compare-Object @($before) @($after)) { Compare-Object @($before) @($after); throw 'The data folder changed during the update' }
+          # 3) A version that cannot be put in place (the app folder is read-only) is tried once, given up, and the
+          #    current version runs on: no loop of starts.
+          $app = (New-Item -ItemType Directory e2e\app2).FullName
+          Copy-Item e2e\0.0.1\Laterna.exe $app
+          Remove-Item (Join-Path $data 'update') -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item $log -Force -ErrorAction SilentlyContinue
+          $a = Start-Process "$app\Laterna.exe" -ArgumentList '--update-feed', "`"$feed`"" -PassThru
+          WaitLog 'Update 0.0.2 downloaded and verified' 120
+          Stop-Process -Id $a.Id -Force; $a.WaitForExit()
+          # On the folder itself only, specific rights (icacls W would also deny SYNCHRONIZE/READ_CONTROL, and then
+          # Laterna.exe cannot even start): no new files, no deleting or renaming inside. Laterna.exe stays runnable.
+          icacls $app /deny "${env:USERNAME}:(WD,AD,DC)" | Out-Null
+          try {
+            Start-Process "$app\Laterna.exe" -ArgumentList '--update-feed', "`"$feed`""
+            WaitLog 'Update 0.0.2 not installed' 120
+            WaitLog 'Running after an update: Laterna 0.0.1' 60
+            Start-Sleep 30
+            $tries = @(Select-String -Path $log -Pattern 'Installing the update (pid' -SimpleMatch).Count
+            if ($tries -ne 1) { Get-Content $log; throw "The install was tried $tries times (a loop?)" }
+            $running = @(Get-Process Laterna -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" })
+            if ($running.Count -ne 1) { Get-Content $log; throw "$($running.Count) Laterna processes run from the read-only folder, expected 1" }
+            $pv = (Get-Item "$app\Laterna.exe").VersionInfo.ProductVersion
+            if (-not $pv.StartsWith('0.0.1')) { throw "Laterna.exe changed to $pv in a read-only folder" }
+          }
+          finally {
+            Get-Process Laterna -ErrorAction SilentlyContinue | Stop-Process -Force
+            icacls $app /remove:d "${env:USERNAME}" | Out-Null
+          }
+      - name: Checksum (build without API keys)
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        run: (Get-FileHash publish\Laterna.exe -Algorithm SHA256).Hash.ToLower() + "  Laterna.exe" | Out-File -Encoding ascii publish\Laterna.exe.sha256
+      # Test build without keys: run with TWP_API_ID / TWP_API_HASH set (docs/TESTING.md). Not a release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.os == 'windows-2025'
+        with:
+          name: Laterna-test-win-x64-nokeys
+          path: |
+            publish/Laterna.exe
+            publish/Laterna.exe.sha256
+            publish/THIRD-PARTY-NOTICES.txt
+          retention-days: 7
+      # Owner's test build WITH the Laterna API keys (repository secrets TWP_API_ID / TWP_API_HASH): only for pushes to
+      # main of the owner's repository and only while it is private (artifacts of a public repository can be
+      # downloaded by anyone). Never for pull requests (incl. forks), tags or other branches. Not a release.
+      - name: Publish test build with API keys
+        id: keyed
+        if: >-
+          matrix.os == 'windows-2025' && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          contains(fromJSON('["mrkaktuz","YYdev-org"]'), github.repository_owner) && github.event.repository.private
+        shell: pwsh
+        env:
+          TWP_API_ID: ${{ secrets.TWP_API_ID }}
+          TWP_API_HASH: ${{ secrets.TWP_API_HASH }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if (-not $env:TWP_API_ID -and -not $env:TWP_API_HASH) { Write-Host 'No TWP_API_* repository secrets: skipped.'; exit 0 }
+          # A typo (space, newline, non-hex) would build "fine" and run without keys: fail instead (values never printed).
+          if ($env:TWP_API_ID -notmatch '^[1-9][0-9]{0,9}$' -or $env:TWP_API_HASH -notmatch '^[0-9a-fA-F]{32}$') { throw 'TWP_API_ID / TWP_API_HASH secrets have a wrong format' }
+          dotnet publish src/Twp.Desktop -c Release -r win-x64 -o publish-keys "-p:VersionSuffix=test.$env:RUN_NUMBER" -p:TwpOwnKeys=false -p:TwpUpdateTestFeed=false
+          if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+          ./tools/check-keys.ps1 -Exe publish-keys\Laterna.exe
+          Copy-Item THIRD-PARTY-NOTICES.txt publish-keys\
+          (Get-FileHash publish-keys\Laterna.exe -Algorithm SHA256).Hash.ToLower() + "  Laterna.exe" | Out-File -Encoding ascii publish-keys\Laterna.exe.sha256
+          "built=true" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.keyed.outputs.built == 'true'
+        with:
+          name: Laterna-test-win-x64
+          path: |
+            publish-keys/Laterna.exe
+            publish-keys/Laterna.exe.sha256
+            publish-keys/THIRD-PARTY-NOTICES.txt
+          retention-days: 7
+
+  # Stage 3: the Android head. Every push: the test APK (debug key, no API keys) and the APK checks; the keyed test
+  # APK only for pushes to main of the private owner's repository (as the Windows test build).
+  android:
+    name: Android head
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No signing keys in the repository
+        run: test -z "$(git ls-files '*.keystore' '*.jks' '*.p12' '*.pfx' '*.apk')" || { git ls-files '*.keystore' '*.jks' '*.p12' '*.pfx' '*.apk'; exit 1; }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Android workload
+        run: |
+          dotnet workload install android
+          dotnet workload --version
+      - name: APK checker traps
+        run: python3 -I tools/check_apk.py selftest
+      # THIRD-PARTY-NOTICES.txt of both heads (in Laterna.exe and in the APK): every package of both lock files, the .NET
+      # runtime of Laterna.exe and the runtime inside the APK; fails on a copyleft or unknown license or a stale file.
+      - name: Third-party notices (both heads)
+        run: |
+          set -euo pipefail
+          dotnet restore src/Twp.Desktop
+          dotnet restore src/Twp.Android
+          # The win-x64 runtime pack (its LICENSE and notices) without changing the solution's restore (the lock files
+          # fix the RID set): a throwaway self-contained project of the same SDK fetches it into the NuGet cache.
+          rp="$RUNNER_TEMP/runtime-pack"
+          dotnet new console -o "$rp" --force >/dev/null
+          dotnet restore "$rp" -r win-x64 -p:SelfContained=true
+          rt=$(dotnet msbuild src/Twp.Desktop -getProperty:BundledNETCoreAppPackageVersion | tr -d '[:space:]')
+          art=$(dotnet msbuild src/Twp.Android -getProperty:AndroidNETSdkVersion | tr -d '[:space:]')   # the workload the APK is built with
+          python3 -I tools/notices.py --runtime "$rt" --android-runtime "$art" --packs-dir "$DOTNET_ROOT/packs" --check
+      - name: Test APK (no API keys, debug key)
+        run: dotnet build src/Twp.Android -c Release -o out/test "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:VersionSuffix=test.${{ github.run_number }}"
+      - name: Test APK checks (version, 16 KB alignment)
+        run: |
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt2" dump badging out/test/yydev.laterna.test-Signed.apk | tee badging.txt | grep -E "^package|native-code|application-label:"
+          grep -q "versionName='[0-9.]*-test.${{ github.run_number }}'" badging.txt
+          grep -qE "versionCode='[0-9]*00'" badging.txt
+          python3 -I tools/check_apk.py align out/test/yydev.laterna.test-Signed.apk
+          # Permissions are exactly these (no storage, I1.5; a new one is a deliberate change here), no backups of app data.
+          "$bt/aapt2" dump permissions out/test/yydev.laterna.test-Signed.apk | sed -n "s/^uses-permission: name='\(.*\)'/\1/p" | sort > perms.txt
+          printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET android.permission.SET_WALLPAPER \
+            android.permission.RECEIVE_BOOT_COMPLETED yydev.laterna.test.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | sort | diff - perms.txt
+          "$bt/aapt2" dump xmltree --file AndroidManifest.xml out/test/yydev.laterna.test-Signed.apk > manifest.txt
+          grep -q 'android:allowBackup(0x01010280)=false' manifest.txt
+          grep -q 'android:dataExtractionRules(0x0101063e)=@' manifest.txt
+          ! grep -q 'android:debuggable(0x0101000f)=true' manifest.txt   # a debug build in CI would be a mistake
+          # I3: the job service is bound only by the system (BIND_JOB_SERVICE) and not exported.
+          grep -A4 'android:name(0x01010003)="yydev.laterna.BackgroundJobService"' manifest.txt | grep -q 'android:permission(0x01010006)="android.permission.BIND_JOB_SERVICE"'
+          grep -A4 'android:name(0x01010003)="yydev.laterna.BackgroundJobService"' manifest.txt | grep -q 'android:exported(0x01010010)=false'
+          # The rules themselves: cloud backup and device transfer exclude every domain of the app's data, whole.
+          "$bt/aapt2" dump xmltree --file res/xml/data_extraction_rules.xml out/test/yydev.laterna.test-Signed.apk > rules.txt
+          python3 -I - rules.txt <<'PY'
+          import re, sys
+          text = open(sys.argv[1]).read()
+          need = {"root", "file", "database", "sharedpref", "external", "device_root", "device_file", "device_database", "device_sharedpref"}
+          assert "E: include" not in text and "path=" not in text, "the rules include something or exclude only paths"
+          got = {"cloud-backup": set(), "device-transfer": set()}
+          section = None
+          for line in text.splitlines():
+              if m := re.match(r"\s*E: ([a-z-]+)", line):
+                  section = m.group(1) if m.group(1) in got else section if m.group(1) == "exclude" else None
+              elif section and (m := re.search(r'domain="([a-z_]+)"', line)):
+                  got[section].add(m.group(1))
+          for section, domains in got.items():
+              assert need <= domains, f"{section} does not exclude {sorted(need - domains)}"
+          print("backup rules: every domain excluded")
+          PY
+          # "About" → third-party libraries reads the same file from the APK (I1.9).
+          # Laterna's license is in the APK too (LICENSE §3, §13).
+          python3 -I -c "import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.read('assets/THIRD-PARTY-NOTICES.txt') == open('THIRD-PARTY-NOTICES.txt', 'rb').read(), 'notices in the APK differ'; assert z.read('assets/LICENSE.txt') == open('LICENSE', 'rb').read(), 'LICENSE in the APK differs'" out/test/yydev.laterna.test-Signed.apk
+      # The keys are masked in the assemblies: a build with random marker keys (assemblies stored uncompressed, so the
+      # scan sees them) must not show the markers as text anywhere in the APK; and the keys must really be in it.
+      - name: Masked keys (random markers)
+        run: |
+          eval "$(python3 -I -c 'import secrets; print(f"export TWP_API_ID={secrets.randbelow(9*10**8)+10**8} TWP_API_HASH={secrets.token_hex(16)}")')"
+          dotnet build src/Twp.Android -c Release -o out/markers "-p:AndroidSdkDirectory=$ANDROID_HOME" -p:AndroidEnableAssemblyCompression=false
+          gen=$(find src/Twp.Android/obj/Release -name TwpBuiltInKeys.g.cs)
+          [ -n "$gen" ] || { echo 'no generated keys file'; exit 1; }
+          for f in $gen; do grep -q 'Unmask(p, m)' "$f" || { echo "the keys were not built in (stub): $f"; exit 1; }; done
+          python3 -I tools/check_apk.py keys out/markers/yydev.laterna.test-Signed.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Laterna-test-android-nokeys
+          path: out/test/yydev.laterna.test-Signed.apk
+          retention-days: 7
+      - name: Test APK with API keys
+        id: keyed
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          contains(fromJSON('["mrkaktuz","YYdev-org"]'), github.repository_owner) && github.event.repository.private
+        env:
+          TWP_API_ID: ${{ secrets.TWP_API_ID }}
+          TWP_API_HASH: ${{ secrets.TWP_API_HASH }}
+        run: |
+          if [ -z "$TWP_API_ID" ] && [ -z "$TWP_API_HASH" ]; then echo 'No TWP_API_* repository secrets: skipped.'; exit 0; fi
+          [[ "$TWP_API_ID" =~ ^[1-9][0-9]{0,9}$ && "$TWP_API_HASH" =~ ^[0-9a-fA-F]{32}$ ]] || { echo 'TWP_API_ID / TWP_API_HASH secrets have a wrong format'; exit 1; }
+          dotnet build src/Twp.Android -c Release -o out/keyed "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:VersionSuffix=test.${{ github.run_number }}"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+      # The owner's test key (a keystore of its own, not the release key; one key for every test build, so a test APK
+      # updates the previous one); without it the runner's debug key from the build.
+      - name: Sign the keyed test APK
+        if: steps.keyed.outputs.built == 'true'
+        env:
+          TEST_KEYSTORE_B64: ${{ secrets.TWP_ANDROID_TEST_KEYSTORE }}
+          TWP_ANDROID_KEY_ALIAS: ${{ secrets.TWP_ANDROID_TEST_KEY_ALIAS }}
+          TWP_ANDROID_STORE_PASS: ${{ secrets.TWP_ANDROID_TEST_STORE_PASS }}
+          TWP_ANDROID_KEY_PASS: ${{ secrets.TWP_ANDROID_TEST_KEY_PASS }}
+        run: |
+          mkdir -p out/keyed-final
+          if [ -n "$TEST_KEYSTORE_B64" ]; then
+            export TWP_ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/test.keystore"
+            trap 'rm -f "$TWP_ANDROID_KEYSTORE_FILE"' EXIT
+            printf '%s' "$TEST_KEYSTORE_B64" | base64 -d > "$TWP_ANDROID_KEYSTORE_FILE"
+            tools/android-sign.sh out/keyed/yydev.laterna.test.apk out/keyed-final/yydev.laterna.test-Signed.apk
+          else
+            cp out/keyed/yydev.laterna.test-Signed.apk out/keyed-final/
+          fi
+          ( cd out/keyed-final && sha256sum yydev.laterna.test-Signed.apk > yydev.laterna.test-Signed.apk.sha256 )
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.keyed.outputs.built == 'true'
+        with:
+          name: Laterna-test-android
+          path: |
+            out/keyed-final/yydev.laterna.test-Signed.apk
+            out/keyed-final/yydev.laterna.test-Signed.apk.sha256
+          retention-days: 7
+
+  # Emulator smoke test (API 35 and 36): only for tags and by hand (Actions minutes while the repository is private).
+  android-emulator:
+    name: Android emulator (API ${{ matrix.api }})
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')
+    needs: android
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Laterna-test-android-nokeys
+          path: apk
+      # The API 36 image needs ~7.4 GB of userdata; the runner has ~7 GB free: drop toolchains this job does not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift /usr/local/lib/node_modules "$AGENT_TOOLSDIRECTORY"
+          df -h /
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: tools/android-smoke.sh apk/yydev.laterna.test-Signed.apk smoke-${{ matrix.api }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-smoke-${{ matrix.api }}
+          path: smoke-${{ matrix.api }}/
+          retention-days: 14
+
+  # Official builds: only tags vX.Y.Z[-pre] pushed to the owner's repository. Never for pull requests
+  # (incl. forks) and never for branches. Keys live in the "release" environment (environment secrets,
+  # deployment rule: tags v*, required reviewer) — see docs/DEVELOPMENT.md. While the repository is private (free plan)
+  # the environment is only a label: the repository secrets are used and there is no reviewer gate.
+  build-release:
+    name: Release build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && contains(fromJSON('["mrkaktuz","YYdev-org"]'), github.repository_owner)
+    needs: [core, windows]
+    runs-on: windows-2025
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Version from tag
+        id: ver
+        shell: pwsh
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          # Release tags: X.Y.Z or X.Y.Z-rc.N with N 1–98 (the same rule as the Android versionCode).
+          if ($v -notmatch '^\d+\.\d+\.\d+(-rc\.([1-9]|[1-8][0-9]|9[0-8]))?$') { throw "Bad tag: $env:GITHUB_REF_NAME" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Publish with API keys
+        shell: pwsh
+        env:
+          TWP_API_ID: ${{ secrets.TWP_API_ID }}
+          TWP_API_HASH: ${{ secrets.TWP_API_HASH }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          if (-not $env:TWP_API_ID -or -not $env:TWP_API_HASH) { throw 'Release secrets are missing' }
+          dotnet publish src/Twp.Desktop -c Release -r win-x64 -o publish "-p:Version=$env:VERSION" -p:TwpOwnKeys=false -p:TwpUpdateTestFeed=false
+          if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+          # A release ships exactly what the tag holds: notices that do not name the runtime really bundled fail it
+          # (the full check of both heads is in the Android job, which the release needs).
+          $rt = (dotnet msbuild src/Twp.Desktop -getProperty:BundledNETCoreAppPackageVersion).Trim()
+          if (-not (Select-String -Path THIRD-PARTY-NOTICES.txt -Pattern ".NET runtime $rt (Microsoft.NETCore.App" -SimpleMatch -Quiet)) { throw "THIRD-PARTY-NOTICES.txt in the tag does not name the bundled runtime ${rt}: run tools/notices.py, commit, tag again" }
+          ./tools/check-keys.ps1 -Exe publish\Laterna.exe
+          Copy-Item THIRD-PARTY-NOTICES.txt publish\
+          $zip = "Laterna-$env:VERSION-win-x64.zip"
+          Copy-Item LICENSE publish\LICENSE.txt
+          Compress-Archive -Path publish\Laterna.exe, publish\THIRD-PARTY-NOTICES.txt, publish\LICENSE.txt -DestinationPath $zip
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  $zip" | Out-File -Encoding ascii "$zip.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-win-x64
+          path: Laterna-*-win-x64.zip*
+          retention-days: 1
+
+  # The release APK: built on every tag, unsigned (with the API keys); signed in the next job, which runs no dotnet and
+  # no package code. While the repository is private the "release" environment is only a label (its secrets would be
+  # repository secrets), so the release key is not stored there: without it the signing job makes nothing and the
+  # release has no APK (DEVELOPMENT, Android build). A Windows release never waits for the key; a failed Android build
+  # does stop the release.
+  build-release-android:
+    name: Release build (Android)
+    if: github.event_name == 'push' && github.ref_type == 'tag' && contains(fromJSON('["mrkaktuz","YYdev-org"]'), github.repository_owner)
+    needs: [core, windows, android]
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Android workload
+        run: |
+          dotnet workload install android
+          dotnet workload --version
+      - name: Unsigned release APK (API keys)
+        id: build
+        env:
+          TWP_API_ID: ${{ secrets.TWP_API_ID }}
+          TWP_API_HASH: ${{ secrets.TWP_API_HASH }}
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          # Release tags: X.Y.Z or X.Y.Z-rc.N with N 1–98 (versionCode ends with N; 99 is the release).
+          [[ "$v" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-(rc\.([1-9]|[1-8][0-9]|9[0-8])))?$ ]] || { echo "Bad tag: $GITHUB_REF_NAME"; exit 1; }
+          prefix=${BASH_REMATCH[1]}; suffix=${BASH_REMATCH[3]}; rc=${BASH_REMATCH[4]}
+          [ -n "$TWP_API_ID" ] && [ -n "$TWP_API_HASH" ] || { echo 'Release secrets (API keys) are missing'; exit 1; }
+          dotnet build src/Twp.Android -c Release -o out/release "-p:AndroidSdkDirectory=$ANDROID_HOME" -p:TwpAndroidRelease=true \
+            "-p:VersionPrefix=$prefix" "-p:VersionSuffix=$suffix"
+          # versionName = the tag's version; versionCode by the scheme of AndroidVersion.targets.
+          IFS=. read -r ma mi pa <<< "$prefix"
+          code=$(( ma*1000000 + mi*10000 + pa*100 + ${rc:-99} ))
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt2" dump badging out/release/yydev.laterna.apk | tee badging.txt | grep -E "^package|native-code|application-label:"
+          grep -q "package: name='yydev.laterna' versionCode='$code' versionName='$v'" badging.txt || { echo "expected yydev.laterna $code $v"; exit 1; }
+          mkdir -p out/unsigned && cp out/release/yydev.laterna.apk out/unsigned/
+          echo "sha256=$(sha256sum out/unsigned/yydev.laterna.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android-unsigned
+          path: out/unsigned/yydev.laterna.apk
+          retention-days: 1
+
+  # The release key is seen only here: a fresh VM where no dotnet and no package code has run (a build process left
+  # behind by the previous job could otherwise read the keystore file or the signing process's environment).
+  sign-android:
+    name: Sign the release APK
+    needs: [build-release-android]
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      built: ${{ steps.sign.outputs.built }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-android-unsigned
+          path: unsigned
+      - name: Sign (release key)
+        id: sign
+        env:
+          WANT_SHA256: ${{ needs.build-release-android.outputs.sha256 }}
+          KEYSTORE_B64: ${{ secrets.TWP_ANDROID_KEYSTORE }}
+          TWP_ANDROID_KEY_ALIAS: ${{ secrets.TWP_ANDROID_KEY_ALIAS }}
+          TWP_ANDROID_STORE_PASS: ${{ secrets.TWP_ANDROID_STORE_PASS }}
+          TWP_ANDROID_KEY_PASS: ${{ secrets.TWP_ANDROID_KEY_PASS }}
+        run: |
+          set -euo pipefail
+          # The very APK the build job made.
+          echo "$WANT_SHA256  unsigned/yydev.laterna.apk" | sha256sum -c -
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo '::notice::No release key (TWP_ANDROID_KEYSTORE): this release has no APK.'
+            echo "built=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          v="${GITHUB_REF_NAME#v}"
+          apk="Laterna-$v-android.apk"
+          export TWP_ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$TWP_ANDROID_KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$TWP_ANDROID_KEYSTORE_FILE"
+          tools/android-sign.sh unsigned/yydev.laterna.apk "$apk" arm64-v8a
+          python3 -I tools/check_apk.py align "$apk"
+          # Signed with the release key: the certificate's SHA-256 must be the one recorded in the repository.
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          got=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          want=$(tr -d ' \n' < src/Twp.Android/release-cert.sha256 2>/dev/null || true)
+          [ -n "$want" ] || { echo "No src/Twp.Android/release-cert.sha256 yet; this key's certificate SHA-256: $got"; exit 1; }
+          [ "$got" = "$want" ] || { echo "Signed with another key ($got), expected $want"; exit 1; }
+          sha256sum "$apk" > "$apk.sha256"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.sign.outputs.built == 'true'
+        with:
+          name: release-android
+          path: |
+            Laterna-*-android.apk
+            Laterna-*-android.apk.sha256
+          retention-days: 1
+
+  publish-release:
+    name: Draft GitHub Release
+    needs: [build-release, build-release-android, sign-android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-win-x64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.sign-android.outputs.built == 'true'
+        with:
+          name: release-android
+      - name: Verify checksums
+        run: |
+          sha256sum -c Laterna-*-win-x64.zip.sha256
+          if ls Laterna-*-android.apk >/dev/null 2>&1; then sha256sum -c Laterna-*-android.apk.sha256; fi
+      # Artifact attestations need a public repository (or GitHub Enterprise Cloud): skipped while it is private.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: ${{ !github.event.repository.private }}
+        with:
+          subject-path: |
+            Laterna-*-win-x64.zip
+            Laterna-*-android.apk
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-release.outputs.version }}
+        run: |
+          pre=""
+          case "$VERSION" in *-*) pre="--prerelease";; esac
+          files=(Laterna-*-win-x64.zip Laterna-*-win-x64.zip.sha256)
+          if ls Laterna-*-android.apk >/dev/null 2>&1; then files+=(Laterna-*-android.apk Laterna-*-android.apk.sha256); fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" --title "Laterna $GITHUB_REF_NAME" --generate-notes --draft $pre
