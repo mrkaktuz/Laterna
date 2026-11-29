@@ -279,6 +279,7 @@ jobs:
           grep -q "versionName='[0-9.]*-test.${{ github.run_number }}'" badging.txt
           grep -qE "versionCode='[0-9]*00'" badging.txt
           python3 -I tools/check_apk.py align out/test/yydev.laterna.test-Signed.apk
+          tools/apk-cert.sh out/test/yydev.laterna.test-Signed.apk   # the release check's digest reader works here too
           # Permissions are exactly these (no storage, I1.5; a new one is a deliberate change here), no backups of app data.
           "$bt/aapt2" dump permissions out/test/yydev.laterna.test-Signed.apk | sed -n "s/^uses-permission: name='\(.*\)'/\1/p" | sort > perms.txt
           printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET android.permission.SET_WALLPAPER \
@@ -563,7 +564,7 @@ jobs:
           python3 -I tools/check_apk.py align "$apk"
           # Signed with the release key: the certificate's SHA-256 must be the one recorded in the repository.
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          got=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer.*certificate SHA-256 digest: //p' | head -1)
+          got=$(tools/apk-cert.sh "$apk")
           want=$(tr -d ' \n' < src/Twp.Android/release-cert.sha256 2>/dev/null || true)
           [ -n "$want" ] || { echo "No src/Twp.Android/release-cert.sha256 yet; this key's certificate SHA-256: $got"; exit 1; }
           [ "$got" = "$want" ] || { echo "Signed with another key ($got), expected $want"; exit 1; }
