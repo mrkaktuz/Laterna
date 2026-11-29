@@ -85,7 +85,10 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   decides; it may not send SMS to apps other than its own). Enter the code, then your cloud password if you have one.
   Laterna does not register Telegram accounts: create one in the Telegram app first. The number is sent only to Telegram and
   is not stored. Telegram may ask on one of your other devices whether this sign-in was you — confirm it, or Telegram
-  ends Laterna's session.
+  ends Laterna's session. Then Laterna downloads the first picture and asks whether to set it and where (home screen,
+  lock screen or both) — nothing on the phone changes before you press **Set**. **Not now** goes to the home page,
+  which says "No wallpaper set yet" and has **Set wallpaper** to ask again; until then nothing is changed in the
+  background either. (The question is only on a new installation; an update or a new sign-in keeps what was chosen.)
 - **How it works on a phone:** Laterna sets the picture on the home screen, the lock screen or both (**What to show →
   Where to set**); the phone places it (cropped to the screen), large pictures are scaled down to about the screen's
   size first. The interval is 15 minutes to 24 hours: Android runs the change in the background even with Laterna closed,
@@ -93,7 +96,8 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   missed ones.
   New pictures are fetched automatically only on Wi-Fi that Android does not mark as metered (a phone's hotspot counts
   as mobile data) — the home page says "Waiting for Wi-Fi" when that has held them back for over 6 hours; **Update**
-  works on any network. After **Sign out of Telegram** the wallpaper keeps changing from the pictures already there. The changes continue after a restart
+  works on any network. **What to show → Download new pictures → Any network** lets the automatic updates use mobile
+  data too (one picture can be up to 35 MB). After **Sign out of Telegram** the wallpaper keeps changing from the pictures already there. The changes continue after a restart
   of the phone. **Force stop** in Android's app settings stops them until you open Laterna again. Some phone makers save
   battery aggressively and may delay or stop background work: if the wallpaper stops changing, allow Laterna to run in the
   background (Settings → Apps → Laterna → Battery → "Unrestricted" or similar; the name differs by maker). The lock screen

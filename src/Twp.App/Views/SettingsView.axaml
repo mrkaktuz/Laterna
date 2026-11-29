@@ -182,6 +182,15 @@
           <TextBlock x:Name="TargetHelp" Classes="help" TextWrapping="Wrap" />
         </StackPanel>
 
+        <!-- I7 (phone): the network of the automatic sync, right after "Where to set" -->
+        <StackPanel x:Name="NetworkSection" IsVisible="False">
+          <TextBlock x:Name="NetworkLabel" Classes="label" />
+          <Border Classes="segs">
+            <c:EvenGrid x:Name="Networks" Columns="2" />
+          </Border>
+          <TextBlock x:Name="NetworkHelp" Classes="help" TextWrapping="Wrap" />
+        </StackPanel>
+
         <!-- 5. Switches (Windows) -->
         <Border x:Name="SwitchesCard" Classes="card" Padding="16,4">
           <StackPanel>

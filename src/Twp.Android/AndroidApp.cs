@@ -56,6 +56,8 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         // A phone: portrait images and at least 15 minutes by default (owner's decision 26.11.2026).
         TwpSettings.PlatformOrientation = ImageOrientation.Portrait;
         TwpSettings.PlatformMinInterval = 15;
+        // I7: a new installation (no settings yet) asks before the first wallpaper; an update from rc.7 does not.
+        FirstChoice.MarkIfNewInstall(paths);
         var settings = new SettingsStore(paths.SettingsFile).LoadOrCreate();
         Localization.Apply(settings.Language);
 #if TWP_TEST_APK
@@ -64,6 +66,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         return new AppHost
         {
             Paths = paths,
+            AsksFirstWallpaper = true, // I7
             Protector = new KeystoreProtector(),
             Wallpaper = new AndroidWallpaperSetter(context, paths),
             AutoStart = new NoAutoStart(),

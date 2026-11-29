@@ -496,6 +496,10 @@ p.group-note{margin:0 0 16px;color:var(--muted);max-width:760px}
 .pf .addrow .btn{padding:0 14px}
 .segs.s3{grid-template-columns:repeat(3,1fr)}
 .segs.s3 span{font-size:14px}
+.segs.s2{grid-template-columns:repeat(2,1fr)}
+.segs.s2 span{font-size:14px}
+.pf.w412{width:424px;height:927px}
+.hset{margin:12px 0 0}
 .pdlg{position:absolute;z-index:6;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
 [data-theme="dark"] .pdlg{background:rgba(0,0,0,.6)}
 .pdlg .dlg-c{max-width:none}
@@ -1164,7 +1168,7 @@ function ph(page, o = {}) {
   const nav = o.nav3 ? `<div class="ph-nav b3"><span class="tri"></span><span class="ci"></span><span class="sq"></span></div>` : `<div class="ph-nav${o.lt ? ' lt' : ''}"><span class="hdl"></span></div>`;
   const ins = o.ins ? `<div class="inset" style="top:0;height:32px">status bar · SafeAreaPadding.Top = 32</div>`
     + (o.kbd ? `<div class="inset k" style="bottom:0;height:${kb}px">клавіатура · InputPane.OccludedRect = ${kb} (з навігацією)</div>` : `<div class="inset b" style="bottom:0;height:${nb}px">${o.nav3 ? 'три кнопки · Bottom = 48' : 'жести · Bottom = 24'}</div>`) : '';
-  return `<div class="pf" style="--nb:${o.kbd ? 0 : nb}px;--kb:${kb}px">${page}
+  return `<div class="pf${o.wide ? ' w412' : ''}" style="--nb:${o.kbd ? 0 : nb}px;--kb:${kb}px">${page}
     <div class="ph-sb${o.lt ? ' lt' : ''}"><span>12:30</span><span class="cam"></span><span class="sbi">${sbIcons}</span></div>
     ${o.kbd ? `<div class="kbd k${o.kbd}" style="--nb:${nb}px">${keys}</div>` : ''}${nav}${o.over || ''}${ins}</div>`;
 }
@@ -1189,16 +1193,18 @@ function home(o = {}) {
   if (st === 'login') card = `<div class="hcard bad"><div class="hst"><span class="bc">${I('alert', 'i16')}</span><span>${T('tray.st.login')}</span></div>
       <p class="help" style="margin:6px 0 12px">${T('home.loginBody')}</p><button class="btn primary block">${T('home.signin')}</button></div>`;
   else {
-    const noPic = st === 'first' || st === 'external';
-    const note = st === 'external' ? `<div class="hnote">${I('info', 'i16')}<span>${T('home.external')}</span></div>`
+    const noPic = st === 'first' || st === 'external' || o.notSet;
+    const note = o.notSet ? `<div class="hnote">${I('info', 'i16')}<span>${T('home.notSet')}</span></div>`
+      : st === 'external' ? `<div class="hnote">${I('info', 'i16')}<span>${T('home.external')}</span></div>`
       : st === 'wifi' ? `<div class="hnote">${I('wifi', 'i16')}<span>${T('home.waitWifi')}</span></div>`
       : '';
-    const dis = { next: st === 'first', hide: st === 'first' || st === 'external', ref: ['sync', 'first', 'offline', 'flood'].includes(st) };
+    const dis = { next: st === 'first' || o.notSet, hide: st === 'first' || st === 'external' || o.notSet, ref: ['sync', 'first', 'offline', 'flood'].includes(st) };
     card = `<div class="hcard${st === 'empty' ? ' warn' : ''}"><div class="hrow">
       <div class="hthumb${noPic ? ' ph0' : ''}" style="${noPic ? '' : pic(o.long ? 3 : 1)}">${noPic ? I('image', 'i24') : ''}</div>
       <div class="htxt"><div class="hst">${S[1] ? `<span class="${S[0]}">${S[1]}</span>` : ''}<span class="clamp2">${S[2]}</span></div>
         ${st === 'first' ? '' : `<span class="small">${T('set.statusCount', { n: 284 })}</span>`}${note}</div></div>
-      <div class="hacts"><button class="hact primary"${dis.next ? ' disabled' : ''} aria-label="${T('set.next')}">${I('next')}${T('set.next')}</button>
+      ${o.notSet ? `<button class="btn primary block hset">${I('image', 'i16')}${T('home.setNow')}</button>` : ''}
+      <div class="hacts"><button class="hact${o.notSet ? '' : ' primary'}"${dis.next ? ' disabled' : ''} aria-label="${T('set.next')}">${I('next')}${T('set.next')}</button>
         <button class="hact"${dis.hide ? ' disabled' : ''} aria-label="${T('home.hideName')}">${I('eyeOff')}${T('home.hide')}</button>
         <button class="hact"${dis.ref ? ' disabled' : ''} aria-label="${T('home.refreshName')}">${I('refresh')}${T('home.refresh')}</button></div></div>`;
   }
@@ -1262,6 +1268,12 @@ function lPwd(o = {}) {
 }
 function lFirst(o = {}) {
   const st = o.st || 'work';
+  if (st === 'ask' || st === 'setting' || st === 'fail') {
+    const tsec = targetSec({ target: o.target }).replace('</div><p class="help">', st === 'fail' ? `</div><p class="err">${I('alert', 'i16')}<span>${T('first.setFail')}</span></p><p class="help">` : '</div><p class="help">');
+    const foot = st === 'setting' ? `<button class="btn" disabled>${T('first.later')}</button><button class="btn primary" disabled>${I('loader', 'spin')}${T('first.setting')}</button>`
+      : `<button class="btn">${T('first.later')}</button><button class="btn primary">${T('first.set')}</button>`;
+    return ph(page(bar(t('first.titlePhone')), `<div style="padding-top:8px"><div class="pthumb" style="${pic(1)};margin:0 auto 24px"></div><h1 class="h1" style="margin-bottom:16px">${T('first.askTitle')}</h1>${tsec}</div>`, foot), o);
+  }
   if (st === 'done') return ph(page('', `${brand()}<div class="pthumb" style="${pic(1)}"></div><h1 class="h1">${T('first.doneTitle')}</h1><p class="lead">${T('first.doneBodyPhone', { interval: t('every.30') })}</p>`, `<button class="btn">${T('first.settings')}</button><button class="btn primary">${T('first.ok')}</button>`), o);
   if (st === 'empty') return ph(page('', `${brand()}<div class="lcenter"><span style="color:var(--muted)">${I('mark', 'i40')}</span><h1 class="h1">${T('first.title')}</h1><div class="banner warn" style="text-align:left">${I('warn')}<span>${T('first.emptyPhone')}</span></div></div>`, `<button class="btn">${T('first.settings')}</button><button class="btn primary">${T('first.ok')}</button>`, 'flex'), o);
   return ph(page('', `${brand()}<h1 class="h1" style="margin-top:20px">${T('first.title')}</h1>
@@ -1283,6 +1295,10 @@ function targetSec(o) {
   const v = o.target || 'both';
   return `<div class="sec"><span class="label">${T('set.target')}</span><div class="segs s3" role="radiogroup" aria-label="${T('set.target')}">${['home', 'lock', 'both'].map(k => `<span class="${k === v ? 'on' : ''}">${T('set.target.' + k)}</span>`).join('')}</div><p class="help">${T('set.target.' + v + 'Help')}</p></div>`;
 }
+function netSec(o) {
+  const v = o.net || 'wifi';
+  return `<div class="sec"><span class="label">${T('set.net')}</span><div class="segs s2" role="radiogroup" aria-label="${T('set.net')}">${['wifi', 'any'].map(k => `<span class="${k === v ? 'on' : ''}">${T('set.net.' + k)}</span>`).join('')}</div><p class="help">${T('set.net.' + v + 'Help')}</p></div>`;
+}
 function morePhone(o) {
   if (!o.more) return `<div class="sec exp"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div></div>`;
   return `<div class="sec exp open"><div class="exp-h">${I('sliders')}<span class="grow">${T('set.more')}</span>${I('chev', 'chev')}</div><div class="exp-b">
@@ -1295,7 +1311,7 @@ function morePhone(o) {
 function setPage(o = {}) {
   let src = srcSec3({ f11: true, ...o });
   if (o.later) src = src.replace(`<div class="it">${esc(t('set.src.selected'))}</div>`, `<div class="it" aria-disabled="true" style="flex-direction:column;align-items:flex-start;justify-content:center;white-space:normal;padding:6px 12px;min-height:56px"><span style="color:var(--muted)">${esc(t('set.src.selected'))}</span><span class="small">${T('set.src.selectedLater')}</span></div>`);
-  const body = `<div style="margin-top:${-(o.scroll || 0)}px">${chanSec(o)}<div class="narrow">${src}</div>${intSecPhone(o)}${targetSec(o)}${morePhone(o)}</div>`;
+  const body = `<div style="margin-top:${-(o.scroll || 0)}px">${chanSec(o)}<div class="narrow">${src}</div>${intSecPhone(o)}${targetSec(o)}${netSec(o)}${morePhone(o)}</div>`;
   let over = '';
   const dlg = (title, text, b1, b2, danger) => `<div class="pdlg"><div class="dlg-c"><h1 class="h1" style="font-size:18px;line-height:24px">${title}</h1><p class="lead">${text}</p><div class="row"><button class="btn${danger ? '' : ' focus'}">${b1}</button><button class="btn primary"${danger ? ' style="background:var(--danger);border-color:var(--danger);color:var(--surface)"' : ''}>${b2}</button></div></div></div>`;
   if (o.discard) over = dlg(T('set.discardTitle'), T('set.discardBody'), T('set.discardKeep'), T('set.discardOk'));
@@ -1560,6 +1576,8 @@ function render() {
     ${cell('<b>14j</b> Є нова версія (п. 6, банер)', home({ upd: true }))}
     ${cell('<b>14k</b> Чекаю Wi-Fi для автоматичного синку', home({ st: 'wifi' }))}
     ${cell('<b>14l</b> Довгі тексти: слова, назва каналу', home({ st: 'empty', long: true }))}
+    ${cell('<b>14m</b> І7: шпалеру ще не поставлено (після «Не зараз»): «Наступна» і «Сховати» неактивні', home({ notSet: true }))}
+    ${cell('<b>14m-412</b> 14m на 412 dp', home({ notSet: true, wide: true }))}
   </div>
   <h2 class="group">11. Етап 3: вхід номером (п. 2)</h2>
   <p class="group-note">Номер → код → пароль 2FA. Код країни підставлено з SIM (без дозволів), вставка повного номера замінює поле. «Далі» й «Увійти» закріплені над клавіатурою. «Неофіційний» — на першому екрані. Кнопка tg://login — лише якщо проба І2.1 вдасться (15n).</p>
@@ -1581,6 +1599,10 @@ function render() {
     ${cell('<b>15o</b> Ставлю першу шпалеру (3a)', lFirst())}
     ${cell('<b>15p</b> Готово (3b)', lFirst({ st: 'done' }))}
     ${cell('<b>15q</b> Нічого вертикального (3c)', lFirst({ st: 'empty' }))}
+    ${cell('<b>15u</b> І7: перша картинка є — питання (вибрано збережений Target, типово «Обидва»)', lFirst({ st: 'ask' }))}
+    ${cell('<b>15u-412</b> 15u на 412 dp', lFirst({ st: 'ask', wide: true }))}
+    ${cell('<b>15v</b> І7: вибрано «Блокування» → «Ставлю…»', lFirst({ st: 'setting', target: 'lock' }))}
+    ${cell('<b>15w</b> І7: не вдалося поставити', lFirst({ st: 'fail', target: 'lock' }))}
     ${cell('<b>15r</b> Немає мережі (1c)', lOffline())}
     ${cell('<b>15s</b> Сесію завершено (з 14i)', lPhone({ banner: 'revoked', st: 'empty' }))}
     ${cell('<b>15t</b> Після «Вийти з Telegram»', lPhone({ banner: 'done', st: 'empty' }))}
@@ -1599,6 +1621,9 @@ function render() {
     ${cell('<b>16i</b> «Вийти з Telegram» — підтвердження', setPage({ scroll: 560, more: true, logout: true, orNew: 'port' }))}
     ${cell('<b>16j</b> Якщо галерею перенесено: «Вибрані» неактивні', setPage({ srcOpen: 'new', later: true, orNew: 'port' }))}
     ${cell('<b>16k</b> Про застосунок: є нова версія (п. 6)', aboutPage({ upd: true }))}
+    ${cell('<b>16l</b> І7: «Завантажувати нові картинки» — «Лише Wi-Fi» (типово)', setPage({ scroll: 420, orNew: 'port' }))}
+    ${cell('<b>16m</b> І7: «Будь-яка мережа» — попередження про трафік', setPage({ scroll: 420, net: 'any', orNew: 'port' }))}
+    ${cell('<b>16m-412</b> 16m на 412 dp', setPage({ scroll: 420, net: 'any', orNew: 'port', wide: true }))}
   </div>
   <h2 class="group">13. Етап 3: галерея (п. 5)</h2>
   <p class="group-note">Сторінка. Вкладки гортаються пальцем (без стрілок), сітка 3 колонки квадратних плиток. Фільтри — нижня панель з іконки, дії з вибором — меню «⋮». Тап по плитці — перегляд, по галці або довгий натиск — вибір. «Назад»: панель/меню → закрити; перегляд → сітка; сітка → «Що показувати».</p>

@@ -54,15 +54,20 @@
   <data name="every_min_few" xml:space="preserve"><value>кожні {n} хв</value></data>
   <data name="every_min_many" xml:space="preserve"><value>кожні {n} хв</value></data>
   <data name="every_min_other" xml:space="preserve"><value>кожні {n} хв</value></data>
+  <data name="first_askTitle" xml:space="preserve"><value>Поставити цю шпалеру?</value></data>
   <data name="first_doneBody" xml:space="preserve"><value>Далі я працюю у треї біля годинника: клацніть значок, щоб змінити налаштування. Нова шпалера — {interval}.</value></data>
   <data name="first_doneBodyPhone" xml:space="preserve"><value>Далі я працюю сам, навіть коли застосунок закрито. Нова шпалера — {interval}.</value></data>
   <data name="first_doneTitle" xml:space="preserve"><value>Шпалеру встановлено</value></data>
   <data name="first_empty" xml:space="preserve"><value>У @{channel} поки немає шпалер для ПК. Спробую ще раз за 6 год або змініть канал.</value></data>
   <data name="first_emptyPhone" xml:space="preserve"><value>У каналах поки немає вертикальних шпалер. Спробую ще раз за 6 год, або змініть канали чи орієнтацію.</value></data>
+  <data name="first_later" xml:space="preserve"><value>Не зараз</value></data>
   <data name="first_ok" xml:space="preserve"><value>Гаразд</value></data>
   <data name="first_s1" xml:space="preserve"><value>Вхід виконано</value></data>
   <data name="first_s2" xml:space="preserve"><value>Шукаю шпалери в @{channel}</value></data>
   <data name="first_s3" xml:space="preserve"><value>Завантажую оригінал</value></data>
+  <data name="first_set" xml:space="preserve"><value>Поставити</value></data>
+  <data name="first_setFail" xml:space="preserve"><value>Не вдалося поставити шпалеру. Спробуйте ще раз.</value></data>
+  <data name="first_setting" xml:space="preserve"><value>Ставлю…</value></data>
   <data name="first_settings" xml:space="preserve"><value>Налаштувати</value></data>
   <data name="first_title" xml:space="preserve"><value>Готово, ставлю першу шпалеру</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>Перша шпалера</value></data>
@@ -131,8 +136,10 @@
   <data name="home_hide" xml:space="preserve"><value>Сховати</value></data>
   <data name="home_hideName" xml:space="preserve"><value>Сховати цю шпалеру й більше не показувати</value></data>
   <data name="home_loginBody" xml:space="preserve"><value>Сесію завершено в Telegram. Шпалери із збережених і далі міняються, а нових не буде, доки ви не ввійдете.</value></data>
+  <data name="home_notSet" xml:space="preserve"><value>Шпалеру ще не поставлено</value></data>
   <data name="home_refresh" xml:space="preserve"><value>Оновити</value></data>
   <data name="home_refreshName" xml:space="preserve"><value>Оновити канали зараз</value></data>
+  <data name="home_setNow" xml:space="preserve"><value>Поставити</value></data>
   <data name="home_signin" xml:space="preserve"><value>Увійти</value></data>
   <data name="home_target_both" xml:space="preserve"><value>Головний і блокування</value></data>
   <data name="home_target_home" xml:space="preserve"><value>Головний екран</value></data>
@@ -286,6 +293,11 @@
   <data name="set_lang_uk" xml:space="preserve"><value>Українська</value></data>
   <data name="set_logout" xml:space="preserve"><value>Вийти з Telegram</value></data>
   <data name="set_more" xml:space="preserve"><value>Додатково</value></data>
+  <data name="set_net" xml:space="preserve"><value>Завантажувати нові картинки</value></data>
+  <data name="set_net_any" xml:space="preserve"><value>Будь-яка мережа</value></data>
+  <data name="set_net_anyHelp" xml:space="preserve"><value>Завантажую й через мобільний інтернет. Одна картинка буває до 35 МБ — на тарифі з лімітом це помітно.</value></data>
+  <data name="set_net_wifi" xml:space="preserve"><value>Лише Wi-Fi</value></data>
+  <data name="set_net_wifiHelp" xml:space="preserve"><value>Автоматично завантажую лише через Wi-Fi. «Оновити» на головній працює в будь-якій мережі.</value></data>
   <data name="set_next" xml:space="preserve"><value>Наступна</value></data>
   <data name="set_nextTip" xml:space="preserve"><value>Далі: {name}</value></data>
   <data name="set_nextTipLoading" xml:space="preserve"><value>Готую прев’ю…</value></data>

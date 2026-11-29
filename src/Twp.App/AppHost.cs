@@ -74,8 +74,18 @@ public sealed class AppHost
     /// </summary>
     public Twp.Core.Engine.WallpaperEngine Engine
     {
-        get { lock (_engineGate) return _engine ??= new Twp.Core.Engine.WallpaperEngine(Paths, Wallpaper); }
+        get
+        {
+            lock (_engineGate)
+                return _engine ??= new Twp.Core.Engine.WallpaperEngine(Paths, Wallpaper)
+                {
+                    FirstChoiceFile = AsksFirstWallpaper ? Paths.FirstChoiceFile : null,
+                };
+        }
     }
+
+    /// <summary>I7: a phone asks before the first wallpaper of a new installation (the marker in <see cref="AppPaths.FirstChoiceFile"/>).</summary>
+    public bool AsksFirstWallpaper { get; init; }
 
     /// <summary>A phone: whether the current network is metered (mobile data); the automatic sync waits for Wi-Fi.</summary>
     public Func<bool> NetworkMetered { get; init; } = () => false;

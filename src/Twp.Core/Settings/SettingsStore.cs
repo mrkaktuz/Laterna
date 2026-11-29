@@ -70,6 +70,7 @@ public sealed class SettingsStore(string path)
             Language = named.Contains("language") ? s.Language : d.Language,
             Fit = named.Contains("fit") ? s.Fit : d.Fit,
             Target = named.Contains("target") ? s.Target : d.Target,
+            SyncNetwork = named.Contains("syncNetwork") ? s.SyncNetwork : d.SyncNetwork,
             AutoUpdate = named.Contains("autoUpdate") ? s.AutoUpdate : d.AutoUpdate,
         };
     }

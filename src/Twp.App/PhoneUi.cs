@@ -102,6 +102,7 @@ internal sealed class PhoneUi
         var view = new PhoneHomeView(_app);
         _homeView = view;
         view.OpenSettings += ShowSettings;
+        view.SetFirstRequested += ShowFirstWallpaper;
         view.SignIn += () => ShowLogin(_app.Engine.SessionRevoked ? LoginBanner.Revoked : LoginBanner.None);
         var initialized = false;
         _home = new PhonePage
@@ -300,6 +301,7 @@ internal sealed class PhoneUi
             Content = view,
             Title = () => view.PageTitle,
             BottomInset = view.SetBottomInset,
+            Back = () => view.Busy,   // 15v: nothing while the wallpaper is being set
             Shown = view.Update,
             Closed = () => { view.OnClosed(); if (_first == view) _first = null; },
         };

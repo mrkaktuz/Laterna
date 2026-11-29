@@ -291,3 +291,14 @@ I5 — a new version (on public rc only: the private repository answers 404, so 
    available"; Open — the release page in the browser; install the APK over the old one — settings and sign-in stay.
    × hides the banner; it comes back only for a newer version. About shows the same line with "Release page".
 
+I7 — after rc.7 (the question shows only on a new installation: uninstall first, or Android settings → Apps → Laterna →
+Storage → Clear data):
+20. A new installation, sign in: the first page finds a picture and asks "Set this as your wallpaper?" with its preview and
+   "Where to set" (Both chosen). Nothing on the phone has changed yet. Choose "Lock", "Set": the picture is on the lock
+   screen only, then "Wallpaper set"; What to show → Where to set says "Lock". Clear data again, sign in, "Not now": home
+   says "No wallpaper set yet", "Next" and "Hide" are inactive; wait past the interval — the wallpaper is still yours;
+   "Set wallpaper" asks again. An update over rc.7 asks nothing.
+21. What to show → "Download new pictures": "Wi-Fi only" (default) and "Any network", the text under the chosen one.
+   "Any network", Save, mobile data only for more than 6 hours: no "Waiting for Wi-Fi" note, new pictures come by
+   themselves. Back to "Wi-Fi only": the note comes back as in step 12.
+

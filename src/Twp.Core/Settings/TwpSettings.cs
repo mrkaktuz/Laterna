@@ -25,6 +25,15 @@ public enum WallpaperFit
     Span,
 }
 
+/// <summary>Stage 3 (Android, I7): which network the automatic sync may use. A person's "Update" uses any.</summary>
+public enum SyncNetwork
+{
+    /// <summary>Unmetered only (Wi-Fi); the default, and the reading of a missing or unknown value.</summary>
+    WifiOnly,
+    /// <summary>Any network, mobile data included.</summary>
+    Any,
+}
+
 public enum UiLanguage
 {
     System,
@@ -103,6 +112,9 @@ public sealed record TwpSettings
     /// </summary>
     [JsonConverter(typeof(TargetConverter))]
     public WallpaperScreen Target { get; init; } = WallpaperScreen.Both;
+    /// <summary>Stage 3 (I7), Android: the network of the automatic sync. Missing or unknown → Wi-Fi only. Windows ignores it.</summary>
+    [JsonConverter(typeof(TolerantEnumConverter<SyncNetwork>))]
+    public SyncNetwork SyncNetwork { get; init; } = SyncNetwork.WifiOnly;
     /// <summary>Stage 2: check GitHub Releases once a day and install a new version on the next start. Missing → on.</summary>
     public bool AutoUpdate { get; init; } = true;
 
@@ -118,7 +130,7 @@ public sealed record TwpSettings
         var d = new TwpSettings();
         var r = Sanitize();
         fixedFields = [];
-        if (Channel is null || !Enum.IsDefined(Mode) || !Enum.IsDefined(Language) || !Enum.IsDefined(Fit) || !Enum.IsDefined(Target) || Keywords is null)
+        if (Channel is null || !Enum.IsDefined(Mode) || !Enum.IsDefined(Language) || !Enum.IsDefined(Fit) || !Enum.IsDefined(Target) || !Enum.IsDefined(SyncNetwork) || Keywords is null)
             fixedFields.Add("text/enum fields");
         if (!TelegramNames.TryParseChannel(r.Channel, out _)) { r = r with { Channel = d.Channel }; fixedFields.Add("channel"); }
         if (r.Channels is { } list)
@@ -151,6 +163,7 @@ public sealed record TwpSettings
             Language = Enum.IsDefined(Language) ? Language : d.Language,
             Fit = Enum.IsDefined(Fit) ? Fit : d.Fit,
             Target = Enum.IsDefined(Target) ? Target : d.Target,
+            SyncNetwork = Enum.IsDefined(SyncNetwork) ? SyncNetwork : d.SyncNetwork,
             LatestOrientation = ImageClassifier.IsKnown(LatestOrientation) ? LatestOrientation : d.LatestOrientation,
             KeywordOrientation = ImageClassifier.IsKnown(KeywordOrientation) ? KeywordOrientation : d.KeywordOrientation,
         };

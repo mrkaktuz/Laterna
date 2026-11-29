@@ -395,4 +395,17 @@ window.STR = {
   'gal.selMenuName':     { uk: 'Дії з вибором', en: 'Selection actions', note: 'AutomationName кнопки ⋮' },
   'gal.hiddenPhone':     { uk: 'Ви сховали її. Виберіть, щоб повернути в показ.', en: 'You hid this one. Select it to bring it back.', note: '17g: рядок у перегляді для схованої; замість gal.hiddenTip (трей)' },
 
+  // --- І7 (rc.8, Д6): мережа для автоматичного завантаження і питання про першу шпалеру (HANDOFF розділ 10) ---
+  'set.net':             { uk: 'Завантажувати нові картинки', en: 'Download new pictures', note: '16l: мітка блоку після «Куди ставити»; лише Android; AutomationName групи сегментів' },
+  'set.net.wifi':        { uk: 'Лише Wi-Fi', en: 'Wi-Fi only', note: 'сегмент; типово (немає поля або невідоме значення — теж він)' },
+  'set.net.any':         { uk: 'Будь-яка мережа', en: 'Any network', note: 'сегмент' },
+  'set.net.wifiHelp':    { uk: 'Автоматично завантажую лише через Wi-Fi. «Оновити» на головній працює в будь-якій мережі.', en: 'I download automatically only over Wi-Fi. Refresh on the home page works on any network.', note: 'опис вибраного сегмента' },
+  'set.net.anyHelp':     { uk: 'Завантажую й через мобільний інтернет. Одна картинка буває до 35 МБ — на тарифі з лімітом це помітно.', en: 'I also download over mobile data. One picture can be up to 35 MB — noticeable on a limited plan.', note: '16m: попередження про трафік; NBSP між числом і одиницею' },
+  'first.askTitle':      { uk: 'Поставити цю шпалеру?', en: 'Set this as your wallpaper?', note: '15u: під прев’ю 150×266; у панелі — first.titlePhone' },
+  'first.set':           { uk: 'Поставити', en: 'Set', note: '15u: головна кнопка футера; ставить на вибраний Target і веде на 15p' },
+  'first.setting':       { uk: 'Ставлю…', en: 'Setting…', note: '15v: на головній кнопці зі спінером; «Не зараз» неактивна' },
+  'first.setFail':       { uk: 'Не вдалося поставити шпалеру. Спробуйте ще раз.', en: 'Couldn’t set the wallpaper. Please try again.', note: '15w: під сегментами, circle-alert Danger; кнопки знову активні; вибір лишається' },
+  'first.later':         { uk: 'Не зараз', en: 'Not now', note: '15u: другорядна; = системне «Назад»; → головна (14m)' },
+  'home.notSet':         { uk: 'Шпалеру ще не поставлено', en: 'No wallpaper set yet', note: '14m: примітка в картці (info 16), поки «не вибрано»; замінює home.external і home.waitWifi' },
+  'home.setNow':         { uk: 'Поставити', en: 'Set wallpaper', note: '14m: головна кнопка в картці → 15u; неактивна, коли в кеші немає картинок' },
 };

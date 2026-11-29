@@ -331,12 +331,27 @@ Rotation: random order without repeats until every image was shown once; a new r
   `MainActivity.StartPagesWith`; logcat "Pages started"). A job's process runs no pages.
 - **Start with a saved session** on a phone: `SetSource(source, syncNow: false)` — the first sync follows the automatic
   rules (due, not on mobile data) at the next tick; Windows syncs at once as before.
+- **Network of the automatic sync (I7)**: `TwpSettings.SyncNetwork` (`WifiOnly`, the default and the reading of a missing
+  or unknown value; `Any`). With `Any` `WallpaperEngine.AutoSyncAllowed` ignores `AutoSyncAllowedProbe` (so no 14k
+  note) and the sync job is `NETWORK_TYPE_ANY` (`BackgroundWork.SyncNeedsUnmetered`); a change replaces only the sync
+  job (the rotation's period is kept). "Update", the gallery and the sign-in sync use any network either way. Windows
+  ignores the field.
+- **The first wallpaper of a new installation (I7)**: before the settings are loaded, `FirstChoice.MarkIfNewInstall`
+  writes `first-choice.pending` (`AppPaths.FirstChoiceFile`) when there is no `settings.json` yet (an update from rc.7
+  has one, so it is not asked); the Android host has `AsksFirstWallpaper`, so its engine gets `FirstChoiceFile`. While
+  the file exists (`AwaitingFirstChoice`) `ChangeAsync` sets nothing — the sync's "first", the schedule, the background
+  job, "Next", "Hide" — and the sync still fills the cache (the rotation rebuilt for the first files and every 10).
+  `FirstCandidate` is the picture of the question (15u): the rotation's next downloaded one, then kept while it is
+  there, so the preview does not change under the person; `ChooseFirstAsync` sets exactly that one with the saved
+  target (the page applies the chosen target first) and deletes the file only after a successful set (if it cannot,
+  the process goes on as chosen and a new one asks again). A file, not a settings field: "Save" never rewrites it, and a
+  job's process sees the same. Windows never sets the path.
 - **FLOOD_WAIT and the error backoff are kept in `state.json`** (`FloodUntil`, `RetryAt`; dropped if more than 2 days
   ahead), so a new process — a phone's usual case — does not ask Telegram again before the pause ends.
 - **Jobs** (`Twp.Android/Platform/BackgroundJobs.cs`, the system's JobScheduler — no WorkManager dependency): id 1
   rotation, periodic at the interval (≥ 15 min; flex `BackgroundWork.Early` = min(5 min, interval/3), which the builder
   raises to the system's minimum, max(5 min, 5 % of the interval)), no network constraint; id 2 sync, every 6 h,
-  `NETWORK_TYPE_UNMETERED`. Both persisted (`RECEIVE_BOOT_COMPLETED`, a normal permission; no receiver of ours).
+  `NETWORK_TYPE_UNMETERED` ("Wi-Fi only") or `NETWORK_TYPE_ANY` ("Any network", I7). Both persisted (`RECEIVE_BOOT_COMPLETED`, a normal permission; no receiver of ours).
   Checked at every process start and on `WallpaperEngine.SettingsApplied`: the wanted `JobInfo` is built and compared
   with the planned one (interval, flex after the builder's limits, network, persisted, service); the same → left alone
   (scheduling it again would restart its period, and would stop it if the system had just started the process to run

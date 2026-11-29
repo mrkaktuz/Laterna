@@ -5,6 +5,7 @@ using Android.Content;
 using Twp.App;
 using Twp.Core;
 using Twp.Core.Abstractions;
+using Twp.Core.Settings;
 
 namespace Twp.Android.Platform;
 
@@ -26,7 +27,7 @@ internal static class SelfChecks
         try
         {
             var scheduler = (JobScheduler)context.GetSystemService(Context.JobSchedulerService)!;
-            result = Planned(scheduler, settings.IntervalMinutes) ?? "ok";
+            result = Planned(scheduler, settings) ?? "ok";
         }
         catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
         Log($"Jobs self-check {result}");
@@ -43,18 +44,28 @@ internal static class SelfChecks
         try
         {
             var scheduler = (JobScheduler)context.GetSystemService(Context.JobSchedulerService)!;
-            result = Planned(scheduler, settings.IntervalMinutes) ?? "ok";
+            result = Planned(scheduler, settings) ?? "ok";
             if (result == "ok")
             {
                 BackgroundJobs.Schedule(context, settings with { IntervalMinutes = 15 });
-                result = Planned(scheduler, 15) ?? "ok";
+                result = Planned(scheduler, settings with { IntervalMinutes = 15 }) ?? "ok";
                 if (result == "ok")
                 {
                     BackgroundJobs.Schedule(context, settings with { IntervalMinutes = 60 });
-                    result = Planned(scheduler, 60) ?? "ok";
+                    result = Planned(scheduler, settings with { IntervalMinutes = 60 }) ?? "ok";
+                }
+                if (result == "ok")
+                {
+                    // I7: the other network choice replaces the sync job (one, the other constraint), the rotation stays.
+                    // From the 1 h plan just made: only the network differs, so the rotation must stay as it is.
+                    var other = settings with { IntervalMinutes = 60, SyncNetwork = settings.SyncNetwork == SyncNetwork.Any ? SyncNetwork.WifiOnly : SyncNetwork.Any };
+                    var period = scheduler.GetPendingJob(BackgroundJobs.RotationJob)?.IntervalMillis;
+                    BackgroundJobs.Schedule(context, other);
+                    result = Planned(scheduler, other)
+                        ?? (scheduler.GetPendingJob(BackgroundJobs.RotationJob)?.IntervalMillis != period ? "failed (rotation re-planned on a network change)" : "ok");
                 }
                 BackgroundJobs.Schedule(context, settings);
-                result = result == "ok" ? Planned(scheduler, settings.IntervalMinutes) ?? "ok" : result;
+                result = result == "ok" ? Planned(scheduler, settings) ?? "ok" : result;
             }
         }
         catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
@@ -62,8 +73,10 @@ internal static class SelfChecks
     }
 
     /// <summary>Null when the jobs are as they should be for this interval, else why not.</summary>
-    private static string? Planned(JobScheduler scheduler, int intervalMinutes)
+    private static string? Planned(JobScheduler scheduler, TwpSettings settings)
     {
+        var intervalMinutes = settings.IntervalMinutes;
+        var unmetered = BackgroundWork.SyncNeedsUnmetered(settings);
         var all = scheduler.AllPendingJobs.ToList();
         var rotations = all.Count(j => j.Id == BackgroundJobs.RotationJob);
         var syncs = all.Count(j => j.Id == BackgroundJobs.SyncJob);
@@ -75,7 +88,8 @@ internal static class SelfChecks
             : !rotation.IsPersisted || !sync.IsPersisted ? "failed (not kept over a reboot)"
             : rotation.IntervalMillis != wanted ? $"failed (rotation every {rotation.IntervalMillis / 60000} min, not {intervalMinutes})"
             : sync.IntervalMillis != (long)TimeSpan.FromHours(6).TotalMilliseconds ? "failed (sync interval)"
-            : sync.RequiredNetwork?.HasCapability(global::Android.Net.NetCapability.NotMetered) != true ? "failed (sync without the Wi-Fi constraint)"
+            : sync.RequiredNetwork is null ? "failed (sync without a network constraint)"
+            : BackgroundJobs.Unmetered(sync) != unmetered ? $"failed (sync {(unmetered ? "without" : "with")} the Wi-Fi constraint)"
             : rotation.RequiredNetwork is not null ? "failed (rotation needs a network)"
             : null;
     }
@@ -100,6 +114,10 @@ internal static class SelfChecks
                 await engine.SyncNowAsync();
                 await engine.WhenIdleAsync();
                 var count = engine.Status.ImageCount;
+                // I7: a clean install waits for the person's choice — nothing set by the sync; "Set" ends the wait.
+                var asked = engine.AwaitingFirstChoice;
+                var setWhileAsked = asked && engine.Current is not null;
+                var chosen = !asked || await engine.ChooseFirstAsync();
                 // The best of three: a CI emulator has slow moments of its own (one Next took 6 s there, the next ones 1–2 s).
                 var changed = true;
                 var best = TimeSpan.MaxValue;
@@ -113,9 +131,11 @@ internal static class SelfChecks
                 var clock = new { Elapsed = best };
                 var size = engine.CurrentFilePath() is { } path ? new FileInfo(path).Length / 1024.0 / 1024 : 0;
                 result = count < 2 ? $"failed ({count} images)"
+                    : setWhileAsked ? "failed (a wallpaper was set before the first choice)"
+                    : !chosen || engine.AwaitingFirstChoice ? "failed (the first choice did not set a wallpaper)"
                     : !changed ? "failed (Next did not change)"
                     : clock.Elapsed > TimeSpan.FromSeconds(3) ? $"failed (Next took {clock.Elapsed.TotalSeconds:0.0} s)"
-                    : $"ok ({count} images, Next {clock.Elapsed.TotalSeconds:0.0} s, {size:0.0} MB)";
+                    : $"ok ({count} images, Next {clock.Elapsed.TotalSeconds:0.0} s, {size:0.0} MB, first choice {(asked ? "asked" : "not asked")})";
             }
             finally
             {

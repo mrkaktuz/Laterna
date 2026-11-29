@@ -49,6 +49,9 @@ public partial class PhoneHomeView : UserControl
     /// <summary>"Sign in" of the 14i card.</summary>
     public event Action? SignIn;
 
+    /// <summary>I7: "Set" on the home page while the first wallpaper waits for the person's choice.</summary>
+    public event Action? SetFirstRequested;
+
     /// <summary>Texts and handlers; once the view is in the shell (the app's resources are found then).</summary>
     internal void Init()
     {
@@ -66,6 +69,7 @@ public partial class PhoneHomeView : UserControl
         HideButton.Click += async (_, _) => await RunAsync(_app.Engine.HideCurrentAsync, next: true);
         RefreshButton.Click += async (_, _) => await RunAsync(_app.Engine.SyncNowAsync, next: false);
         SignInButton.Click += (_, _) => SignIn?.Invoke();
+        SetNowButton.Click += (_, _) => SetFirstRequested?.Invoke();
         foreach (var block in new[] { SettingsBlock.Channels, SettingsBlock.Source, SettingsBlock.Interval, SettingsBlock.Target })
             AddRow(block);
         ActualThemeVariantChanged += (_, _) => Update(); // the card's frame and status colours follow the theme (I1.6)
@@ -178,15 +182,22 @@ public partial class PhoneHomeView : UserControl
         // Not during a sync either ("Update" pressed on mobile data: the spinner, no "waiting" under it; design review І3-1).
         var waitWifi = !external && !sync && st.State is not (EngineState.Offline or EngineState.Flood)
             && (WaitWifiForTests ?? _app.Engine.WaitingForUnmetered);
-        NoteRow.IsVisible = external || waitWifi;
-        NoteText.Text = T.Get(external ? "home.external" : "home.waitWifi");
-        if (this.TryFindResource(external || !waitWifi ? "Icon.info" : "Icon.wifi", out var info) && info is Geometry ig) NoteIcon.Data = ig;
+        // I7: nothing set yet, the person pressed "Not now" — the note and "Set" (the question again); it wins over 14k.
+        var notSet = st.State != EngineState.Login && (NotSetForTests ?? (_app.Engine.AwaitingFirstChoice && st.CurrentKey is null));
+        if (notSet) waitWifi = false;
+        NoteRow.IsVisible = external || waitWifi || notSet;
+        NoteText.Text = T.Get(notSet ? "home.notSet" : external ? "home.external" : "home.waitWifi");
+        if (this.TryFindResource(external || notSet || !waitWifi ? "Icon.info" : "Icon.wifi", out var info) && info is Geometry ig) NoteIcon.Data = ig;
+        SetNowButton.IsVisible = notSet;
+        SetNowText.Text = T.Get("home.setNow");
+        SetNowButton.IsEnabled = st.ImageCount > 0 && (NotSetForTests is not null || _app.Engine.FirstCandidate is not null);
 
         var changing = _nextClicked || _app.Engine.IsChanging;
-        NextButton.IsEnabled = st.CanAdvance && !changing;
+        NextButton.IsEnabled = st.CanAdvance && !changing && !notSet;
+        NextButton.Classes.Set("primary", !notSet);   // 14m: the card's "Set wallpaper" is the one Accent button
         NextIcon.IsVisible = !changing;
         NextSpinner.IsVisible = changing;
-        HideButton.IsEnabled = ours && st.CurrentKey is not null && !changing;
+        HideButton.IsEnabled = ours && st.CurrentKey is not null && !changing && !notSet;
         RefreshButton.IsEnabled = st.State is EngineState.Ok or EngineState.Empty && !sync;
 
         var path = ours ? ThumbForTests ?? _app.Engine.CurrentFilePath() : null;
@@ -211,6 +222,7 @@ public partial class PhoneHomeView : UserControl
     internal string? ThumbForTests { get; set; }
     internal bool? OursForTests { get; set; }
     internal bool? WaitWifiForTests { get; set; }
+    internal bool? NotSetForTests { get; set; }
 
     /// <summary>A wallpaper is on screen that Laterna did not set (the platform says so; "cannot tell" is not that).</summary>
     private bool SomeoneElsesWallpaper()

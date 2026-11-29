@@ -54,15 +54,20 @@
   <data name="every_min_few" xml:space="preserve"><value>every {n} min</value></data>
   <data name="every_min_many" xml:space="preserve"><value>every {n} min</value></data>
   <data name="every_min_other" xml:space="preserve"><value>every {n} min</value></data>
+  <data name="first_askTitle" xml:space="preserve"><value>Set this as your wallpaper?</value></data>
   <data name="first_doneBody" xml:space="preserve"><value>From now on I live in the tray by the clock: click the icon to change settings. A new wallpaper {interval}.</value></data>
   <data name="first_doneBodyPhone" xml:space="preserve"><value>From now on I work by myself, even with the app closed. A new wallpaper {interval}.</value></data>
   <data name="first_doneTitle" xml:space="preserve"><value>Wallpaper is set</value></data>
   <data name="first_empty" xml:space="preserve"><value>No desktop wallpapers in @{channel} yet. I’ll check again in 6 hours, or change the channel.</value></data>
   <data name="first_emptyPhone" xml:space="preserve"><value>No portrait wallpapers in the channels yet. I’ll check again in 6 hours, or change the channels or orientation.</value></data>
+  <data name="first_later" xml:space="preserve"><value>Not now</value></data>
   <data name="first_ok" xml:space="preserve"><value>Got it</value></data>
   <data name="first_s1" xml:space="preserve"><value>Signed in</value></data>
   <data name="first_s2" xml:space="preserve"><value>Looking for wallpapers in @{channel}</value></data>
   <data name="first_s3" xml:space="preserve"><value>Downloading the original</value></data>
+  <data name="first_set" xml:space="preserve"><value>Set</value></data>
+  <data name="first_setFail" xml:space="preserve"><value>Couldn’t set the wallpaper. Please try again.</value></data>
+  <data name="first_setting" xml:space="preserve"><value>Setting…</value></data>
   <data name="first_settings" xml:space="preserve"><value>Settings</value></data>
   <data name="first_title" xml:space="preserve"><value>Done! Setting your first wallpaper</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>First wallpaper</value></data>
@@ -131,8 +136,10 @@
   <data name="home_hide" xml:space="preserve"><value>Hide</value></data>
   <data name="home_hideName" xml:space="preserve"><value>Hide this wallpaper and don’t show it again</value></data>
   <data name="home_loginBody" xml:space="preserve"><value>The session was ended in Telegram. Saved wallpapers keep changing, but no new ones arrive until you sign in.</value></data>
+  <data name="home_notSet" xml:space="preserve"><value>No wallpaper set yet</value></data>
   <data name="home_refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="home_refreshName" xml:space="preserve"><value>Refresh the channels now</value></data>
+  <data name="home_setNow" xml:space="preserve"><value>Set wallpaper</value></data>
   <data name="home_signin" xml:space="preserve"><value>Sign in</value></data>
   <data name="home_target_both" xml:space="preserve"><value>Home and lock screens</value></data>
   <data name="home_target_home" xml:space="preserve"><value>Home screen</value></data>
@@ -286,6 +293,11 @@
   <data name="set_lang_uk" xml:space="preserve"><value>Українська</value></data>
   <data name="set_logout" xml:space="preserve"><value>Sign out of Telegram</value></data>
   <data name="set_more" xml:space="preserve"><value>Advanced</value></data>
+  <data name="set_net" xml:space="preserve"><value>Download new pictures</value></data>
+  <data name="set_net_any" xml:space="preserve"><value>Any network</value></data>
+  <data name="set_net_anyHelp" xml:space="preserve"><value>I also download over mobile data. One picture can be up to 35 MB — noticeable on a limited plan.</value></data>
+  <data name="set_net_wifi" xml:space="preserve"><value>Wi-Fi only</value></data>
+  <data name="set_net_wifiHelp" xml:space="preserve"><value>I download automatically only over Wi-Fi. Refresh on the home page works on any network.</value></data>
   <data name="set_next" xml:space="preserve"><value>Next</value></data>
   <data name="set_nextTip" xml:space="preserve"><value>Next: {name}</value></data>
   <data name="set_nextTipLoading" xml:space="preserve"><value>Preparing a preview…</value></data>

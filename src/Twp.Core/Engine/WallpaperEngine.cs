@@ -247,7 +247,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     }
 
     /// <summary>
-    /// Stage 3: false while a phone is on a metered network (mobile data) — the automatic syncs wait for Wi-Fi (the
+    /// Stage 3: false while a phone is on a metered network (mobile data) — with "Wi-Fi only" (I7) the automatic syncs wait for Wi-Fi (the
     /// background job's constraint), the rotation goes on from the cache. A person's "Update" and a sign-in sync anyway
     /// (P9). Null: always allowed (Windows).
     /// </summary>
@@ -255,6 +255,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
 
     private bool AutoSyncAllowed()
     {
+        if (Settings.SyncNetwork == SyncNetwork.Any) return true; // I7: any network, mobile data included
         try { return AutoSyncAllowedProbe?.Invoke() ?? true; }
         catch (Exception ex) when (ex is not OutOfMemoryException) { return true; }
     }
@@ -854,6 +855,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             downloaded++;
             bool first;
             lock (_gate) first = _state.CurrentKey is null || !wantedKeys.Contains(_state.CurrentKey);
+            // I7: while the person has not chosen there is no first change to make: the rotation is rebuilt as usual
+            // (the first files and every 10), which also gives the question its picture after the first file.
+            if (first && AwaitingFirstChoice) first = false;
             // Rebuilding stats every wanted file: do it for the first files and then every 10 (cheap for big selections).
             if (first || downloaded <= 3 || downloaded % 10 == 0) RebuildRotation();
             // First wallpaper of this selection (first start, or the channel/mode changed) as soon as a file is here.
@@ -966,12 +970,15 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         }
     }
 
-    private async Task<bool> ChangeAsync(bool onlyIfDue, string reason, TimeSpan early = default)
+    /// <param name="chosenKey">I7: the person's choice — this picture (if still there) and no wait for the first choice.</param>
+    private async Task<bool> ChangeAsync(bool onlyIfDue, string reason, TimeSpan early = default, string? chosenKey = null, bool chosen = false)
     {
         await _changeLock.WaitAsync();
         var shown = false;
         try
         {
+            // I7: a new phone installation sets nothing until the person has chosen (first, schedule, background, next).
+            if (!chosen && AwaitingFirstChoice) return false;
             if (onlyIfDue)
             {
                 var now = _clock.UtcNow;
@@ -988,7 +995,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             }
             for (var attempt = 0; attempt < 5; attempt++)
             {
-                var key = _rotation.Next();
+                string? key;
+                if (chosenKey is not null)
+                {
+                    key = chosenKey;            // the picture of the preview (15u), not the rotation's next one
+                    chosenKey = null;           // gone meanwhile: the rotation's next one on the next attempt
+                    _rotation.SetCurrent(key);
+                }
+                else key = _rotation.Next();
                 if (key is null) return false;
                 ChannelImage? image;
                 lock (_gate) _available.TryGetValue(key, out image);
@@ -1062,6 +1076,82 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     }
 
     private bool _changing;
+
+    /// <summary>
+    /// I7 (Android): the marker of a new installation that waits for the person's choice of the first wallpaper (a file,
+    /// so the pages and a background job's process see the same). Null (Windows, tests): never waits.
+    /// </summary>
+    public string? FirstChoiceFile { get; set; }
+
+    private bool _firstChosen;   // chosen in this process even if the marker could not be deleted
+    private string? _firstKey;   // the picture shown in the question: kept while it is there
+
+    /// <summary>I7: nothing is set yet because the person has not chosen (the sync goes on and fills the cache).</summary>
+    public bool AwaitingFirstChoice => !Volatile.Read(ref _firstChosen) && FirstChoiceFile is { } f && File.Exists(f);
+
+    /// <summary>
+    /// I7: the picture "Set" puts on screen, while waiting; else null. Once shown it stays the same while it is in the
+    /// rotation and in the cache (the sync goes on downloading under the question), then the rotation's next one.
+    /// </summary>
+    public ChannelImage? FirstCandidate
+    {
+        get
+        {
+            if (!AwaitingFirstChoice) return null;
+            lock (_gate)
+            {
+                if (Usable(_firstKey) is { } kept) return kept;
+                _firstKey = null;
+            }
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                if (_rotation.Peek() is not { } key) return null;
+                lock (_gate)
+                {
+                    if (Usable(key) is not null)
+                    {
+                        _firstKey ??= key;
+                        return Usable(_firstKey);
+                    }
+                }
+                _rotation.Remove(key); // evicted or deleted by hand, as in ChangeAsync
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The downloaded picture of this key in the rotation's set, or null (under <see cref="_gate"/>).</summary>
+    private ChannelImage? Usable(string? key) =>
+        key is not null && _available.TryGetValue(key, out var image) && _cache.PathOf(image) is { } p && File.Exists(p) ? image : null;
+
+    /// <summary>
+    /// I7, "Set": the person has chosen (the target is in the settings already) — the picture of the question goes on
+    /// screen now and the wait ends for good. False when nothing could be set: the wait stays (the question again, 15w).
+    /// </summary>
+    public async Task<bool> ChooseFirstAsync()
+    {
+        if (!AwaitingFirstChoice) return Current is not null; // chosen already: no second picture
+        string? key;
+        lock (_gate) key = _firstKey;
+        var set = await ChangeAsync(onlyIfDue: false, "chosen", chosenKey: key, chosen: true);
+        if (set)
+        {
+            Volatile.Write(ref _firstChosen, true);
+            if (FirstChoiceFile is { } f)
+            {
+                try { File.Delete(f); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // This process goes on as chosen; a new one would ask again (better than never changing again).
+                    AppLog.Warn($"First wallpaper choice not saved ({ex.GetType().Name}).");
+                }
+            }
+            lock (_gate) _firstKey = null;
+        }
+        AppLog.Info($"First wallpaper chosen: {(set ? "set" : "not set")}.");
+        Raise();
+        return set;
+    }
 
     /// <summary>True while a wallpaper is being set (by "Next", "Don't show this" or the schedule).</summary>
     public bool IsChanging { get { lock (_gate) return _changing; } }

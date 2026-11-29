@@ -7,11 +7,14 @@ namespace Twp.App;
 
 /// <summary>
 /// A phone's background work (stage 3, I3), run by the system's job scheduler with or without the app's pages: the
-/// rotation from the cache (no network) and the sync (Wi-Fi only; the scheduler checks that). Both use the process's
+/// rotation from the cache (no network) and the sync (Wi-Fi only or any network, as set; the scheduler checks that). Both use the process's
 /// one engine (<see cref="AppHost.Engine"/>), so nothing runs twice when the pages are open.
 /// </summary>
 public static class BackgroundWork
 {
+    /// <summary>I7: whether the sync job waits for an unmetered network (Wi-Fi): yes unless "Any network" is set.</summary>
+    public static bool SyncNeedsUnmetered(TwpSettings s) => s.SyncNetwork != SyncNetwork.Any;
+
     /// <summary>How early a periodic run may come and still change the wallpaper (the scheduler's flex window).</summary>
     public static TimeSpan Early(TwpSettings s) => TimeSpan.FromMinutes(Math.Min(5, s.IntervalMinutes / 3.0));
 

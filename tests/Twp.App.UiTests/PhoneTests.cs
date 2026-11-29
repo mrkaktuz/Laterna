@@ -139,6 +139,10 @@ public class PhoneStateTests
                     State("14k", Ok());
                     home.ThumbForTests = null;
                     home.WaitWifiForTests = null;
+                    // 14m (I7): a new installation, "Not now" — nothing set yet, the note and "Set"; Next/Hide inactive.
+                    home.NotSetForTests = true;
+                    State("14m", new EngineStatus(EngineState.Ok, DateTimeOffset.UtcNow, null, 12, null, true, false, false, false), ours: false);
+                    home.NotSetForTests = null;
                     // 14j (I5): a newer version on the releases page — the banner over the card.
                     home.BannerForTests = "0.2.1";
                     State("14j", Ok());
@@ -162,6 +166,10 @@ public class PhoneStateTests
                     segs[0].IsChecked = true; Ui.Pump();
                     s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Targets")!.Children.OfType<RadioButton>().First().IsChecked = true;
                     Show("TargetSection"); Check("16d");                                     // "Home screen" and its text
+                    s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Networks")!.Children.OfType<RadioButton>().Last().IsChecked = true;
+                    Show("NetworkSection"); Check("16m");                                    // I7: "Any network" and its text
+                    s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Networks")!.Children.OfType<RadioButton>().First().IsChecked = true;
+                    Show("NetworkSection"); Check("16l");
                     s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Targets")!.Children.OfType<RadioButton>().Last().IsChecked = true;
                     var modes = s.FindControl<ComboBox>("ModeBox")!;
                     Show("ModeBox"); modes.IsDropDownOpen = true; Check("16j");             // "Selected" with I4
@@ -309,6 +317,9 @@ public class PhoneBehaviourTests
                 Assert.False(v.FindControl<ToggleSwitch>("Autostart")!.IsEffectivelyVisible);
                 Assert.False(v.FindControl<ComboBox>("FitBox")!.IsEffectivelyVisible);
                 Assert.True(v.FindControl<Control>("TargetSection")!.IsVisible);
+                Assert.True(v.FindControl<Control>("NetworkSection")!.IsVisible);   // I7: right after "Where to set"
+                var parts = ((Panel)v.FindControl<Control>("TargetSection")!.Parent!).Children;
+                Assert.Equal(parts.IndexOf(v.FindControl<Control>("TargetSection")!) + 1, parts.IndexOf(v.FindControl<Control>("NetworkSection")!));
                 Assert.True(v.FindControl<Control>("IntervalNote")!.IsVisible);
                 Assert.Equal(ownKeys, v.FindControl<Control>("KeysSection")!.IsVisible);
                 Assert.Null(app.Host.TrayIcon);                           // no tray on a phone
@@ -426,6 +437,15 @@ public class PhoneBehaviourTests
             home.SyncForTests = null;
             home.StatusForTests = ok; home.WaitWifiForTests = false; home.Update();
             Assert.False(note.IsVisible);
+            // I7: "not set yet" wins over 14k; "Next" and "Hide" are inactive, "Set" is there.
+            home.WaitWifiForTests = true; home.NotSetForTests = true;
+            home.StatusForTests = ok with { CurrentKey = null }; home.Update();
+            Assert.Equal(T.Get("home.notSet"), text.Text);
+            Assert.True(home.FindControl<Button>("SetNowButton")!.IsVisible);
+            Assert.False(home.FindControl<Button>("NextButton")!.IsEnabled);
+            Assert.False(home.FindControl<Button>("HideButton")!.IsEnabled);
+            home.NotSetForTests = false; home.WaitWifiForTests = false; home.Update();
+            Assert.False(home.FindControl<Button>("SetNowButton")!.IsVisible);
             win.Close();
         });
     }

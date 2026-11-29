@@ -120,9 +120,9 @@ public class PhoneLoginStateTests
                     var first = (PhoneFirstView)ui.Shell.Top!.Content;
                     var pic = Path.Combine(dir.FullName, "portrait.png");
                     Portrait(pic);
-                    foreach (var (id, state) in new[] { ("15o", 0), ("15p", 1), ("15q", 2) })
+                    foreach (var (id, state) in new[] { ("15o", 0), ("15p", 1), ("15q", 2), ("15u", 3), ("15v", 4), ("15w", 5) })   // I7: the question, setting, not set
                     {
-                        first.ForTests = (state, state == 1 ? pic : null);
+                        first.ForTests = (state, state is 1 or >= 3 ? pic : null);
                         first.Update();
                         for (var i = 0; i < 10; i++) { Ui.Pump(); Thread.Sleep(10); } // the preview decodes off the UI thread
                         Check(id);

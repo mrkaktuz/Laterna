@@ -12,6 +12,8 @@ public sealed class AppPaths(string root)
     public string HiddenFile => Path.Combine(Root, "hidden.json");
     public string IndexFile => Path.Combine(Root, "index.json");
     public string StateFile => Path.Combine(Root, "state.json");
+    /// <summary>I7 (Android): present while a new installation waits for the person to choose the first wallpaper.</summary>
+    public string FirstChoiceFile => Path.Combine(Root, "first-choice.pending");
     /// <summary>Android: the ids of the wallpaper Laterna set last (<see cref="Engine.WallpaperIdTracker"/>).</summary>
     public string WallpaperIdsFile => Path.Combine(Root, "wallpaper-ids.json");
     /// <summary>Images ticked in the gallery (stage 2).</summary>

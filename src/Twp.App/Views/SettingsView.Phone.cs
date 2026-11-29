@@ -50,6 +50,21 @@ public partial class SettingsView
         }
         UpdateTargetHelp();
 
+        // I7, "Download new pictures": Wi-Fi only / any network, the text of the chosen one under them.
+        NetworkSection.IsVisible = true;
+        NetworkLabel.Text = T.Get("set.net");
+        Avalonia.Automation.AutomationProperties.SetName(Networks, T.Get("set.net"));
+        foreach (var (network, key) in new[] { (SyncNetwork.WifiOnly, "wifi"), (SyncNetwork.Any, "any") })
+        {
+            var b = new RadioButton { Classes = { "seg" }, GroupName = "network", Content = T.Get($"set.net.{key}"), Tag = network };
+            if (_networkButtons.Count == 0) b.Classes.Add("first");
+            b.IsChecked = _initial.SyncNetwork == network;
+            b.IsCheckedChanged += (_, _) => UpdateNetworkHelp();
+            _networkButtons.Add(b);
+            Networks.Children.Add(b);
+        }
+        UpdateNetworkHelp();
+
         // Page anatomy: content margins 8/16/24, the footer with one full-width button over the navigation bar.
         if (Scroll.Content is StackPanel content) content.Margin = new Thickness(16, 8, 16, 24);
         CancelButton.IsVisible = false;
@@ -150,6 +165,13 @@ public partial class SettingsView
 
     private WallpaperScreen SelectedTarget() =>
         _targetButtons.FirstOrDefault(b => b.IsChecked == true)?.Tag is WallpaperScreen s ? s : _initial.Target;
+
+    private readonly List<RadioButton> _networkButtons = [];
+
+    private SyncNetwork SelectedNetwork() =>
+        _networkButtons.FirstOrDefault(b => b.IsChecked == true)?.Tag is SyncNetwork n ? n : _initial.SyncNetwork;
+
+    private void UpdateNetworkHelp() => NetworkHelp.Text = T.Get(SelectedNetwork() == SyncNetwork.Any ? "set.net.anyHelp" : "set.net.wifiHelp");
 
     private void UpdateTargetHelp() => TargetHelp.Text = T.Get(SelectedTarget() switch
     {

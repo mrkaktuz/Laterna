@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Android (I7, after rc.7): **What to show → Download new pictures** — "Wi-Fi only" (default) or "Any network" for the
+  automatic updates; "Update" works on any network either way.
+- Android (I7): a new installation asks before the first wallpaper — the picture, where to set it, **Set** or **Not now**;
+  nothing changes on the phone (also in the background) until **Set**, the home page has **Set wallpaper** meanwhile.
+  An update from rc.7 is not asked.
+
 - The Laterna icon (cards flying from a phone to a screen, a 3D "L"): the app, the tray states and the Android
   adaptive and themed icons. The release check reads the APK's certificate digest in any apksigner output form.
 

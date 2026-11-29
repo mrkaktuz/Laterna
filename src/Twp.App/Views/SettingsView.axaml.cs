@@ -964,6 +964,7 @@ public partial class SettingsView : UserControl
             Language = SelectedLanguage(),
             Fit = FitBox.SelectedIndex is var f and >= 0 and < 6 ? FitOrder[f] : _initial.Fit,
             Target = _phone ? SelectedTarget() : _initial.Target,
+            SyncNetwork = _phone ? SelectedNetwork() : _initial.SyncNetwork,
         };
 
     private async Task SaveAsync()
