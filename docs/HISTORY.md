@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Laterna icon (cards flying from a phone to a screen, a 3D "L"): the app, the tray states and the Android
+  adaptive and themed icons. The release check reads the APK's certificate digest in any apksigner output form.
+
 - Renamed TWP → Laterna ("Laterna — unofficial app: wallpapers from Telegram channels"; Android package yydev.laterna):
   `Laterna.exe`, `%LocalAppData%\Laterna`, `Laterna-<version>-win-x64.zip`, "Laterna on Windows/Android" in Telegram
   → Devices, the repository `mrkaktuz/Laterna`. No data migration: TWP 0.1.0 / 0.2.0-rc do not update to Laterna;

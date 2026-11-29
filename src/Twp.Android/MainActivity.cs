@@ -5,7 +5,7 @@ using Avalonia.Android;
 namespace Twp.Android;
 
 /// <summary>The one Activity: the shared UI in a single view, portrait only (stage 3).</summary>
-[Activity(Name = "yydev.laterna.MainActivity", Theme = "@style/TwpTheme", Icon = "@drawable/icon", MainLauncher = true,
+[Activity(Name = "yydev.laterna.MainActivity", Theme = "@style/TwpTheme", Icon = "@mipmap/icon", MainLauncher = true,
     ScreenOrientation = ScreenOrientation.Portrait,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.Density)]
 public sealed class MainActivity : AvaloniaMainActivity

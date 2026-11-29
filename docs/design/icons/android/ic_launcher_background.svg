@@ -1,1 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108"><rect width="108" height="108" fill="#A8431A"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108"><defs><radialGradient id="bga" cx="58%" cy="40%" r="75%"><stop offset="0" stop-color="#3A2A22"/><stop offset="1" stop-color="#120F0D"/></radialGradient>
+<radialGradient id="bgb" cx="60%" cy="38%" r="40%"><stop offset="0" stop-color="#FF8A3D" stop-opacity=".32"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient></defs>
+<rect width="108" height="108" fill="url(#bga)"/><rect width="108" height="108" fill="url(#bgb)"/></svg>

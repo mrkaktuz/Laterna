@@ -42,7 +42,8 @@ internal sealed class TestSource(int perChannel = TestSource.PerChannel) : ITele
             return new ChannelImage(channel.Username, id, null, DateTimeOffset.UtcNow.AddMinutes(-id), "", $"test_{id}.png", "image/png",
                 size, 900_000 + id, Width, Height, !Light);
         }).ToList();
-        return Task.FromResult(new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), true));
+        // The start of the channel only when its first message (id 1) is in this page (the gallery loads on until then).
+        return Task.FromResult(new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), ids.Count == 0 || ids.Min() == 1));
     }
 
     public async Task DownloadThumbAsync(ChannelImage image, Stream destination, CancellationToken ct = default)

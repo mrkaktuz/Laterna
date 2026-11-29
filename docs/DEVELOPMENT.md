@@ -363,7 +363,7 @@ Rotation: random order without repeats until every image was shown once; a new r
 - **Test APK self-checks** (logcat, `tools/android-smoke.sh`): "Jobs self-check ok" at start (verifies only). Activity
   extras: `--es laterna.selftest jobs` — 15 min, then 1 h: exactly one rotation job with that period, then back ("Jobs
   replace self-check ok"); `seed` fills the cache from `TestSource` (generated noisy PNGs, no network) through the
-  engine's own sync, times "Next" (≤ 3 s) and leaves a marker so the next rotation job is due; the smoke test then
+  engine's own sync, times "Next" (best of three, ≤ 3 s) and leaves a marker so the next rotation job is due; the smoke test then
   kills the process and forces the rotation job, which logs "Rotation job: changed, wallpaper id A -> B" (and the
   job's process must not log "Pages started" or "Background work scheduled"); `wallpaper` puts a noisy 6000×3990 PNG
   on both / home / lock screens and checks the wallpaper ids and ≤ 10 s ("Wallpaper self-check ok (…, decoded at

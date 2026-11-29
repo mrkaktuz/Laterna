@@ -80,7 +80,7 @@ adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest se
 for _ in $(seq 1 60); do adb logcat -d | grep -q "Laterna *: Seed self-check" && break; sleep 2; done
 adb logcat -d > "$out/logcat-seed.txt" || true
 grep -q "Laterna *: Seed self-check ok" "$out/logcat-seed.txt" || { echo "no 'Seed self-check ok' in logcat"; grep -E "Seed self-check" "$out/logcat-seed.txt"; exit 1; }
-grep -E "Seed self-check" "$out/logcat-seed.txt" | tail -1
+grep -E "Seed self-check" "$out/logcat-seed.txt" | tail -1 || true
 # I3.4: the app's process gone (Home, then `am kill`; not force-stop, which cancels the jobs as Android's "Force stop"
 # does), the forced rotation job changes the wallpaper (a new system wallpaper id); the sync job runs too.
 adb shell input keyevent KEYCODE_HOME; sleep 2
@@ -89,7 +89,7 @@ sleep 2
 [ -z "$(adb shell pidof "$pkg" | tr -d '\r' || true)" ] || echo "note: the process is still there after am kill"
 adb logcat -c
 adb shell cmd jobscheduler run -f "$pkg" 1 >/dev/null
-for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Rotation job:" && break; sleep 2; done
+for _ in $(seq 1 60); do adb logcat -d | grep -q "Laterna *: Rotation job:" && break; sleep 2; done
 adb logcat -d > "$out/logcat-rotation.txt" || true
 line=$(grep -E "Laterna *: Rotation job:" "$out/logcat-rotation.txt" | tail -1 || true)
 echo "$line"
@@ -110,17 +110,17 @@ pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 if crashed jobs; then echo "crash in a background job"; exit 1; fi
 # I4.3: the gallery over 1000 previews scrolls to the end, the process under the memory bound, "Back" view → grid → page.
 adb logcat -c
-adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest gallery >/dev/null
+adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest gallery >/dev/null
 for _ in $(seq 1 150); do adb logcat -d | grep -q "Laterna *: Gallery self-check" && break; sleep 2; done
 adb logcat -d > "$out/logcat-gallery.txt" || true
-grep -E "Gallery self-check" "$out/logcat-gallery.txt" | tail -1
+grep -E "Gallery self-check" "$out/logcat-gallery.txt" | tail -1 || true
 grep -q "Laterna *: Gallery self-check ok" "$out/logcat-gallery.txt" || { echo "no 'Gallery self-check ok' in logcat"; exit 1; }
 pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 if crashed gallery; then echo "crash in the gallery"; exit 1; fi
 adb shell input keyevent KEYCODE_HOME; sleep 1
 # A huge image onto home, lock and both screens through the real setter (I3: scaled down, no out-of-memory).
 adb logcat -c
-adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest wallpaper >/dev/null
+adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest wallpaper >/dev/null
 for _ in $(seq 1 90); do adb logcat -d | grep -q "Laterna *: Wallpaper self-check" && break; sleep 2; done
 adb logcat -d > "$out/logcat-wallpaper.txt" || true
 grep -q "Laterna *: Wallpaper self-check ok" "$out/logcat-wallpaper.txt" || { echo "no 'Wallpaper self-check ok' in logcat"; grep -E "Wallpaper self-check" "$out/logcat-wallpaper.txt"; exit 1; }

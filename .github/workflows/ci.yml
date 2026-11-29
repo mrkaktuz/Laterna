@@ -563,7 +563,7 @@ jobs:
           python3 -I tools/check_apk.py align "$apk"
           # Signed with the release key: the certificate's SHA-256 must be the one recorded in the repository.
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          got=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          got=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer.*certificate SHA-256 digest: //p' | head -1)
           want=$(tr -d ' \n' < src/Twp.Android/release-cert.sha256 2>/dev/null || true)
           [ -n "$want" ] || { echo "No src/Twp.Android/release-cert.sha256 yet; this key's certificate SHA-256: $got"; exit 1; }
           [ "$got" = "$want" ] || { echo "Signed with another key ($got), expected $want"; exit 1; }
