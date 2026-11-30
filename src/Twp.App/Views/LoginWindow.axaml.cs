@@ -314,7 +314,7 @@ public partial class LoginWindow : Window, ILoginUi
         var show = _screen is Screen.Qr or Screen.Offline && _banner is not (LoginBanner.None or LoginBanner.SessionKept); // the last one: phone only
         Banner.IsVisible = show;
         QrLead.IsVisible = _banner is not (LoginBanner.SignedOut or LoginBanner.SignedOutLocalOnly);
-        QrLead.Text = T.Get("login.lead", ("channel", _app.Engine.Settings.Channel));
+        QrLead.Text = T.Get("login.lead");
         if (!show) return;
         var (bg, fg, icon, text) = _banner switch
         {
@@ -435,7 +435,7 @@ public partial class LoginWindow : Window, ILoginUi
 
     private void ShowFirst()
     {
-        FirstS2.Text = T.Get("first.s2", ("channel", _app.Engine.Settings.Channel));
+        FirstS2.Text = T.Get("first.s2");
         ShowScreen(Screen.First);
         OnEngineStatus(_app.Engine.Status);
     }

@@ -10,6 +10,13 @@ internal static class TlMapping
     public static bool IsProtected(Channel channel) => channel.flags.HasFlag(Channel.Flags.noforwards);
 
     /// <summary>
+    /// A broadcast channel, not a group: a public (super/giga)group is a <see cref="Channel"/> in the API too, but its
+    /// history is people's chat (with their photos) — Laterna reads channels only, a group counts as "not found".
+    /// </summary>
+    public static bool IsBroadcast(Channel channel) =>
+        channel.flags.HasFlag(Channel.Flags.broadcast) && (channel.flags & (Channel.Flags.megagroup | Channel.Flags.gigagroup)) == 0;
+
+    /// <summary>
     /// The biggest real thumbnail of a document (a JPEG Telegram makes, ≈ 320 px), or null. The inline "stripped" one
     /// (a few hundred bytes, blurred) and path thumbnails are not files and are skipped.
     /// </summary>

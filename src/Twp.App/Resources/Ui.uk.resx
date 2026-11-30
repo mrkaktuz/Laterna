@@ -18,6 +18,14 @@
   <data name="about_privacy" xml:space="preserve"><value>Політика приватності</value></data>
   <data name="about_title" xml:space="preserve"><value>Про {app}</value></data>
   <data name="about_version" xml:space="preserve"><value>Версія {version}</value></data>
+  <data name="alb_albums" xml:space="preserve"><value>Альбоми</value></data>
+  <data name="alb_each" xml:space="preserve"><value>Кожна окремо</value></data>
+  <data name="alb_name" xml:space="preserve"><value>Альбом: {n} картинок</value></data>
+  <data name="alb_partial" xml:space="preserve"><value>Вибрано {m} з {n}</value></data>
+  <data name="alb_partialShort" xml:space="preserve"><value>{m}/{n}</value></data>
+  <data name="alb_pickAll" xml:space="preserve"><value>Вибрати весь альбом</value></data>
+  <data name="alb_takenName" xml:space="preserve"><value>Братиму {m} з {n}</value></data>
+  <data name="alb_title" xml:space="preserve"><value>Альбом · {n}</value></data>
   <data name="app_device" xml:space="preserve"><value>Laterna on Windows</value></data>
   <data name="app_deviceAndroid" xml:space="preserve"><value>Laterna on Android</value></data>
   <data name="app_full" xml:space="preserve"><value>Laterna — неофіційні шпалери з Telegram-каналів</value></data>
@@ -26,6 +34,37 @@
   <data name="app_noKeys" xml:space="preserve"><value>У цій збірці немає ключів Telegram API. Скористайтеся офіційною збіркою {app}.</value></data>
   <data name="app_tagline" xml:space="preserve"><value>неофіційні шпалери з Telegram-каналів</value></data>
   <data name="app_unofficial" xml:space="preserve"><value>Неофіційний застосунок, не пов’язаний з Telegram. Працює через Telegram API.</value></data>
+  <data name="ch_add" xml:space="preserve"><value>Додати канал</value></data>
+  <data name="ch_addHelp" xml:space="preserve"><value>Публічний канал. Спершу беру з нього 10 нових вертикальних — змінити можна потім.</value></data>
+  <data name="ch_configure" xml:space="preserve"><value>Налаштувати @{channel}</value></data>
+  <data name="ch_count" xml:space="preserve"><value>{n} у добірці</value></data>
+  <data name="ch_delBody" xml:space="preserve"><value>Його картинки одразу зникнуть з добірки. Канал можна додати знову.</value></data>
+  <data name="ch_delOk" xml:space="preserve"><value>Видалити</value></data>
+  <data name="ch_delTitle" xml:space="preserve"><value>Видалити @{channel}?</value></data>
+  <data name="ch_notFound" xml:space="preserve"><value>Канал не знайдено</value></data>
+  <data name="ch_orient_all" xml:space="preserve"><value>усі орієнтації</value></data>
+  <data name="ch_orient_land" xml:space="preserve"><value>горизонтальні</value></data>
+  <data name="ch_orient_port" xml:space="preserve"><value>вертикальні</value></data>
+  <data name="ch_protected" xml:space="preserve"><value>Не дозволяє зберігати картинки</value></data>
+  <data name="ch_removeName" xml:space="preserve"><value>Видалити @{channel}</value></data>
+  <data name="ch_sum_new" xml:space="preserve"><value>Нові {n}, {orient}</value></data>
+  <data name="ch_sum_picked" xml:space="preserve"><value>Вибрані: {n}</value></data>
+  <data name="ch_sum_word" xml:space="preserve"><value>Слова: {word} · {orient}</value></data>
+  <data name="ch_syncCheck" xml:space="preserve"><value>Шукаю нові дописи…</value></data>
+  <data name="ch_syncLoad" xml:space="preserve"><value>Завантажую {m} з {n}</value></data>
+  <data name="ch_syncSoon" xml:space="preserve"><value>Скоро перевірю</value></data>
+  <data name="chp_gallery" xml:space="preserve"><value>Картинки каналу</value></data>
+  <data name="chp_mode_new" xml:space="preserve"><value>Нові</value></data>
+  <data name="chp_mode_picked" xml:space="preserve"><value>Вибрані</value></data>
+  <data name="chp_mode_word" xml:space="preserve"><value>За словом</value></data>
+  <data name="chp_newCount" xml:space="preserve"><value>найновіших</value></data>
+  <data name="chp_pickedHelp" xml:space="preserve"><value>Позначте картинки нижче — беру лише їх.</value></data>
+  <data name="chp_pickedNone" xml:space="preserve"><value>Позначте хоча б одну картинку або виберіть інший режим.</value></data>
+  <data name="chp_taken" xml:space="preserve"><value>Позначено те, що братиму: {n}</value></data>
+  <data name="chp_takenLoading" xml:space="preserve"><value>Позначу, коли картинки завантажаться.</value></data>
+  <data name="chp_viewOnlyA" xml:space="preserve"><value>Галки ставлять у режимі «Вибрані».</value></data>
+  <data name="chp_wordEmpty" xml:space="preserve"><value>За цими словами в каналі нічого немає. Спробуйте інші.</value></data>
+  <data name="chp_wordHere" xml:space="preserve"><value>Шукаю лише в цьому каналі.</value></data>
   <data name="code_changePhone" xml:space="preserve"><value>Змінити</value></data>
   <data name="code_expired" xml:space="preserve"><value>Код застарів. Надішліть новий.</value></data>
   <data name="code_label" xml:space="preserve"><value>Код</value></data>
@@ -63,7 +102,7 @@
   <data name="first_later" xml:space="preserve"><value>Не зараз</value></data>
   <data name="first_ok" xml:space="preserve"><value>Гаразд</value></data>
   <data name="first_s1" xml:space="preserve"><value>Вхід виконано</value></data>
-  <data name="first_s2" xml:space="preserve"><value>Шукаю шпалери в @{channel}</value></data>
+  <data name="first_s2" xml:space="preserve"><value>Шукаю шпалери в каналах</value></data>
   <data name="first_s3" xml:space="preserve"><value>Завантажую оригінал</value></data>
   <data name="first_set" xml:space="preserve"><value>Поставити</value></data>
   <data name="first_setFail" xml:space="preserve"><value>Не вдалося поставити шпалеру. Спробуйте ще раз.</value></data>
@@ -76,6 +115,9 @@
   <data name="gal_confirmNone" xml:space="preserve"><value>Зняти галки в цій вкладці?</value></data>
   <data name="gal_confirmNoneBody" xml:space="preserve"><value>Буде знято: {n}. Повернути їх можна лише по одній.</value></data>
   <data name="gal_confirmNoneOk" xml:space="preserve"><value>Зняти</value></data>
+  <data name="gal_dlName" xml:space="preserve"><value>Завантажую оригінал: {p} %</value></data>
+  <data name="gal_dlNameNoPct" xml:space="preserve"><value>Завантажую оригінал</value></data>
+  <data name="gal_dlPct" xml:space="preserve"><value>{p} %</value></data>
   <data name="gal_done" xml:space="preserve"><value>Готово</value></data>
   <data name="gal_empty" xml:space="preserve"><value>У @{channel} поки немає зображень</value></data>
   <data name="gal_end_one" xml:space="preserve"><value>Це все: {n} зображення у @{channel}</value></data>
@@ -131,6 +173,10 @@
   <data name="gal_viewLoading" xml:space="preserve"><value>Завантажую оригінал… {done} з {total} МБ</value></data>
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Оригінал не завантажився — показую мініатюру.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Допис {post} · {date}</value></data>
+  <data name="gs_app" xml:space="preserve"><value>Застосунок</value></data>
+  <data name="gs_dl" xml:space="preserve"><value>Завантаження</value></data>
+  <data name="gs_title" xml:space="preserve"><value>Налаштування</value></data>
+  <data name="gs_wall" xml:space="preserve"><value>Шпалери</value></data>
   <data name="home_chMore" xml:space="preserve"><value>@{channel} і ще {n}</value></data>
   <data name="home_external" xml:space="preserve"><value>Зараз стоїть шпалера не від Laterna</value></data>
   <data name="home_hide" xml:space="preserve"><value>Сховати</value></data>
@@ -154,7 +200,7 @@
   <data name="login_keysErrTitle" xml:space="preserve"><value>Не вдалося прочитати ваші ключі API</value></data>
   <data name="login_keysForget" xml:space="preserve"><value>Забути свої ключі й увійти заново</value></data>
   <data name="login_keysForgetNote" xml:space="preserve"><value>Стара сесія лишиться в Telegram → Налаштування → Пристрої — завершіть її там.</value></data>
-  <data name="login_lead" xml:space="preserve"><value>Нові шпалери з каналу @{channel} самі з’являтимуться на робочому столі.</value></data>
+  <data name="login_lead" xml:space="preserve"><value>Нові шпалери зі збережених Telegram-каналів самі з’являтимуться на робочому столі.</value></data>
   <data name="login_leadPhone" xml:space="preserve"><value>Шпалери з каналів самі з’являтимуться на головному екрані й екрані блокування.</value></data>
   <data name="login_noAccountBody" xml:space="preserve"><value>Спершу створіть акаунт у застосунку Telegram. Laterna нових акаунтів не реєструє.</value></data>
   <data name="login_noAccountTitle" xml:space="preserve"><value>На цей номер немає акаунта</value></data>
@@ -180,6 +226,11 @@
   <data name="login_tg" xml:space="preserve"><value>Увійти через Telegram на цьому телефоні</value></data>
   <data name="login_tgOr" xml:space="preserve"><value>або номером телефону</value></data>
   <data name="login_title" xml:space="preserve"><value>Увійдіть у Telegram</value></data>
+  <data name="login_why1" xml:space="preserve"><value>Через Telegram API історію каналів може читати лише акаунт користувача, а не бот.</value></data>
+  <data name="login_why2" xml:space="preserve"><value>Laterna лише читає публічні канали з вашого списку й завантажує з них зображення. Ваші чати й повідомлення не запитує й не показує.</value></data>
+  <data name="login_why3" xml:space="preserve"><value>Нічого не публікує й не надсилає від вашого імені, не підписується на канали й не позначає їх прочитаними.</value></data>
+  <data name="login_why4" xml:space="preserve"><value>Вихідний код Laterna опубліковано на GitHub — можна подивитися, що саме робить застосунок.</value></data>
+  <data name="login_whyTitle" xml:space="preserve"><value>Навіщо входити?</value></data>
   <data name="logout_body" xml:space="preserve"><value>Сесію буде завершено, шпалери перестануть оновлюватись. Завантажені файли лишаться в теці.</value></data>
   <data name="logout_bodyPhone" xml:space="preserve"><value>Сесію буде завершено, шпалери перестануть оновлюватись. Завантажені зображення лишаться в застосунку.</value></data>
   <data name="logout_busy" xml:space="preserve"><value>Виходжу…</value></data>
@@ -196,6 +247,25 @@
   <data name="offline_body" xml:space="preserve"><value>Перевірте інтернет. Спробую ще раз сам за {s} с.</value></data>
   <data name="offline_retry" xml:space="preserve"><value>Спробувати зараз</value></data>
   <data name="offline_title" xml:space="preserve"><value>Немає зв’язку</value></data>
+  <data name="player_empty" xml:space="preserve"><value>Поки нема з чого вибирати. Перевірте канали нижче.</value></data>
+  <data name="player_firstCount" xml:space="preserve"><value>{m} з {n}</value></data>
+  <data name="player_firstSync" xml:space="preserve"><value>Завантажую перші картинки…</value></data>
+  <data name="player_hide" xml:space="preserve"><value>Не показувати</value></data>
+  <data name="player_hideName" xml:space="preserve"><value>Більше не показувати цю шпалеру</value></data>
+  <data name="player_loading" xml:space="preserve"><value>ще {n} завантажую</value></data>
+  <data name="player_next" xml:space="preserve"><value>Далі</value></data>
+  <data name="player_nextAt" xml:space="preserve"><value>Наступна о {time}</value></data>
+  <data name="player_nextName" xml:space="preserve"><value>Наступна шпалера</value></data>
+  <data name="player_noNext" xml:space="preserve"><value>Ще немає</value></data>
+  <data name="player_pause" xml:space="preserve"><value>Пауза</value></data>
+  <data name="player_paused" xml:space="preserve"><value>На паузі</value></data>
+  <data name="player_play" xml:space="preserve"><value>Продовжити</value></data>
+  <data name="player_prev" xml:space="preserve"><value>Назад</value></data>
+  <data name="player_prevName" xml:space="preserve"><value>Попередня шпалера</value></data>
+  <data name="player_start" xml:space="preserve"><value>Початок</value></data>
+  <data name="player_total" xml:space="preserve"><value>У добірці: {n}</value></data>
+  <data name="player_viewClose" xml:space="preserve"><value>Торкніться, щоб закрити</value></data>
+  <data name="player_viewFrom" xml:space="preserve"><value>@{channel} · допис {post}</value></data>
   <data name="pwd_back" xml:space="preserve"><value>Назад до QR-коду</value></data>
   <data name="pwd_backPhone" xml:space="preserve"><value>Увійти з іншим номером</value></data>
   <data name="pwd_checking" xml:space="preserve"><value>Перевіряю…</value></data>
@@ -267,7 +337,9 @@
   <data name="set_int_15" xml:space="preserve"><value>15 хв</value></data>
   <data name="set_int_180" xml:space="preserve"><value>3 год</value></data>
   <data name="set_int_30" xml:space="preserve"><value>30 хв</value></data>
+  <data name="set_int_360" xml:space="preserve"><value>6 год</value></data>
   <data name="set_int_60" xml:space="preserve"><value>1 год</value></data>
+  <data name="set_int_720" xml:space="preserve"><value>12 год</value></data>
   <data name="set_int_custom" xml:space="preserve"><value>Свій…</value></data>
   <data name="set_int_errEmpty" xml:space="preserve"><value>Вкажіть число.</value></data>
   <data name="set_int_errMax" xml:space="preserve"><value>Не більше 24 год.</value></data>
@@ -341,6 +413,9 @@
   <data name="set_statusCount_other" xml:space="preserve"><value>{n} шпалер у черзі</value></data>
   <data name="set_statusSync" xml:space="preserve"><value>Оновлюю…</value></data>
   <data name="set_statusTime" xml:space="preserve"><value>Оновлено о {time}</value></data>
+  <data name="set_sync" xml:space="preserve"><value>Оновлювати канали</value></data>
+  <data name="set_sync_helpAny" xml:space="preserve"><value>Що частіше, то більше запитів до Telegram і трафіку.</value></data>
+  <data name="set_sync_helpWifi" xml:space="preserve"><value>Що частіше, то більше запитів до Telegram. Перевіряю, коли є Wi-Fi.</value></data>
   <data name="set_target" xml:space="preserve"><value>Куди ставити</value></data>
   <data name="set_target_both" xml:space="preserve"><value>Обидва</value></data>
   <data name="set_target_bothHelp" xml:space="preserve"><value>Одна картинка на головний екран і екран блокування.</value></data>
@@ -348,7 +423,21 @@
   <data name="set_target_homeHelp" xml:space="preserve"><value>Лише головний екран. Екран блокування не чіпаю.</value></data>
   <data name="set_target_lock" xml:space="preserve"><value>Блокування</value></data>
   <data name="set_target_lockHelp" xml:space="preserve"><value>Лише екран блокування. Головний не чіпаю.</value></data>
+  <data name="set_theme" xml:space="preserve"><value>Тема</value></data>
+  <data name="set_theme_dark" xml:space="preserve"><value>Темна</value></data>
+  <data name="set_theme_light" xml:space="preserve"><value>Світла</value></data>
+  <data name="set_theme_system" xml:space="preserve"><value>Системна</value></data>
   <data name="set_title" xml:space="preserve"><value>Що показувати</value></data>
+  <data name="tour_1b" xml:space="preserve"><value>Торкніться збоку — назад або далі, по центру — пауза. Утримайте картинку, щоб побачити її на весь екран.</value></data>
+  <data name="tour_1t" xml:space="preserve"><value>Плеєр</value></data>
+  <data name="tour_2b" xml:space="preserve"><value>Звідси беру картинки. Торкніться каналу, щоб вибрати, що з нього брати.</value></data>
+  <data name="tour_2t" xml:space="preserve"><value>Канали</value></data>
+  <data name="tour_3b" xml:space="preserve"><value>Як часто міняти, куди ставити, мова й тема — тут.</value></data>
+  <data name="tour_3t" xml:space="preserve"><value>Налаштування</value></data>
+  <data name="tour_done" xml:space="preserve"><value>Зрозуміло</value></data>
+  <data name="tour_next" xml:space="preserve"><value>Далі</value></data>
+  <data name="tour_skip" xml:space="preserve"><value>Пропустити</value></data>
+  <data name="tour_step" xml:space="preserve"><value>{n} з 3</value></data>
   <data name="tray_about" xml:space="preserve"><value>Про застосунок…</value></data>
   <data name="tray_folder" xml:space="preserve"><value>Відкрити теку</value></data>
   <data name="tray_hide" xml:space="preserve"><value>Не показувати цю</value></data>
@@ -382,8 +471,8 @@
   <data name="tray_tip" xml:space="preserve"><value>{app} — оновлено о {time}</value></data>
   <data name="tray_updateReady" xml:space="preserve"><value>Оновити до {version} і перезапустити</value></data>
   <data name="upd_auto" xml:space="preserve"><value>Оновлюватися автоматично</value></data>
-  <data name="upd_autoHelp" xml:space="preserve"><value>Раз на добу питаю GitHub про нову версію й завантажую її. Встановлюю під час наступного запуску.</value></data>
-  <data name="upd_autoHelpPhone" xml:space="preserve"><value>Раз на добу питаю GitHub, чи є нова версія. Сам нічого не завантажую.</value></data>
+  <data name="upd_autoHelp" xml:space="preserve"><value>Раз на 3 години питаю GitHub про нову версію й завантажую її. Встановлюю під час наступного запуску.</value></data>
+  <data name="upd_autoHelpPhone" xml:space="preserve"><value>Раз на 3 години питаю GitHub, чи є нова версія. Сам нічого не завантажую.</value></data>
   <data name="upd_autoPhone" xml:space="preserve"><value>Перевіряти оновлення</value></data>
   <data name="upd_available" xml:space="preserve"><value>Є версія {version}.</value></data>
   <data name="upd_banner" xml:space="preserve"><value>Є нова версія {version}</value></data>

@@ -48,6 +48,9 @@
           <StaticResource x:Key="RepeatButtonBorderBrushPointerOver" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonBorderBrushPressed" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonForeground" ResourceKey="Text" />
+          <StaticResource x:Key="RepeatButtonBackgroundDisabled" ResourceKey="Surface" />
+          <StaticResource x:Key="RepeatButtonBorderBrushDisabled" ResourceKey="BorderStrong" />
+          <StaticResource x:Key="RepeatButtonForegroundDisabled" ResourceKey="Muted" />
           <StaticResource x:Key="ExpanderContentBorderBrush" ResourceKey="Border" />
           <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="AccentSoft" />
           <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="AccentSoft" />
@@ -97,6 +100,9 @@
           <StaticResource x:Key="RepeatButtonBorderBrushPointerOver" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonBorderBrushPressed" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonForeground" ResourceKey="Text" />
+          <StaticResource x:Key="RepeatButtonBackgroundDisabled" ResourceKey="Surface" />
+          <StaticResource x:Key="RepeatButtonBorderBrushDisabled" ResourceKey="BorderStrong" />
+          <StaticResource x:Key="RepeatButtonForegroundDisabled" ResourceKey="Muted" />
           <StaticResource x:Key="ExpanderContentBorderBrush" ResourceKey="Border" />
           <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="AccentSoft" />
           <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="AccentSoft" />
@@ -373,6 +379,15 @@
     <!-- Spinner: Avalonia animates RotateTransform.Angle via its transform animator
          (RenderTransform itself has no animator: "No animator registered for the property RenderTransform"). -->
     <Style Selector="c|LineIcon.spin">
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <!-- Stage 4 (П11.2): the download ring of unknown size — a quarter turning once a second -->
+    <Style Selector="Path.spin">
       <Style.Animations>
         <Animation Duration="0:0:1" IterationCount="Infinite">
           <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>

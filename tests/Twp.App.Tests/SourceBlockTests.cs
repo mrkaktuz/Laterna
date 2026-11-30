@@ -85,7 +85,7 @@ public class SourceBlockTests
             Assert.Equal([T.Get("set.src.new"), T.Get("set.src.selected"), T.Get("set.src.word")], modes.ItemsSource!.Cast<string>());
             foreach (var gone in new[] { "ModeNew", "ModePosts", "ModeWord", "PcOnly", "NewCount", "WordBox", "GalleryButton" })
                 Assert.Null(w.FindControl<Control>(gone));
-            Assert.Equal(T.Get("set.src.sumNewOne", ("orient", T.Get("gal.f.land")), ("n", 100)), Summary(w));
+            Assert.Equal(T.Get("set.src.sumNewOne", ("orient", T.Get("gal.f.land")), ("n", 10)), Summary(w)); // stage 4: 10 by default (was 100)
 
             Press(w, "ConfigureButton");                                   // "Latest": the number and the orientation
             Assert.True(DialogOpen(w));

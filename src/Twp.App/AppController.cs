@@ -50,6 +50,18 @@ public sealed class AppController : IAsyncDisposable
         }
         Telegram = host.TelegramFor(CurrentKeys);
         Engine.StatusChanged += _ => Dispatcher.UIThread.Post(UpdateUi);
+        try { Motion.Scale = host.AnimationScale(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Animation scale not read ({ex.GetType().Name})."); }
+        Motion.StopSpinners(Avalonia.Application.Current?.Styles);
+        // Stage 4: the theme follows the settings at once (no restart); "System" leaves the app's variant as it is.
+        _theme = Engine.Settings.Theme;
+        if (_theme != UiTheme.System) ApplyTheme(_theme);
+        Engine.SettingsApplied += s => Dispatcher.UIThread.Post(() =>
+        {
+            if (s.Theme == _theme) return;
+            _theme = s.Theme;
+            ApplyTheme(s.Theme);
+        });
         if (host.Updater is { } updater) updater.Changed += _ => Dispatcher.UIThread.Post(UpdateUi);
         _timer = new DispatcherTimer { Interval = TickPeriod };
         _timer.Tick += async (_, _) => await TickAsync();
@@ -335,6 +347,20 @@ public sealed class AppController : IAsyncDisposable
             _settings.WindowState = WindowState.Normal;
         }
         _settings.Activate();
+    }
+
+    private UiTheme _theme;
+
+    /// <summary>Stage 4: light, dark or the system's colours for the whole app.</summary>
+    public static void ApplyTheme(UiTheme theme)
+    {
+        if (Avalonia.Application.Current is not { } app) return;
+        app.RequestedThemeVariant = theme switch
+        {
+            UiTheme.Light => Avalonia.Styling.ThemeVariant.Light,
+            UiTheme.Dark => Avalonia.Styling.ThemeVariant.Dark,
+            _ => Avalonia.Styling.ThemeVariant.Default,
+        };
     }
 
     /// <summary>New UI language: texts are read again (tray menu rebuilt; open windows closed, reopen shows the new language).</summary>

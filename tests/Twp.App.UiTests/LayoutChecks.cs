@@ -181,6 +181,11 @@ public static class LayoutChecks
             if (c is Window || c.GetVisualAncestors().Any(a => a is Popup or OverlayLayer)) continue;
             var r = InWindow(c, w);
             if (double.IsNaN(r.X)) continue;
+            // What a clipping container (not a scroller: those are below) cuts off is not drawn: only its visible part
+            // counts (the home page's background layer moves up with the scroll, under the page's clip).
+            foreach (var clip in c.GetVisualAncestors().TakeWhile(a => a != w).OfType<Control>()
+                         .Where(a => a.ClipToBounds && a is not ScrollViewer and not ScrollContentPresenter))
+                r = r.Intersect(InWindow(clip, w));
             var scrolled = InsideScroller(c, w);
             // A sideways scroller (gallery tabs) shows the rest by scrolling sideways: only up and down count there.
             var sideways = c.GetVisualAncestors().TakeWhile(a => a != w).OfType<ScrollViewer>().FirstOrDefault()

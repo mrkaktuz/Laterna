@@ -23,7 +23,7 @@ public static class BackgroundWork
     {
         var engine = host.Engine;
         var changed = await engine.RotateIfDueAsync(early ?? Early(engine.Settings));
-        AppLog.Info($"Background rotation: {(changed ? "changed" : "not due")}.");
+        AppLog.Info($"Background rotation: {(changed ? "changed" : engine.IsPaused ? "paused" : "not due")}.");
         return changed;
     }
 

@@ -73,13 +73,29 @@ public class PhoneI7Tests
         Assert.Same(ui.Home, ui.Shell.Top!.Content);
         var home = ui.Home!;
         home.Update(); Ui.Pump();
-        Assert.Equal(T.Get("home.notSet"), home.FindControl<TextBlock>("NoteText")!.Text);
+        Assert.Contains(home.FindControl<Control>("CurrentThumb")!.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("home.notSet"));
         var set = home.FindControl<Button>("SetNowButton")!;
         Assert.True(set.IsVisible && set.IsEnabled);
-        Assert.False(home.FindControl<Button>("NextButton")!.IsEnabled);
+        Assert.False(home.FindControl<Control>("NextColumn")!.IsEnabled);
+        Assert.False(home.FindControl<Button>("HideButton")!.IsEnabled);
         Assert.Null(app.Engine.Current);
         Click(set);
         Assert.IsType<PhoneFirstView>(ui.Shell.Top!.Content);                     // the same question
+        Stop(app, win);
+    });
+
+    [Fact] // a changed network is an unsaved change: "Back" asks (16h); unchanged, it does not
+    public void AChangedNetworkCountsForBack() => OnPhone(dir =>
+    {
+        var (app, ui, win) = PhoneStateTests.Phone(dir, 360, 800);
+        ui.ShowHome(); ui.ShowSettings(); Ui.Pump();
+        var s = ui.Settings!;
+        Assert.False(s.HasChanges());
+        var nets = s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Networks")!.Children.OfType<RadioButton>().ToList();
+        nets[^1].IsChecked = true; Ui.Pump();
+        Assert.True(s.HasChanges());
+        nets[0].IsChecked = true; Ui.Pump();
+        Assert.False(s.HasChanges());
         Stop(app, win);
     });
 

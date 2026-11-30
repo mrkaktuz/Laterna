@@ -84,6 +84,9 @@ public sealed class AppHost
         }
     }
 
+    /// <summary>Stage 4 (П11): the system's animation scale (Android ANIMATOR_DURATION_SCALE; 0 = no motion).</summary>
+    public Func<double> AnimationScale { get; init; } = () => 1;
+
     /// <summary>I7: a phone asks before the first wallpaper of a new installation (the marker in <see cref="AppPaths.FirstChoiceFile"/>).</summary>
     public bool AsksFirstWallpaper { get; init; }
 

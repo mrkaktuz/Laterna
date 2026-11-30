@@ -211,7 +211,7 @@ GitHub has no Windows 10/11 client runners — manual checks are in [TESTING.md]
 |---|---|---|
 | `session.dat` | Telegram session (only after a finished sign-in) | DPAPI (CurrentUser) |
 | `session.pending.dat` | session of a QR sign-in in progress; renamed to `session.dat` when the sign-in succeeds, deleted at start and on sign-out (an unfinished sign-in is never taken for a session) | DPAPI (CurrentUser) |
-| `settings.json` | settings: channels — `channels` (list, 1–10, order kept) plus `channel` = the first of them, so 0.1.x still reads the file; a new installation (no file yet) is written by the Windows head with `TwpSettings.DefaultChannels` (five public channels) before the engine starts; a file without `channels` (0.1.0) is a one-channel list; bad names, non-string items and duplicates are dropped on load, more than 10 cut to 10, nothing left or not a list → `channel` alone (the rest of the file is kept); saving in 0.1.x writes the file without `channels`, so after going back to 0.1.x and saving there only the first channel remains; mode (`Latest` / `Posts` / `Keywords`), N, words, `latestOrientation` / `keywordOrientation` (`Landscape` / `Portrait` / `All`; missing or unreadable → `TwpSettings.PlatformOrientation`, Landscape on Windows; an unreadable one is named in the WARN; `desktopOnly` of 0.1.0 – rc.2 is ignored and no longer written, no migration), interval (whole minutes 1–1440; the UI offers 30/60/180/1440 and "Custom…"), cache limit (1–50 GB), language, wallpaper position `fit` (`Fill` / `Fit` / `Stretch` / `Tile` / `Center` / `Span`; missing → `Fill`; Windows `WallpaperStyle` 10/6/2/0+Tile/0/22). Unreadable file → defaults + WARN | plain JSON, no secrets |
+| `settings.json` | settings: channels — `channels` (list, 1–10, order kept) plus `channel` = the first of them, so 0.1.x still reads the file; a new installation (no file yet) is written by the Windows head with `TwpSettings.DefaultChannels` (five public channels) before the engine starts; a file without `channels` (0.1.0) is a one-channel list; a file with neither `channel` nor `channels` gets the channels of a new installation (stage 4); bad names, non-string items and duplicates are dropped on load, more than 10 cut to 10, nothing left or not a list → `channel` alone (the rest of the file is kept); saving in 0.1.x writes the file without `channels`, so after going back to 0.1.x and saving there only the first channel remains; mode (`Latest` / `Posts` / `Keywords`), N (10–1000, default 10; 100 before stage 4), words, `latestOrientation` / `keywordOrientation` (`Landscape` / `Portrait` / `All`; missing or unreadable → `TwpSettings.PlatformOrientation`, Landscape on Windows; an unreadable one is named in the WARN; `desktopOnly` of 0.1.0 – rc.2 is ignored and no longer written, no migration), stage 4: `sources` — channel name → its own source fields (each optional; anything unreadable is dropped, so a damaged entry falls back to the common values), interval (whole minutes 1–1440; the UI offers 30/60/180/1440 and "Custom…"), cache limit (1–50 GB), language, wallpaper position `fit` (`Fill` / `Fit` / `Stretch` / `Tile` / `Center` / `Span`; missing → `Fill`; Windows `WallpaperStyle` 10/6/2/0+Tile/0/22). Unreadable file → defaults + WARN | plain JSON, no secrets |
 | `keys.dat` | user's own `api_id` / `api_hash` (optional; absent = built-in keys; read only in builds with `TwpOwnKeys`) | DPAPI (CurrentUser) |
 | `hidden.json` | "Don't show this": image keys `channel/documentId` (a re-post of the same file stays hidden) | plain JSON |
 | `index.json` | images found per channel + scanned range of message ids (incremental sync) + the channel's title (stage 2, shown in the settings; control and format characters removed, ≤ 128 characters); rebuilt if lost | plain JSON |
@@ -256,7 +256,41 @@ Rotation: random order without repeats until every image was shown once; a new r
 
 ## Engine (Core/Engine/WallpaperEngine)
 
-- **Sync** at start, then every 6 h, on "Update now", after settings change and when the network comes back.
+- **Player: pause and history (stage 4, I2)**: `Pause()` writes `paused` (`AppPaths.PausedFile`), `Play()` deletes it and
+  sets the last change to now (the next automatic change a whole interval after Play, none at once). While the file
+  exists (`IsPaused`, read live, so the pages and a job's process agree) `ChangeAsync(onlyIfDue: true)` — the timer, the
+  background rotation job — sets nothing; the sync goes on; "Next", "Back" and "Don't show this" still work and keep the
+  pause. The history (`state.json` `history`, oldest first, at most `HistoryLimit` = 20, and `historyCursor`) is one list
+  with a cursor (a position, not a key: with a small rotation a picture is in it more than once), as in a player: "Back" (`PreviousAsync`) goes to the usable picture before the cursor; "Next" and the
+  schedule go forward through the history first and only at its end take a new picture from the rotation (appended,
+  the oldest dropped past 20). Usable = downloaded, not hidden, of a channel still in the list; others are jumped over.
+  `PeekNext` / `PeekPrevious` are exactly what "Next" / "Back" set (the side thumbnails). "Don't show this" takes the
+  picture out of the history and sets the right one. An older `state.json` (no history) starts it with the picture on
+  screen. `NextChangeShownAt` ("Next at HH:MM") = last change + interval, null while paused, before the first choice
+  (I7), with fewer than 2 pictures or none on screen; `NextChangeAt` (the head's timer) is unchanged.
+  `CountsByChannel()` — the rotation's pictures per channel (their sum = `Status.ImageCount`).
+- **Phone UI of stage 4**: `PlayerHomeView` (player, banners, channel rows), `ChannelPageView` (a channel's source and
+  `GalleryView(onlyChannel)`; variant B marks from `WallpaperEngine.WouldTake(channel, draft)` — the rotation's own
+  selection over the channel's index, off the UI thread, words debounced 300 ms), albums in `GalleryView.Albums.cs`
+  (by `ChannelImage.GroupId`; a last album that may continue on the next page waits for it), the tour `PhoneUi.Tour.cs`
+  (marker `tour.shown`, written at the first show).
+- **Channels only, no groups (stage 4)**: `WTelegramSource.GetChannelAsync` accepts a resolved `Channel` only when it is
+  a broadcast channel (`TlMapping.IsBroadcast`: the `broadcast` flag set and no `megagroup`/`gigagroup` flag); a public group (a `Channel` in TL too)
+  counts as "not found", so its chat and members' photos are never read.
+- **Sources per channel (stage 4, I1)**: `TwpSettings.Sources` (`settings.json` `sources`: channel name → its own `mode`,
+  `latestCount`, `latestOrientation`, `keywords`, `keywordOrientation`, each optional) over the common values (`mode`,
+  `latestCount`… as before). `TwpSettings.RuleOf(channel)` is a channel's resolved source; `ValidSettings.RuleOf` adds
+  its parsed words. The rotation (`ImageSelector.Select`) is the union of what every channel takes: channels of one mode
+  are selected together as before (newest N per channel with its own N and orientation; the ticked images of the
+  "Selected" channels; "By word" matches with each channel's own words, up to 1000 per channel, the channels in turns), so one
+  source for all gives exactly the earlier result. `SettingsValidator` checks a channel's own values for that channel
+  (`SettingsProblem.Channel`; its own "Selected" needs ticks in that channel), keeps sources only for channels in the
+  list under their names there and drops empty ones. A change of any channel's resolved source is a source change
+  (`TwpSettings.SameSource`: sync, rebuild). Windows edits one source for all: its page shows the first channel's
+  (`WithCommonFromFirst`) and "Save" writes the common values with no `sources`. A file without `sources` (rc.8 and
+  earlier) reads as one source for all from its common values; the default N is 10 (was 100).
+
+- **Sync** at start, then every `TwpSettings.SyncHours` (1/3/6/12 h, default 3; was 6), on "Update now", after settings change and when the network comes back.
   First sight of a channel: newest 400 messages; later only newer messages (page by page down to the last known
   id; a gap bigger than one sync is continued by the next syncs, the "newest scanned" mark moves only when it is
   closed), then older ones while the mode needs more (newest N not reached; "By word": up to 5000 messages back);
@@ -324,6 +358,9 @@ Rotation: random order without repeats until every image was shown once; a new r
 
 ### Engine on Android (stage 3, I3)
 
+- **Pause on a phone (stage 4)**: the background rotation job runs as usual but changes nothing while `paused` exists;
+  the sync job is not affected. The test APK's seed self-check pauses, runs a due rotation and checks the wallpaper id
+  did not change ("pause held"), then plays.
 - **One engine per process** (`AppHost.Engine`): the pages (`AppController`) and the background jobs use the same
   object, so a sync or a change never runs twice. Avalonia builds the app (and the controller object) in every process,
   also in one the system started only for a job; the controller **starts** (session, sync, timers,
@@ -350,8 +387,9 @@ Rotation: random order without repeats until every image was shown once; a new r
   ahead), so a new process — a phone's usual case — does not ask Telegram again before the pause ends.
 - **Jobs** (`Twp.Android/Platform/BackgroundJobs.cs`, the system's JobScheduler — no WorkManager dependency): id 1
   rotation, periodic at the interval (≥ 15 min; flex `BackgroundWork.Early` = min(5 min, interval/3), which the builder
-  raises to the system's minimum, max(5 min, 5 % of the interval)), no network constraint; id 2 sync, every 6 h,
-  `NETWORK_TYPE_UNMETERED` ("Wi-Fi only") or `NETWORK_TYPE_ANY` ("Any network", I7). Both persisted (`RECEIVE_BOOT_COMPLETED`, a normal permission; no receiver of ours).
+  raises to the system's minimum, max(5 min, 5 % of the interval)), no network constraint; id 2 sync, every 1–12 h (the settings, 3 by default),
+  `NETWORK_TYPE_UNMETERED` ("Wi-Fi only") or `NETWORK_TYPE_ANY` ("Any network", I7); its period is the settings' check
+  period (stage 4; a new period replaces the job). Both persisted (`RECEIVE_BOOT_COMPLETED`, a normal permission; no receiver of ours).
   Checked at every process start and on `WallpaperEngine.SettingsApplied`: the wanted `JobInfo` is built and compared
   with the planned one (interval, flex after the builder's limits, network, persisted, service); the same → left alone
   (scheduling it again would restart its period, and would stop it if the system had just started the process to run
@@ -369,7 +407,7 @@ Rotation: random order without repeats until every image was shown once; a new r
   unless an activity is in the foreground (the sync may be the person's), and the job is planned again.
 - **Metered networks:** `AutoSyncAllowedProbe` (`!ConnectivityManager.IsActiveNetworkMetered`) holds back the
   automatic syncs of the open app too (tick, network back); "Update now" and a new sign-in sync anyway (P9).
-  `WaitingForUnmetered` (held back and last sync > 6 h) is the home page's "Waiting for Wi-Fi" note (HANDOFF 14k).
+  `WaitingForUnmetered` (held back and the last sync older than the check period) is the home page's "Waiting for Wi-Fi" note (HANDOFF 14k).
 - **Setter** (`AndroidWallpaperSetter`): `BitmapFactory` with `inSampleSize` (`Downscale.SampleSize`: the largest power
   of two that still covers the screen after the system's centre crop, scale = max(screen w / w, screen h / h), screen =
   `WallpaperManager.DesiredMinimum*`), halved again on OutOfMemoryError (twice at most); sample 1 → `SetStream` (the
@@ -385,6 +423,16 @@ Rotation: random order without repeats until every image was shown once; a new r
   1/N, …)"). Doze and a reboot are not automated (manual: TESTING, the owner's mini-probe P7).
 
 ### Gallery on Android (stage 3, I4)
+
+- **Stage 4**: a channel's page shows `GalleryView(onlyChannel)` — no tabs, the filter next to "Albums / Each", "⋮" only
+  in "Selected". In "Newest" / "By word" `TakenMarks` replaces the ticks (variant B: taken = Accent frame and a check
+  bottom right, the rest at 0.32; the view has no "Select"), counted by `WallpaperEngine.WouldTake` off the UI thread.
+  Albums (`GalleryView.Albums.cs`): the pictures of one `GroupId` as one tile (a stack of its first three by message
+  id, the count, one tick for all of it, "m/n" for part; hidden pictures are left out), opened by a tap (its page shows
+  "Post N" and "Select the whole album"); a last album that may continue on the next page waits for it. Loading in
+  motion (П11): one shared pulsing brush for the skeleton tiles, thumbnails slower than 50 ms fade and scale in
+  (220 ms, 12 at a time, then waves of 40 ms), the original downloading for the mix shows a ring and its percent
+  (`WallpaperEngine.DownloadingNow`); all of it follows the system's animation scale (`Motion.Scale`, 0 = none).
 
 - `GalleryView` (UserControl) holds the gallery; `GalleryWindow` is a thin window around it on Windows (forwards the
   members the tests use; `Ui.Call` redirects to the view), `PhoneUi.ShowGallery` hosts it as a page
@@ -412,8 +460,8 @@ Rotation: random order without repeats until every image was shown once; a new r
   becomes `Available` (version in `update.json`, shown again after a restart) — nothing is downloaded, no
   `REQUEST_INSTALL_PACKAGES`. Test APKs and builds without built-in keys ask nothing (`IsTestBuild`), "Check for updates"
   off asks nothing.
-- When: at start and once a day by the pages' tick (`AppController.CheckForUpdate`), and after the background sync job
-  (Wi-Fi). `CheckIfDueAsync` keeps it to once in 24 h (an hour after a failure).
+- When: at start and every 3 hours (`Updater.CheckInterval`; was once a day) by the pages' tick (`AppController.CheckForUpdate`), and after the background sync job
+  (Wi-Fi). `CheckIfDueAsync` keeps it to once in 3 h (`Updater.CheckInterval`) (an hour after a failure).
 - UI: the home banner 14j (`BannerWanted`: available and not dismissed; × → `Updater.Dismiss`, kept in `update.json`
   until a newer version) and About 16k (`upd.available` + "Release page"); both open `Updater.ReleasePage(v)` =
   `https://github.com/mrkaktuz/Laterna/releases/tag/v<v>` in the browser.
@@ -421,7 +469,7 @@ Rotation: random order without repeats until every image was shown once; a new r
 ## Self-update (stage 2, `Twp.Core/Update`, `Twp.Desktop/Platform/ExeSwap.cs`)
 
 - **When**: the controller's tick (also after a failed engine tick) asks `Updater.CheckIfDueAsync` — online only, at
-  most once in 24 h after a check that got an answer, and an hour after a failed one (the time is kept in memory and
+  most once in 3 h after a check that got an answer, and an hour after a failed one (the time is kept in memory and
   in `update\update.json`, so neither restarts nor an unwritable file add checks; a time in the future counts as due). Nothing at all when
   "Update automatically" is off, or for a test build: version with `-test.`, or no built-in API keys (the "nokeys"
   artifact, local builds).

@@ -63,7 +63,7 @@ public sealed class UpdateStateFile
 internal sealed partial class UpdaterJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Stage 2 self-update (no installer): at most once a day asks the feed for a newer release of the same kind (a stable
+/// Stage 2 self-update (no installer): every 3 hours (stage 4; was once a day) asks the feed for a newer release of the same kind (a stable
 /// build only stable ones, an rc also pre-releases), downloads <c>Laterna-&lt;version&gt;-&lt;platform&gt;.zip</c> and its
 /// <c>.sha256</c> into <c>update\</c>, checks the hash, takes <c>Laterna.exe</c> (and the license and notices files) out of
 /// it and marks it ready. The head project puts it in place on the next start. Never a lower or the same version;
@@ -72,7 +72,8 @@ internal sealed partial class UpdaterJsonContext : JsonSerializerContext;
 /// </summary>
 public sealed class Updater
 {
-    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(24);
+    /// <summary>Stage 4: every 3 hours (was once a day).</summary>
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(3);
     public static readonly TimeSpan RetryAfterError = TimeSpan.FromHours(1);
     public const long MaxZipBytes = 250L * 1024 * 1024;
     public const long MaxExeBytes = 400L * 1024 * 1024;
@@ -178,7 +179,7 @@ public sealed class Updater
     public void ReportInstallFailed() => Set(new(UpdateState.Error));
 
     /// <summary>
-    /// Checks when a day has passed since the last check that got an answer (an hour after a failed one). Offline:
+    /// Checks when <see cref="CheckInterval"/> has passed since the last check that got an answer (an hour after a failed one). Offline:
     /// nothing. A time in the future counts as due.
     /// </summary>
     public async Task CheckIfDueAsync(bool online, CancellationToken ct = default)

@@ -87,7 +87,7 @@ internal static class SelfChecks
             : rotations != 1 || syncs != 1 ? $"failed ({rotations} rotation and {syncs} sync jobs)"
             : !rotation.IsPersisted || !sync.IsPersisted ? "failed (not kept over a reboot)"
             : rotation.IntervalMillis != wanted ? $"failed (rotation every {rotation.IntervalMillis / 60000} min, not {intervalMinutes})"
-            : sync.IntervalMillis != (long)TimeSpan.FromHours(6).TotalMilliseconds ? "failed (sync interval)"
+            : sync.IntervalMillis != (long)settings.SyncInterval.TotalMilliseconds ? $"failed (sync every {sync.IntervalMillis / 3600000} h, not {settings.SyncInterval.TotalHours:0})"
             : sync.RequiredNetwork is null ? "failed (sync without a network constraint)"
             : BackgroundJobs.Unmetered(sync) != unmetered ? $"failed (sync {(unmetered ? "without" : "with")} the Wi-Fi constraint)"
             : rotation.RequiredNetwork is not null ? "failed (rotation needs a network)"
@@ -129,13 +129,25 @@ internal static class SelfChecks
                     if (one.Elapsed < best) best = one.Elapsed;
                 }
                 var clock = new { Elapsed = best };
+                // Stage 4 (I2.9): paused, a due background rotation changes nothing; "Play" lets the schedule change again.
+                bool pauseHeld;
+                engine.Pause();
+                try
+                {
+                    var wm = global::Android.App.WallpaperManager.GetInstance(global::Android.App.Application.Context)!;
+                    var idBefore = wm.GetWallpaperId(global::Android.App.WallpaperManagerFlags.System);
+                    var pausedChanged = await BackgroundWork.RotateAsync(AppHost.Current, TimeSpan.FromDays(2));
+                    pauseHeld = engine.IsPaused && !pausedChanged && wm.GetWallpaperId(global::Android.App.WallpaperManagerFlags.System) == idBefore;
+                }
+                finally { engine.Play(); } // never leave the test APK paused
                 var size = engine.CurrentFilePath() is { } path ? new FileInfo(path).Length / 1024.0 / 1024 : 0;
                 result = count < 2 ? $"failed ({count} images)"
                     : setWhileAsked ? "failed (a wallpaper was set before the first choice)"
+                    : !pauseHeld ? "failed (the paused rotation changed the wallpaper)"
                     : !chosen || engine.AwaitingFirstChoice ? "failed (the first choice did not set a wallpaper)"
                     : !changed ? "failed (Next did not change)"
                     : clock.Elapsed > TimeSpan.FromSeconds(3) ? $"failed (Next took {clock.Elapsed.TotalSeconds:0.0} s)"
-                    : $"ok ({count} images, Next {clock.Elapsed.TotalSeconds:0.0} s, {size:0.0} MB, first choice {(asked ? "asked" : "not asked")})";
+                    : $"ok ({count} images, Next {clock.Elapsed.TotalSeconds:0.0} s, {size:0.0} MB, first choice {(asked ? "asked" : "not asked")}, pause held)";
             }
             finally
             {

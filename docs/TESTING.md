@@ -269,8 +269,8 @@ I3 — wallpapers in the background (sign in again first):
 11. "Both", interval 15 min, Save, close Laterna (swipe it away in Recents). After 30 min both screens have changed. Before
    the night note (or photograph) the wallpaper on screen; in the morning it is another one without Laterna having been
    opened (changes may pause while the phone sleeps). Restart the phone: the changes go on without opening Laterna.
-12. Mobile data only (Wi-Fi off) for more than 6 hours since the last update: the home page says "Waiting for Wi-Fi to
-   update the channels"; "Update" works and the note goes. Wi-Fi on: the automatic update comes within 6 h.
+12. Mobile data only (Wi-Fi off) for longer than "Check channels" (3 hours by default) since the last update: the home page says "Waiting for Wi-Fi to
+   update the channels"; "Update" works and the note goes. Wi-Fi on: the automatic update comes within the check period.
 13. Android settings → Apps → Laterna → Force stop: the wallpaper stops changing; open Laterna — it changes again.
 
 I4 — the gallery on the phone:
@@ -287,7 +287,7 @@ I4 — the gallery on the phone:
    rounded corners, full-width rows.
 
 I5 — a new version (on public rc only: the private repository answers 404, so nothing is shown before the opening):
-19. With rc.N installed and rc.N+1 published: within a day (or at the next start) the home page shows "Version … is
+19. With rc.N installed and rc.N+1 published: within 3 hours (or at the next start) the home page shows "Version … is
    available"; Open — the release page in the browser; install the APK over the old one — settings and sign-in stay.
    × hides the banner; it comes back only for a newer version. About shows the same line with "Release page".
 
@@ -299,6 +299,34 @@ Storage → Clear data):
    says "No wallpaper set yet", "Next" and "Hide" are inactive; wait past the interval — the wallpaper is still yours;
    "Set wallpaper" asks again. An update over rc.7 asks nothing.
 21. What to show → "Download new pictures": "Wi-Fi only" (default) and "Any network", the text under the chosen one.
-   "Any network", Save, mobile data only for more than 6 hours: no "Waiting for Wi-Fi" note, new pictures come by
+   "Any network", Save, mobile data only for longer than the check period: no "Waiting for Wi-Fi" note, new pictures come by
    themselves. Back to "Wi-Fi only": the note comes back as in step 12.
 
+
+## Stage 4 — run
+
+On the phone with the rc APK (uninstall or "Clear data" first: settings are not carried over), and briefly on Windows.
+
+I3 — the player and the settings:
+1. Home: the big current picture over its own blurred colours, the previous one on the left and the next one on the
+   right, "In the mix: N" and "Next at HH:MM". Tap the right one: it becomes the current one; tap the left one: back.
+   Tap Back several times, then Next: it goes forward through the same pictures before a new one comes.
+2. Tap the current picture: "Paused" on it and at the top; wait past the interval (also with Laterna closed) — the
+   wallpaper does not change; Back / Next still work. Tap again: "Next at" is a whole interval from now.
+3. Hold any thumbnail: it opens on the whole screen with "@channel · post N"; a touch or Back closes it. A swipe that
+   starts on a thumbnail scrolls the page and changes nothing.
+4. The gear: Settings in three groups (Wallpapers, Downloads, App). "Check channels" 1 h, Save; Theme Dark, Save — the
+   app turns dark at once; Theme System follows the phone again. Back with a change asks first.
+5. Nowhere on the home page or in Settings does the word "rotation" / «ротація» appear.
+
+I4–I6 — channels, albums, sign-in, tour:
+6. Home → a channel's sliders: its page. "Newest" 10 → 20: twenty pictures in its gallery get a frame and a check, the
+   rest dim, "Marked what I take: 20" over the grid; Save — the count under the bar and on the home page follow. "By
+   word": type a word — the marks follow a moment later. "Selected" without a tick: Save says to tick one.
+7. In the gallery, an album (a stack with a number): its tick ticks all of it; untick one inside (tap the album) — the
+   stack shows "1/2". "Each" shows every picture on its own.
+8. The trash of a channel asks first; the last channel cannot be removed. "Add channel": a sheet over the keyboard; a
+   wrong name says so; a good one appears at the end with "Newest 10".
+9. Sign out, sign in again: "Why sign in?" is closed; a tap opens the four lines and "Code on GitHub" (opens the browser).
+10. After a clean install: after the first wallpaper's question the tour shows three tips (player, channels, gear);
+    "Skip" closes it; it does not come back after a restart.

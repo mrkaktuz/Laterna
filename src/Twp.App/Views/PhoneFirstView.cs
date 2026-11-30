@@ -229,7 +229,7 @@ public sealed class PhoneFirstView : UserControl
         _empty.IsVisible = empty;
         _emptyText.Text = T.Get("first.emptyPhone");
         Step(0, T.Get("first.s1"), 2);
-        Step(1, T.Get("first.s2", ("channel", _app.Engine.Settings.Channel)), st.ImageCount > 0 ? 2 : 1);
+        Step(1, T.Get("first.s2"), st.ImageCount > 0 ? 2 : 1);
         Step(2, T.Get("first.s3"), st.ImageCount > 0 ? 1 : 0);
         var shown = done ? current : candidate;
         if (shown is not null && ForTests is null && shown.Key != _previewKey)

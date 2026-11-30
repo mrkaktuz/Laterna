@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- Stage 4 / I4–I6 (Android): the channels on the home page with their own pages (what to take, the channel's gallery
+  with "what I take" marks as the draft changes), add / remove; albums in the gallery (one tile, a tick for all of it,
+  "m/n" for part of it, "Albums / Each"); "Why sign in?" on the sign-in page (closed, opens on a tap, a link to the
+  code); a three-step tour after the first wallpaper.
+  After the design check: a channel's settings scroll together with its gallery (they are its first row); an open album
+  is a page of its own (no settings, no Save); a word nothing matches shows a banner instead of the grid; errors under
+  fields are red with an icon and replace the hint; the home page's blurred background reaches under the status bar;
+  the channels' header says how many pictures are still downloading. With the system's animations off, the spinners
+  stand still too.
+
+- Stage 4 / I3 (Android): the home page is a wallpaper player — the current picture with pause / play and "Don't show
+  this", Back / Next thumbnails at its sides, hold for the whole screen, the count "In the mix" and "Next at", a banner
+  only when something is wrong, the channels under it (their own pages come with I4). The settings (gear) are one page in
+  three groups, with a theme (system / light / dark, at once) and "Check channels" every 1 / 3 / 6 / 12 hours (3 by
+  default; was 6). The update check runs every 3 hours (was once a day). The word "rotation" is gone ("the mix").
+
+- Stage 4 / I2 (engine): pause (no automatic change, also in the background, kept over a restart; the sync goes on;
+  Play counts the interval from Play), a history of the last 20 pictures for "Back" ("Next" goes forward through it
+  first), the rotation's count per channel and the time of the next change for the player.
+
+- Stage 4 / I1: every channel can have its own source (mode, N, orientation, words) in the engine; the rotation is the
+  union of what the channels take. Windows' "What to take" is one setting for all channels (it shows the first
+  channel's, Save applies it to every channel). "Latest": 10 newest per channel by default (was 100). An rc.8 file is
+  not reset: its "What to take" becomes every channel's source. A file without any channel gets the five default
+  channels. "By word" takes up to 1000 matches per channel (was 1000 for all). A channel's own value that does not pass
+  (N out of range, no words) is dropped on load, the channel list is kept.
+- A public group is no longer taken for a channel ("channel not found"): Telegram's API shows public groups as channels
+  too, and their history is people's chat.
+
 - Android (I7, after rc.7): **What to show → Download new pictures** — "Wi-Fi only" (default) or "Any network" for the
   automatic updates; "Update" works on any network either way.
 - Android (I7): a new installation asks before the first wallpaper — the picture, where to set it, **Set** or **Not now**;

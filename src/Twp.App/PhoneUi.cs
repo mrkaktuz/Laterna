@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -11,11 +12,11 @@ namespace Twp.App;
 /// The phone's pages (stage 3, I1; HANDOFF 9): what the windows and the tray are on Windows. Before sign-in the root is
 /// the sign-in page, after it the home page; "What to show", "About" and the sign-out card open over them.
 /// </summary>
-internal sealed class PhoneUi
+internal sealed partial class PhoneUi
 {
     private readonly AppController _app;
     private PhonePage? _home;
-    private PhoneHomeView? _homeView;
+    private PlayerHomeView? _homeView;
     private PhonePage? _settings;
     private SettingsView? _settingsView;
     private PhonePage? _about;
@@ -31,7 +32,7 @@ internal sealed class PhoneUi
 
     public PhoneShell Shell { get; }
 
-    internal PhoneHomeView? Home => _homeView;
+    internal PlayerHomeView? Home => _homeView;
     internal SettingsView? Settings => _settingsView;
     internal GalleryView? Gallery => _galleryView;
 
@@ -94,23 +95,39 @@ internal sealed class PhoneUi
         Shell.ResetTo(_login);
     }
 
-    /// <summary>The home page as the root (after sign-in, or with a saved session at start).</summary>
+    /// <summary>The home page as the root (after sign-in, or with a saved session at start): stage 4, the player.</summary>
     public void ShowHome()
     {
         if (_home is not null && Shell.Depth > 0 && Shell.Top == _home) { _homeView?.Update(); return; }
         _login = null;
-        var view = new PhoneHomeView(_app);
+        var view = new PlayerHomeView(_app);
         _homeView = view;
-        view.OpenSettings += ShowSettings;
         view.SetFirstRequested += ShowFirstWallpaper;
         view.SignIn += () => ShowLogin(_app.Engine.SessionRevoked ? LoginBanner.Revoked : LoginBanner.None);
+        view.ViewRequested += ShowViewer;
+        view.ChannelRequested += ShowChannel;
+        view.RemoveRequested += ConfirmRemove;
+        view.AddRequested += ShowAddChannel;
+        // П1: the gear at the right of the bar opens the general settings (23a).
+        var gear = new Button { Name = "GearButton", Classes = { "ghost" }, Width = 44, Height = 44, Padding = default,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var gearIcon = new Twp.App.Controls.LineIcon { Size = 24 };
+        gearIcon[!Twp.App.Controls.LineIcon.DataProperty] = gear.GetResourceObservable("Icon.gear").ToBinding();
+        gearIcon[!Twp.App.Controls.LineIcon.ForegroundProperty] = gear.GetResourceObservable("Text").ToBinding();
+        gear.Content = gearIcon;
+        Avalonia.Automation.AutomationProperties.SetName(gear, T.Get("gs.title"));
+        gear.Click += (_, _) => ShowSettings();
+        _gearButton = gear;
+        view.SetGear(gear);
         var initialized = false;
         _home = new PhonePage
         {
             Content = view,
             Title = () => T.Raw("app.name"),
             Brand = true,
-            BottomInset = inset => view.Body.Margin = new Thickness(16, 8, 16, 24 + inset),
+            EdgeToEdge = true,
+            TopInset = view.SetTopInset,
+            BottomInset = view.SetBottomInset,
             Shown = () =>
             {
                 if (!initialized) { initialized = true; view.Init(); }
@@ -119,6 +136,276 @@ internal sealed class PhoneUi
             Closed = view.OnClosed,
         };
         Shell.ResetTo(_home);
+    }
+
+    private Button? _gearButton;
+
+    /// <summary>П2 (20a): a picture on the whole screen from the cache; a tap anywhere or "Back" closes it.</summary>
+    private void ShowViewer(Twp.Core.ChannelImage image)
+    {
+        if (_app.Engine.PathOf(image) is not { } path) return;
+        ShowViewer(path, T.Get("player.viewFrom", ("channel", image.Channel), ("post", image.MessageId)), _app.Engine.StoredAvatar(image.Channel));
+    }
+
+    /// <summary>The whole-screen view of a picture file with its "@channel · post N" line (renders use it directly).</summary>
+    internal void ShowViewer(string path, string label, string? avatarFile = null)
+    {
+        var picture = new Image { Stretch = Avalonia.Media.Stretch.UniformToFill };
+        var from = new TextBlock { Text = label, FontSize = 13, LineHeight = 18,
+            Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F2EFEA")), Margin = new Thickness(16, 12) };
+        // П2: the avatar (28) and "@channel · post N" on a gradient from the top edge (under the status bar too).
+        var face = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), ClipToBounds = true, Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(60, 255, 255, 255)),
+            Child = new TextBlock { Text = label.TrimStart('@')[..1].ToUpperInvariant(), FontSize = 13, FontWeight = Avalonia.Media.FontWeight.SemiBold, Foreground = Avalonia.Media.Brushes.White,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } };
+        Avalonia.Media.Imaging.Bitmap? faceBitmap = null;
+        if (avatarFile is not null)
+        {
+            try { using var fs = File.OpenRead(avatarFile); faceBitmap = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(fs, 56); face.Child = new Image { Source = faceBitmap, Stretch = Avalonia.Media.Stretch.UniformToFill }; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Twp.Core.AppLog.Warn($"Avatar not shown ({ex.GetType().Name})."); }
+        }
+        from.Margin = new Thickness(10, 0, 0, 0);
+        from.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        var fromRow = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Margin = new Thickness(16, 12, 16, 40), Children = { face, from } };
+        var top = new Border { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Child = fromRow, Background = new Avalonia.Media.LinearGradientBrush
+        {
+            StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative), EndPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
+            GradientStops = { new Avalonia.Media.GradientStop(Avalonia.Media.Color.FromArgb(140, 0, 0, 0), 0), new Avalonia.Media.GradientStop(Avalonia.Media.Colors.Transparent, 1) },
+        } };
+        var hint = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(14, 8), Margin = new Thickness(0, 0, 0, 28),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
+            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(158, 0, 0, 0)),
+            Child = new TextBlock { Text = T.Get("player.viewClose"), FontSize = 13, LineHeight = 18, Foreground = Avalonia.Media.Brushes.White } };
+        var root = new Panel { Name = "Viewer", Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#0F0E0D")), Children = { picture, top, hint } };
+        PhonePage? page = null;
+        var closed = false;
+        root.PointerReleased += (_, _) => { if (page is not null) Shell.Close(page); };
+        var fade = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        fade.Tick += (_, _) => { fade.Stop(); hint.IsVisible = false; };
+        page = new PhonePage
+        {
+            Content = root,
+            Title = () => "",
+            NoBar = true,
+            EdgeToEdge = true,
+            TopInset = inset => fromRow.Margin = new Thickness(16, 12 + inset, 16, 40),
+            Dark = () => true,
+            BottomInset = inset => hint.Margin = new Thickness(0, 0, 0, 28 + inset),
+            Shown = () => fade.Start(),
+            Closed = () =>
+            {
+                closed = true;
+                faceBitmap?.Dispose();
+                fade.Stop();
+                var old = picture.Source as IDisposable;
+                picture.Source = null;
+                old?.Dispose();
+                if (Viewer == page) Viewer = null;
+            },
+        };
+        _ = Task.Run(() => { using var fs = File.OpenRead(path); return Avalonia.Media.Imaging.Bitmap.DecodeToWidth(fs, 1440); }).ContinueWith(t =>
+        {
+            if (t.Exception is { } ex) { Twp.Core.AppLog.Warn($"Picture not shown ({ex.InnerException?.GetType().Name})."); return; }
+            if (closed) t.Result.Dispose();        // closed before the picture was ready: not left to a closed page
+            else picture.Source = t.Result;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+        Viewer = page;
+        Shell.Push(page);
+    }
+
+    /// <summary>The whole-screen view, if one was opened (tests).</summary>
+    internal PhonePage? Viewer { get; private set; }
+
+    /// <summary>П4: a channel's page — what to take from it and its gallery; Save keeps the page open.</summary>
+    public void ShowChannel(string channel)
+    {
+        var view = new ChannelPageView(_app, channel);
+        Channel = view;
+        PhonePage? page = null;
+        var gallery = view.Gallery;
+        gallery.ModalRequested += sheet =>
+        {
+            Shell.ModalBack = () => { gallery.CloseFilterSheet(); return true; };
+            Shell.ShowModal(sheet, gallery.CloseFilterSheet);
+        };
+        gallery.ModalClosed += () => { Shell.ModalBack = null; Shell.CloseModal(); };
+        gallery.BarChanged += Shell.RefreshBar;
+        gallery.AlbumChanged += Shell.RefreshBar;
+        var opened = false;
+        page = new PhonePage
+        {
+            Content = view,
+            Title = () => view.Title,
+            Leading = view.Avatar(),
+            Actions = gallery.PhoneActions,
+            BarHidden = () => gallery.PhoneViewerOpen,
+            Dark = () => gallery.PhoneViewerOpen,
+            // The gallery's own "Back" first (its view, a sheet); then 16h when the draft has changes.
+            Back = () =>
+            {
+                if (gallery.HandleBack()) return true;
+                if (!view.HasChanges()) return false;
+                ShowConfirm(T.Get("set.discardTitle"), T.Get("set.discardBody"), T.Get("set.discardKeep"), T.Get("set.discardOk"), danger: false,
+                    () => { if (page is not null) Shell.Close(page); });
+                return true;
+            },
+            BottomInset = view.SetBottomInset,
+            Shown = () =>
+            {
+                if (opened) return;
+                opened = true;
+                gallery.OnOpened();
+            },
+            Closed = () => { view.Detach(); gallery.OnClosed(); if (Channel == view) Channel = null; _homeView?.Update(); },
+        };
+        view.Saved += () => _homeView?.Update();
+        Shell.Push(page);
+    }
+
+    /// <summary>The open channel page (tests).</summary>
+    internal ChannelPageView? Channel { get; private set; }
+
+    /// <summary>20f: "Remove @x?" — the channel leaves the list and the mix at once.</summary>
+    private void ConfirmRemove(string channel) =>
+        ShowConfirm(T.Get("ch.delTitle", ("channel", channel)), T.Get("ch.delBody"), T.Get("set.cancel"), T.Get("ch.delOk"), danger: true, async () =>
+        {
+            // One change of the list at a time: each one starts from the settings the previous one saved.
+            await _listGate.WaitAsync();
+            try
+            {
+                var s = _app.Engine.Settings;
+                var left = s.AllChannels.Where(c => !string.Equals(c, channel, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (left.Length == 0 || left.Length == s.AllChannels.Count) return;
+                var problems = await Task.Run(() => _app.Engine.ApplySettings(s with { Channels = left, Channel = left[0] }));
+                if (problems.Count > 0) Twp.Core.AppLog.Warn($"Channel not removed ({problems[0].Error}).");
+            }
+            finally { _listGate.Release(); }
+            _homeView?.Update();
+        });
+
+    private readonly SemaphoreSlim _listGate = new(1, 1);
+
+    /// <summary>A question card (16h, 16i, 20f): a title, a text, "cancel" (= Back, focused) and the action.</summary>
+    internal void ShowConfirm(string title, string body, string cancel, string ok, bool danger, Action confirmed)
+    {
+        var keep = new Button { Name = "QuestionCancel", Content = cancel, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, MinHeight = 44 };
+        var act = new Button { Name = "QuestionOk", Content = ok, Classes = { danger ? "danger" : "primary" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, MinHeight = 44 };
+        if (danger) act.Classes.Add("primary");
+        var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*"), Margin = new Thickness(0, 8, 0, 0) };
+        Grid.SetColumn(act, 2);
+        buttons.Children.AddRange([keep, act]);
+        var titleText = new TextBlock { Text = title, FontSize = 18, LineHeight = 24, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var bodyText = new TextBlock { Text = body, Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var card = new Border { Name = "QuestionCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), MaxWidth = 400, Margin = new Thickness(16, 24),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Padding = new Thickness(20),
+            Child = new StackPanel { Spacing = 12, Children = { titleText, bodyText, buttons } } };
+        card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = card.GetResourceObservable("ModalBorder").ToBinding();
+        if (danger) act[!Button.BackgroundProperty] = act.GetResourceObservable("Danger").ToBinding();
+        void Close() { Shell.ModalBack = null; Shell.CloseModal(); }
+        keep.Click += (_, _) => Close();
+        act.Click += (_, _) => { Close(); confirmed(); };
+        Shell.ModalBack = () => { Close(); return true; };
+        Shell.ShowModal(card);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => keep.Focus());
+    }
+
+    /// <summary>
+    /// 20b–20e: "Add channel" — a sheet over the keyboard with the name field; the channel is checked (as in stage 2) and
+    /// added at the end with the defaults (10 newest of the platform's orientation); the sync starts by itself.
+    /// </summary>
+    internal void ShowAddChannel()
+    {
+        var box = new TextBox { Name = "AddChannelBox", PlaceholderText = T.Get("set.channelAddPh"), MinHeight = 44 };
+        var prefix = new TextBlock { Text = "@", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        prefix[!TextBlock.ForegroundProperty] = prefix.GetResourceObservable("Muted").ToBinding();
+        box.InnerLeftContent = prefix;
+        box.Padding = new Thickness(4, 0, 12, 0); // "@" then 4 to the text (20c)
+        var help = new TextBlock { Text = T.Get("ch.addHelp"), Classes = { "help" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), FontSize = 12, LineHeight = 16 };
+        help[!TextBlock.ForegroundProperty] = help.GetResourceObservable("Muted").ToBinding();
+        var err = new TextBlock { Name = "AddChannelErr", IsVisible = false };
+        var errLine = new Views.ErrLine(err, help); // 20d / 20e: the error in place of the help, the field's frame Danger
+        err.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Visual.IsVisibleProperty) return;
+            if (err.IsVisible) box[!TextBox.BorderBrushProperty] = box.GetResourceObservable("Danger").ToBinding();
+            else box.ClearValue(TextBox.BorderBrushProperty);
+        };
+        var cancel = new Button { Name = "AddChannelCancel", Content = T.Get("set.cancel"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, MinHeight = 48 };
+        var add = new Button { Name = "AddChannelOk", Content = T.Get("set.channelAdd"), Classes = { "primary" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, MinHeight = 48, IsEnabled = false };
+        var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,12,*"), Margin = new Thickness(0, 16, 0, 0) };
+        Grid.SetColumn(add, 2);
+        buttons.Children.AddRange([cancel, add]);
+        var handle = new Border { Width = 36, Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 8, 0, 12), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        handle[!Border.BackgroundProperty] = handle.GetResourceObservable("BorderStrong").ToBinding();
+        var title = new TextBlock { Text = T.Get("ch.add"), FontSize = 18, LineHeight = 24, FontWeight = Avalonia.Media.FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
+        var sheet = new Border { Name = "AddChannelSheet", Classes = { "sheet" }, CornerRadius = new CornerRadius(20, 20, 0, 0), Padding = new Thickness(16, 0, 16, 16),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom, Child = new StackPanel { Children = { handle, title, box, help, errLine, buttons } } };
+        sheet[!Border.BackgroundProperty] = sheet.GetResourceObservable("Surface").ToBinding();
+        var checking = false;
+        CancellationTokenSource? check = null;
+        string? failedText = null;
+        void Close() { Shell.ModalBack = null; Shell.CloseModal(); }
+        void Refresh() => add.IsEnabled = !checking && !string.IsNullOrWhiteSpace(box.Text) && box.Text != failedText;
+        void Error(string text) { err.Text = text; err.IsVisible = true; failedText = box.Text; Refresh(); }
+        box.TextChanged += (_, _) => { err.IsVisible = false; Refresh(); };
+        cancel.Click += (_, _) => Close();
+        add.Click += async (_, _) =>
+        {
+            var s = _app.Engine.Settings;
+            var raw = (box.Text ?? "").Trim();
+            if (raw.Any(char.IsWhiteSpace) || !Twp.Core.TelegramNames.TryParseChannel(raw, out var name)) { Error(T.Get("set.channelInvalid")); return; }
+            if (s.AllChannels.Contains(name, StringComparer.OrdinalIgnoreCase)) { Error(T.Get("set.channelDup", ("channel", name))); return; }
+            if (s.AllChannels.Count >= Twp.Core.Settings.TwpSettings.MaxChannels) { Error(T.Get("set.channelsMax", ("n", Twp.Core.Settings.TwpSettings.MaxChannels))); return; }
+            checking = true;
+            box.IsEnabled = cancel.IsEnabled = false;
+            add.Content = T.Get("set.channelChecking");
+            Refresh();
+            Twp.Core.Engine.ChannelCheck result;
+            using var timeout = check = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            try { result = await _app.Engine.CheckChannelAsync(name, timeout.Token); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { result = Twp.Core.Engine.ChannelCheck.Unknown; }
+            finally
+            {
+                checking = false;
+                box.IsEnabled = cancel.IsEnabled = true;
+                add.Content = T.Get("set.channelAdd");
+            }
+            if (!Shell.ModalOpen || TopLevel.GetTopLevel(sheet) is null) return; // closed by "Back" while checking (П9)
+            switch (result)
+            {
+                case Twp.Core.Engine.ChannelCheck.NotFound: Error(T.Get("set.channelErr", ("channel", name))); return;
+                case Twp.Core.Engine.ChannelCheck.Protected: Error(T.Get("set.channelProtected", ("channel", name))); return;
+            }
+            IReadOnlyList<Twp.Core.Settings.SettingsProblem> problems;
+            await _listGate.WaitAsync(); // after a removal still being saved: start from its result
+            try
+            {
+                var now = _app.Engine.Settings;
+                if (now.AllChannels.Contains(name, StringComparer.OrdinalIgnoreCase)) problems = [];
+                else if (now.AllChannels.Count >= Twp.Core.Settings.TwpSettings.MaxChannels) { Error(T.Get("set.channelsMax", ("n", Twp.Core.Settings.TwpSettings.MaxChannels))); return; }
+                else
+                {
+                    // A new channel starts with its own "10 newest" of the platform's orientation, whatever the common values say.
+                    var added = (now with { Channels = [.. now.AllChannels, name], Channel = now.AllChannels[0] })
+                        .WithSource(name, new Twp.Core.Settings.ChannelSource { Mode = Twp.Core.Settings.SourceMode.Latest, LatestCount = 10, LatestOrientation = Twp.Core.Settings.TwpSettings.PlatformOrientation });
+                    problems = await Task.Run(() => _app.Engine.ApplySettings(added));
+                }
+            }
+            finally { _listGate.Release(); }
+            _homeView?.Update();
+            if (!Shell.ModalOpen || TopLevel.GetTopLevel(sheet) is null) return; // closed meanwhile: not someone else's card
+            if (problems.Count > 0) { Error(T.Get("set.saveFailed")); return; }
+            Close();
+        };
+        // П9: "Back" (or a tap on the dimming) while checking cancels the check and closes the sheet.
+        void Cancel() { try { check?.Cancel(); } catch (ObjectDisposedException) { } Close(); }
+        Shell.ModalBack = () => { Cancel(); return true; };
+        Shell.ShowModal(sheet, Cancel);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => box.Focus());
     }
 
     /// <summary>"What to show" (16a), scrolled to a block when opened from a row of the home page.</summary>
@@ -246,6 +533,7 @@ internal sealed class PhoneUi
             login => _app.AbandonLoginSourceAsync((Twp.Telegram.WTelegramSource)login));
         var view = new PhoneLoginView(flow, banner, Twp.Core.PhoneNumbers.PrefixFor(_app.Host.CountryIso()), _app.Host.LoginProbe);
         Login = view;
+        view.OpenUrl = _app.Host.OpenUrl;
         view.AboutRequested += ShowAbout;
         view.PageChanged += Shell.RefreshBar;
         view.RetrySavedRequested += async () =>
@@ -303,7 +591,13 @@ internal sealed class PhoneUi
             BottomInset = view.SetBottomInset,
             Back = () => view.Busy,   // 15v: nothing while the wallpaper is being set
             Shown = view.Update,
-            Closed = () => { view.OnClosed(); if (_first == view) _first = null; },
+            // П8: back on the home page after "OK" or "Not now" — the first-run tour, once.
+            Closed = () =>
+            {
+                view.OnClosed();
+                if (_first == view) _first = null;
+                Avalonia.Threading.Dispatcher.UIThread.Post(ShowTourIfNew, Avalonia.Threading.DispatcherPriority.Background);
+            },
         };
         _first = view;
         view.PageTitleChanged += Shell.RefreshBar;

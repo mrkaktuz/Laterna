@@ -12,6 +12,12 @@ public sealed class EngineStateFile
     public DateTimeOffset? FloodUntil { get; set; }
     /// <summary>The error backoff's next try, kept over a restart for the same reason.</summary>
     public DateTimeOffset? RetryAt { get; set; }
+    /// <summary>Stage 4: the pictures shown, oldest first (at most <see cref="WallpaperEngine.HistoryLimit"/>), for "Back".</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(TolerantStringArrayConverter))]
+    public string[]? History { get; set; }
+    /// <summary>Stage 4: the history's position of the picture on screen (−1: before the first).</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(TolerantIntConverter))]
+    public int HistoryCursor { get; set; }
 }
 
 /// <summary>state.json: when the wallpaper last changed and which one is on screen; survives restarts.</summary>

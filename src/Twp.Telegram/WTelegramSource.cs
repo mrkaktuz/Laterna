@@ -204,7 +204,7 @@ public sealed partial class WTelegramSource : ITelegramSource
             throw new ChannelNotFoundException(username, ex);
         }
         // Re-resolving refreshes the content-protection flag too.
-        if (resolved.Chat is not Channel channel)
+        if (resolved.Chat is not Channel channel || !TlMapping.IsBroadcast(channel)) // a user, a bot or a group: not a channel
         {
             lock (_gate) _notFound[username] = DateTime.UtcNow;
             throw new ChannelNotFoundException(username);

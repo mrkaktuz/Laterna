@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Twp.App.Views;
@@ -94,7 +95,7 @@ public class PhoneStateTests
                     ui.ShowLogin(LoginBanner.None); Check("15a-i1");
                     ui.ShowLogin(LoginBanner.SignedOut); Check("15t-i1");
 
-                    // ---- Home (14a–14k) ----
+                    // ---- Home (stage 4: the player, 19a–19q) ----
                     ui.ShowHome();
                     var home = ui.Home!;
                     void State(string id, EngineStatus st, bool ours = true, bool sync = false)
@@ -103,9 +104,10 @@ public class PhoneStateTests
                         home.OursForTests = ours;
                         home.SyncForTests = sync; // the indicator itself stays ≥ 1 s (Ф1): states are rendered as given
                         home.Update();
+                        for (var i = 0; i < 15; i++) { Ui.Pump(); Thread.Sleep(15); } // thumbnails decode off the UI thread
                         Check(id);
                     }
-                    // 14a with a real portrait picture: the 72×128 thumbnail, UniformToFill, radius 8.
+                    // A real portrait picture for the thumbnails.
                     var pic = Path.Combine(dir.FullName, "portrait.png");
                     using (var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(540, 1200)))
                     {
@@ -120,35 +122,88 @@ public class PhoneStateTests
                         rtb.Save(pic);
 #pragma warning restore CS0618
                     }
-                    home.ThumbForTests = pic;
-                    State("14a", Ok());
-                    home.ThumbForTests = null;
-                    State("14b", Ok() with { State = EngineState.Sync }, sync: true);
-                    State("14c", Ok() with { State = EngineState.Offline });
-                    State("14d", Ok() with { State = EngineState.Flood, FloodUntil = DateTimeOffset.UtcNow.AddMinutes(12) });
-                    State("14e", Ok() with { ChannelProblems = new Dictionary<string, ChannelProblem> { ["wallpapers"] = ChannelProblem.NotFound } });
-                    State("14f", Ok(284) with { NothingFound = true });           // nothing for the words; the old rotation goes on
-                    State("14g", Ok(), ours: false);
-                    State("14h", new EngineStatus(EngineState.Sync, null, null, 0, null, false, false, false, false), ours: false, sync: true);
-                    State("14i", Ok() with { State = EngineState.Login });
-                    home.WaitWifiForTests = true;
-                    home.ThumbForTests = pic;                                   // the note does not move the thumbnail
-                    home.StatusForTests = Ok(); home.OursForTests = true; home.SyncForTests = false; home.Update();
-                    var thumb = home.FindControl<Avalonia.Controls.Image>("Thumb")!;
-                    for (var i = 0; i < 40 && thumb.Source is null; i++) { Ui.Pump(); Thread.Sleep(50); } // loaded off the UI thread
-                    State("14k", Ok());
-                    home.ThumbForTests = null;
-                    home.WaitWifiForTests = null;
-                    // 14m (I7): a new installation, "Not now" — nothing set yet, the note and "Set"; Next/Hide inactive.
+                    // Stage 4 (HANDOFF 11, П1): the player's states 19a–19q with real pictures.
+                    var pic2 = Path.Combine(dir.FullName, "portrait2.png");
+                    var pic3 = Path.Combine(dir.FullName, "portrait3.png");
+                    File.Copy(pic, pic2); File.Copy(pic, pic3);
+                    void Wait() { for (var i = 0; i < 20; i++) { Ui.Pump(); Thread.Sleep(20); } } // decoded off the UI thread
+                    home.ThumbsForTests = (pic2, pic, pic3);
+                    home.NextAtForTests = DateTimeOffset.Now.Date.AddHours(14).AddMinutes(50);
+                    // The channels' counts add up to the total (П3).
+                    home.CountsForTests = new Dictionary<string, int> { ["vizualhub"] = 40, ["asichakdesign"] = 30, ["interfacexforge"] = 28, ["wallpapers"] = 20, ["androidwalls"] = 10 };
+                    State("19a", Ok());
+                    home.Scroller.Offset = new Vector(0, 260); Ui.Pump(); Check("19o");                // scrolled
+                    home.Scroller.Offset = default; Ui.Pump();
+                    home.PausedForTests = true; State("19b", Ok()); home.PausedForTests = null;
+                    home.ThumbsForTests = (null, pic, pic3); State("19c", Ok());
+                    home.CountsForTests = new Dictionary<string, int> { ["vizualhub"] = 1 };
+                    home.ThumbsForTests = (pic2, pic, null); State("19d", Ok(1));
+                    home.CountsForTests = new Dictionary<string, int> { ["vizualhub"] = 40, ["asichakdesign"] = 30, ["interfacexforge"] = 28, ["wallpapers"] = 20, ["androidwalls"] = 10 };
+                    home.ThumbsForTests = (null, null, null);
+                    // 19e: the first sync — "3 of 10" on the player, every channel's step in its row; the counts are 0.
+                    home.CountsForTests = new Dictionary<string, int>();
+                    home.ProgressForTests = new Dictionary<string, ChannelSync>
+                    {
+                        ["vizualhub"] = new(SyncStep.Done, 10, 10), ["asichakdesign"] = new(SyncStep.Loading, 3, 10, 0.4),
+                        ["interfacexforge"] = new(SyncStep.Checking), ["wallpapers"] = new(SyncStep.Soon), ["androidwalls"] = new(SyncStep.Soon),
+                    };
+                    State("19e", new EngineStatus(EngineState.Sync, null, null, 0, null, false, false, false, false), ours: false, sync: true);
+                    home.CountsForTests = new Dictionary<string, int> { ["vizualhub"] = 40, ["asichakdesign"] = 30, ["interfacexforge"] = 28, ["wallpapers"] = 20, ["androidwalls"] = 10 };
                     home.NotSetForTests = true;
-                    State("14m", new EngineStatus(EngineState.Ok, DateTimeOffset.UtcNow, null, 12, null, true, false, false, false), ours: false);
+                    home.ThumbsForTests = (null, null, pic3);
+                    home.CountsForTests = new Dictionary<string, int> { ["vizualhub"] = 12 };
+                    State("19f", new EngineStatus(EngineState.Ok, DateTimeOffset.UtcNow, null, 12, null, true, false, false, false), ours: false);
+                    home.CountsForTests = new Dictionary<string, int> { ["vizualhub"] = 40, ["asichakdesign"] = 30, ["interfacexforge"] = 28, ["wallpapers"] = 20, ["androidwalls"] = 10 };
                     home.NotSetForTests = null;
-                    // 14j (I5): a newer version on the releases page — the banner over the card.
-                    home.BannerForTests = "0.2.1";
-                    State("14j", Ok());
-                    home.BannerForTests = "0.10.0-rc.12";                       // a long rc version (review I5)
-                    State("14j-long", Ok());
-                    home.BannerForTests = null;
+                    home.ThumbsForTests = (pic2, null, pic3); State("19g", Ok(), ours: false);
+                    home.ThumbsForTests = (pic2, pic, pic3);
+                    State("19h", Ok() with { State = EngineState.Sync }, sync: true);
+                    home.Scroller.Offset = new Vector(0, 420); Ui.Pump(); Check("19h-rows");
+                    home.Scroller.Offset = default; home.ProgressForTests = null;
+                    State("19i", Ok() with { State = EngineState.Offline });
+                    State("19j", Ok() with { State = EngineState.Flood, FloodUntil = DateTimeOffset.UtcNow.AddMinutes(12) });
+                    State("19k", Ok() with { State = EngineState.Login });
+                    State("19l", Ok() with { ChannelProblems = new Dictionary<string, ChannelProblem> { ["wallpapers"] = ChannelProblem.NotFound } });
+                    // 19o / 19p: scrolled — the channels, a channel with a problem.
+                    State("19p", Ok() with { ChannelProblems = new Dictionary<string, ChannelProblem> { ["asichakdesign"] = ChannelProblem.NotFound } });
+                    home.Scroller.Offset = new Vector(0, 420); Ui.Pump(); Check("19p");
+                    home.Scroller.Offset = default;
+                    home.WaitWifiForTests = true; State("19m", Ok()); home.WaitWifiForTests = null;
+                    home.BannerForTests = "0.2.1"; State("19n", Ok());
+                    home.BannerForTests = "0.10.0-rc.12"; State("19n-long", Ok()); home.BannerForTests = null;
+                    home.ThumbsForTests = (null, null, null);
+                    home.CountsForTests = new Dictionary<string, int>();
+                    State("19q", new EngineStatus(EngineState.Empty, DateTimeOffset.UtcNow, null, 0, null, false, false, false, true));
+                    home.CountsForTests = null;
+                    // 24b–24d: the first-run tour over the home page.
+                    home.ThumbsForTests = (pic2, pic, pic3); home.StatusForTests = Ok(); home.Update(); Wait();
+                    for (var step = 0; step < 3; step++) { ui.ShowTour(step); Wait(); Check($"24{(char)('b' + step)}"); }
+                    ui.Shell.CloseModal(); ui.Shell.ModalBack = null; home.ThumbsForTests = null; home.StatusForTests = null;
+                    // 24a / 24e: "Why sign in?" closed and open.
+                    // Without the animations: the renders show their ends (24e: open, the toggle focused by the keyboard).
+                    Motion.Scale = 0; // set back in "finally"
+                    ui.ShowLogin(LoginBanner.None); Ui.Pump(); Check("24a");
+                    var why = ui.Login!.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().First(t => t.Name == "WhyToggle");
+                    why.IsChecked = true;
+                    why.Focus(NavigationMethod.Tab);
+                    Ui.Pump(); Check("24e");
+                    Motion.Scale = 1;
+                    ui.ShowHome(); Ui.Pump();
+                    // 21a–21c: a channel's page; 20b add, 20f remove.
+                    ui.ShowChannel("vizualhub"); Wait(); Check("21a-nocache");
+                    ui.Channel!.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.Children.OfType<RadioButton>().ElementAt(1).IsChecked = true;
+                    Wait(); Check("21b-nocache");
+                    ui.Channel!.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.Children.OfType<RadioButton>().ElementAt(2).IsChecked = true;
+                    Wait(); Check("21d-nocache");
+                    ui.Shell.GoBack(); Ui.Pump(); Check("21f-nocache");                                  // "Back" with changes asks
+                    ui.Shell.GoBack(); Ui.Pump();                                                // = keep editing
+                    ui.Shell.Close(ui.Shell.Top!); Ui.Pump();
+                    ui.ShowAddChannel(); Ui.Pump(); Check("20b");
+                    ui.Shell.CloseModal(); ui.Shell.ModalBack = null; Ui.Pump();
+                    // 20a: a picture on the whole screen.
+                    ui.ShowViewer(pic, T.Get("player.viewFrom", ("channel", "vizualhub"), ("post", 50123))); Wait(); Check("20a");
+                    ui.Shell.GoBack(); Ui.Pump();
+                    home.ThumbsForTests = null; home.NextAtForTests = null;
                     home.StatusForTests = null; home.OursForTests = null; home.SyncForTests = null;
 
                     // ---- What to show (16a–16j) ----
@@ -214,6 +269,7 @@ public class PhoneStateTests
                     TwpSettings.PlatformOrientation = orient;
                     TwpSettings.PlatformMinInterval = min;
                     T.DeviceKey = "app.device";
+                    Motion.Scale = 1; // a failed check must not leave the other tests without animations
                 }
             });
         }
@@ -318,8 +374,15 @@ public class PhoneBehaviourTests
                 Assert.False(v.FindControl<ComboBox>("FitBox")!.IsEffectivelyVisible);
                 Assert.True(v.FindControl<Control>("TargetSection")!.IsVisible);
                 Assert.True(v.FindControl<Control>("NetworkSection")!.IsVisible);   // I7: right after "Where to set"
-                var parts = ((Panel)v.FindControl<Control>("TargetSection")!.Parent!).Children;
-                Assert.Equal(parts.IndexOf(v.FindControl<Control>("TargetSection")!) + 1, parts.IndexOf(v.FindControl<Control>("NetworkSection")!));
+                // Stage 4 (П6): three groups; "Check channels" right before the network; no channels or "What to take" here.
+                var groups = v.GetVisualDescendants().OfType<StackPanel>().Where(p => p.Name?.StartsWith("Group_") == true).Select(p => p.Name).ToList();
+                Assert.Equal(["Group_gs.wall", "Group_gs.dl", "Group_gs.app"], groups);
+                var dl = v.GetVisualDescendants().OfType<StackPanel>().First(p => p.Name == "Group_gs.dl").Children;
+                var sync = dl.First(c => c.Name == "SyncSection");
+                Assert.Equal(dl.IndexOf(sync) + 1, dl.IndexOf(v.FindControl<Control>("NetworkSection")!));
+                Assert.DoesNotContain(v.FindControl<Control>("ChannelLabel")!, v.GetVisualDescendants());
+                Assert.DoesNotContain(v.FindControl<Control>("SourceLabel")!, v.GetVisualDescendants());
+                Assert.Contains(v.GetVisualDescendants(), c => c is StackPanel { Name: "ThemeSection" });
                 Assert.True(v.FindControl<Control>("IntervalNote")!.IsVisible);
                 Assert.Equal(ownKeys, v.FindControl<Control>("KeysSection")!.IsVisible);
                 Assert.Null(app.Host.TrayIcon);                           // no tray on a phone
@@ -351,13 +414,6 @@ public class PhoneBehaviourTests
             ui.Shell.GoBack(); Ui.Pump();                                  // "Back" in the card = Keep editing
             Assert.False(ui.Shell.ModalOpen || v.DiscardOpen);
             Assert.Same(v, ui.Settings);
-            // "Set up": Back = Cancel, the draft unchanged
-            Click(v, "ConfigureButton"); Ui.Pump();
-            Assert.Equal(T.Get("set.src.new").Length > 0, v.PageTitle != T.Get("set.title"));
-            v.FindControl<NumericUpDown>("CfgCount")!.Value = 300;
-            ui.Shell.GoBack(); Ui.Pump();
-            Assert.False(v.FindControl<Border>("CfgOverlay")!.IsVisible);
-            Assert.DoesNotContain("300", v.FindControl<TextBlock>("SourceSummary")!.Text);
             ui.Shell.GoBack(); Ui.Pump();
             Click(ui.Shell, "DiscardOk"); Ui.Pump();
             Assert.Null(ui.Settings);
@@ -379,14 +435,17 @@ public class PhoneBehaviourTests
             ui.ShowHome(); Ui.Pump();
             var home = ui.Home!;
             home.StatusForTests = new EngineStatus(EngineState.Ok, DateTimeOffset.UtcNow, null, 10, "vizualhub/1", true, false, false, false);
+            var pic = Path.Combine(dir, "p.png");
+            File.WriteAllBytes(pic, [0]);
+            home.ThumbsForTests = (pic, pic, pic);
             home.OursForTests = true; home.Update();
             Assert.True(home.FindControl<Button>("HideButton")!.IsEnabled);
-            Assert.False(home.FindControl<Control>("NoteRow")!.IsVisible);
+            // 19g: someone else's wallpaper — the placeholder says so, "Don't show this" is off, "Next" still works.
+            home.ThumbsForTests = (pic, null, pic);
             home.OursForTests = false; home.Update();
             Assert.False(home.FindControl<Button>("HideButton")!.IsEnabled);
-            Assert.True(home.FindControl<Control>("NoteRow")!.IsVisible);
-            Assert.True(home.FindControl<Button>("NextButton")!.IsEnabled);
-            Assert.True(home.FindControl<Control>("ThumbMark")!.IsVisible);
+            Assert.True(home.FindControl<Control>("NextColumn")!.IsEnabled);
+            Assert.Contains(home.FindControl<Control>("CurrentThumb")!.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("home.external"));
             win.Close();
         });
     }
@@ -421,31 +480,20 @@ public class PhoneBehaviourTests
             ui.ShowHome(); Ui.Pump();
             var home = ui.Home!;
             var ok = new EngineStatus(EngineState.Ok, DateTimeOffset.UtcNow.AddHours(-7), null, 10, "vizualhub/1", true, false, false, false);
-            var note = home.FindControl<Control>("NoteRow")!;
-            var text = home.FindControl<TextBlock>("NoteText")!;
-            home.StatusForTests = ok; home.OursForTests = true; home.WaitWifiForTests = true; home.Update();
-            Assert.True(note.IsVisible);
+            var banner = home.FindControl<Border>("StatusBanner")!;
+            var text = home.FindControl<TextBlock>("BannerText")!;
+            home.StatusForTests = ok; home.OursForTests = true; home.WaitWifiForTests = true; home.SyncForTests = false; home.Update();
+            Assert.True(banner.IsVisible);                                          // 19m
             Assert.Equal(T.Get("home.waitWifi"), text.Text);
-            Assert.True(home.FindControl<Button>("RefreshButton")!.IsEnabled);   // "Update" works anywhere (P9)
-            home.OursForTests = false; home.Update();
-            Assert.Equal(T.Get("home.external"), text.Text);                       // both: 14g
-            home.OursForTests = true;
             home.StatusForTests = ok with { State = EngineState.Offline }; home.Update();
-            Assert.False(note.IsVisible);
-            home.StatusForTests = ok with { State = EngineState.Sync }; home.SyncForTests = true; home.Update();
-            Assert.False(note.IsVisible);                                          // "Update" on mobile data: the spinner only
-            home.SyncForTests = null;
-            home.StatusForTests = ok; home.WaitWifiForTests = false; home.Update();
-            Assert.False(note.IsVisible);
-            // I7: "not set yet" wins over 14k; "Next" and "Hide" are inactive, "Set" is there.
-            home.WaitWifiForTests = true; home.NotSetForTests = true;
-            home.StatusForTests = ok with { CurrentKey = null }; home.Update();
-            Assert.Equal(T.Get("home.notSet"), text.Text);
-            Assert.True(home.FindControl<Button>("SetNowButton")!.IsVisible);
-            Assert.False(home.FindControl<Button>("NextButton")!.IsEnabled);
-            Assert.False(home.FindControl<Button>("HideButton")!.IsEnabled);
-            home.NotSetForTests = false; home.WaitWifiForTests = false; home.Update();
-            Assert.False(home.FindControl<Button>("SetNowButton")!.IsVisible);
+            Assert.Equal(T.Get("tray.st.offline"), text.Text);                      // offline wins
+            home.StatusForTests = ok with { State = EngineState.Login }; home.Update();
+            Assert.Equal(T.Get("tray.st.login"), text.Text);                        // login wins
+            Assert.True(home.FindControl<Button>("SignInButton")!.IsVisible);
+            home.StatusForTests = ok; home.SyncForTests = true; home.Update();
+            Assert.False(banner.IsVisible);                                         // "Update" on mobile data: the spinner only
+            home.SyncForTests = false; home.WaitWifiForTests = false; home.Update();
+            Assert.False(banner.IsVisible);
             win.Close();
         });
     }

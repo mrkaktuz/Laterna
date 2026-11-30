@@ -498,6 +498,8 @@ p.group-note{margin:0 0 16px;color:var(--muted);max-width:760px}
 .segs.s3 span{font-size:14px}
 .segs.s2{grid-template-columns:repeat(2,1fr)}
 .segs.s2 span{font-size:14px}
+.segs.s4{grid-template-columns:repeat(4,1fr)}
+.segs.s4 span{font-size:14px}
 .pf.w412{width:424px;height:927px}
 .hset{margin:12px 0 0}
 .pdlg{position:absolute;z-index:6;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -554,11 +556,196 @@ p.group-note{margin:0 0 16px;color:var(--muted);max-width:760px}
 .splashp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .splashp .sic{width:160px;height:160px;border-radius:50%;background:#A8431A;position:relative;overflow:hidden}
 .splashp .sic img{position:absolute;inset:-40px;width:240px;height:240px}
+/* ===== Етап 4 «Плеєр» (розділ 11, 19a–24d) ===== */
+.pg.home{padding-top:0}
+.sbfill{position:absolute;left:0;right:0;top:0;height:var(--sb);background:var(--bg);box-shadow:0 1px 0 var(--border)}
+.pg.home>.pg-scroll{padding:0 0 calc(16px + var(--nb))}
+.hero{position:relative;overflow:hidden;padding:var(--sb) 0 16px;--cw:184px;--sw:64px;--gap:12px;isolation:isolate}
+.pf.w412 .hero{--cw:216px;--sw:72px;--gap:14px}
+.hero .hbd{position:absolute;inset:-40px;z-index:-2;filter:blur(28px) saturate(1.15);transform:scale(1.1)}
+.hero .hov{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 80%,transparent) 0%,color-mix(in srgb,var(--bg) 82%,transparent) 72%,var(--bg) 100%)}
+.hero .hov.solid{background:var(--bg)}
+.hero .pg-bar{padding:0 4px 0 16px;gap:10px}
+.hero .pg-bar .btn.icon{background:transparent;border-color:transparent;color:var(--text)}
+.hbanner{margin:0 16px 12px}
+.hbanner .banner{align-items:center;border-radius:12px;padding:6px 6px 6px 12px;min-height:48px}
+.hbanner .banner .btn{min-height:44px;padding:0 14px;flex:none}
+.hbanner .banner.info2{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.hbanner .banner.info2 svg{color:var(--muted)}
+.phead{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 16px;font-size:13px;line-height:18px;color:var(--text)}
+.phead b{font-weight:600;font-size:14px}
+.phead .sp{flex:1}
+.phead .r{display:flex;align-items:center;gap:6px}
+.stage{display:flex;align-items:center;justify-content:center;gap:var(--gap);margin-top:8px}
+.side{width:var(--sw);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;line-height:16px;font-weight:500;color:var(--text)}
+.side .lb{display:flex;align-items:center;gap:4px}
+.side[aria-disabled="true"]{opacity:.45}
+.pt{width:100%;aspect-ratio:9/16;border-radius:10px;position:relative;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.pt.ph0{background:var(--surface-2);box-shadow:none;border:1px dashed var(--border-strong);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);font-size:11px;line-height:14px;text-align:center;padding:4px}
+.cur{width:var(--cw);flex:none}
+.cur .pt{border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.cur .pt.ph0{border-style:solid;border-color:var(--border);color:var(--text);font-size:13px;line-height:18px;gap:10px;padding:16px;box-shadow:none}
+.cur .pt.ph0 .btn{min-height:44px;padding:0 14px}
+.pbtn{position:absolute;left:50%;bottom:14px;margin-left:-28px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(20,18,16,.55);color:#fff;backdrop-filter:blur(6px)}
+.pbtn .i{width:24px;height:24px}
+.pbtn.on{background:var(--accent);color:var(--on-accent)}
+.ppill{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:14px;background:rgba(20,18,16,.62);color:#fff;font-size:12px;line-height:16px;font-weight:500}
+.hidebtn{display:flex;justify-content:center;margin-top:14px}
+.hidebtn .btn{border-radius:22px;background:var(--surface);gap:8px;padding:0 18px}
+.hidebtn .btn[disabled]{opacity:.45}
+/* блок «Канали» */
+.chh{display:flex;align-items:center;gap:8px;padding:8px 4px 8px 16px}
+.chh .h2{font-size:18px;line-height:24px;font-weight:600}
+.chh .small{display:flex;align-items:center;gap:6px}
+.chh .btn{flex:none}
+.chh .btn.ghost[disabled]{color:var(--muted)}
+.chl{margin:0 16px;background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.chr{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 4px 10px 14px;border-top:1px solid var(--border)}
+.chr:first-child{border-top:0}
+.chr .av{width:40px;height:40px;border-radius:50%;flex:none;overflow:hidden;position:relative}
+.chr .av.ph{background:var(--accent-soft);color:var(--text);font-size:16px;line-height:40px;font-weight:600;text-align:center}
+.chr .av.bad{background:var(--danger-soft);color:var(--danger);display:grid;place-items:center}
+.chr .col{flex:1;min-width:0;display:flex;flex-direction:column}
+.chr .col .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chr .col .s{font-size:12px;line-height:16px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chr .col .s b{color:var(--text);font-weight:600}
+.chr .col .s.u{display:flex;gap:4px}.chr .col .s.u .un{min-width:0;overflow:hidden;text-overflow:ellipsis}.chr .col .s.u b{flex:none}
+.chr .col .s.bad{color:var(--danger)}.chr .col .s.wrn{color:var(--warn)}
+.chr .acts{display:flex;flex:none}
+.chr .acts .btn.icon{border-color:transparent;background:transparent;color:var(--muted)}
+.chr .acts .btn.icon:first-child{color:var(--text)}
+.chr .acts .btn.icon[disabled]{opacity:.45}
+.chr.add{min-height:60px;color:var(--accent);font-weight:500}
+.chr.add .addc{width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.chr.add[aria-disabled="true"]{color:var(--muted)}
+.chr.add[aria-disabled="true"] .addc{background:var(--surface-2);color:var(--muted)}
+.chr .chk{font-size:12px;line-height:16px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.chnote{margin:8px 16px 0;font-size:12px;line-height:16px;color:var(--muted)}
+/* перегляд на весь екран */
+.pfull{position:absolute;inset:0;background:#0F0E0D}
+.pfull .img{position:absolute;inset:0}
+.pfull .top{position:absolute;left:0;right:0;top:0;padding:calc(var(--sb) + 12px) 16px 40px;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent);color:#F2EFEA;font-size:13px;line-height:18px;display:flex;align-items:center;gap:10px}
+.pfull .top .av{width:28px;height:28px;border-radius:50%;flex:none}
+.pfull .hint{position:absolute;left:50%;bottom:calc(var(--nb) + 28px);transform:translateX(-50%);background:rgba(0,0,0,.62);color:#F2EFEA;border-radius:18px;padding:8px 14px;font-size:13px;line-height:18px;white-space:nowrap}
+/* нижня панель «Додати канал» */
+.psheet.add .input{margin-top:4px}
+.psheet.add .row .btn{flex:1}
+/* сторінка каналу */
+.chbar .av{width:28px;height:28px;border-radius:50%;flex:none;overflow:hidden}
+.chbar .av.ph{background:var(--accent-soft);color:var(--text);font-size:13px;line-height:28px;font-weight:600;text-align:center}
+.chsub{font-size:13px;line-height:18px;color:var(--muted);margin:-4px 0 16px}
+.chsub b{color:var(--text);font-weight:600}
+.mcard{margin-top:16px;padding-left:0}
+.mcard .sub{margin-top:16px}.mcard .sub:first-child{margin-top:0}
+.pcount{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-weight:600}
+.galh{display:flex;align-items:center;gap:8px;margin:24px 0 8px}
+.galh .label{margin:0;flex:1}
+.galtools{display:flex;gap:8px;align-items:center}
+.galtools .segs{flex:1}
+.galtools .btn.icon{border-color:var(--border-strong);position:relative;flex:none}
+.galtools .btn.icon .dotb{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.galhint{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:16px;color:var(--muted);margin:10px 0 10px}
+.galhint svg{flex:none}
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.cgrid .tile{aspect-ratio:1/1;border-radius:6px}
+.cgrid .tile.sel::after{border-radius:6px}
+.cgrid .tile .ck{top:8px;right:8px}
+.cgrid .tile.ro .ck{display:none}
+.cgrid .tile.nt{opacity:.32}
+.cgrid .tile.tk::after{content:"";position:absolute;inset:0;border-radius:6px;box-shadow:inset 0 0 0 3px var(--accent)}
+.cgrid .tile .tkb{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+.cgrid .tile .tkb .i{width:14px;height:14px;stroke-width:2.4}
+.tile .ck.part,.cgrid .tile .tkb.part{width:auto;height:28px;min-width:28px;padding:0 8px 0 5px;border-radius:14px;border:2px solid #fff;background:rgba(20,18,16,.72);color:#fff;display:flex;align-items:center;gap:3px;font-size:12px;line-height:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .ck.part .i,.cgrid .tile .tkb.part .i{width:14px;height:14px;stroke-width:2.4}
+.cgrid .tile .tkb.part{height:24px;border-color:var(--accent);padding:0 7px 0 4px;border-radius:12px}
+/* 22e: порівняння варіантів часткової галки */
+.popts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px}
+.popts .po{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;font-size:12px;line-height:16px;color:var(--muted)}
+.popts .po b{color:var(--text);font-weight:600}
+.popts .po.on{outline:2px solid var(--accent);outline-offset:4px;border-radius:10px}
+.popts .tile{width:100%;aspect-ratio:1/1;border-radius:6px;position:relative}
+.popts .tile .ck{top:8px;right:8px}
+.tile .ck.shade{background:color-mix(in srgb,var(--accent) 45%,transparent);border-color:rgba(255,255,255,.7)}
+.tile .ck.ring{background:rgba(20,18,16,.55);border-color:var(--accent);color:#fff}
+.tile.alb{background:var(--surface-2);overflow:hidden}
+.tile.alb .ac{position:absolute;width:58%;height:68%;left:21%;top:16%;border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid var(--surface)}
+.tile.alb .ac.a0{transform:rotate(-10deg) translate(-16%,2%)}
+.tile.alb .ac.a1{transform:rotate(8deg) translate(16%,0)}
+.tile.alb .ac.a2{transform:translate(0,4%)}
+.tile .abdg{position:absolute;left:6px;bottom:6px;display:flex;align-items:center;gap:4px;padding:2px 7px 2px 5px;border-radius:10px;background:rgba(20,18,16,.72);color:#fff;font-size:12px;line-height:16px;font-weight:600}
+.tile .abdg .i{width:14px;height:14px}
+.alhead{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 4px 0 0}
+.alhead .chip{flex:none}
+.chip .box.part{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.chip .box.part .i{width:12px;height:12px;stroke-width:2.6}
+.chip .pc{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600;margin-left:2px}
+/* загальні налаштування */
+.gh{font-size:13px;line-height:18px;font-weight:600;color:var(--accent);margin:8px 0 12px}
+.gh.sep{border-top:1px solid var(--border);padding-top:20px;margin-top:4px}
+.gsl{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.gsl .ln{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 12px 0 14px;border-top:1px solid var(--border);font-weight:500}
+.gsl .ln:first-child{border-top:0}
+.gsl .ln .grow{min-width:0}
+.gsl .ln>svg:last-child{color:var(--muted)}
+.gsl .ln.dng{color:var(--danger)}
+/* вхід: навіщо */
+.why{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0 14px 0;margin-top:16px}
+.why .wh{display:flex;align-items:center;gap:10px;min-height:48px;margin:0 -8px 0 0;font-weight:600;cursor:pointer}
+.why .wh>svg:first-child{color:var(--accent);width:20px;height:20px;flex:none}
+.why .wh .chv{margin-left:auto;color:var(--muted);width:20px;height:20px;flex:none;transition:transform 200ms cubic-bezier(.2,0,0,1)}
+.why.open .wh .chv{transform:rotate(180deg)}
+.why .wb{padding:0 0 12px}
+.why .wb .wr:first-child{margin-top:0}
+.why .wh.focus{outline:2px solid var(--focus);outline-offset:-2px;border-radius:10px;margin-left:-8px;padding-left:8px}
+.why .wr{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:18px;margin-top:8px}
+.why .wr>svg{color:var(--accent);flex:none;margin-top:1px}
+.why .wlink{display:flex;align-items:center;gap:6px;min-height:44px;margin:-6px 0 -12px;color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.why .wlink svg{flex:none}
+/* завантаження в русі (П10–П12) */
+@keyframes skp{50%{opacity:.55}}
+@keyframes tin{from{opacity:0;transform:scale(.96)}}
+@keyframes ind{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+.cgrid .tile.sk.pulse{animation:skp 1400ms ease-in-out infinite}
+.cgrid .tile.in{animation:tin 220ms cubic-bezier(.2,0,0,1) both}
+.tile.mid{opacity:.5;transform:scale(.98)}
+.tile .dlp{position:absolute;left:6px;top:6px;height:24px;padding:0 8px 0 4px;border-radius:12px;background:rgba(20,18,16,.72);color:#fff;display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile .dlp.only{padding:0 4px}
+.ring{width:16px;height:16px;flex:none;display:block}
+.chr{position:relative}
+.chr .col .s.act{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.chr .pbar{position:absolute;left:0;right:0;bottom:-1px;height:3px;z-index:1;overflow:hidden}
+.chr .pbar i{display:block;height:100%;background:var(--accent);border-radius:0 2px 2px 0}
+.chr .pbar.ind i{width:30%;border-radius:2px;animation:ind 1200ms linear infinite}
+.fprog{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums}
+.fprog .bar{width:120px;height:4px;border-radius:2px;background:var(--border);overflow:hidden}
+.fprog .bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.cur .pt .fadeph{position:absolute;inset:0;border-radius:16px}
+@media (prefers-reduced-motion:reduce){.cgrid .tile.in,.cgrid .tile.sk.pulse,.chr .pbar.ind i{animation:none}.why .wh .chv{transition:none}}
+/* 25b: розкадровка анімацій */
+.mspec{padding:16px;display:flex;flex-direction:column;gap:16px;font-size:12px;line-height:16px;color:var(--muted)}
+.mspec h4{margin:0 0 6px;font-size:13px;line-height:18px;color:var(--text);font-weight:600}
+.mspec .fr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mspec .fr>div{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center}
+.mspec .tile{width:100%;aspect-ratio:1/1;border-radius:6px;position:relative;overflow:hidden}
+.mspec .tile.sk{background:var(--surface-2)}
+.mspec .rowx{background:var(--surface);border:1px solid var(--border);border-radius:10px;position:relative;height:30px;overflow:hidden}
+.mspec .rowx i{position:absolute;left:0;bottom:0;height:3px;background:var(--accent)}
+/* тур */
+.thole{position:absolute;z-index:9;border-radius:20px;box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,9,8,.66);pointer-events:none}
+.ttip{position:absolute;z-index:10;left:16px;right:16px;background:var(--surface);border-radius:16px;padding:16px 16px 8px;box-shadow:var(--shadow)}
+[data-theme="dark"] .ttip{border:1px solid var(--border)}
+.ttip .tth{font-size:16px;line-height:22px;font-weight:600;display:flex;align-items:center;gap:8px}
+.ttip .tth .n{margin-left:auto;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.ttip p{margin:6px 0 4px;font-size:14px;line-height:20px}
+.ttip .row{justify-content:space-between}
+.ttip .dots{display:flex;gap:6px}
+.ttip .dots i{width:6px;height:6px;border-radius:50%;background:var(--border-strong);opacity:.5}
+.ttip .dots i.on{background:var(--accent);opacity:1;width:16px;border-radius:3px}
 </style>
 </head>
 <body>
 <div class="tool">
-  <b>Laterna · макети: MVP (1–8), етап 2 (9–13), етап 3 — Android (14–18)</b>
+  <b>Laterna · макети: MVP (1–8), етап 2 (9–13), етап 3 — Android (14–18), етап 4 «Плеєр» (19–24)</b>
   <span class="seg-tool" id="langSw"><button data-l="uk" aria-pressed="true">Українська</button><button data-l="en" aria-pressed="false">English</button></span>
   <span class="seg-tool" id="themeSw"><button data-t="light" aria-pressed="true">Світла</button><button data-t="dark" aria-pressed="false">Темна</button></span>
   <span class="small">Назва продукту — лише в strings.js → app.*</span>
@@ -1156,6 +1343,7 @@ Object.assign(P, {
   filter: '<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
   dots: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
 });
 const PHN = () => '+380 67 123 45 67';
 const sbIcons = '<svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx=".6"/><rect x="4.3" y="5.5" width="3" height="6.5" rx=".6"/><rect x="8.6" y="3" width="3" height="9" rx=".6"/><rect x="12.9" y="0" width="3" height="12" rx=".6"/></svg><svg width="22" height="12" viewBox="0 0 22 12"><rect x=".5" y=".5" width="18" height="11" rx="3" fill="none" stroke="currentColor" opacity=".6"/><rect x="2" y="2" width="12" height="8" rx="1.6" fill="currentColor"/><rect x="19.6" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".6"/></svg>';
@@ -1295,6 +1483,10 @@ function targetSec(o) {
   const v = o.target || 'both';
   return `<div class="sec"><span class="label">${T('set.target')}</span><div class="segs s3" role="radiogroup" aria-label="${T('set.target')}">${['home', 'lock', 'both'].map(k => `<span class="${k === v ? 'on' : ''}">${T('set.target.' + k)}</span>`).join('')}</div><p class="help">${T('set.target.' + v + 'Help')}</p></div>`;
 }
+function syncSec(o) {
+  const v = o.syncInt || '180';
+  return `<div class="sec"><span class="label">${T('set.sync')}</span><div class="segs s4" role="radiogroup" aria-label="${T('set.sync')}">${['60', '180', '360', '720'].map(k => `<span class="${k === v ? 'on' : ''}">${T('set.int.' + k)}</span>`).join('')}</div><p class="help">${T((o.net || 'wifi') === 'any' ? 'set.sync.helpAny' : 'set.sync.helpWifi')}</p></div>`;
+}
 function netSec(o) {
   const v = o.net || 'wifi';
   return `<div class="sec"><span class="label">${T('set.net')}</span><div class="segs s2" role="radiogroup" aria-label="${T('set.net')}">${['wifi', 'any'].map(k => `<span class="${k === v ? 'on' : ''}">${T('set.net.' + k)}</span>`).join('')}</div><p class="help">${T('set.net.' + v + 'Help')}</p></div>`;
@@ -1413,6 +1605,239 @@ function insetsDemo(kind) {
   if (kind === 'nav3') return home({ nav3: true, ins: true });
   if (kind === 'kbd') return lCode({ st: 'sms', kbd: 'num', ins: true });
   return home({ ins: true });
+}
+/* ================= ЕТАП 4 «ПЛЕЄР» (розділ 11, 19a–24d) ================= */
+Object.assign(P, {
+  play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/>',
+  pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  prev: '<path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+});
+/* Канали на головній: режим, N, орієнтація, слова; c — скільки в добірці (сума = лічильник) */
+const CHN = () => [
+  { u: 'vizualhub', t: LANG === 'uk' ? 'Візуальний хаб' : 'Visual Hub', av: 1, mode: 'new', n: 10, or: 'port', c: 10 },
+  { u: 'mountain_walls', t: LANG === 'uk' ? 'Гори · шпалери 4K' : 'Mountains · 4K wallpapers', av: 2, mode: 'new', n: 10, or: 'port', c: 6 },
+  { u: 'nightcity_art', t: 'Night City Art', av: 0, mode: 'picked', n: 7, c: 7 },
+  { u: 'minimal_walls_ua', t: LANG === 'uk' ? 'Мінімалізм — шпалери для робочого столу й телефону щодня' : 'Minimalism — desktop and phone wallpapers every day', av: 6, mode: 'word', w: LANG === 'uk' ? 'мінімалізм, ніч' : 'minimalism, night', or: 'all', c: 4 },
+  { u: 'androidwalls', t: 'Android Walls', av: 4, mode: 'new', n: 10, or: 'port', c: 10 },
+];
+const chSum = c => c.mode === 'new' ? t('ch.sum.new', { n: c.n, orient: t('ch.orient.' + c.or) }) : c.mode === 'picked' ? t('ch.sum.picked', { n: c.n }) : t('ch.sum.word', { word: c.w, orient: t('ch.orient.' + c.or) });
+const av40 = c => c.bad ? `<span class="av bad">${I('alert')}</span>` : c.av ? `<span class="av" style="${pic(c.av)}"></span>` : `<span class="av ph">${esc(((c.t || c.u).match(/\p{L}|\d/u) || ['?'])[0].toUpperCase())}</span>`;
+/* Плеєр: o.st ok|paused|start|few|first|notset|external|sync; o.banner offline|flood|login|issue|wifi|upd */
+function hero(o = {}) {
+  const st = o.st || 'ok', cur = o.cur ?? 1;
+  const noImg = st === 'first' || st === 'notset' || st === 'external' || st === 'empty';
+  const total = st === 'first' || st === 'empty' ? 0 : st === 'few' ? 1 : st === 'arrive' ? 3 : 37;
+  const right = st === 'paused' ? `<span class="r">${I('pause', 'i16')}${T('player.paused')}</span>`
+    : st === 'first' || st === 'notset' || st === 'few' || st === 'empty' ? '' : `<span class="r">${I('clock', 'i16')}${T('player.nextAt', { time: '14:50' })}</span>`;
+  const head = `<div class="phead" data-tour="1">${I('images', 'i16')}<span><b>${T('player.total', { n: total })}</b></span><span class="sp"></span>${right}</div>`;
+  const prevDis = ['start', 'first', 'notset', 'empty', 'arrive'].includes(st), nextDis = ['few', 'first', 'notset', 'empty'].includes(st);
+  const sideL = `<div class="side" role="button" aria-label="${T('player.prevName')}"${prevDis ? ' aria-disabled="true"' : ''}>${st === 'start' || st === 'first' || st === 'notset' || st === 'empty' || st === 'arrive' ? `<div class="pt ph0">${st === 'start' ? T('player.start') : ''}</div>` : `<div class="pt" style="${pic(5)}"></div>`}<span class="lb">${I('prev', 'i16')}${T('player.prev')}</span></div>`;
+  const sideR = `<div class="side" role="button" aria-label="${T('player.nextName')}"${nextDis ? ' aria-disabled="true"' : ''}>${st === 'few' || st === 'first' || st === 'empty' ? `<div class="pt ph0">${st === 'few' ? T('player.noNext') : ''}</div>` : `<div class="pt" style="${pic(2)}"></div>`}<span class="lb">${T('player.next')}${I('next', 'i16')}</span></div>`;
+  let center;
+  const fprog = `<span class="fprog"><span>${T('player.firstCount', { m: 3, n: 10 })}</span><span class="bar" role="progressbar" aria-valuenow="30"><i style="width:30%"></i></span></span>`;
+  if (st === 'first') center = `<div class="pt ph0">${I('loader', 'spin i24')}<span>${T('player.firstSync')}</span>${fprog}</div>`;
+  else if (st === 'arrive') center = `<div class="pt" style="${pic(cur)};transform:scale(.98)"><div class="pt ph0 fadeph" style="opacity:.5">${I('loader', 'spin i24')}<span>${T('player.firstSync')}</span>${fprog.replace('3', '4').replace('30%', '40%')}</div></div>`;
+  else if (st === 'empty') center = `<div class="pt ph0">${I('images', 'i24')}<span>${T('player.empty')}</span></div>`;
+  else if (st === 'notset') center = `<div class="pt ph0">${I('image', 'i24')}<span>${T('home.notSet')}</span><button class="btn primary">${T('home.setNow')}</button></div>`;
+  else if (st === 'external') center = `<div class="pt ph0">${I('info', 'i24')}<span>${T('home.external')}</span></div><span class="pbtn" aria-label="${T('player.pause')}">${I('pause')}</span>`;
+  else center = `<div class="pt" style="${pic(cur)}">${st === 'paused' ? `<span class="ppill">${I('pause', 'i16')}${T('player.paused')}</span>` : ''}<span class="pbtn${st === 'paused' ? ' on' : ''}" aria-label="${T(st === 'paused' ? 'player.play' : 'player.pause')}">${I(st === 'paused' ? 'play' : 'pause')}</span></div>`;
+  if (st === 'external') center = `<div style="position:relative">${center}</div>`;
+  const hideDis = ['first', 'notset', 'external', 'empty'].includes(st);
+  const B = o.banner, ban = (cls, ic, txt, btn = '') => `<div class="hbanner"><div class="banner ${cls}">${I(ic)}<span class="grow">${txt}</span>${btn}</div></div>`;
+  const banner = B === 'offline' ? ban('warn', 'wifiOff', T('tray.st.offline'))
+    : B === 'flood' ? ban('warn', 'pending', T('tray.st.flood', { min: 12 }))
+    : B === 'login' ? ban('bad', 'alert', T('tray.st.login'), `<button class="btn primary">${T('home.signin')}</button>`)
+    : B === 'issue' ? ban('warn', 'warn', T('tray.st.channelsIssue', { n: 1 }))
+    : B === 'wifi' ? ban('info2', 'wifi', T('home.waitWifi'))
+    : B === 'upd' ? `<div class="hbanner"><div class="ubanner" style="margin:0">${I('download')}<span class="grow">${T('upd.banner', { version: '0.3.0' })}</span><button class="btn" aria-label="${T('upd.openName', { version: '0.3.0' })}">${T('upd.open')}${I('ext', 'i16')}</button><button class="btn icon" aria-label="${T('upd.dismiss')}">${I('x', 'i16')}</button></div></div>` : '';
+  const barH = `<div class="pg-bar">${logo(28)}<span class="ttl">${T('app.name')}</span><span class="btn icon" data-tour="3" aria-label="${T('gs.title')}">${I('gear')}</span></div>`;
+  return `<div class="hero">${noImg ? '<div class="hov solid"></div>' : `<div class="hbd" style="${pic(cur)}${st === 'arrive' ? ';opacity:.5' : ''}"></div><div class="hov"></div>`}${barH}${banner}
+    <div data-tour="1b">${head}<div class="stage">${sideL}<div class="cur">${center}</div>${sideR}</div>
+    <div class="hidebtn"><button class="btn"${hideDis ? ' disabled' : ''} aria-label="${T('player.hideName')}">${I('eyeOff', 'i16')}${T('player.hide')}</button></div></div></div>`;
+}
+/* Блок «Канали»: o.sync, o.netOff (офлайн/FLOOD/вхід), o.issue, o.max, o.one, o.btns=false (порівняння без кнопок) */
+function chBlock(o = {}) {
+  let list = CHN();
+  if (o.issue) list = list.slice(0, 4).concat([{ u: 'forest_daily', t: '', bad: true, c: 0 }]);
+  if (o.one) list = list.slice(0, 1);
+  if (o.max) list = list.concat([{ u: 'sea_daily', t: 'Sea Daily', av: 3, mode: 'new', n: 10, or: 'port', c: 9 }, { u: 'fog_walls', t: 'Fog', av: 5, mode: 'new', n: 10, or: 'port', c: 10 }, { u: 'neon_ua', t: 'Neon UA', av: 7, mode: 'new', n: 10, or: 'port', c: 8 }, { u: 'karpaty_photo', t: LANG === 'uk' ? 'Карпати' : 'Carpathians', av: 2, mode: 'new', n: 10, or: 'port', c: 10 }, { u: 'city_lights', t: 'City Lights', av: 0, mode: 'new', n: 10, or: 'port', c: 10 }]);
+  const last = list.length === 1;
+  /* синк по рядках (П11): load — «3 з 10» + смужка; check — «Шукаю…» + біжуча смужка; soon — «Скоро перевірю»; done — зведення */
+  const SY = o.zero ? ['load', 'check', 'soon', 'soon'] : ['done', 'load', 'check', 'soon'];
+  const rows = list.map((c, i) => {
+    const sy = o.sync && !c.bad ? SY[i] || 'soon' : 'done';
+    let s3 = c.bad ? `<span class="s bad">${T('ch.notFound')}</span>` : c.prot ? `<span class="s wrn">${T('ch.protected')}</span>` : `<span class="s">${esc(chSum(c))}</span>`, pb = '';
+    if (sy === 'load') { s3 = `<span class="s act">${T('ch.syncLoad', { m: 3, n: 10 })}</span>`; pb = `<span class="pbar" role="progressbar" aria-label="${T('ch.syncLoad', { m: 3, n: 10 })}" aria-valuenow="34"><i style="width:34%"></i></span>`; }
+    else if (sy === 'check') { s3 = `<span class="s">${T('ch.syncCheck')}</span>`; pb = `<span class="pbar ind" role="progressbar" aria-label="${T('ch.syncCheck')}"><i style="transform:translateX(120%)"></i></span>`; }
+    else if (sy === 'soon') s3 = `<span class="s">${T('ch.syncSoon')}</span>`;
+    const name = c.t ? esc(c.t) : '@' + c.u;
+    return `<div class="chr" role="button" aria-label="${T('ch.configure', { channel: c.u })}">${av40(c)}<div class="col"><span class="t">${name}</span><span class="s u"><span class="un">@${c.u}</span><span>·</span><b>${T('ch.count', { n: o.zero ? 0 : c.c })}</b></span>${s3}</div>
+      <div class="acts"><span class="btn icon" aria-label="${T('ch.configure', { channel: c.u })}">${I('sliders')}</span><span class="btn icon"${last ? ' disabled' : ''} aria-label="${T('ch.removeName', { channel: c.u })}">${I('trash')}</span></div>${pb}</div>`;
+  }).join('');
+  const add = `<div class="chr add" role="button"${o.max ? ' aria-disabled="true"' : ''}><span class="addc">${I('plus')}</span><span class="grow">${T('ch.add')}</span></div>`;
+  const stLine = o.sync ? `<span class="small" style="color:var(--text)"><span style="color:var(--accent);display:flex">${I('loader', 'spin i16')}</span>${T('set.statusSync')} · ${T('player.loading', { n: o.zero ? 50 : 12 })}</span>` : `<span class="small">${T('set.statusTime', { time: '14:20' })}</span>`;
+  return `<div data-tour="2"><div class="chh"><div class="grow"><div class="h2">${T('set.channels')}</div>${stLine}</div><button class="btn ghost"${o.sync || o.netOff ? ' disabled' : ''} aria-label="${T('home.refreshName')}">${I('refresh', 'i16')}${T('home.refresh')}</button></div>
+    <div class="chl">${rows}${add}</div>${o.max ? `<p class="chnote">${T('set.channelsMax', { n: 10 })}</p>` : last ? `<p class="chnote">${T('set.channelLast')}</p>` : ''}</div>`;
+}
+/* Головна = плеєр + канали. o.scroll — прокрутка вмісту; o.over — шар поверх */
+function home4(o = {}) {
+  const netOff = ['offline', 'flood', 'login'].includes(o.banner);
+  const body = `<div style="margin-top:${-(o.scroll || 0)}px">${hero(o)}${chBlock({ ...o, sync: o.st === 'sync' || o.st === 'first' || o.st === 'arrive', zero: o.st === 'first' || o.st === 'empty', netOff })}</div>`;
+  return ph(`<div class="pg home"><div class="pg-scroll">${body}</div>${o.scroll ? '<div class="sbfill"></div>' : ''}</div>`, o);
+}
+/* 20a: перегляд на весь екран */
+function fullView(o = {}) {
+  const c = CHN()[1];
+  return ph(`<div class="pfull"><div class="img" style="${pic(o.cur ?? 1)}"></div><div class="top"><span class="av" style="${pic(c.av)}"></span><span>${T('player.viewFrom', { channel: c.u, post: '1184' })}</span></div><div class="hint">${T('player.viewClose')}</div></div>`, { ...o, lt: true });
+}
+const dlg4 = (title, text, b1, b2, danger) => `<div class="pdlg"><div class="dlg-c"><h1 class="h1" style="font-size:18px;line-height:24px">${title}</h1><p class="lead">${text}</p><div class="row"><button class="btn focus">${b1}</button><button class="btn primary"${danger ? ' style="background:var(--danger);border-color:var(--danger);color:var(--surface)"' : ''}>${b2}</button></div></div></div>`;
+/* 20b–20d: нижня панель «Додати канал» над клавіатурою */
+function addSheet(o = {}) {
+  const st = o.add || 'typing';
+  const val = st === 'bad' ? 'forest_dayly' : st === 'invalid' ? 'https://t.me/+AbC' : 'sea_daily';
+  const bad = st === 'bad' || st === 'invalid' || st === 'dup';
+  const msg = st === 'bad' ? T('set.channelErr', { channel: val }) : st === 'invalid' ? T('set.channelInvalid') : st === 'dup' ? T('set.channelDup', { channel: 'vizualhub' }) : T('ch.addHelp');
+  const btn = st === 'checking' ? `<button class="btn primary" disabled>${I('loader', 'spin')}${T('set.channelChecking')}</button>` : `<button class="btn primary"${bad ? ' disabled' : ''}>${T('set.channelAdd')}</button>`;
+  return `<div class="pscrim"></div><div class="psheet add" style="bottom:var(--kb);padding-bottom:16px" role="dialog" aria-label="${T('ch.add')}"><div class="hd"></div><div class="h1">${T('ch.add')}</div>
+    <div class="input ${bad ? 'bad' : 'focus'}" style="margin-top:12px"><span class="pre">@</span><span class="val">${esc(val)}${bad ? '' : '<span class="caret"></span>'}</span></div>
+    ${bad ? `<p class="err">${I('alert', 'i16')}<span>${msg}</span></p>` : `<p class="help">${msg}</p>`}
+    <div class="row"><button class="btn"${st === 'checking' ? ' disabled' : ''}>${T('set.cancel')}</button>${btn}</div></div>`;
+}
+/* Галерея одного каналу: елементи — поодинокі картинки (s) або альбоми (a) */
+const GITEMS = [{ s: 1 }, { a: [2, 3, 4, 5, 6] }, { s: 7 }, { s: 8, port: 1 }, { a: [9, 10, 11], port: 1 }, { s: 12 }, { s: 13, port: 1 }, { a: [14, 15, 16, 17] }, { s: 18 }, { s: 19, port: 1 }, { s: 20 }, { s: 21 }, { s: 22 }, { s: 23, port: 1 }, { s: 24 }, { s: 25 }, { s: 26 }, { s: 27 }, { s: 28 }, { s: 29 }, { s: 30 }];
+const GPICK = new Set([1, 7, 9, 10, 11, 2, 3]);
+function cTiles(o = {}) {
+  const ro = o.mode && o.mode !== 'picked', B = ro && o.v !== 'A';
+  let items = GITEMS.slice();
+  if (o.each) items = items.flatMap(x => x.a ? x.a.map(i => ({ s: i })) : [x]);
+  if (o.filter === 'port') items = items.map(x => x.a ? (x.a.length === 5 ? { a: [2, 4, 6], of: 5 } : x.a.length === 3 ? { s: 9 } : null) : x.port ? x : null).filter(Boolean);
+  if (o.skel) return Array.from({ length: 12 }, () => '<div class="tile sk"></div>').join('');
+  /* Б: беру підряд картинки, що проходять (кожна третя позиція — ні), доки не набрано ліміт */
+  let left = o.limit ?? 10, k = 0; o._taken = 0;
+  /* o.loading (25a): 0 — оригінал 42 %, 3 — розмір невідомий, 6–7 — кадр появи, ≥ 8 — скелет */
+  const LD = idx => !o.loading ? ['', ''] : idx === 0 ? ['', `<span class="dlp" aria-label="${T('gal.dlName', { p: 42 })}">${ring(42)}${T('gal.dlPct', { p: 42 })}</span>`]
+    : idx === 3 ? ['', `<span class="dlp only" aria-label="${T('gal.dlNameNoPct')}">${ring(0, true)}</span>`] : idx === 6 || idx === 7 ? [' mid', ''] : ['', ''];
+  return items.slice(0, o.n || 18).map(x => {
+    const idx = k++, q = idx % 3 !== 2;
+    if (o.loading && idx >= 8) { if (B && x.s && q && left > 0) { left--; o._taken++; } return '<div class="tile sk pulse"></div>'; }
+    const [lc, lx] = LD(idx);
+    if (x.a) {
+      const sel = x.a.filter(i => GPICK.has(i)).length, all = sel === x.a.length, part = sel > 0 && !all;
+      const cards = x.a.slice(0, 3).map((i, j) => `<span class="ac a${[0, 1, 2][j]}" style="${pic(i)}"></span>`).join('');
+      let ck = '', tk = '', mark = '';
+      if (!ro) ck = `<span class="ck${part ? ' part' : ''}" aria-label="${part ? T('alb.partial', { m: sel, n: x.a.length }) : T('alb.pickAll')}">${all ? I('check', 'i16') : part ? I('check', 'i16') + T('alb.partialShort', { m: sel, n: x.a.length }) : ''}</span>`;
+      if (B) {
+        const can = q ? (x.a.length === 5 ? 2 : x.a.length) : 0, m = Math.min(left, can); left -= m; o._taken += m;
+        tk = m === 0 ? ' nt' : m === x.a.length ? ' tk' : '';
+        mark = m === 0 ? '' : m === x.a.length ? `<span class="tkb" aria-label="${T('alb.takenName', { m, n: x.a.length })}">${I('check')}</span>` : `<span class="tkb part" aria-label="${T('alb.takenName', { m, n: x.a.length })}">${I('check')}${T('alb.partialShort', { m, n: x.a.length })}</span>`;
+      }
+      return `<div class="tile alb${all && !ro ? ' sel' : ''}${ro ? ' ro' : ''}${tk}${lc}" aria-label="${T('alb.name', { n: x.a.length })}">${cards}<span class="abdg">${I('images')}${x.a.length}</span>${ck}${mark}${lx}</div>`;
+    }
+    const s = !ro && GPICK.has(x.s);
+    let tk = '', mark = '';
+    if (B) { const take = q && left > 0; if (take) { left--; o._taken++; } tk = take ? ' tk' : ' nt'; mark = take ? `<span class="tkb">${I('check')}</span>` : ''; }
+    return `<div class="tile${s ? ' sel' : ''}${ro ? ' ro' : ''}${tk}${lc}" style="${pic(x.s)}"><span class="ck">${s ? I('check', 'i16') : ''}</span>${mark}${lx}</div>`;
+  }).join('');
+}
+/* Кільце прогресу 16: p — відсотки; spin — розмір невідомий (чверть кола крутиться) */
+const ring = (p, spin) => { const C = 2 * Math.PI * 6; return `<svg class="ring${spin ? ' spin' : ''}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/><circle cx="8" cy="8" r="6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="${((spin ? 25 : p) / 100 * C).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 8 8)"/></svg>`; };
+/* 25b: розкадровка анімацій завантаження */
+function motionSpec() {
+  const uk = LANG === 'uk', ms = n => uk ? `${n} мс` : `${n} ms`;
+  const tf = (op, sc, lbl) => `<div><div class="tile" style="${pic(7)};opacity:${op};transform:scale(${sc})"></div><span>${lbl}</span></div>`;
+  const pill = (inner, lbl, only) => `<div><div class="tile" style="${pic(12)}">${inner ? `<span class="dlp${only ? ' only' : ''}">${inner}</span>` : ''}</div><span>${lbl}</span></div>`;
+  const rx = (w, lbl, op = 1) => `<div><div class="rowx" style="width:100%"><i style="width:${w};opacity:${op}"></i></div><span>${lbl}</span></div>`;
+  return `<div class="pf" style="--nb:0px;--kb:0px;height:auto;background:var(--bg)"><div class="mspec">
+    <div><h4>${uk ? 'Поява прев’ю: 220 мс, cubic-bezier(.2, 0, 0, 1)' : 'Preview appears: 220 ms, cubic-bezier(.2, 0, 0, 1)'}</h4><div class="fr"><div><div class="tile sk"></div><span>${uk ? '0 мс · скелет' : '0 ms · skeleton'}</span></div>${tf(.3, .968, ms(70))}${tf(.75, .988, ms(140))}${tf(1, 1, ms(220))}</div></div>
+    <div><h4>${uk ? 'Оригінал для добірки' : 'Original for the mix'}</h4><div class="fr">${pill('', uk ? 'у черзі — нічого' : 'queued — nothing')}${pill(ring(42) + t('gal.dlPct', { p: 42 }), uk ? 'відсотки' : 'percent')}${pill(ring(0, true), uk ? 'розмір невідомий' : 'size unknown', true)}${pill(I('check', 'i16') , uk ? 'готово: 600 мс, далі зникає 200 мс' : 'done: 600 ms, then fades 200 ms', true)}</div></div>
+    <div><h4>${uk ? 'Смужка в рядку каналу' : 'Bar in the channel row'}</h4><div class="fr">${rx('30%', uk ? 'шукаю: біжить, 1200 мс' : 'looking: runs, 1200 ms')}${rx('34%', uk ? '3 з 10: ширина 200 мс' : '3 of 10: width 200 ms')}${rx('100%', uk ? '10 з 10' : '10 of 10')}${rx('100%', uk ? 'зникає 300 мс' : 'fades 300 ms', .35)}</div></div>
+    <div><h4>${uk ? 'Без анімацій (Android: «Вимкнути анімацію»)' : 'Animations off (Android: “Remove animations”)'}</h4>${uk ? 'Прев’ю з’являється одразу. Скелет без пульсу. Відсотки й «3 з 10» лишаються — це дані, а не прикраса; ширина смужки стрибає без переходу. «Шукаю…» — лише текст, без біжучої смужки. Спінери стоять.' : 'Previews appear at once. Skeleton doesn’t pulse. Percent and “3 of 10” stay — they are data, not decoration; the bar jumps without easing. “Looking…” is text only, no running bar. Spinners stand still.'}</div>
+  </div></div>`;
+}
+/* 22e: три способи показати частково вибраний альбом (обрано третій) */
+function partOpts() {
+  const t0 = inner => `<div class="tile alb">${[2, 3, 4].map((i, j) => `<span class="ac a${j}" style="${pic(i)}"></span>`).join('')}<span class="abdg">${I('images')}5</span>${inner}</div>`;
+  const po = (on, tile, name, why) => `<div class="po${on ? ' on' : ''}">${tile}<span><b>${name}</b><br>${why}</span></div>`;
+  const uk = LANG === 'uk';
+  return `<div class="pf" style="--nb:0px;--kb:0px;height:auto;background:var(--bg)"><div class="popts">
+    ${po(0, t0(`<span class="ck shade">${I('check', 'i16')}</span>`), uk ? 'Затінена галка' : 'Faded tick', uk ? 'на світлому фото майже як повна' : 'looks almost full on a light photo')}
+    ${po(0, t0(`<span class="ck ring">${I('check', 'i16')}</span>`), uk ? 'Контурна галка' : 'Outline tick', uk ? 'не каже, скільки' : 'doesn’t say how many')}
+    ${po(1, t0(`<span class="ck part">${I('check', 'i16')}${T('alb.partialShort', { m: 2, n: 5 })}</span>`), uk ? 'Галка з лічильником' : 'Tick with count', uk ? 'видно, що частково і скільки' : 'shows it’s partial and how many')}
+  </div></div>`;
+}
+/* 21: сторінка каналу. o.mode new|picked|word; o.v 'A'|'B'; o.err (Вибрані без галок); o.wordEmpty; o.discard; o.each; o.filter */
+function chPage(o = {}) {
+  const mode = o.mode || 'new', chs = CHN();
+  const c = mode === 'picked' ? chs[2] : mode === 'word' ? chs[3] : chs[0];
+  const cnt = o.err ? 0 : o.wordEmpty ? 0 : c.c;
+  const or = o.or || (mode === 'word' ? 'all' : 'port');
+  const orSeg = `<div class="sub"><span class="label">${T('gal.f.orient')}</span><div class="segs s3" role="radiogroup" aria-label="${T('gal.f.orient')}">${['all', 'land', 'port'].map(k => `<span class="${k === or ? 'on' : ''}" style="font-size:13px">${T('gal.f.' + k)}</span>`).join('')}</div><p class="help">${T(or === 'all' ? 'set.cfg.allHelp' : or === 'land' ? 'set.cfg.landHelpPhone' : 'set.cfg.portHelpPhone')}</p></div>`;
+  let params;
+  if (mode === 'new') params = `<div class="sub"><span class="label">${T('set.cfg.count')}</span><div class="row" style="gap:10px"><div class="input num${o.draftN ? ' focus' : ''}" style="width:120px"><span class="val">${o.draftN ?? 10}</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T('chp.newCount')}</span></div><p class="help">${T('set.cfg.countHelp')}</p></div>${orSeg}`;
+  else if (mode === 'picked') params = `<p style="margin:0">${T('chp.pickedHelp')}</p>${o.err ? `<p class="err">${I('alert', 'i16')}<span>${T('chp.pickedNone')}</span></p>` : `<span class="pcount">${I('check', 'i16')}${T('gal.picked', { n: 7 })}</span>`}`;
+  else params = `<div class="sub"><span class="label">${T('set.cfg.words')}</span><div class="input${o.kbd ? ' focus' : ''}"><span class="val">${esc(o.wordEmpty ? (LANG === 'uk' ? 'аврора' : 'aurora') : c.w)}${o.kbd ? '<span class="caret"></span>' : ''}</span></div><p class="help">${T('set.src.wordHelp')} ${T('chp.wordHere')}</p></div>${o.kbd ? '' : orSeg}`;
+  const modes = `<span class="label">${T('set.source')}</span><div class="segs s3" role="radiogroup" aria-label="${T('set.source')}">${['new', 'picked', 'word'].map(k => `<span class="${k === mode ? 'on' : ''}">${T('chp.mode.' + k)}</span>`).join('')}</div>`;
+  const ro = mode !== 'picked', A = o.v === 'A';
+  const to = { ...o, mode, limit: o.draftN ?? (o.wordEmpty ? 0 : c.c) }, tilesHtml = o.wordEmpty ? '' : cTiles(to);
+  const hint = !ro ? '' : A ? `<div class="galhint">${I('info', 'i16')}<span>${T('chp.viewOnlyA')}</span></div>`
+    : o.wordEmpty ? '' : `<div class="galhint">${I(o.skel ? 'loader' : 'check', o.skel ? 'spin i16' : 'i16')}<span>${o.skel ? T('chp.takenLoading') : T('chp.taken', { n: to._taken })}</span></div>`;
+  const fsum = o.filter ? `<div class="fsum" style="margin:8px -16px 8px;border-top:1px solid var(--border)">${I('filter', 'i16')}<b>${T('gal.f.port')}</b><button class="btn">${T('gal.filterReset')}</button></div>` : '';
+  const tools = `<div class="galtools"><div class="segs s2" role="radiogroup" aria-label="${T('chp.gallery')}">${['albums', 'each'].map(k => `<span class="${(o.each ? 'each' : 'albums') === k ? 'on' : ''}">${T('alb.' + k)}</span>`).join('')}</div><span class="btn icon" aria-label="${T(o.filter ? 'gal.filtersOn' : 'gal.filters')}">${I('filter')}${o.filter ? '<span class="dotb"></span>' : ''}</span></div>`;
+  const content = o.wordEmpty ? `<div class="banner warn" style="margin-top:12px">${I('warn')}<span>${T('chp.wordEmpty')}</span></div>`
+    : `<div class="cgrid" style="margin-top:${hint ? 0 : 12}px">${tilesHtml}</div>`;
+  const body = `<div style="margin-top:${-(o.scroll || 0)}px"><div class="chsub">@${c.u} · <b>${T('ch.count', { n: cnt })}</b></div>${modes}<div class="mcard">${params}</div>
+    <div class="galh"><span class="label">${T('chp.gallery')}</span></div>${tools}${fsum}${hint}${content}</div>`;
+  const barH = `<div class="pg-bar chbar"><span class="btn icon" aria-label="${T('about.back')}">${I('back')}</span>${c.av ? `<span class="av" style="${pic(c.av)}"></span>` : `<span class="av ph">${esc(c.t[0])}</span>`}<span class="ttl" style="margin-left:6px">${esc(c.t)}</span>${mode === 'picked' ? `<span class="btn icon" aria-label="${T('gal.selMenuName')}">${I('dots')}</span>` : ''}</div>`;
+  const over = o.discard ? dlg4(T('set.discardTitle'), T('set.discardBody'), T('set.discardKeep'), T('set.discardOk')) : '';
+  return ph(page(barH, body, `<button class="btn primary">${T('set.save')}</button>`), { ...o, over: (o.over || '') + over });
+}
+/* 22b: розкритий альбом */
+function albumPage(o = {}) {
+  const ids = [2, 3, 4, 5, 6];
+  const tiles = ids.map(i => `<div class="tile${GPICK.has(i) ? ' sel' : ''}" style="${pic(i)}"><span class="ck">${GPICK.has(i) ? I('check', 'i16') : ''}</span></div>`).join('');
+  return ph(page(bar(t('alb.title', { n: 5 })), `<div class="alhead"><span class="small grow">${T('gal.viewPost', { post: '1184', date: '12.11.2026' })}</span><span class="chip" aria-label="${T('alb.partial', { m: 2, n: 5 })}"><span class="box part">${I('check', 'i16')}</span>${T('alb.pickAll')}<span class="pc">${T('alb.partialShort', { m: 2, n: 5 })}</span></span></div><div class="cgrid">${tiles}</div>`), o);
+}
+/* 23: загальні налаштування */
+function gsPage(o = {}) {
+  const theme = `<div class="sec"><span class="label">${T('set.theme')}</span><div class="segs s3" role="radiogroup" aria-label="${T('set.theme')}">${['system', 'light', 'dark'].map(k => `<span class="${k === (o.theme || 'system') ? 'on' : ''}">${T('set.theme.' + k)}</span>`).join('')}</div></div>`;
+  const cache = `<div class="sec"><label class="label">${T('set.cache')}</label><div class="row wrap"><div class="input num" style="width:120px"><span class="val">2</span><span class="spinbtn">${I('chev', 'i16')}</span></div><span>${T('set.cacheUnit')}</span><span class="small grow">${T('set.cacheUsed', { used: LANG === 'uk' ? '1,3' : '1.3', limit: 2 })}</span></div></div>`;
+  const lang = `<div class="sec"><label class="label">${T('set.lang')}</label><div class="input"><span class="val">${T('set.lang.system')}</span>${I('chev', 'i16')}</div></div>`;
+  const upd = `<div class="sec card" style="padding:0 16px"><div class="tgl-row"><div class="txt"><div>${T('upd.autoPhone')}</div><div class="small">${T('upd.autoHelpPhone')}</div></div><span class="tgl on"></span></div></div>`;
+  const links = `<div class="gsl"><div class="ln">${I('info')}<span class="grow">${T('set.about')}</span>${I('right')}</div><div class="ln dng">${I('logout')}<span class="grow">${T('set.logout')}</span></div></div>`;
+  const body = `<div style="margin-top:${-(o.scroll || 0)}px"><div class="gh">${T('gs.wall')}</div>${intSecPhone(o)}${targetSec(o)}<div class="gh sep">${T('gs.dl')}</div>${syncSec(o)}${netSec(o)}${cache}<div class="gh sep">${T('gs.app')}</div>${theme}${lang}${upd}${links}</div>`;
+  let over = '';
+  if (o.discard) over = dlg4(T('set.discardTitle'), T('set.discardBody'), T('set.discardKeep'), T('set.discardOk'));
+  if (o.logout) over = dlg4(T('logout.title'), T('logout.bodyPhone'), T('set.cancel'), T('logout.ok'), true);
+  return ph(page(bar(t('gs.title')), body, `<button class="btn primary">${T('set.save')}</button>`), { ...o, over });
+}
+/* 24a: вхід із «Навіщо входити?» */
+function lPhoneWhy(o = {}) {
+  const head = `<div class="wh${o.focus ? ' focus' : ''}" role="button" aria-expanded="${o.open ? 'true' : 'false'}">${I('help')}<span>${T('login.whyTitle')}</span>${I('chev', 'chv')}</div>`;
+  const why = `<div class="why${o.open ? ' open' : ''}">${head}${!o.open ? '' : `<div class="wb">${[['info', 'login.why1'], ['eye', 'login.why2'], ['shield', 'login.why3'], ['code', 'login.why4']].map(([ic, k]) => `<div class="wr">${I(ic, 'i16')}<span>${T(k)}${k === 'login.why4' ? `<a class="wlink" role="link">${T('about.github')}${I('ext', 'i16')}</a>` : ''}</span></div>`).join('')}</div>`}</div>`;
+  const field = `<div class="sec" style="margin-top:20px"><label class="label">${T('login.phoneLabel')}</label><div class="input"><span class="val">+380 </span></div><p class="help">${T('login.phoneHelp')}</p></div>`;
+  return ph(page('', `${lBrand()}<h1 class="h1">${T('login.title')}</h1><p class="lead">${T('login.leadPhone')}</p>${why}${field}${lFoot()}`, `<button class="btn primary" disabled>${T('login.phoneNext')}</button>`, 'flex'), o);
+}
+/* 24b–24d: тур — отвір навколо [data-tour=n] рахується після рендера (tourLayout) */
+function tour(n, o = {}) {
+  const tgt = { 1: '1b', 2: '2', 3: '3' }[n];
+  const tip = `<div class="ttip" data-pos="${n === 2 ? 'above' : 'below'}"><div class="tth">${T('tour.' + n + 't')}<span class="n">${T('tour.step', { n })}</span></div><p>${T('tour.' + n + 'b')}</p>
+    <div class="row"><button class="btn ghost" style="margin-left:-12px;color:var(--muted)">${T('tour.skip')}</button><span class="dots">${[1, 2, 3].map(i => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</span><button class="btn ghost" style="margin-right:-8px">${T(n === 3 ? 'tour.done' : 'tour.next')}</button></div></div>`;
+  return home4({ ...o, scroll: n === 2 ? 300 : 0, over: `<div class="thole" data-for="${tgt}"></div>${tip}` });
+}
+function tourLayout() {
+  document.querySelectorAll('.thole').forEach(h => {
+    const pf = h.closest('.pf'), el = pf.querySelector(`[data-tour="${h.dataset.for}"]`); if (!el) return;
+    const P0 = pf.getBoundingClientRect(), r = el.getBoundingClientRect(), b = 6, pad = h.dataset.for === '3' ? 2 : 6;
+    const top = r.top - P0.top - b - pad, left = Math.max(4, r.left - P0.left - b - pad), w = Math.min(P0.width - 2 * b - 8, r.width + 2 * pad), hh = Math.min(r.height + 2 * pad, P0.bottom - r.top - 40);
+    Object.assign(h.style, { top: top + 'px', left: left + 'px', width: w + 'px', height: hh + 'px', borderRadius: h.dataset.for === '3' ? '50%' : '20px' });
+    const tip = pf.querySelector('.ttip');
+    if (tip.dataset.pos === 'below') tip.style.top = (top + hh + 14) + 'px';
+    else tip.style.bottom = (P0.bottom - r.top + pad + 14 - b) + 'px';
+  });
 }
 /* ================= Сторінка ================= */
 const G = [];
@@ -1652,8 +2077,107 @@ function render() {
     ${cell('<b>18f</b> Заставка запуску: світла', splashPhone(false))}
     ${cell('<b>18g</b> Заставка запуску: темна', splashPhone(true))}
   </div>
+  <h2 class="group">19. Етап 4: головна — плеєр (розділ 11, п. 1)</h2>
+  <p class="group-note">Головна = плеєр + канали. Згори — лічильник «У добірці» і час наступної зміни. Поточна шпалера велика, по боках — попередня («Назад») і наступна («Далі»): права мініатюра завжди показує саме те, що поставить «Далі». Тап по центру — пауза/продовження, утримання будь-якої — на весь екран. Під плеєром «Не показувати». Банер — лише коли щось не так. Налаштування — шестерня в панелі.</p>
+  <div class="grid">
+    ${cell('<b>19a</b> Усе гаразд', home4())}
+    ${cell('<b>19a-412</b> 19a на 412 dp', home4({ wide: true }))}
+    ${cell('<b>19b</b> Пауза: плашка на шпалері, Play — Accent', home4({ st: 'paused' }))}
+    ${cell('<b>19c</b> Початок історії: «Назад» неактивна', home4({ st: 'start' }))}
+    ${cell('<b>19d</b> У добірці менше 2: «Далі» неактивна', home4({ st: 'few' }))}
+    ${cell('<b>19e</b> Перший синк: «3 з 10» і смужка на заглушці', home4({ st: 'first' }))}
+    ${cell('<b>19f</b> І7: шпалеру ще не поставлено (після «Не зараз»)', home4({ st: 'notset' }))}
+    ${cell('<b>19g</b> Зараз стоїть шпалера не від Laterna', home4({ st: 'external' }))}
+    ${cell('<b>19h</b> Синк: «ще 12 завантажую», прогрес у рядках, «Оновити» неактивна', home4({ st: 'sync' }))}
+    ${cell('<b>19i</b> Немає зв’язку (банер)', home4({ banner: 'offline' }))}
+    ${cell('<b>19j</b> FLOOD_WAIT (банер)', home4({ banner: 'flood' }))}
+    ${cell('<b>19k</b> Потрібно увійти знову: шпалери й далі міняються', home4({ banner: 'login' }))}
+    ${cell('<b>19l</b> Частина каналів недоступна (банер)', home4({ banner: 'issue', issue: true }))}
+    ${cell('<b>19m</b> Чекаю Wi-Fi (нейтральний банер)', home4({ banner: 'wifi' }))}
+    ${cell('<b>19n</b> Є нова версія (14j)', home4({ banner: 'upd' }))}
+    ${cell('<b>19o</b> Прокручено: блок «Канали» цілком', home4({ scroll: 420 }))}
+    ${cell('<b>19o-412</b> 19o на 412 dp', home4({ scroll: 420, wide: true }))}
+    ${cell('<b>19p</b> Канал із проблемою в списку (після 19l)', home4({ banner: 'issue', issue: true, scroll: 480 }))}
+    ${cell('<b>19q</b> Після синку в добірці нічого (усі канали дали 0)', home4({ st: 'empty' }))}
+  </div>
+  <h2 class="group">20. Етап 4: перегляд, додавання й видалення каналу (п. 2, 3)</h2>
+  <p class="group-note">Перегляд — утримання будь-якої з трьох мініатюр; дотик будь-де або «Назад» закриває. «Додати канал» — нижня панель над клавіатурою; новий канал отримує 10 нових вертикальних. «Видалити» — з підтвердженням; останній канал видалити не можна.</p>
+  <div class="grid">
+    ${cell('<b>20a</b> Перегляд на весь екран (утримання)', fullView())}
+    ${cell('<b>20b</b> Додати канал: введення', home4({ scroll: 330, kbd: 'text', over: addSheet() }))}
+    ${cell('<b>20c</b> Додати канал: перевіряю', home4({ scroll: 330, kbd: 'text', over: addSheet({ add: 'checking' }) }))}
+    ${cell('<b>20d</b> Додати канал: не знайдено', home4({ scroll: 330, kbd: 'text', over: addSheet({ add: 'bad' }) }))}
+    ${cell('<b>20e</b> Додати канал: не схоже на назву', home4({ scroll: 330, kbd: 'text', over: addSheet({ add: 'invalid' }) }))}
+    ${cell('<b>20f</b> Видалити — підтвердження', home4({ scroll: 330, over: dlg4(T('ch.delTitle', { channel: 'mountain_walls' }), T('ch.delBody'), T('set.cancel'), T('ch.delOk'), true) }))}
+    ${cell('<b>20g</b> Один канал: видалити неактивне', home4({ scroll: 330, one: true }))}
+    ${cell('<b>20h</b> 10 каналів: «Додати канал» неактивне', home4({ scroll: 880, max: true }))}
+  </div>
+  <h2 class="group">21. Етап 4: сторінка каналу (п. 4) — варіант Б</h2>
+  <p class="group-note">Один екран на канал: режим і його параметри згори, під ними галерея лише цього каналу (без вкладок). «Зберегти» — у футері, «Назад» зі змінами питає. Взято <b>Б</b>: у «Нових» і «За словом» галерея позначає, що саме братиму (рамка + галка в куті), решта притемнена; позначки йдуть за чернеткою. Галки ставлять лише у «Вибраних».</p>
+  <div class="grid">
+    ${cell('<b>21a</b> «Нові»: позначено 10, що братиму', chPage({ mode: 'new' }))}
+    ${cell('<b>21a-412</b> 21a на 412 dp', chPage({ mode: 'new', wide: true }))}
+    ${cell('<b>21b</b> «Вибрані»: галки (альбоми)', chPage({ mode: 'picked' }))}
+    ${cell('<b>21c</b> «Вибрані» без жодної галки — не зберігається', chPage({ mode: 'picked', err: true }))}
+    ${cell('<b>21d</b> «За словом»: клавіатура, позначки вже за чернеткою', chPage({ mode: 'word', kbd: 'text' }))}
+    ${cell('<b>21e</b> «За словом»: нічого не знайдено', chPage({ mode: 'word', wordEmpty: true }))}
+    ${cell('<b>21f</b> «Назад» з незбереженими змінями', chPage({ mode: 'new', draftN: 20, discard: true, n: 21 }))}
+    ${cell('<b>21g</b> «Нові»: N змінено на 20 до «Зберегти» — позначки вже нові', chPage({ mode: 'new', draftN: 20, scroll: 190, n: 21 }))}
+    ${cell('<b>21h</b> «За словом»: позначено збіги', chPage({ mode: 'word' }))}
+    ${cell('<b>21h-412</b> 21h на 412 dp', chPage({ mode: 'word', wide: true }))}
+    ${cell('<b>21i</b> Галерея ще вантажиться: позначок немає', chPage({ mode: 'new', skel: true }))}
+    ${cell('<b>21j</b> «Нові», «Кожна окремо»: альбом 2/5 розкладено', chPage({ mode: 'new', each: true, scroll: 230 }))}
+  </div>
+  <h2 class="group">21-А. Історія: варіант А (не взято 30.11)</h2>
+  <p class="group-note">Лишаю для історії. У «Нових» і «За словом» галерея лише для перегляду, галок і позначок немає. Не верстати.</p>
+  <div class="grid">
+    ${cell('<b>21a-A</b> А: «Нові» — галерея лише для перегляду', chPage({ mode: 'new', v: 'A' }))}
+    ${cell('<b>21h-A</b> А: «За словом» — галерея лише для перегляду', chPage({ mode: 'word', v: 'A' }))}
+  </div>
+  <h2 class="group">22. Етап 4: альбоми в галереї (п. 5)</h2>
+  <p class="group-note">Альбом — стос із перших 3 картинок, бейдж — скільки в ньому. Галка на альбомі вибирає всі, частково вибраний — «пігулка» з галкою й лічильником 2/5. Тап по альбому відкриває його. Перемикач «Альбоми / Кожна окремо» — над сіткою.</p>
+  <div class="grid">
+    ${cell('<b>22a</b> Сітка з альбомами: повний, частковий, без вибору', chPage({ mode: 'picked', scroll: 230 }))}
+    ${cell('<b>22a-412</b> 22a на 412 dp', chPage({ mode: 'picked', scroll: 230, wide: true }))}
+    ${cell('<b>22b</b> Розкритий альбом', albumPage())}
+    ${cell('<b>22c</b> «Кожна окремо»', chPage({ mode: 'picked', scroll: 230, each: true }))}
+    ${cell('<b>22d</b> Фільтр «Вертикальні»: альбом 5 → 3, альбом 3 → одна плитка', chPage({ mode: 'picked', scroll: 230, filter: 'port' }))}
+    ${cell('<b>22e</b> Часткова галка: три способи, обрано третій', partOpts())}
+  </div>
+  <h2 class="group">23. Етап 4: загальні налаштування (п. 6)</h2>
+  <p class="group-note">Шестерня на головній. Три групи: Шпалери (як часто, куди), Завантаження (мережа, кеш), Застосунок (тема, мова, оновлення, «Про», вихід). «Свої ключі» — за прапорцем збірки, перед «Про».</p>
+  <div class="grid">
+    ${cell('<b>23a</b> Верх: інтервал, «Куди ставити», «Оновлювати канали»', gsPage())}
+    ${cell('<b>23a-412</b> 23a на 412 dp', gsPage({ wide: true }))}
+    ${cell('<b>23b</b> Низ: кеш, тема, мова, оновлення, «Про», вихід', gsPage({ scroll: 600, theme: 'dark' }))}
+    ${cell('<b>23c</b> «Назад» з незбереженими змінями', gsPage({ discard: true }))}
+    ${cell('<b>23d</b> «Вийти з Telegram» — підтвердження', gsPage({ scroll: 600, logout: true }))}
+    ${cell('<b>23e</b> «Оновлювати канали» (типово 3 год) поруч із мережею, «Лише Wi-Fi»', gsPage({ scroll: 300 }))}
+    ${cell('<b>23f</b> Те саме, «Будь-яка мережа» — інший підпис', gsPage({ scroll: 300, net: 'any' }))}
+  </div>
+  <h2 class="group">24. Етап 4: вхід «навіщо» і тур (п. 7, 8)</h2>
+  <p class="group-note">На 15a — картка «Навіщо входити?»: чотири рядки, останній — код на GitHub із посиланням. Тур — 3 підказки поверх головної, раз після питання про першу шпалеру; «Пропустити» закриває всі.</p>
+  <div class="grid">
+    ${cell('<b>24a</b> Вхід: «Навіщо входити?» згорнуто (типово)', lPhoneWhy())}
+    ${cell('<b>24a-412</b> 24a на 412 dp', lPhoneWhy({ wide: true }))}
+    ${cell('<b>24e</b> «Навіщо входити?» розгорнуто, фокус на рядку', lPhoneWhy({ open: true, focus: true }))}
+    ${cell('<b>24e-412</b> 24e на 412 dp', lPhoneWhy({ open: true, wide: true }))}
+    ${cell('<b>24b</b> Тур 1/3: плеєр', tour(1))}
+    ${cell('<b>24c</b> Тур 2/3: канали', tour(2))}
+    ${cell('<b>24d</b> Тур 3/3: налаштування', tour(3))}
+  </div>
+  <h2 class="group">25. Етап 4: завантаження в русі (розділ 11, П11–П12)</h2>
+  <p class="group-note">Прев’ю з’являються м’яко (220 мс, без зсуву сітки: розмір плитки відомий наперед). На плитці, оригінал якої качається для добірки, — «пігулка» з кільцем і відсотками. У рядку каналу під час синку — «Завантажую 3 з 10» і тонка смужка по нижньому краю. На плеєрі перша картинка проявляється з заглушки. Кадри зі станами між анімаціями — застиглі моменти.</p>
+  <div class="grid">
+    ${cell('<b>25a</b> Галерея вантажиться: готові, оригінал 42 %, розмір невідомий, поява, скелет', chPage({ mode: 'new', loading: true, scroll: 230 }))}
+    ${cell('<b>25a-412</b> 25a на 412 dp', chPage({ mode: 'new', loading: true, scroll: 230, wide: true }))}
+    ${cell('<b>25b</b> Розкадровка: поява, прогрес оригіналу, смужка каналу, без анімацій', motionSpec())}
+    ${cell('<b>25c</b> Канали під час синку: готово · 3 з 10 · шукаю · скоро', home4({ st: 'sync', scroll: 420 }))}
+    ${cell('<b>25d</b> Перша картинка проявляється з заглушки (кадр 160 мс)', home4({ st: 'arrive' }))}
+  </div>
 `;
   document.getElementById('root').innerHTML = html;
+  tourLayout();
 }
 function sw(id, attr, fn) {
   document.getElementById(id).addEventListener('click', e => {

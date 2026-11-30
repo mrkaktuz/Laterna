@@ -11,7 +11,8 @@ namespace Twp.Core.Engine;
 /// </summary>
 public sealed partial class WallpaperEngine : IAsyncDisposable
 {
-    public static readonly TimeSpan SyncInterval = TimeSpan.FromHours(6);
+    /// <summary>Stage 4: how often the channels are checked — <see cref="TwpSettings.SyncHours"/> (3 h by default; was 6 h).</summary>
+    public TimeSpan SyncInterval => _settings.Settings.SyncInterval;
     /// <summary>Retry delays after failed syncs (network errors / unexpected errors), growing with each failure in a row.</summary>
     public static readonly TimeSpan[] NetworkBackoff = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
     public static readonly TimeSpan[] ErrorBackoff = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30), TimeSpan.FromHours(6)];
@@ -88,11 +89,26 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         _thumbs = new ImageCache(paths.ThumbsDir);
         _avatars = new ImageCache(paths.AvatarsDir);
         _rotation = new RotationQueue(random);
+        _pausedFile = paths.PausedFile;
 
         var loaded = _settingsStore.Load();
         // "Selected" saved with ticks only stays valid even if the ticks are gone now (nothing found keeps the rotation).
         _settings = SettingsValidator.Validate(loaded, hasPicked: true).Valid ?? SettingsValidator.Validate(new TwpSettings()).Valid!;
         _state = _stateStore.Load();
+        // Stage 4: the history as saved, kept within its limit; an older state (none) starts with the picture on screen.
+        var history = (_state.History ?? []).Where(k => !string.IsNullOrEmpty(k)).ToList();
+        if (history.Count == 0 && _state.CurrentKey is { } onScreen) { history.Add(onScreen); _state.HistoryCursor = 0; }
+        if (history.Count > HistoryLimit) { _state.HistoryCursor -= history.Count - HistoryLimit; history.RemoveRange(0, history.Count - HistoryLimit); }
+        // The cursor must point at the picture on screen (a damaged cursor would replay old pictures as "Next").
+        if (_state.CurrentKey is { } cur && (_state.HistoryCursor < 0 || _state.HistoryCursor >= history.Count || history[_state.HistoryCursor] != cur))
+        {
+            var at = history.LastIndexOf(cur);
+            if (at < 0) { history.Add(cur); if (history.Count > HistoryLimit) history.RemoveAt(0); at = history.Count - 1; }
+            _state.HistoryCursor = at;
+        }
+        _state.History = [.. history];
+        _history = history;
+        _state.HistoryCursor = Math.Clamp(_state.HistoryCursor, -1, history.Count - 1);
         // A pause or backoff from the previous process (I3: a phone's process ends between jobs); a time too far ahead
         // (clock moved, edited file) is dropped.
         var started = _clock.UtcNow;
@@ -134,7 +150,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 var channels = _settings.Settings.AllChannels;
                 var problems = channels.Where(c => _channelProblems.ContainsKey(c))
                     .ToDictionary(c => c, c => _channelProblems[c].Problem, StringComparer.OrdinalIgnoreCase);
-                return new EngineStatus(state, _state.LastSync, flood, _rotation.Count, _state.CurrentKey, _rotation.CanAdvance, _protected, _notFound, _nothingFound)
+                var canAdvance = _rotation.CanAdvance || HistoryKey(forward: true) is not null;
+                return new EngineStatus(state, _state.LastSync, flood, _rotation.Count, _state.CurrentKey, canAdvance, _protected, _notFound, _nothingFound)
                 {
                     ChannelCount = channels.Count,
                     ChannelProblems = problems,
@@ -283,7 +300,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     }
 
     /// <summary>
-    /// Between syncs (every 6 h) a cheap "who am I" request every <see cref="AuthCheckInterval"/> notices a session
+    /// Between syncs (every 1–12 h, the settings) a cheap "who am I" request every <see cref="AuthCheckInterval"/> notices a session
     /// that was ended from the phone. Network errors are ignored (the next check tries again).
     /// </summary>
     private void StartAuthCheckIfDue(DateTimeOffset now)
@@ -400,6 +417,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// </summary>
     public ChannelImage? PeekNext()
     {
+        // Stage 4: after "Back", "Next" goes forward through the history first.
+        if (HistoryKey(forward: true) is { } ahead) { lock (_gate) return Usable(ahead); }
         if (!_rotation.CanAdvance) return null;
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -417,10 +436,24 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// <summary>File of an image in the cache (for a preview), or null.</summary>
     public string? PathOf(ChannelImage image) => _cache.PathOf(image) is { } p && File.Exists(p) ? p : null;
 
+    /// <summary>Stage 4: the picture "Back" sets — the one shown before (through the history), or null.</summary>
+    public ChannelImage? PeekPrevious()
+    {
+        if (HistoryKey(forward: false) is not { } key) return null;
+        lock (_gate) return Usable(key);
+    }
+
+    /// <summary>Stage 4, "Back": the picture shown before this one. False when there is none.</summary>
+    public async Task<bool> PreviousAsync()
+    {
+        if (HistoryKey(forward: false) is null) return false;
+        return await ChangeAsync(onlyIfDue: false, "back", step: Step.Back);
+    }
+
     /// <summary>"Next wallpaper". False when there is nothing else to show.</summary>
     public async Task<bool> NextAsync()
     {
-        if (!_rotation.CanAdvance) return false;
+        if (!_rotation.CanAdvance && HistoryKey(forward: true) is null) return false;
         return await ChangeAsync(onlyIfDue: false, "next");
     }
 
@@ -447,7 +480,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             return false;
         }
         _rotation.Remove(key);
-        lock (_gate) _available.Remove(key);
+        lock (_gate)
+        {
+            _available.Remove(key);
+            // Stage 4: out of the history too; "Next" then sets what was after it (the right thumbnail).
+            DropFromHistory(key);
+        }
         await ChangeAsync(onlyIfDue: false, "hidden");
         return true;
     }
@@ -458,7 +496,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// </summary>
     public IReadOnlyList<SettingsProblem> ApplySettings(TwpSettings settings)
     {
-        var (valid, problems) = SettingsValidator.Validate(settings, hasPicked: HasPickedIn(settings.AllChannels));
+        var (valid, problems) = SettingsValidator.Validate(settings, hasPicked: HasPickedIn(settings.AllChannels), pickedIn: c => HasPickedIn([c]));
         if (valid is null) return problems;
         try
         {
@@ -476,10 +514,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             limitLowered = valid.Settings.CacheLimitGb < old.CacheLimitGb;
             fitChanged = old.Fit != valid.Settings.Fit && _wallpaper.SupportsFit;
             targetChanged = ScreenFor(old.Target) != ScreenFor(valid.Settings.Target);
-            sourceChanged = !old.AllChannels.SequenceEqual(valid.Settings.AllChannels, StringComparer.OrdinalIgnoreCase) || old.Mode != valid.Settings.Mode
-                || old.LatestCount != valid.Settings.LatestCount
-                || old.Keywords != valid.Settings.Keywords || old.LatestOrientation != valid.Settings.LatestOrientation
-                || old.KeywordOrientation != valid.Settings.KeywordOrientation;
+            // Stage 4: what every channel takes (its own source over the common values), not the common values alone.
+            sourceChanged = !old.SameSource(valid.Settings);
             _settings = valid;
             if (sourceChanged) { _protected = _notFound = _nothingFound = false; _channelProblems.Clear(); }
         }
@@ -565,11 +601,17 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             bool force;
             lock (_gate) force = _forceAllChannels;
             var problems = 0;
+            lock (_gate)
+            {
+                _progress = s.AllChannels.ToDictionary(c => c, _ => new ChannelSync(SyncStep.Soon), StringComparer.OrdinalIgnoreCase);
+                _downloading = null;
+            }
             foreach (var name in s.AllChannels)
             {
                 ct.ThrowIfCancellationRequested();
                 lock (_gate)
                     if (!force && _channelProblems.TryGetValue(name, out var p) && _clock.UtcNow < p.RetryAt) { problems++; continue; }
+                SetProgress(name, new ChannelSync(SyncStep.Checking));
                 try
                 {
                     await SyncChannelAsync(source, name, valid, ct);
@@ -656,6 +698,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             lock (_gate)
             {
                 _syncing = false;
+                _downloading = null;
+                foreach (var c in _progress.Keys.ToList()) _progress[c] = Finished(_progress[c]); // П11: the rows go back to their summary
                 restart = _restartSync && !_disposed;
                 _restartSync = false;
                 if (restart) _restartPending = true;
@@ -758,12 +802,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         }
     }
 
-    private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => valid.Settings.Mode switch
+    private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => valid.RuleOf(idx.Channel).Rule is var rule ? rule.Mode switch
     {
-        SourceMode.Latest => ImageSelector.Select(idx.Images, valid, _blacklist).Count < valid.Settings.LatestCount,
+        SourceMode.Latest => ImageSelector.Select(idx.Images, valid, _blacklist).Count < rule.LatestCount,
         SourceMode.Keywords => idx.NewestScannedId - idx.OldestScannedId < KeywordScanLimit,
         _ => false,
-    };
+    } : false;
 
     /// <summary>
     /// The newest wanted images whose sizes fit into the cache limit together (the wallpaper on screen counts too).
@@ -808,6 +852,13 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             AppLog.Warn("None of the wanted images fits the size limits.");
         }
         var keep = fitting.Select(i => i.CacheFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // П11: how many files each channel still has to download in this sync (0: it is done at once).
+        var todo = fitting.Where(i => !_cache.Has(i)).GroupBy(i => i.Channel, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+        var doneBy = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        lock (_gate)
+            foreach (var c in _progress.Keys.ToList())
+                _progress[c] = todo.TryGetValue(c, out var n) ? new ChannelSync(SyncStep.Loading, 0, n) : new ChannelSync(SyncStep.Done);
+        Raise();
         var total = _cache.TotalBytes();
         var downloaded = 0;
         var wantedKeys = wanted.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
@@ -832,8 +883,10 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             {
                 var (fs, partPath) = _cache.CreatePart(image);
                 part = partPath;
+                lock (_gate) _downloading = new Downloading(image.Key, image.Channel, 0, image.Size);
+                var progress = new SyncProgressReport(this, image);
                 await using (fs)
-                    await source.DownloadAsync(image, fs, null, ct);
+                    await source.DownloadAsync(image, fs, progress, ct);
                 _cache.Commit(part, image);
             }
             catch (Exception ex) when (ex is ImageGoneException or ImageTooLargeException)
@@ -849,6 +902,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             finally
             {
                 if (part is not null) TryDelete(part);
+                lock (_gate)
+                {
+                    _downloading = null;
+                    // П11: one more of this channel's files is done (stored or skipped).
+                    doneBy[image.Channel] = doneBy.GetValueOrDefault(image.Channel) + 1;
+                    if (_progress.TryGetValue(image.Channel, out var cp) && cp.Step == SyncStep.Loading)
+                        _progress[image.Channel] = doneBy[image.Channel] >= cp.Total ? Finished(cp) : cp with { Done = doneBy[image.Channel], Current = 0 };
+                }
             }
 
             total += image.Size;
@@ -966,12 +1027,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             var last = _state.LastSync;
             // A time in the future (clock moved back, edited file) counts as overdue.
             return _interruptedByOffline
-                || (_retryAt is { } r ? now >= r || r - now > SyncInterval : last is null || last > now || now - last >= SyncInterval);
+                // A retry further ahead than any backoff step (or the check period) means the clock moved: due now.
+                || (_retryAt is { } r ? now >= r || r - now > (SyncInterval > ErrorBackoff[^1] ? SyncInterval : ErrorBackoff[^1]) : last is null || last > now || now - last >= SyncInterval);
         }
     }
 
     /// <param name="chosenKey">I7: the person's choice — this picture (if still there) and no wait for the first choice.</param>
-    private async Task<bool> ChangeAsync(bool onlyIfDue, string reason, TimeSpan early = default, string? chosenKey = null, bool chosen = false)
+    private async Task<bool> ChangeAsync(bool onlyIfDue, string reason, TimeSpan early = default, string? chosenKey = null, bool chosen = false,
+        Step step = Step.Forward)
     {
         await _changeLock.WaitAsync();
         var shown = false;
@@ -981,6 +1044,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (!chosen && AwaitingFirstChoice) return false;
             if (onlyIfDue)
             {
+                if (IsPaused) return false; // stage 4: no automatic change while paused (the pages, the timer, the job)
                 var now = _clock.UtcNow;
                 bool due;
                 lock (_gate)
@@ -995,13 +1059,22 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             }
             for (var attempt = 0; attempt < 5; attempt++)
             {
+                if (onlyIfDue && IsPaused) return false; // paused while this change was being prepared
                 string? key;
+                int? historyIndex = null;
                 if (chosenKey is not null)
                 {
                     key = chosenKey;            // the picture of the preview (15u), not the rotation's next one
                     chosenKey = null;           // gone meanwhile: the rotation's next one on the next attempt
                     _rotation.SetCurrent(key);
                 }
+                else if (HistoryAt(step == Step.Forward) is { } shownBefore)
+                {
+                    key = shownBefore.Key;      // stage 4: back, or forward again after "Back"
+                    historyIndex = shownBefore.Index;
+                    _rotation.SetCurrent(key);
+                }
+                else if (step == Step.Back) return false;
                 else key = _rotation.Next();
                 if (key is null) return false;
                 ChannelImage? image;
@@ -1010,6 +1083,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 if (path is null || !File.Exists(path))
                 {
                     _rotation.Remove(key); // evicted or deleted by hand
+                    if (historyIndex is not null) lock (_gate) DropFromHistory(key);
                     continue;
                 }
                 bool same;
@@ -1036,6 +1110,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 catch (FileNotFoundException)
                 {
                     _rotation.Remove(key); // evicted between the check and the call
+                    if (historyIndex is not null) lock (_gate) DropFromHistory(key);
                     continue;
                 }
                 catch (Exception ex)
@@ -1054,6 +1129,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                     _wallpaperFailedAt = null;
                     _state.CurrentKey = key;
                     _state.LastChange = _clock.UtcNow;
+                    Remember(key, historyIndex);
                 }
                 // One line per change: tells "Next did nothing" from look-alike or slow (huge) images. The post number and
                 // size, not the 19-digit document id (the log's phone-number filter would hide it).
@@ -1076,6 +1152,170 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     }
 
     private bool _changing;
+
+    // ---- Stage 4 (П11): progress of the running sync ----
+
+    private Dictionary<string, ChannelSync> _progress = new(StringComparer.OrdinalIgnoreCase);
+    private Downloading? _downloading;
+    private long _lastProgressRaise;
+
+    /// <summary>A channel done: its total kept (Done = Total), so "m of n" over all channels never goes back.</summary>
+    private static ChannelSync Finished(ChannelSync p) => new(SyncStep.Done, p.Total, p.Total);
+
+    /// <summary>Each channel's step in the running sync (empty when none has run).</summary>
+    public IReadOnlyDictionary<string, ChannelSync> SyncProgress { get { lock (_gate) return new Dictionary<string, ChannelSync>(_progress, StringComparer.OrdinalIgnoreCase); } }
+
+    /// <summary>The original downloading now, or null.</summary>
+    public Downloading? DownloadingNow { get { lock (_gate) return _downloading; } }
+
+    private void SetProgress(string channel, ChannelSync step)
+    {
+        lock (_gate) _progress[channel] = step;
+        Raise();
+    }
+
+    /// <summary>The bytes of the file downloading now; the pages hear of it at most every 250 ms.</summary>
+    private sealed class SyncProgressReport(WallpaperEngine engine, ChannelImage image) : IProgress<long>
+    {
+        public void Report(long bytes)
+        {
+            lock (engine._gate)
+            {
+                if (engine._downloading?.Key != image.Key) return;
+                engine._downloading = engine._downloading with { Bytes = bytes };
+                if (image.Size > 0 && engine._progress.TryGetValue(image.Channel, out var cp) && cp.Step == SyncStep.Loading)
+                    engine._progress[image.Channel] = cp with { Current = Math.Clamp((double)bytes / image.Size, 0, 1) };
+            }
+            var now = Environment.TickCount64;
+            if (now - Interlocked.Read(ref engine._lastProgressRaise) < 250) return;
+            Interlocked.Exchange(ref engine._lastProgressRaise, now);
+            engine.Raise();
+        }
+    }
+    private List<string> _history = [];
+
+    // ---- Stage 4: the player's history and pause ----
+
+    /// <summary>How many shown pictures "Back" can go through.</summary>
+    public const int HistoryLimit = 20;
+
+    private enum Step { Forward, Back }
+
+    private readonly string _pausedFile;
+
+    /// <summary>Stage 4: the automatic changes (the timer, the background job) are paused; a person's changes still work.</summary>
+    public bool IsPaused => File.Exists(_pausedFile);
+
+    /// <summary>Stage 4, "Pause": no automatic change until "Play" (kept over a restart; the sync goes on).</summary>
+    /// <returns>False when it could not be saved (still playing).</returns>
+    public bool Pause()
+    {
+        try { File.WriteAllBytes(_pausedFile, []); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn($"Pause not saved ({ex.GetType().Name}).");
+            return false;
+        }
+        AppLog.Info("Rotation paused.");
+        Raise();
+        return true;
+    }
+
+    /// <summary>Stage 4, "Play": the automatic changes again, the next one a whole interval from now (no change now).</summary>
+    /// <returns>False when the pause could not be removed (still paused).</returns>
+    public bool Play()
+    {
+        if (!IsPaused) return true; // not paused: nothing to restart (the count goes on)
+        try { if (File.Exists(_pausedFile)) File.Delete(_pausedFile); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn($"Play not saved ({ex.GetType().Name}).");
+            return false;
+        }
+        lock (_gate) if (_state.CurrentKey is not null) _state.LastChange = _clock.UtcNow;
+        SaveState();
+        AppLog.Info("Rotation playing.");
+        Raise();
+        return true;
+    }
+
+    /// <summary>
+    /// Stage 4, the player's "Next at HH:MM": the last change (automatic, "Next", "Back", "Don't show this" or "Play")
+    /// plus the interval (<see cref="NextChangeAt"/>, which the head's timer uses). Null while paused, before the first
+    /// wallpaper is chosen, with fewer than 2 pictures or none on screen.
+    /// </summary>
+    public DateTimeOffset? NextChangeShownAt
+    {
+        get
+        {
+            if (IsPaused || AwaitingFirstChoice) return null;
+            lock (_gate)
+                return _rotation.Count < 2 || _state.CurrentKey is null || _state.LastChange is not { } last ? null : last + _settings.Settings.Interval;
+        }
+    }
+
+    /// <summary>Stage 4: how many pictures of each channel are in the rotation (their sum is the rotation's count).</summary>
+    public IReadOnlyDictionary<string, int> CountsByChannel()
+    {
+        var keys = _rotation.Keys();
+        lock (_gate)
+            return keys.Select(k => _available.TryGetValue(k, out var i) ? i.Channel : null).OfType<string>()
+                .GroupBy(c => c, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The history's next usable picture after the cursor (forward) or before it (back), or null.</summary>
+    private string? HistoryKey(bool forward) => HistoryAt(forward) is { } at ? at.Key : null;
+
+    /// <summary>
+    /// The history's next usable position after the cursor (forward) or before it (back): its index and key (a picture
+    /// may be in the history more than once, so the position, not the key, is what the cursor moves to).
+    /// </summary>
+    private (int Index, string Key)? HistoryAt(bool forward)
+    {
+        lock (_gate)
+        {
+            var h = _history;
+            var channels = _settings.Settings.AllChannels;
+            // Downloaded, not hidden (hiding takes it out of _available) and of a channel still in the list.
+            bool Ok(string k) => Usable(k) is { } i && channels.Contains(i.Channel, StringComparer.OrdinalIgnoreCase);
+            if (forward) { for (var i = _state.HistoryCursor + 1; i < h.Count; i++) if (Ok(h[i])) return (i, h[i]); }
+            else { for (var i = _state.HistoryCursor - 1; i >= 0; i--) if (Ok(h[i])) return (i, h[i]); }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// After a change (under <see cref="_gate"/>): move the cursor to the history's position the picture came from, or
+    /// append a new one.
+    /// </summary>
+    private void Remember(string key, int? historyIndex)
+    {
+        var h = _history;
+        if (historyIndex is { } wanted)
+        {
+            // The position chosen before the set; if the history changed meanwhile, the nearest copy of the key.
+            var at = wanted < h.Count && h[wanted] == key ? wanted
+                : Enumerable.Range(0, h.Count).Where(i => h[i] == key).OrderBy(i => Math.Abs(i - wanted)).Select(i => (int?)i).FirstOrDefault();
+            if (at is { } found) { _state.HistoryCursor = found; return; }
+        }
+        // A new picture: what was ahead of the cursor could not be used (forward found nothing usable), so it goes.
+        if (_state.HistoryCursor < h.Count - 1) h.RemoveRange(_state.HistoryCursor + 1, h.Count - _state.HistoryCursor - 1);
+        h.Add(key);
+        if (h.Count > HistoryLimit) h.RemoveRange(0, h.Count - HistoryLimit);
+        _state.HistoryCursor = h.Count - 1;
+    }
+
+    /// <summary>A picture whose file is gone or that is hidden: every copy of it leaves the history (under <see cref="_gate"/>).</summary>
+    private void DropFromHistory(string key)
+    {
+        var h = _history;
+        for (var at = h.Count - 1; at >= 0; at--)
+        {
+            if (h[at] != key) continue;
+            h.RemoveAt(at);
+            if (at <= _state.HistoryCursor) _state.HistoryCursor--;
+        }
+    }
 
     /// <summary>
     /// I7 (Android): the marker of a new installation that waits for the person's choice of the first wallpaper (a file,
@@ -1190,6 +1430,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 {
                     CurrentKey = _state.CurrentKey, LastChange = _state.LastChange, LastSync = _state.LastSync,
                     FloodUntil = _floodUntil, RetryAt = _retryAt,
+                    History = [.. _history], HistoryCursor = _state.HistoryCursor,
                 };
             try { _stateStore.Save(copy); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"State not saved ({ex.GetType().Name})."); }

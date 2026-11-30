@@ -65,6 +65,8 @@
         <StackPanel x:Name="NumberPanel" Spacing="4">
           <TextBlock x:Name="NumberTitle" Classes="h1" TextWrapping="Wrap" />
           <TextBlock x:Name="NumberLead" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12" />
+          <!-- Stage 4 (П7): "Why sign in?" — a collapsed card, opened by a tap (built in code) -->
+          <ContentControl x:Name="WhySlot" Margin="0,0,0,16" />
           <TextBlock x:Name="PhoneLabel" Classes="label" />
           <TextBox x:Name="PhoneBox" MinHeight="44">
             <TextBox.InnerRightContent>

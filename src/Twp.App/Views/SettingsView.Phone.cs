@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using Twp.App.Controls;
 using Twp.Core.Abstractions;
 using Twp.Core.Settings;
 
@@ -13,6 +14,18 @@ namespace Twp.App.Views;
 /// (position, start with Windows, open folder), "Where to set" after the interval, Save across the footer, "Set up" as a
 /// page of its own and "Back" that asks before unsaved changes are lost.
 /// </summary>
+/// <summary>A block of the phone's settings page to scroll to.</summary>
+public enum SettingsBlock { Top, Channels, Source, Interval, Target }
+
+/// <summary>Stage 4: which phone page a <see cref="SettingsView"/> is.</summary>
+public enum PhoneSettingsPage
+{
+    /// <summary>23a: the wallpaper, downloads and app settings (gear on the home page).</summary>
+    General,
+    /// <summary>Until the channel page (I4): the channel list and "What to take" for all.</summary>
+    Sources,
+}
+
 public partial class SettingsView
 {
     private readonly List<RadioButton> _targetButtons = [];
@@ -21,7 +34,7 @@ public partial class SettingsView
     public event Action? PageTitleChanged;
 
     /// <summary>The title of the page bar: the mode while its "Set up" page is open (16f, 16g).</summary>
-    public string PageTitle => CfgOverlay.IsVisible ? ModeText() : T.Get("set.title");
+    public string PageTitle => CfgOverlay.IsVisible ? ModeText() : T.Get(_phonePage == PhoneSettingsPage.General ? "gs.title" : "set.channels");
 
     private void InitPhone(InputElement keyRoot)
     {
@@ -64,6 +77,31 @@ public partial class SettingsView
             Networks.Children.Add(b);
         }
         UpdateNetworkHelp();
+
+        // Stage 4 (П6, П12): "Check channels" and "Theme" as segments; the page is arranged into its groups below.
+        SyncLabel.Text = T.Get("set.sync");
+        Avalonia.Automation.AutomationProperties.SetName(SyncHours, T.Get("set.sync"));
+        foreach (var hours in TwpSettings.SyncHourPresets)
+        {
+            var b = new RadioButton { Classes = { "seg" }, GroupName = "sync", Content = T.Get($"set.int.{hours * 60}"), Tag = hours };
+            if (_syncButtons.Count == 0) b.Classes.Add("first");
+            b.IsChecked = _initial.SyncInterval == TimeSpan.FromHours(hours);
+            _syncButtons.Add(b);
+            SyncHours.Children.Add(b);
+        }
+        foreach (var b in _networkButtons) b.IsCheckedChanged += (_, _) => UpdateSyncHelp();
+        UpdateSyncHelp();
+        ThemeLabel.Text = T.Get("set.theme");
+        Avalonia.Automation.AutomationProperties.SetName(Themes, T.Get("set.theme"));
+        foreach (var (theme, key) in new[] { (UiTheme.System, "system"), (UiTheme.Light, "light"), (UiTheme.Dark, "dark") })
+        {
+            var b = new RadioButton { Classes = { "seg" }, GroupName = "theme", Content = T.Get($"set.theme.{key}"), Tag = theme };
+            if (_themeButtons.Count == 0) b.Classes.Add("first");
+            b.IsChecked = _initial.Theme == theme;
+            _themeButtons.Add(b);
+            Themes.Children.Add(b);
+        }
+        ArrangePhonePage();
 
         // Page anatomy: content margins 8/16/24, the footer with one full-width button over the navigation bar.
         if (Scroll.Content is StackPanel content) content.Margin = new Thickness(16, 8, 16, 24);
@@ -111,6 +149,118 @@ public partial class SettingsView
             if (!DiscardOpen) return;
             if (e.Key == Key.Escape) { e.Handled = true; CloseDiscard(); }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private readonly List<RadioButton> _syncButtons = [];
+    private readonly List<RadioButton> _themeButtons = [];
+    private readonly EvenGrid SyncHours = new() { Name = "SyncHours", Columns = 4 };
+    private readonly EvenGrid Themes = new() { Name = "Themes", Columns = 3 };
+    private readonly TextBlock SyncLabel = new() { Classes = { "label" } };
+    private readonly TextBlock SyncHelp = new() { Classes = { "help" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+    private readonly TextBlock ThemeLabel = new() { Classes = { "label" } };
+
+    private int SelectedSyncHours() =>
+        _syncButtons.FirstOrDefault(b => b.IsChecked == true)?.Tag is int h ? h : (int)_initial.SyncInterval.TotalHours;
+
+    private UiTheme SelectedTheme() => _themeButtons.FirstOrDefault(b => b.IsChecked == true)?.Tag is UiTheme t ? t : _initial.Theme;
+
+    private void UpdateSyncHelp() => SyncHelp.Text = T.Get(SelectedNetwork() == SyncNetwork.Any ? "set.sync.helpAny" : "set.sync.helpWifi");
+
+    /// <summary>
+    /// Stage 4 (П6): the general page in three groups — wallpapers (interval, where to set), downloads (check channels,
+    /// network, cache), the app (theme, language, updates, own keys, About, sign out); the channels and "What to take"
+    /// are not here. The sources page (until I4) has only those two.
+    /// </summary>
+    private void ArrangePhonePage()
+    {
+        if (Scroll.Content is not StackPanel content) return;
+        static Control Detach(Control c) { if (c.Parent is Panel p) p.Children.Remove(c); return c; }
+        var channels = (Control)ChannelLabel.Parent!;
+        var source = (Control)SourceLabel.Parent!;
+        var interval = (Control)IntervalLabel.Parent!;
+        var cache = (Control)CacheLabel.Parent!;
+        var lang = (Control)LangLabel.Parent!;
+        var autoUpdate = (Control)AutoUpdate.Parent!.Parent!;
+        content.Children.Clear();
+        if (_phonePage == PhoneSettingsPage.Sources)
+        {
+            content.Children.Add(channels);
+            content.Children.Add(source);
+            return;
+        }
+        foreach (var c in new[] { cache, lang, autoUpdate, KeysSection, AboutLink, LogoutSeparator, LogoutButton }) Detach(c);
+        var sync = new StackPanel { Name = "SyncSection", Children = { SyncLabel, new Border { Classes = { "segs" }, Child = SyncHours }, SyncHelp } };
+        var theme = new StackPanel { Name = "ThemeSection", Children = { ThemeLabel, new Border { Classes = { "segs" }, Child = Themes } } };
+        // П6: "About" and "Sign out" as a card list (rows 52: icon 20, Medium text; About with a chevron, Sign out Danger).
+        var aboutList = AboutCard();
+        Scroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden; // no bar at rest
+        content.Children.Add(Group("gs.wall", first: true, interval, TargetSection));
+        content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
+        content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, aboutList));
+    }
+
+    private Border AboutCard()
+    {
+        Button Row(Button b, TextBlock text, string icon, string brush, bool chevron)
+        {
+            if (text.Parent is Panel p) p.Children.Remove(text);
+            text.FontWeight = Avalonia.Media.FontWeight.Medium;
+            text.VerticalAlignment = VerticalAlignment.Center;
+            text[!TextBlock.ForegroundProperty] = this.GetResourceObservable(brush).ToBinding();
+            var i = new LineIcon { Size = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            i[!LineIcon.DataProperty] = this.GetResourceObservable(icon).ToBinding();
+            i[!LineIcon.ForegroundProperty] = this.GetResourceObservable(brush).ToBinding();
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(i);
+            grid.Children.Add(text);
+            if (chevron)
+            {
+                var c = new LineIcon { Size = 20, VerticalAlignment = VerticalAlignment.Center };
+                c[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.right").ToBinding();
+                c[!LineIcon.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+                Grid.SetColumn(c, 2);
+                grid.Children.Add(c);
+            }
+            b.Classes.Clear();
+            b.Content = grid;
+            b.MinHeight = 52;
+            b.Margin = default;
+            b.Padding = new Thickness(16, 0);
+            b.CornerRadius = default;
+            b.BorderThickness = default;
+            b.Background = Avalonia.Media.Brushes.Transparent;
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            b.VerticalContentAlignment = VerticalAlignment.Center;
+            return b;
+        }
+        var list = new StackPanel { Children = { Row(AboutLink, AboutText, "Icon.info", "Text", chevron: true) } };
+        // Signed in or not is set elsewhere (LogoutButton / LogoutSeparator visibility): both rows are always in the card.
+        LogoutSeparator.Margin = default;
+        list.Children.Add(LogoutSeparator);
+        list.Children.Add(Row(LogoutButton, LogoutText, "Icon.logout", "Danger", chevron: false));
+        var card = new Border { Name = "AboutCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true, Child = list };
+        card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        return card;
+    }
+
+    /// <summary>A group of the general page: its title (13/18 SemiBold Accent), from the second one a line above it.</summary>
+    private StackPanel Group(string titleKey, bool first, params Control[] blocks)
+    {
+        var title = new TextBlock { Text = T.Get(titleKey), FontSize = 13, LineHeight = 18, FontWeight = Avalonia.Media.FontWeight.SemiBold };
+        title[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Accent").ToBinding();
+        var group = new StackPanel { Spacing = 20, Name = $"Group_{titleKey}" };
+        if (!first)
+        {
+            var line = new Border { Height = 1, Margin = new Thickness(0, 0, 0, 0) };
+            line[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+            group.Children.Add(line);
+        }
+        group.Children.Add(title);
+        foreach (var b in blocks) group.Children.Add(b);
+        return group;
     }
 
     /// <summary>"Done" of the "Set up" page sits in a footer like the page's own (Surface, a line on top, 12/16).</summary>
@@ -231,7 +381,8 @@ public partial class SettingsView
                || d.Mode != s.Mode || d.LatestCount != s.LatestCount || d.Keywords != s.Keywords
                || d.LatestOrientation != s.LatestOrientation || d.KeywordOrientation != s.KeywordOrientation
                || d.AutoUpdate != s.AutoUpdate || d.IntervalMinutes != s.IntervalMinutes || d.CacheLimitGb != s.CacheLimitGb
-               || d.Language != s.Language || d.Target != s.Target || keys != _initialKeys;
+               || d.Language != s.Language || d.Target != s.Target || d.SyncNetwork != s.SyncNetwork
+               || d.SyncHours != (int)s.SyncInterval.TotalHours || d.Theme != s.Theme || keys != _initialKeys;
     }
 
     /// <summary>

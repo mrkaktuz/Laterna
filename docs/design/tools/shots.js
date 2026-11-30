@@ -12,7 +12,7 @@ const path = require('path'), fs = require('fs');
     if (only && only !== `${lang}-${theme}`) continue;
     await pg.goto('file://' + path.join(__dirname, '..', 'prototype.html') + `?lang=${lang}&theme=${theme}`);
     await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(400);
-    await pg.addStyleTag({ content: '.spin{animation:none!important}.tool{display:none!important}' });
+    await pg.addStyleTag({ content: '*,.spin{animation:none!important}.tool{display:none!important}' });
     for (const c of await pg.$$('.cell')) {
       const id = (await c.$eval('.cap b', e => e.textContent)).trim();
       if (process.env.IDS && !new RegExp(process.env.IDS).test(id)) continue;

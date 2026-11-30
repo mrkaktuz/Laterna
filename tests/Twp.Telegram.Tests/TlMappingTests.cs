@@ -53,6 +53,15 @@ public class TlMappingTests
         Assert.False(TlMapping.IsProtected(new Channel()));
     }
 
+    [Fact] // a public group is a Channel in the API too: not read (its history is people's chat)
+    public void GroupsAreNotChannels()
+    {
+        Assert.True(TlMapping.IsBroadcast(new Channel { flags = Channel.Flags.broadcast }));
+        Assert.False(TlMapping.IsBroadcast(new Channel()));          // only what is plainly a broadcast channel
+        Assert.False(TlMapping.IsBroadcast(new Channel { flags = Channel.Flags.megagroup }));
+        Assert.False(TlMapping.IsBroadcast(new Channel { flags = Channel.Flags.gigagroup | Channel.Flags.broadcast }));
+    }
+
     [Fact]
     public void ExactSizeFromImageSizeAttribute()
     {

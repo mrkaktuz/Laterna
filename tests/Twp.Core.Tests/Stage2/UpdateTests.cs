@@ -169,7 +169,7 @@ public class UpdateTests
         await u.CheckIfDueAsync(online: true, Ct);
         Assert.Equal(1, feed.Requests);
         Assert.Equal(UpdateState.Latest, u.Status.State);
-        clock.Advance(TimeSpan.FromHours(23));
+        clock.Advance(TimeSpan.FromHours(2));                            // stage 4: every 3 h (was a day)
         await Make(t, feed, clock: clock).CheckIfDueAsync(online: true, Ct);  // also after a restart: the time is kept
         Assert.Equal(1, feed.Requests);
         clock.Advance(TimeSpan.FromHours(1));

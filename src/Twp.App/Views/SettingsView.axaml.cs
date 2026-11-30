@@ -26,16 +26,22 @@ public partial class SettingsView : UserControl
     private string? _thumbKey;
 
     private readonly bool _phone;
+    private readonly PhoneSettingsPage _phonePage;
 
     public SettingsView() { InitializeComponent(); _app = null!; _initial = new(); _initialKeys = CustomApiKeys.None; } // designer
 
     /// <param name="phone">The phone page (HANDOFF 9): no status card, no Windows-only rows, "Where to set" instead.</param>
-    public SettingsView(AppController app, bool phone = false)
+    /// <param name="page">Stage 4, the phone: the general settings (23a) or, until the channel page (I4), the channels with
+    /// one source for all.</param>
+    public SettingsView(AppController app, bool phone = false, PhoneSettingsPage page = PhoneSettingsPage.General)
     {
         _app = app;
         _phone = phone;
+        _phonePage = page;
         InitializeComponent();
-        _initial = app.Engine.Settings;
+        // Stage 4: the general page keeps every channel's own source as it is; the source pages edit one for all
+        // (it shows the first channel's, Save clears their own).
+        _initial = phone && page == PhoneSettingsPage.General ? app.Engine.Settings : app.Engine.Settings.WithCommonFromFirst();
         _initialKeys = app.CurrentKeys; // read once at start (no DPAPI on the UI thread here)
     }
 
@@ -965,6 +971,10 @@ public partial class SettingsView : UserControl
             Fit = FitBox.SelectedIndex is var f and >= 0 and < 6 ? FitOrder[f] : _initial.Fit,
             Target = _phone ? SelectedTarget() : _initial.Target,
             SyncNetwork = _phone ? SelectedNetwork() : _initial.SyncNetwork,
+            SyncHours = _phone ? SelectedSyncHours() : _initial.SyncHours,
+            Theme = _phone ? SelectedTheme() : _initial.Theme,
+            // Stage 4: the general page keeps the channels' own sources (the source pages write one for all).
+            Sources = _phone && _phonePage == PhoneSettingsPage.General ? _initial.Sources : null,
         };
 
     private async Task SaveAsync()

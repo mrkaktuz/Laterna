@@ -34,7 +34,7 @@ public class EngineSyncTests
         Assert.Contains(3, f.Telegram.Downloads);
 
         f.Telegram.Post(Img(4));
-        f.Clock.Advance(TimeSpan.FromHours(5));
+        f.Clock.Advance(TimeSpan.FromHours(2));             // stage 4: every 3 h by default (was 6)
         await f.Engine.TickAsync();
         await f.Engine.WhenIdleAsync();
         Assert.DoesNotContain(4, f.Telegram.Downloads);
@@ -86,6 +86,7 @@ public class EngineSyncTests
         // 1000 messages: only every 10th is an image, so the first scan (400 messages) finds 40 < 100.
         for (var id = 1; id <= 1000; id++)
             if (id % 10 == 0) f.Telegram.Post(Img(id, size: 10)); else f.Telegram.TextPost(id);
+        Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { LatestCount = 100 })); // stage 4: the default is 10
         f.Engine.SetSource(f.Telegram);
         await f.SyncAsync();
         Assert.Equal(100, f.Engine.Status.ImageCount);

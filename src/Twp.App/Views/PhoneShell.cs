@@ -32,6 +32,15 @@ public sealed class PhonePage
     public Action? Closed { get; init; }
     /// <summary>Buttons at the right of the page bar (the gallery's filter and "⋮", 17a).</summary>
     public Control? Actions { get; init; }
+    /// <summary>
+    /// Stage 4 (П1, П2): no page bar at all and the page reaches the top edge, under the status bar; its own top room comes
+    /// through <see cref="TopInset"/> (the home page's player, the whole-screen view).
+    /// </summary>
+    public bool EdgeToEdge { get; init; }
+    /// <summary>The room the status bar takes at the top (edge-to-edge pages).</summary>
+    public Action<double>? TopInset { get; init; }
+    /// <summary>Stage 4 (П4): a control before the title (the channel's avatar).</summary>
+    public Control? Leading { get; init; }
     /// <summary>The page is dark right now (the gallery's view, 17h): a dark bar behind the system's, light icons.</summary>
     public Func<bool>? Dark { get; init; }
 }
@@ -51,6 +60,8 @@ public sealed class PhoneShell : UserControl
     private readonly Panel _modal;
     private readonly Grid _barGrid;
     private readonly ContentControl _actions = new() { Name = "PageActions", VerticalAlignment = VerticalAlignment.Center };
+    private readonly ContentControl _leading = new() { VerticalAlignment = VerticalAlignment.Center };
+    private StackPanel _titleRow = null!;
     private Thickness _safe;
     private double _keyboard;
 
@@ -76,11 +87,12 @@ public sealed class PhoneShell : UserControl
         var barGrid = _barGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 56 };
         Grid.SetColumn(_actions, 2);
         barGrid.Children.Add(_actions);
-        Grid.SetColumn(_title, 1);
+        _titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { _leading, _title } };
+        Grid.SetColumn(_titleRow, 1);
         _title.Margin = new Thickness(4, 0, 16, 0);
         barGrid.Children.Add(_back);
         barGrid.Children.Add(_brand);
-        barGrid.Children.Add(_title);
+        barGrid.Children.Add(_titleRow);
         _bar = new Border { Name = "PageBar", Padding = new Thickness(4, 0, 4, 0), Child = barGrid };
         _bar[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         _host = new ContentControl { Name = "PageHost", HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -152,6 +164,14 @@ public sealed class PhoneShell : UserControl
         ApplyInsets();
     }
 
+    /// <summary>Stage 4 (П8): a layer over everything that draws its own dimming (the tour's cut-out).</summary>
+    public void ShowOverlay(Control overlay)
+    {
+        _modal.Children.Clear();
+        _modal.Children.Add(overlay);
+        _modal.IsVisible = true;
+    }
+
     public void CloseModal()
     {
         _modal.Children.Clear();
@@ -174,7 +194,15 @@ public sealed class PhoneShell : UserControl
         _brand.IsVisible = p.Brand;
         _title.IsVisible = !p.Brand;
         _title.Margin = new Thickness(root ? 12 : 4, 0, 16, 0);
+        _leading.Content = p.Leading;
+        _leading.IsVisible = p.Leading is not null;
+        _titleRow.Margin = new Thickness(p.Leading is not null ? 4 : 0, 0, 0, 0);
         _barGrid.IsVisible = !p.NoBar && p.BarHidden?.Invoke() != true;
+        // Edge to edge: no bar (not even its strip under the status bar), the page from the top edge.
+        _bar.IsVisible = !p.EdgeToEdge;
+        Grid.SetRow(_host, p.EdgeToEdge ? 0 : 1);
+        Grid.SetRowSpan(_host, p.EdgeToEdge ? 2 : 1);
+        if (p.EdgeToEdge) p.TopInset?.Invoke(_safe.Top);
         _actions.Content = p.Actions;
         _actions.IsVisible = p.Actions is not null;
         SetDark(p.Dark?.Invoke() == true);
@@ -277,6 +305,7 @@ public sealed class PhoneShell : UserControl
         _bar.Padding = new Thickness(4 + _safe.Left, _safe.Top, 4 + _safe.Right, 0);
         _host.Margin = new Thickness(_safe.Left, 0, _safe.Right, 0);
         Top?.BottomInset?.Invoke(BottomInset);
+        if (Top is { EdgeToEdge: true } edge) edge.TopInset?.Invoke(_safe.Top);
         if (_modal.Children.FirstOrDefault() is Border scrim)
         {
             // A bottom sheet (17c) reaches the bottom edge; its own content stays above the navigation bar.

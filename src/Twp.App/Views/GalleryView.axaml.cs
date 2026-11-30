@@ -35,6 +35,20 @@ public partial class GalleryView : UserControl
 
     private readonly AppController _app;
     private readonly bool _phone;
+    private readonly string? _onlyChannel;
+
+    /// <summary>
+    /// Stage 4 (П4, variant B): "what I take" marks instead of ticks — a taken tile has an Accent frame and a check in its
+    /// corner, the others are dimmed; no ticking. Null: the usual ticks ("Selected").
+    /// </summary>
+    internal Func<ChannelImage, bool>? TakenMarks { get; set; }
+
+    /// <summary>The tiles on screen show the current marks or ticks again.</summary>
+    internal void RefreshMarks()
+    {
+        foreach (var t in _live.ToList()) t.Refresh();
+        foreach (var a in _liveAlbums.ToList()) a.Refresh();
+    }
     private readonly List<TabState> _tabs = [];
     private TabState? _tab;
     private readonly ObservableCollection<object> _rows = [];
@@ -78,10 +92,12 @@ public partial class GalleryView : UserControl
     /// <summary>"Done" / Escape: the host closes (the window, or the phone's page goes back).</summary>
     internal event Action? CloseRequested;
 
-    public GalleryView(AppController app, bool phone = false)
+    /// <param name="onlyChannel">Stage 4 (П4): the gallery of one channel on its page — no tabs.</param>
+    public GalleryView(AppController app, bool phone = false, string? onlyChannel = null)
     {
         _app = app;
         _phone = phone;
+        _onlyChannel = onlyChannel;
         InitializeComponent();
         OnlyPicked.Content = T.Get("gal.onlyPicked");
         ModeHintText.Text = T.Get("gal.modeHint");
@@ -101,8 +117,10 @@ public partial class GalleryView : UserControl
         Rows.ItemsSource = _rows;
         Rows.ItemTemplate = new FuncDataTemplate<object>((item, _) => item switch
         {
-            TileRow r => BuildRow(r),
-            FooterRow f => BuildFooter(f),
+            TileRow r => Inset(BuildRow(r)),
+            FooterRow f => Inset(BuildFooter(f)),
+            HeaderRow => Hold(_header!, default),
+            CenterRow => Inset(Hold(CenterState, new Thickness(0, 8, 0, 16))),
             _ => new Panel(),
         }, supportsRecycling: false);
         Rows.TemplateApplied += (_, e) =>
@@ -112,7 +130,8 @@ public partial class GalleryView : UserControl
         };
         Rows.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) Relayout(); };
 
-        foreach (var channel in app.Engine.Settings.AllChannels) AddTab(channel);
+        foreach (var channel in onlyChannel is null ? app.Engine.Settings.AllChannels : [onlyChannel]) AddTab(channel);
+        if (onlyChannel is not null) TabBar.IsVisible = Footer.IsVisible = ModeHint.IsVisible = false; // its page has the rest
         DoneButton.Click += (_, _) => CloseRequested?.Invoke();
         RetryButton.Click += (_, _) => { ErrBanner.IsVisible = false; if (_tab is { } t) { t.Error = false; _ = LoadMoreAsync(t); } };
         OnlyPicked.IsCheckedChanged += (_, _) => { _filterPages = 0; Rebuild(); if (_phone) UpdatePhoneFilters(); };
@@ -132,9 +151,73 @@ public partial class GalleryView : UserControl
         if (phone) InitPhone();
     }
 
-    /// <summary>The host is on screen (the window opened, the page shown).</summary>
+    /// <summary>П11.1: one brush for every skeleton tile, pulsing 1 → 0.55 → 1 in 1400 ms (all tiles in step).</summary>
+    internal readonly SolidColorBrush Skeleton = new();
+    private bool _pulsing;
+
+    private void StartPulse()
+    {
+        Skeleton.Color = Res("Surface2") is ISolidColorBrush b ? b.Color : Colors.Gray;
+        ActualThemeVariantChanged += (_, _) => Skeleton.Color = Res("Surface2") is ISolidColorBrush c ? c.Color : Colors.Gray;
+        EnsurePulse();
+    }
+
+    /// <summary>
+    /// The pulse runs only while a tile waits for its picture (no render loop for a loaded grid); a tile that starts
+    /// waiting calls this again.
+    /// </summary>
+    internal void EnsurePulse()
+    {
+        if (_pulsing || Motion.Off || _closed || !_opened || !AnyWaiting()) return;
+        _pulsing = true;
+        _ = PulseAsync(_closing.Token);
+    }
+
+    private bool AnyWaiting() =>
+        _live.Any(t => t.Waiting) || _liveAlbums.Any(a => a.Waiting) || _rows.OfType<TileRow>().Any(r => r.Tiles.Any(t => t is null));
+
+    private async Task PulseAsync(CancellationToken token)
+    {
+        var pulse = new Avalonia.Animation.Animation
+        {
+            Duration = Motion.Ms(1400),
+            Easing = new Avalonia.Animation.Easings.SineEaseInOut(),
+            Children =
+            {
+                new Avalonia.Animation.KeyFrame { Cue = new Avalonia.Animation.Cue(0), Setters = { new Avalonia.Styling.Setter(Brush.OpacityProperty, 1.0) } },
+                new Avalonia.Animation.KeyFrame { Cue = new Avalonia.Animation.Cue(0.5), Setters = { new Avalonia.Styling.Setter(Brush.OpacityProperty, 0.55) } },
+                new Avalonia.Animation.KeyFrame { Cue = new Avalonia.Animation.Cue(1), Setters = { new Avalonia.Styling.Setter(Brush.OpacityProperty, 1.0) } },
+            },
+        };
+        try
+        {
+            while (!token.IsCancellationRequested && AnyWaiting()) await pulse.RunAsync(Skeleton, token);
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _pulsing = false;
+            Skeleton.Opacity = 1;
+        }
+    }
+
+    // П11.1: at most 12 tiles appear at once; the rest of the same moment follow in waves of 40 ms.
+    private long _waveStart;
+    private int _waveCount;
+
+    internal TimeSpan NextRevealDelay()
+    {
+        var now = Environment.TickCount64;
+        if (now - _waveStart > 40) { _waveStart = now; _waveCount = 0; }
+        return TimeSpan.FromMilliseconds(_waveCount++ / 12 * 40);
+    }
+
+    private bool _opened;
+
     internal void OnOpened()
     {
+        _opened = true;
+        StartPulse();
         UpdateCommon();
         UpdateNarrow();
         if (_tabs.Count > 0) Activate(_tabs[0]);
@@ -335,7 +418,7 @@ public partial class GalleryView : UserControl
         tab.Started = true;
         if (tab == _tab)
         {
-            if (before > 0 && OnlyPicked.IsChecked != true && Rows.IsVisible)
+            if (before > 0 && OnlyPicked.IsChecked != true && GridShown)
             {
                 if (_rows.Count > 0 && _rows[^1] is FooterRow) _rows.RemoveAt(_rows.Count - 1);
                 _rows.Add(new FooterRow(FooterKind.More, 0, tab.Channel));
@@ -381,9 +464,9 @@ public partial class GalleryView : UserControl
     /// </summary>
     private bool Append(TabState tab, int had)
     {
-        if (had == 0 || OnlyPicked.IsChecked == true || _filter.IsActive || tab.Problem is not null || !Rows.IsVisible) return false;
+        if (had == 0 || _gridHidden || OnlyPicked.IsChecked == true || _filter.IsActive || tab.Problem is not null || !GridShown || Albums || _album is not null) return false;
         if (_rows.Count > 0 && _rows[^1] is FooterRow) _rows.RemoveAt(_rows.Count - 1);
-        var full = had / _cols;                     // complete rows already shown
+        var full = had / _cols + Head;              // complete rows already shown (after the header)
         while (_rows.Count > full) _rows.RemoveAt(_rows.Count - 1);
         var images = tab.Images;
         for (var i = full * _cols; i < images.Count; i += _cols)
@@ -394,16 +477,91 @@ public partial class GalleryView : UserControl
 
     private void MaybeLoadMore()
     {
-        if (_tab is not { } tab || _scroll is null || OnlyPicked.IsChecked == true) return;
+        if (_tab is not { } tab || _scroll is null || OnlyPicked.IsChecked == true || _gridHidden) return;
         var rowHeight = TileHeight + TileGap;
         if (_scroll.Offset.Y + _scroll.Viewport.Height >= _scroll.Extent.Height - LoadAheadRows * rowHeight) _ = LoadMoreAsync(tab);
     }
 
     // ---- rows ------------------------------------------------------------------------------------------------------
 
-    private sealed record TileRow(IReadOnlyList<ChannelImage?> Tiles, int Index);
+    /// <summary>A row of the grid: pictures (null = a grey tile of the first page) or, stage 4, albums.</summary>
+    private sealed record TileRow(IReadOnlyList<object?> Tiles, int Index);
     private enum FooterKind { More, End }
     private sealed record FooterRow(FooterKind Kind, int Count, string Channel);
+    private sealed record HeaderRow;
+    private sealed record CenterRow;
+    private static readonly HeaderRow TheHeader = new();
+    private static readonly CenterRow TheCenter = new();
+    private Control? _header;
+
+    /// <summary>
+    /// Stage 4: a control over the grid that scrolls with it (a channel's page: what to take from it). It is the list's
+    /// first row; the centred states (empty, not found…) then come under it in the list.
+    /// </summary>
+    public Control? Header
+    {
+        get => _header;
+        set
+        {
+            _header = value;
+            if (value is not null && CenterState.Parent is Panel p) p.Children.Remove(CenterState);
+            // The header spans the list's width: the list's side and top padding go to the other rows instead.
+            if (value is not null && _inset == default)
+            {
+                _inset = new Thickness(Rows.Padding.Left, 0, Rows.Padding.Right, 0);
+                Rows.Padding = new Thickness(0, 0, 0, Rows.Padding.Bottom);
+            }
+            Rebuild();
+        }
+    }
+
+    private int Head => _header is null ? 0 : 1;
+
+    /// <summary>Scrolls back to the header (a channel's page: an error of its settings after Save).</summary>
+    internal void ScrollToHeader()
+    {
+        if (_header is null) return;
+        if (_scroll is not null) _scroll.Offset = default;
+        Rows.ScrollIntoView(0);
+    }
+
+    /// <summary>The grid's scroller (tests).</summary>
+    internal ScrollViewer? Scroller => _scroll;
+
+    /// <summary>The sides of the rows under a header (the list's own padding without one).</summary>
+    private Thickness _inset;
+
+    private Control Inset(Control c)
+    {
+        if (_inset != default) c.Margin += _inset;
+        return c;
+    }
+
+    /// <summary>The grid shows pictures (not a centred state).</summary>
+    private bool GridShown => Rows.IsVisible && !CenterState.IsVisible && !_gridHidden;
+
+    private bool _gridHidden;
+
+    /// <summary>21e: only the header (its banner says why there is nothing to show); no pages are asked meanwhile.</summary>
+    internal bool GridHidden
+    {
+        get => _gridHidden;
+        set { if (_gridHidden == value) return; _gridHidden = value; Rebuild(); }
+    }
+
+    /// <summary>A row's control in a fresh holder: a row scrolled away and back is built again, the control is the same.</summary>
+    private static Border Hold(Control c, Thickness margin)
+    {
+        if (c.Parent is Border old) old.Child = null;
+        return new Border { Margin = margin, Child = c };
+    }
+
+    private void ShowCenterState()
+    {
+        CenterState.IsVisible = true;
+        if (_header is null) Rows.IsVisible = false;
+        else _rows.Add(TheCenter);
+    }
 
     private double TileHeight => _phone ? _tileWidth : Math.Round(_tileWidth * 10 / 16); // the phone: square (17a)
 
@@ -414,6 +572,7 @@ public partial class GalleryView : UserControl
     private List<ChannelImage> Shown()
     {
         if (_tab is not { } tab) return [];
+        if (_album is { } album) return _filter.IsActive ? [.. album.Where(_filter.Passes)] : [.. album];
         var all = OnlyPicked.IsChecked != true ? tab.Images
             : [.. _app.Engine.Picked.Where(i => i.Channel.Equals(tab.Channel, StringComparison.OrdinalIgnoreCase))
                 .DistinctBy(i => i.Key).OrderByDescending(i => i.MessageId)];
@@ -423,7 +582,7 @@ public partial class GalleryView : UserControl
     private void Relayout()
     {
         // 8: room for the scroll bar (the phone's overlays the content).
-        var width = Rows.Bounds.Width - Rows.Padding.Left - Rows.Padding.Right - (_phone ? 0 : 8);
+        var width = Rows.Bounds.Width - Rows.Padding.Left - Rows.Padding.Right - _inset.Left - _inset.Right - (_phone ? 0 : 8);
         if (width <= 0) return;
         var cols = _phone ? PhoneColumns : Math.Max(1, (int)Math.Floor((width + TileGap) / (MinTileWidth + TileGap)));
         var tile = Math.Floor((width - (cols - 1) * TileGap) / cols);
@@ -439,15 +598,15 @@ public partial class GalleryView : UserControl
         foreach (var t in _live.ToList()) t.Release();
         _live.Clear();
         _rows.Clear();
+        if (_header is not null) _rows.Add(TheHeader);
         CenterState.IsVisible = false;
         CenterButtons.IsVisible = CenterEnd.IsVisible = false;
         Rows.IsVisible = true;
         UpdateSelection();
-        if (_tab is not { } tab) return;
+        if (_tab is not { } tab || (_gridHidden && _header is not null)) return;
         if (tab.Problem is { } problem)
         {
-            Rows.IsVisible = false;
-            CenterState.IsVisible = true;
+            ShowCenterState();
             CenterIcon.Data = Geo(problem == "protected" ? "Icon.lock" : "Icon.alert");
             CenterText.Text = problem == "protected"
                 ? T.Get("gal.protected", ("channel", tab.Channel))
@@ -485,11 +644,12 @@ public partial class GalleryView : UserControl
             ShowCenter("Icon.images", T.Get("gal.empty", ("channel", tab.Channel)), reset: false, more: false);
             return;
         }
-        // The first page: 12 grey tiles (10b).
-        List<ChannelImage?> tiles = shown.Count == 0 && tab.Loading ? [.. Enumerable.Repeat<ChannelImage?>(null, 12)] : [.. shown];
+        // The first page: 12 grey tiles (10b). Stage 4: albums as one tile (not in an open album).
+        List<object?> tiles = shown.Count == 0 && tab.Loading ? [.. Enumerable.Repeat<object?>(null, 12)]
+            : Albums && _album is null ? Grouped(shown, tab.End) : [.. shown];
         for (var i = 0; i < tiles.Count; i += _cols)
             _rows.Add(new TileRow([.. tiles.Skip(i).Take(_cols)], i / _cols));
-        if (OnlyPicked.IsChecked != true && shown.Count > 0)
+        if (OnlyPicked.IsChecked != true && shown.Count > 0 && _album is null) // 22b: no channel line under an album
         {
             if (tab.End) _rows.Add(new FooterRow(FooterKind.End, tab.Images.Count, tab.Channel));
             else if (tab.Loading) _rows.Add(new FooterRow(FooterKind.More, 0, tab.Channel));
@@ -498,8 +658,7 @@ public partial class GalleryView : UserControl
 
     private void ShowCenter(string icon, string text, bool reset, bool more)
     {
-        Rows.IsVisible = false;
-        CenterState.IsVisible = true;
+        ShowCenterState();
         CenterIcon.Data = Geo(icon);
         CenterText.Text = text;
         FilterReset.IsVisible = reset;
@@ -511,11 +670,8 @@ public partial class GalleryView : UserControl
     private Control BuildRow(TileRow row)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = TileGap, Margin = new Thickness(0, 0, 0, TileGap), Height = TileHeight };
-        foreach (var image in row.Tiles)
-        {
-            var view = new TileView(this, image, _tileWidth, TileHeight);
-            panel.Children.Add(view);
-        }
+        foreach (var item in row.Tiles)
+            panel.Children.Add(item is AlbumItem album ? new AlbumView(this, album, _tileWidth, TileHeight) : new TileView(this, item as ChannelImage, _tileWidth, TileHeight));
         return panel;
     }
 
@@ -549,9 +705,22 @@ public partial class GalleryView : UserControl
         private readonly LineIcon _checkIcon = new() { Size = 16 };
         private CancellationTokenSource? _cts;
         private Bitmap? _bitmap;
+
+        /// <summary>Its picture is not shown yet (the skeleton pulses).</summary>
+        internal bool Waiting => _bitmap is null && !_failed;
+
+        /// <summary>No picture will come (no thumbnail, or it could not be decoded): the tile stops "loading".</summary>
+        private bool _failed;
         private Bitmap? _gray; // the hidden look: desaturated ~80 % and darker, made once from the thumbnail
         private bool _hidden;
         private bool _held;
+        private readonly Grid _inner;
+        private long _attachedAt;
+        // П11.2: the original downloading for the mix — a pill top left: a ring and "42 %", a check when done.
+        private Border? _dl;
+        private Avalonia.Controls.Shapes.Path? _arc;
+        private TextBlock? _dlText;
+        private bool _wasDownloading;
 
         public bool HasBitmap => _bitmap is not null;
 
@@ -566,7 +735,7 @@ public partial class GalleryView : UserControl
         /// <summary>A long press on the phone: select (the release after it opens nothing).</summary>
         internal void Hold()
         {
-            if (Image is null) return;
+            if (Image is null || _owner.TakenMarks is not null) return; // variant B: nothing to tick
             _held = true;
             _owner.Toggle(Image);
         }
@@ -578,7 +747,8 @@ public partial class GalleryView : UserControl
             Image = image;
             Width = width;
             Height = height;
-            var inner = new Grid { ClipToBounds = true };
+            var inner = _inner = new Grid { ClipToBounds = true, Background = owner.Skeleton };
+            _picture.Opacity = 1;
             inner.Children.Add(_picture);
             _hiddenLabel = Label(T.Get("gal.hidden"));
             _portraitLabel = Label(T.Get("gal.portrait"));
@@ -620,7 +790,7 @@ public partial class GalleryView : UserControl
             _check.Click += (_, _) => owner.Toggle(image);
             _tile.KeyDown += (_, e) =>
             {
-                if (e.Key == Key.Space) { e.Handled = true; owner.Toggle(image); }
+                if (e.Key == Key.Space && owner.TakenMarks is null) { e.Handled = true; owner.Toggle(image); }
             };
             _portraitLabel.IsVisible = image.Target == ImageTarget.Phone; // the rotation's rule (Ф7): only Phone
             Refresh();
@@ -634,10 +804,104 @@ public partial class GalleryView : UserControl
             Child = new TextBlock { Text = text, FontSize = 11, LineHeight = 14, FontWeight = FontWeight.Normal, Foreground = Brushes.White },
         };
 
+        /// <summary>The download pill of this picture, if its original is the one downloading now.</summary>
+        private void UpdateDownload(ChannelImage image)
+        {
+            var now = _owner._app.Engine.DownloadingNow;
+            var mine = now is not null && now.Key == image.Key;
+            if (!mine && !_wasDownloading) { if (_dl is not null) _dl.IsVisible = false; return; }
+            if (_dl is null) BuildPill();
+            if (mine)
+            {
+                _wasDownloading = true;
+                _dl!.IsVisible = true;
+                _dl.Opacity = 1;
+                var known = now!.Size > 0;
+                var part = known ? Math.Clamp((double)now.Bytes / now.Size, 0, 0.99) : 0.25;
+                _arc!.Data = Arc(part);
+                _arc.Classes.Set("spin", !known && !Motion.Off);
+                _dlText!.IsVisible = known;
+                _dlText.Text = T.Get("gal.dlPct", ("p", (int)Math.Floor(part * 100)));
+                AutomationProperties.SetName(_dl, known ? T.Get("gal.dlName", ("p", (int)Math.Floor(part * 100))) : T.Get("gal.dlNameNoPct"));
+                return;
+            }
+            // Done: a check for 600 ms, then the pill fades in 200 ms.
+            _wasDownloading = false;
+            _arc!.Classes.Set("spin", false);
+            _arc.Data = _owner.Geo("Icon.check");
+            _dlText!.IsVisible = false;
+            var pill = _dl!;
+            _ = Task.Delay(Motion.Ms(600) + TimeSpan.FromMilliseconds(Motion.Off ? 600 : 0)).ContinueWith(_ =>
+            {
+                if (!Motion.Off) pill.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = Motion.Ms(200) }];
+                pill.Opacity = 0;
+                _ = Task.Delay(Motion.Ms(200)).ContinueWith(_ => { pill.IsVisible = false; pill.Transitions = null; }, TaskScheduler.FromCurrentSynchronizationContext());
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private void BuildPill()
+        {
+            var track = new Ellipse { Width = 16, Height = 16, StrokeThickness = 2, Stroke = new SolidColorBrush(Color.FromArgb(89, 255, 255, 255)) };
+            _arc = new Avalonia.Controls.Shapes.Path { Width = 16, Height = 16, Stroke = Brushes.White, StrokeThickness = 2, StrokeLineCap = PenLineCap.Round,
+                RenderTransformOrigin = RelativePoint.Center };
+            _dlText = new TextBlock { FontSize = 12, LineHeight = 16, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center,
+                FontFeatures = FontFeatureCollection.Parse("tnum") };
+            _dl = new Border
+            {
+                Name = "DownloadPill", Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(4, 0, 8, 0), Margin = new Thickness(6),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+                Background = new SolidColorBrush(Color.FromArgb(184, 0x14, 0x12, 0x10)),
+                Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { new Panel { Width = 16, Height = 16, Children = { track, _arc } }, _dlText } },
+            };
+            _inner.Children.Add(_dl);
+        }
+
+        /// <summary>An arc of a 16 px ring (r 6) from the top, clockwise.</summary>
+        private static Geometry Arc(double part)
+        {
+            var angle = part * 2 * Math.PI;
+            var end = new Point(8 + 6 * Math.Sin(angle), 8 - 6 * Math.Cos(angle));
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(new Point(8, 2), false);
+                c.ArcTo(end, new Size(6, 6), 0, part > 0.5, SweepDirection.Clockwise);
+                c.EndFigure(false);
+            }
+            return g;
+        }
+
         /// <summary>Tick and "hidden" from the engine (after any change of the selection).</summary>
         public void Refresh()
         {
             if (Image is not { } image) return;
+            UpdateDownload(image);
+            if (_owner.TakenMarks is { } taken)
+            {
+                // Variant B: taken = an Accent frame and a 22 check in the corner; not taken = dimmed; no ticks.
+                var yes = taken(image);
+                _check.IsVisible = yes;
+                _check.IsHitTestVisible = false;
+                _check.RenderTransform = new ScaleTransform(22.0 / 28, 22.0 / 28);
+                _check.VerticalAlignment = VerticalAlignment.Bottom; // "taken": bottom right (the tick's corner stays free)
+                _circle.Fill = _owner.Res("Accent");
+                _circle.Stroke = Brushes.White;
+                _checkIcon.Data = _owner.Geo("Icon.check");
+                _checkIcon.Foreground = _owner.Res("OnAccent");
+                _frame.BorderBrush = _owner.Res("Accent");
+                _frame.IsVisible = yes;
+                _tile.Opacity = yes ? 1 : 0.32;
+                _hiddenLabel.IsVisible = false;
+                _hidden = false;
+                ShowPicture();
+                AutomationProperties.SetName(_check, T.Get("alb.takenName"));
+                return;
+            }
+            _check.IsVisible = true;
+            _check.IsHitTestVisible = true;
+            _check.RenderTransform = null;
+            _check.VerticalAlignment = VerticalAlignment.Top;
+            _tile.Opacity = 1;
             var picked = _owner._app.Engine.IsPicked(image);
             var hidden = !picked && _owner._app.Engine.IsHidden(image);
             _hiddenLabel.IsVisible = hidden;
@@ -670,9 +934,11 @@ public partial class GalleryView : UserControl
         {
             base.OnAttachedToVisualTree(e);
             if (Image is null) return;
+            _attachedAt = Environment.TickCount64;
             _owner._live.Add(this);
             Refresh();
             Load();
+            _owner.EnsurePulse();
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -688,8 +954,16 @@ public partial class GalleryView : UserControl
             if (Image is not { } image || _bitmap is not null || _cts is not null) return;
             if (_owner._waitUntil is { } w && w > DateTimeOffset.UtcNow) return; // Resume loads it after the pause
             if (_owner._closing.IsCancellationRequested) return;
+            if (_failed) { _failed = false; _inner.Background = _owner.Skeleton; } // tried again: it pulses again
             _cts = CancellationTokenSource.CreateLinkedTokenSource(_owner._closing.Token);
             _ = LoadAsync(image, _cts);
+        }
+
+        /// <summary>No picture for this tile: a still Surface2 instead of the pulsing skeleton.</summary>
+        private void Fail()
+        {
+            _failed = true;
+            _inner[!Panel.BackgroundProperty] = _owner.GetResourceObservable("Surface2").ToBinding(); // follows the theme
         }
 
         private async Task LoadAsync(ChannelImage image, CancellationTokenSource cts)
@@ -697,16 +971,28 @@ public partial class GalleryView : UserControl
             try
             {
                 var path = await _owner._app.Engine.GetThumbAsync(image, cts.Token);
-                if (path is null || cts.IsCancellationRequested) return;
+                if (cts.IsCancellationRequested) return;
+                if (path is null) { Fail(); return; }
                 var bmp = await NextPreview.SizedMaker(path, ThumbSide);
                 if (cts.IsCancellationRequested || _cts != cts) { bmp?.Dispose(); return; }
+                if (bmp is null) { Fail(); return; }
                 _bitmap = bmp;
-                ShowPicture();
+                // П11.1: a thumbnail that took longer than 50 ms appears (opacity and scale, 220 ms), in waves of 12.
+                if (Environment.TickCount64 - _attachedAt >= 50 && !Motion.Off)
+                {
+                    _picture.Opacity = 0;
+                    var wait = _owner.NextRevealDelay();
+                    if (wait > TimeSpan.Zero) await Task.Delay(wait);
+                    ShowPicture();
+                    Motion.Reveal(_picture, 220);
+                }
+                else ShowPicture();
+                _inner.Background = null;
             }
             catch (OperationCanceledException) { }
             catch (FloodWaitException ex) { _owner.ShowWait(ex.Seconds); }
             catch (GalleryUnavailableException) { _owner._offline = true; _owner.UpdateBanners(); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Thumbnail not loaded ({ex.GetType().Name})."); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Thumbnail not loaded ({ex.GetType().Name})."); if (_cts == cts) Fail(); }
             finally
             {
                 if (_cts == cts && _bitmap is null) { _cts = null; } // a failed load may be tried again (Load)
@@ -723,6 +1009,7 @@ public partial class GalleryView : UserControl
             _picture.Source = null;
             _bitmap?.Dispose();
             _bitmap = null;
+            _inner.Background = _owner.Skeleton;
             _gray?.Dispose();
             _gray = null;
         }
@@ -773,6 +1060,7 @@ public partial class GalleryView : UserControl
         if (result == PickResult.Ok && !pick) LimitBanner.IsVisible = false;
         UpdateCommon();
         foreach (var t in _live) if (t.Image?.Key == image.Key) t.Refresh();
+        foreach (var a in _liveAlbums) a.Refresh();
         if (ViewerOpen) UpdateViewPick();
         if (OnlyPicked.IsChecked == true && !pick) Rebuild();
     }
@@ -789,7 +1077,7 @@ public partial class GalleryView : UserControl
         }
         PickedText.Text = T.Get("gal.picked", ("n", picked.Count));
         if (_phone) UpdatePhoneFilters();
-        ModeHint.IsVisible = _app.Engine.Settings.Mode != SourceMode.Posts;
+        ModeHint.IsVisible = _onlyChannel is null && _app.Engine.Settings.Mode != SourceMode.Posts;
         foreach (var t in _tabs) { UpdateTabTitle(t); if (t.Problem is not null) t.Count.IsVisible = false; }
         UpdateSelection();
     }
@@ -889,7 +1177,7 @@ public partial class GalleryView : UserControl
 
     /// <summary>What a mass action works on: the loaded images of this tab that pass the filters; never hidden ones.</summary>
     private List<ChannelImage> ActionTargets() =>
-        _tab is not { Problem: null } || !Rows.IsVisible ? [] : [.. Shown().Where(i => !_app.Engine.IsHidden(i)).DistinctBy(i => i.Key)];
+        _tab is not { Problem: null } || !GridShown ? [] : [.. Shown().Where(i => !_app.Engine.IsHidden(i)).DistinctBy(i => i.Key)];
 
     private void UpdateSelection()
     {
@@ -1065,6 +1353,8 @@ public partial class GalleryView : UserControl
         _offline = false;
         UpdateBanners();
         foreach (var t in _live.ToList()) t.Load();
+        foreach (var a in _liveAlbums.ToList()) a.Load(); // an album stopped by a FLOOD wait or offline
+        EnsurePulse();
         if (_tab is { } tab && !tab.Started) _ = LoadMoreAsync(tab);
         else MaybeLoadMore();
     }
@@ -1158,6 +1448,7 @@ public partial class GalleryView : UserControl
     private void UpdateViewPick()
     {
         if (CurrentViewed is not { } image) return;
+        ViewPick.IsVisible = TakenMarks is null; // variant B ("Newest" / "By word"): the view has no "Select"
         var picked = _app.Engine.IsPicked(image);
         ViewPick.Classes.Set("on", picked);
         ViewPickIcon.IsVisible = picked;

@@ -67,6 +67,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         {
             Paths = paths,
             AsksFirstWallpaper = true, // I7
+            AnimationScale = () => global::Android.Provider.Settings.Global.GetFloat(context.ContentResolver, global::Android.Provider.Settings.Global.AnimatorDurationScale, 1f),
             Protector = new KeystoreProtector(),
             Wallpaper = new AndroidWallpaperSetter(context, paths),
             AutoStart = new NoAutoStart(),

@@ -34,6 +34,14 @@ public enum SyncNetwork
     Any,
 }
 
+/// <summary>Stage 4: the app's colours — the system's, or always light / dark.</summary>
+public enum UiTheme
+{
+    System,
+    Light,
+    Dark,
+}
+
 public enum UiLanguage
 {
     System,
@@ -82,7 +90,8 @@ public sealed record TwpSettings
     [JsonIgnore] public IReadOnlyList<string> AllChannels => Channels is { Length: > 0 } c ? c : [Channel];
     [JsonConverter(typeof(TolerantEnumConverter<SourceMode>))]
     public SourceMode Mode { get; init; } = SourceMode.Latest;
-    public int LatestCount { get; init; } = 100;
+    /// <summary>"Latest": the newest N of every channel. Stage 4: 10 by default (was 100).</summary>
+    public int LatestCount { get; init; } = 10;
 
     /// <summary>
     /// The orientation of a new installation and of a file without one: landscape on Windows/macOS (= the former
@@ -115,8 +124,68 @@ public sealed record TwpSettings
     /// <summary>Stage 3 (I7), Android: the network of the automatic sync. Missing or unknown → Wi-Fi only. Windows ignores it.</summary>
     [JsonConverter(typeof(TolerantEnumConverter<SyncNetwork>))]
     public SyncNetwork SyncNetwork { get; init; } = SyncNetwork.WifiOnly;
-    /// <summary>Stage 2: check GitHub Releases once a day and install a new version on the next start. Missing → on.</summary>
+    /// <summary>Stage 4: the channels are checked every N hours (1, 3, 6 or 12; another value or none → 3).</summary>
+    public int SyncHours { get; init; } = DefaultSyncHours;
+    public const int DefaultSyncHours = 3;
+    public static readonly IReadOnlyList<int> SyncHourPresets = [1, 3, 6, 12];
+    [JsonIgnore] public TimeSpan SyncInterval => TimeSpan.FromHours(SyncHourPresets.Contains(SyncHours) ? SyncHours : DefaultSyncHours);
+    /// <summary>Stage 4: light, dark or the system's (the default).</summary>
+    [JsonConverter(typeof(TolerantEnumConverter<UiTheme>))]
+    public UiTheme Theme { get; init; } = UiTheme.System;
+    /// <summary>Stage 2: check GitHub Releases every 3 hours (stage 4) and install a new version on the next start. Missing → on.</summary>
     public bool AutoUpdate { get; init; } = true;
+
+    /// <summary>
+    /// Stage 4 (I1): a channel's own source (mode and parameters), by channel name; a channel without one, or a field
+    /// left null, takes the common values above. Windows edits only the common values and clears these (one setting
+    /// for every channel); the phone's channel page writes them.
+    /// </summary>
+    /// <remarks>A dictionary: the record's <c>==</c> compares it by reference; use <see cref="SameSource"/>.</remarks>
+    [JsonConverter(typeof(ChannelSourcesConverter))]
+    public Dictionary<string, ChannelSource>? Sources { get; init; }
+
+    /// <summary>The channel's own values, if any.</summary>
+    public ChannelSource? SourceOf(string channel) =>
+        Sources is { } map && map.TryGetValue(channel, out var s) ? s : Sources?.FirstOrDefault(p => string.Equals(p.Key, channel, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>What this channel takes: its own values over the common ones.</summary>
+    public ChannelRule RuleOf(string channel)
+    {
+        var own = SourceOf(channel);
+        return new ChannelRule(channel, own?.Mode ?? Mode, own?.LatestCount ?? LatestCount, own?.LatestOrientation ?? LatestOrientation,
+            own?.Keywords ?? Keywords, own?.KeywordOrientation ?? KeywordOrientation);
+    }
+
+    /// <summary>The same channels taking the same images (the sync and the rotation need nothing new).</summary>
+    public bool SameSource(TwpSettings other) =>
+        AllChannels.SequenceEqual(other.AllChannels, StringComparer.OrdinalIgnoreCase)
+        && AllChannels.All(c => RuleOf(c) == other.RuleOf(c) with { Channel = c });
+
+    /// <summary>
+    /// Windows' "What to take" edits one source for all channels: it shows the first channel's (its own values, if a
+    /// phone set some, else the common ones); its "Save" writes the common values with no channel's own.
+    /// </summary>
+    public TwpSettings WithCommonFromFirst()
+    {
+        var r = RuleOf(AllChannels[0]);
+        return this with
+        {
+            Mode = r.Mode, LatestCount = r.LatestCount, LatestOrientation = r.LatestOrientation,
+            Keywords = r.Keywords, KeywordOrientation = r.KeywordOrientation,
+        };
+    }
+
+    /// <summary>Every channel the same source: the common values, no channel's own (Windows' "What to take").</summary>
+    public TwpSettings WithOneSourceForAll() => this with { Sources = null };
+
+    /// <summary>Sets one channel's own values (null: back to the common ones).</summary>
+    public TwpSettings WithSource(string channel, ChannelSource? source)
+    {
+        var map = new Dictionary<string, ChannelSource>(Sources ?? [], StringComparer.OrdinalIgnoreCase);
+        foreach (var k in map.Keys.Where(k => string.Equals(k, channel, StringComparison.OrdinalIgnoreCase)).ToList()) map.Remove(k);
+        if (source is { IsEmpty: false }) map[channel] = source;
+        return this with { Sources = map.Count == 0 ? null : map };
+    }
 
     [JsonIgnore] public long CacheLimitBytes => CacheLimitGb * 1024L * 1024 * 1024;
 
@@ -148,6 +217,27 @@ public sealed record TwpSettings
         if (r.LatestCount is < MinLatestCount or > MaxLatestCount) { r = r with { LatestCount = d.LatestCount }; fixedFields.Add("latestCount"); }
         if (!IsValidInterval(r.IntervalMinutes)) { r = r with { IntervalMinutes = d.IntervalMinutes }; fixedFields.Add("intervalMinutes"); }
         if (r.CacheLimitGb is < MinCacheGb or > MaxCacheGb) { r = r with { CacheLimitGb = d.CacheLimitGb }; fixedFields.Add("cacheLimitGb"); }
+        if (!SyncHourPresets.Contains(r.SyncHours)) { r = r with { SyncHours = DefaultSyncHours }; fixedFields.Add("syncHours"); }
+        // Stage 4: "By word" with no usable common words would fail the whole file (the engine would start with the defaults
+        // and lose the channel list): the common mode goes back to the default instead.
+        if (r.Mode == SourceMode.Keywords && (KeywordMatcher.Parse(r.Keywords).Count == 0 || KeywordMatcher.CountRaw(r.Keywords) > KeywordMatcher.MaxKeywords))
+        {
+            r = r with { Mode = d.Mode };
+            fixedFields.Add("mode");
+        }
+        // Stage 4: a channel's own source that would not pass (N out of range, "By word" without words) falls back to the
+        // common values — never the whole file (the engine would start with the defaults and lose the channel list).
+        if (r.Sources is { Count: > 0 } sources)
+        {
+            var kept = new Dictionary<string, ChannelSource>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, source) in sources)
+            {
+                var alone = r with { Sources = new(StringComparer.OrdinalIgnoreCase) { [name] = source } }; // common problems: Channel null
+                if (SettingsValidator.Validate(alone, hasPicked: true).Problems.Any(p => p.Channel is not null)) continue;
+                kept[name] = source;
+            }
+            if (kept.Count != sources.Count) { r = r with { Sources = kept.Count == 0 ? null : kept }; fixedFields.Add("sources"); }
+        }
         return r;
     }
 
@@ -164,6 +254,7 @@ public sealed record TwpSettings
             Fit = Enum.IsDefined(Fit) ? Fit : d.Fit,
             Target = Enum.IsDefined(Target) ? Target : d.Target,
             SyncNetwork = Enum.IsDefined(SyncNetwork) ? SyncNetwork : d.SyncNetwork,
+            Theme = Enum.IsDefined(Theme) ? Theme : d.Theme,
             LatestOrientation = ImageClassifier.IsKnown(LatestOrientation) ? LatestOrientation : d.LatestOrientation,
             KeywordOrientation = ImageClassifier.IsKnown(KeywordOrientation) ? KeywordOrientation : d.KeywordOrientation,
         };

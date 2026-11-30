@@ -93,7 +93,7 @@ public class I5UpdateTests
         await u.CheckIfDueAsync(true, Ct);
         Assert.Equal(1, feed.Requests);
         Assert.Equal(UpdateState.Latest, u.Status.State);
-        clock.Advance(TimeSpan.FromHours(23));
+        clock.Advance(TimeSpan.FromHours(2));                            // stage 4: every 3 h (was a day)
         await u.CheckIfDueAsync(true, Ct);
         Assert.Equal(1, feed.Requests);
         clock.Advance(TimeSpan.FromHours(1));

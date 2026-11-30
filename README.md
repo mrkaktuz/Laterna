@@ -18,7 +18,7 @@ not the compressed previews.
 ## How it works
 
 - You sign in with your own Telegram account by scanning a QR code (Telegram → Settings → Devices → Link Desktop Device).
-- Laterna only **reads** public channels. It never posts, joins channels or touches your chats.
+- Laterna only **reads** public channels (not groups). It doesn’t post, join channels or read your chats.
 - The session is stored only on your computer, encrypted for your Windows user (DPAPI).
 - Channels that restrict saving content are respected: Laterna does not download from them.
 - Images are kept in a local cache. Nothing is uploaded anywhere; there is no Laterna server.
@@ -32,8 +32,9 @@ Left click on the tray icon opens the window. Everything has a default; change o
   until it is removed (checked when online and signed in; otherwise when you save, or the status tells after the
   sync). A channel that breaks later does not stop the others: it is skipped and retried later, and the tray status
   says how many are unavailable.
-- **What to take** — a list with **Set up** next to it and a summary line under it: *Latest from the channels* (Set
-  up: the newest N images **from each channel**, 10–1000, and the orientation), *Selected images* (Set up opens the
+- **What to take** — one setting for all the channels in the list (saving it applies it to every channel), a list
+  with **Set up** next to it and a summary line under it: *Latest from the channels* (Set
+  up: the newest N images **from each channel**, 10–1000, 10 by default, and the orientation), *Selected images* (Set up opens the
   **Gallery**: the images you tick there; it cannot be saved with nothing ticked) or *By a word in the caption* (Set
   up: the words and the orientation; searches every channel in the list; several words separated by commas;
   `#hashtags` work; if nothing matches, the previous wallpapers stay). **Orientation**: *Landscape* (for a monitor,
@@ -89,14 +90,29 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   lock screen or both) — nothing on the phone changes before you press **Set**. **Not now** goes to the home page,
   which says "No wallpaper set yet" and has **Set wallpaper** to ask again; until then nothing is changed in the
   background either. (The question is only on a new installation; an update or a new sign-in keeps what was chosen.)
-- **How it works on a phone:** Laterna sets the picture on the home screen, the lock screen or both (**What to show →
+- **The home page is a wallpaper player:** the picture on screen in the middle, the previous one on the left and the next
+  one on the right (exactly what **Back** / **Next** will set; a tap on them changes), a tap on the middle one pauses or
+  plays the automatic changes (paused, nothing changes by itself, also in the background, until you play again; Play
+  counts the interval from that moment), **Don't show this** under it. Hold any of the three to see it on the whole
+  screen; a touch closes it. Above: how many pictures are in the mix and **Next at HH:MM**. **Back** goes through the
+  last 20 pictures shown. Below: your channels, when they were last checked and **Update**. The gear at the top opens the
+  settings (interval, where to set, how often to check the channels, network, cache, theme, language, updates, About,
+  sign out).
+- **Channels on a phone:** under the player, every channel with how many of its pictures are in the mix; the sliders
+  open its page: what to take from it (the newest N with an orientation, the pictures you tick, or words in the caption)
+  and its gallery, where in "Newest" and "By word" the pictures it will take are marked as you change the settings. The
+  gallery shows albums (several pictures of one post) as one tile: its tick takes the whole album, "2/5" means part of
+  it; a tap opens it; "Albums / Each" switches. The trash removes a channel (after a question), **Add channel** at the end
+  adds one (10 newest at first).
+- **How it works on a phone:** Laterna sets the picture on the home screen, the lock screen or both (**Settings →
   Where to set**); the phone places it (cropped to the screen), large pictures are scaled down to about the screen's
   size first. The interval is 15 minutes to 24 hours: Android runs the change in the background even with Laterna closed,
   but a few minutes early or, while the phone sleeps, later, and after a long sleep there is one change, not all the
   missed ones.
-  New pictures are fetched automatically only on Wi-Fi that Android does not mark as metered (a phone's hotspot counts
-  as mobile data) — the home page says "Waiting for Wi-Fi" when that has held them back for over 6 hours; **Update**
-  works on any network. **What to show → Download new pictures → Any network** lets the automatic updates use mobile
+  The channels are checked every 3 hours by default (**Settings → Check channels**: 1, 3, 6 or 12 hours). New pictures
+  are fetched automatically only on Wi-Fi that Android does not mark as metered (a phone's hotspot counts
+  as mobile data) — the home page says "Waiting for Wi-Fi" when that has held them back for longer than that; **Update**
+  works on any network. **Settings → Download new pictures → Any network** lets the automatic updates use mobile
   data too (one picture can be up to 35 MB). After **Sign out of Telegram** the wallpaper keeps changing from the pictures already there. The changes continue after a restart
   of the phone. **Force stop** in Android's app settings stops them until you open Laterna again. Some phone makers save
   battery aggressively and may delay or stop background work: if the wallpaper stops changing, allow Laterna to run in the
@@ -107,16 +123,16 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   browser) to *install unknown apps* once; Play Protect may warn about an app it does not know — that is expected for apps outside Google
   Play. If you want, check the file against the `.sha256` next to it. An update is the newer APK installed over the
   old one (your settings and sign-in stay); Android installs it only if it is signed with the same key as the installed
-  app. Once a day Laterna asks GitHub whether there is a new version and says so
+  app. Every 3 hours Laterna asks GitHub whether there is a new version and says so
   on the home page ("Version X is available" → **Open** shows the release page; × hides it until the next version) and
   in About (only in release builds and once the repository is public; test builds ask nothing); it downloads nothing
-  itself. Turn it off in **What to show → Advanced → Check for updates**.
-- **Before uninstalling**, use **What to show → Advanced → Sign out of Telegram**: uninstalling (or clearing the app's
+  itself. Turn it off in **Settings → Check for updates**.
+- **Before uninstalling**, use **Settings → Sign out of Telegram**: uninstalling (or clearing the app's
   storage) does not end the session in Telegram; otherwise end it in Telegram → Settings → Devices ("Laterna on Android").
 
 ## Updates
 
-Laterna updates itself from [GitHub Releases](../../releases): once a day (at start or later while it runs; after a failed check, again an hour later) it asks GitHub whether
+Laterna updates itself from [GitHub Releases](../../releases): every 3 hours (at start or later while it runs; after a failed check, again an hour later) it asks GitHub whether
 there is a newer version, downloads it in the background, checks it against the SHA-256 published with the release (this catches a damaged download, but is not a signature: Laterna trusts what is published in the official repository's releases)
 and installs it on the next start (or at once from the tray: **Update to X and restart**). It replaces `Laterna.exe`, `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` in
 its folder, so the folder must be writable (`%LocalAppData%\Programs\Laterna` is). Turn it off in **Advanced → Update

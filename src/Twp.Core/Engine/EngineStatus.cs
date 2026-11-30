@@ -57,3 +57,21 @@ public enum ChannelProblem
     /// <summary>An unexpected Telegram error for this channel only (logged); retried with the error backoff.</summary>
     Failed,
 }
+
+/// <summary>Stage 4 (П11): where a channel is in the running sync.</summary>
+public enum SyncStep
+{
+    /// <summary>Its turn has not come yet.</summary>
+    Soon,
+    /// <summary>Looking for new posts (how many to download is not known yet).</summary>
+    Checking,
+    /// <summary>Downloading: <see cref="ChannelSync.Done"/> of <see cref="ChannelSync.Total"/>.</summary>
+    Loading,
+    Done,
+}
+
+/// <summary>Stage 4 (П11): a channel's progress in the running sync; Current = the part of the file now downloading.</summary>
+public sealed record ChannelSync(SyncStep Step, int Done = 0, int Total = 0, double Current = 0);
+
+/// <summary>Stage 4 (П11): the original being downloaded now, its bytes so far and its size (0 = not known).</summary>
+public sealed record Downloading(string Key, string Channel, long Bytes, long Size);

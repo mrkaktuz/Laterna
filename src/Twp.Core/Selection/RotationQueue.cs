@@ -79,6 +79,9 @@ public sealed class RotationQueue(Random? random = null)
         }
     }
 
+    /// <summary>The keys in the rotation now (stage 4: the counts per channel).</summary>
+    public IReadOnlyList<string> Keys() { lock (_gate) return [.. _all]; }
+
     /// <summary>Removes an image for good (e.g. "Don't show this").</summary>
     public void Remove(string key)
     {

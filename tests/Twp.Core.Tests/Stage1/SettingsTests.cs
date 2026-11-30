@@ -19,7 +19,7 @@ public class SettingsDefaultsAndStorageTests
         var s = new SettingsStore(t.File("settings.json")).Load();
         Assert.Equal("vizualhub", s.Channel);
         Assert.Equal(SourceMode.Latest, s.Mode);
-        Assert.Equal(100, s.LatestCount);
+        Assert.Equal(10, s.LatestCount);    // stage 4: 10 (was 100)
         Assert.Equal(ImageOrientation.Landscape, s.LatestOrientation); // = the former "Desktop only" on
         Assert.Equal(ImageOrientation.Landscape, s.KeywordOrientation);
         Assert.Equal(30, s.IntervalMinutes);
@@ -52,7 +52,11 @@ public class SettingsDefaultsAndStorageTests
     {
         using var t = new TempDir();
         File.WriteAllText(t.File("settings.json"), content);
-        Assert.Equal(new TwpSettings(), new SettingsStore(t.File("settings.json")).Load());
+        var loaded = new SettingsStore(t.File("settings.json")).Load();
+        // Stage 4 (I1.4): a readable file without any channel gets the channels of a new installation.
+        var expected = content.StartsWith('{') && content.Contains("mode") ? TwpSettings.ForNewInstall() : new TwpSettings();
+        Assert.Equal(expected.AllChannels, loaded.AllChannels);
+        Assert.Equal(expected with { Channels = null }, loaded with { Channels = null });
     }
 
     [Fact]

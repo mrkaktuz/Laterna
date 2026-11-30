@@ -18,6 +18,14 @@
   <data name="about_privacy" xml:space="preserve"><value>Privacy policy</value></data>
   <data name="about_title" xml:space="preserve"><value>About {app}</value></data>
   <data name="about_version" xml:space="preserve"><value>Version {version}</value></data>
+  <data name="alb_albums" xml:space="preserve"><value>Albums</value></data>
+  <data name="alb_each" xml:space="preserve"><value>One by one</value></data>
+  <data name="alb_name" xml:space="preserve"><value>Album: {n} pictures</value></data>
+  <data name="alb_partial" xml:space="preserve"><value>{m} of {n} selected</value></data>
+  <data name="alb_partialShort" xml:space="preserve"><value>{m}/{n}</value></data>
+  <data name="alb_pickAll" xml:space="preserve"><value>Select the whole album</value></data>
+  <data name="alb_takenName" xml:space="preserve"><value>I’ll take {m} of {n}</value></data>
+  <data name="alb_title" xml:space="preserve"><value>Album · {n}</value></data>
   <data name="app_device" xml:space="preserve"><value>Laterna on Windows</value></data>
   <data name="app_deviceAndroid" xml:space="preserve"><value>Laterna on Android</value></data>
   <data name="app_full" xml:space="preserve"><value>Laterna — unofficial app: wallpapers from Telegram channels</value></data>
@@ -26,6 +34,37 @@
   <data name="app_noKeys" xml:space="preserve"><value>This build has no Telegram API keys. Please use an official {app} build.</value></data>
   <data name="app_tagline" xml:space="preserve"><value>unofficial app: wallpapers from Telegram channels</value></data>
   <data name="app_unofficial" xml:space="preserve"><value>Unofficial app, not affiliated with Telegram. Works via the Telegram API.</value></data>
+  <data name="ch_add" xml:space="preserve"><value>Add channel</value></data>
+  <data name="ch_addHelp" xml:space="preserve"><value>A public channel. I start with its 10 latest portrait pictures — you can change that later.</value></data>
+  <data name="ch_configure" xml:space="preserve"><value>Set up @{channel}</value></data>
+  <data name="ch_count" xml:space="preserve"><value>{n} in the mix</value></data>
+  <data name="ch_delBody" xml:space="preserve"><value>Its pictures leave the mix right away. You can add the channel again.</value></data>
+  <data name="ch_delOk" xml:space="preserve"><value>Remove</value></data>
+  <data name="ch_delTitle" xml:space="preserve"><value>Remove @{channel}?</value></data>
+  <data name="ch_notFound" xml:space="preserve"><value>Channel not found</value></data>
+  <data name="ch_orient_all" xml:space="preserve"><value>any orientation</value></data>
+  <data name="ch_orient_land" xml:space="preserve"><value>landscape</value></data>
+  <data name="ch_orient_port" xml:space="preserve"><value>portrait</value></data>
+  <data name="ch_protected" xml:space="preserve"><value>Doesn’t allow saving pictures</value></data>
+  <data name="ch_removeName" xml:space="preserve"><value>Remove @{channel}</value></data>
+  <data name="ch_sum_new" xml:space="preserve"><value>Latest {n}, {orient}</value></data>
+  <data name="ch_sum_picked" xml:space="preserve"><value>Selected: {n}</value></data>
+  <data name="ch_sum_word" xml:space="preserve"><value>Words: {word} · {orient}</value></data>
+  <data name="ch_syncCheck" xml:space="preserve"><value>Looking for new posts…</value></data>
+  <data name="ch_syncLoad" xml:space="preserve"><value>Downloading {m} of {n}</value></data>
+  <data name="ch_syncSoon" xml:space="preserve"><value>Checking soon</value></data>
+  <data name="chp_gallery" xml:space="preserve"><value>Channel pictures</value></data>
+  <data name="chp_mode_new" xml:space="preserve"><value>Latest</value></data>
+  <data name="chp_mode_picked" xml:space="preserve"><value>Selected</value></data>
+  <data name="chp_mode_word" xml:space="preserve"><value>By word</value></data>
+  <data name="chp_newCount" xml:space="preserve"><value>newest</value></data>
+  <data name="chp_pickedHelp" xml:space="preserve"><value>Tick pictures below — I take only those.</value></data>
+  <data name="chp_pickedNone" xml:space="preserve"><value>Tick at least one picture or choose another mode.</value></data>
+  <data name="chp_taken" xml:space="preserve"><value>Marked what I’ll take: {n}</value></data>
+  <data name="chp_takenLoading" xml:space="preserve"><value>I’ll mark them once the pictures load.</value></data>
+  <data name="chp_viewOnlyA" xml:space="preserve"><value>Ticks are for the Selected mode.</value></data>
+  <data name="chp_wordEmpty" xml:space="preserve"><value>Nothing in this channel matches these words. Try others.</value></data>
+  <data name="chp_wordHere" xml:space="preserve"><value>I search this channel only.</value></data>
   <data name="code_changePhone" xml:space="preserve"><value>Change</value></data>
   <data name="code_expired" xml:space="preserve"><value>The code has expired. Send a new one.</value></data>
   <data name="code_label" xml:space="preserve"><value>Code</value></data>
@@ -63,7 +102,7 @@
   <data name="first_later" xml:space="preserve"><value>Not now</value></data>
   <data name="first_ok" xml:space="preserve"><value>Got it</value></data>
   <data name="first_s1" xml:space="preserve"><value>Signed in</value></data>
-  <data name="first_s2" xml:space="preserve"><value>Looking for wallpapers in @{channel}</value></data>
+  <data name="first_s2" xml:space="preserve"><value>Looking for wallpapers in the channels</value></data>
   <data name="first_s3" xml:space="preserve"><value>Downloading the original</value></data>
   <data name="first_set" xml:space="preserve"><value>Set</value></data>
   <data name="first_setFail" xml:space="preserve"><value>Couldn’t set the wallpaper. Please try again.</value></data>
@@ -76,6 +115,9 @@
   <data name="gal_confirmNone" xml:space="preserve"><value>Clear the ticks in this tab?</value></data>
   <data name="gal_confirmNoneBody" xml:space="preserve"><value>This clears {n}. You can only bring them back one by one.</value></data>
   <data name="gal_confirmNoneOk" xml:space="preserve"><value>Clear</value></data>
+  <data name="gal_dlName" xml:space="preserve"><value>Downloading the original: {p}%</value></data>
+  <data name="gal_dlNameNoPct" xml:space="preserve"><value>Downloading the original</value></data>
+  <data name="gal_dlPct" xml:space="preserve"><value>{p}%</value></data>
   <data name="gal_done" xml:space="preserve"><value>Done</value></data>
   <data name="gal_empty" xml:space="preserve"><value>No images in @{channel} yet</value></data>
   <data name="gal_end_one" xml:space="preserve"><value>That’s all: {n} image in @{channel}</value></data>
@@ -131,6 +173,10 @@
   <data name="gal_viewLoading" xml:space="preserve"><value>Loading the original… {done} of {total} MB</value></data>
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Couldn’t load the original — showing the thumbnail.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Post {post} · {date}</value></data>
+  <data name="gs_app" xml:space="preserve"><value>App</value></data>
+  <data name="gs_dl" xml:space="preserve"><value>Downloads</value></data>
+  <data name="gs_title" xml:space="preserve"><value>Settings</value></data>
+  <data name="gs_wall" xml:space="preserve"><value>Wallpapers</value></data>
   <data name="home_chMore" xml:space="preserve"><value>@{channel} and {n} more</value></data>
   <data name="home_external" xml:space="preserve"><value>The current wallpaper isn’t from Laterna</value></data>
   <data name="home_hide" xml:space="preserve"><value>Hide</value></data>
@@ -154,7 +200,7 @@
   <data name="login_keysErrTitle" xml:space="preserve"><value>Couldn’t read your API keys</value></data>
   <data name="login_keysForget" xml:space="preserve"><value>Forget my keys and sign in again</value></data>
   <data name="login_keysForgetNote" xml:space="preserve"><value>The old session stays in Telegram → Settings → Devices — end it there.</value></data>
-  <data name="login_lead" xml:space="preserve"><value>Fresh wallpapers from @{channel} will appear on your desktop by themselves.</value></data>
+  <data name="login_lead" xml:space="preserve"><value>Fresh wallpapers from your saved Telegram channels will appear on your desktop by themselves.</value></data>
   <data name="login_leadPhone" xml:space="preserve"><value>Wallpapers from channels will appear on your home and lock screens by themselves.</value></data>
   <data name="login_noAccountBody" xml:space="preserve"><value>Create an account in the Telegram app first. Laterna doesn’t register new accounts.</value></data>
   <data name="login_noAccountTitle" xml:space="preserve"><value>No account for this number</value></data>
@@ -180,6 +226,11 @@
   <data name="login_tg" xml:space="preserve"><value>Sign in with Telegram on this phone</value></data>
   <data name="login_tgOr" xml:space="preserve"><value>or with your phone number</value></data>
   <data name="login_title" xml:space="preserve"><value>Sign in to Telegram</value></data>
+  <data name="login_why1" xml:space="preserve"><value>Through the Telegram API, only a user account (not a bot) can read channel history.</value></data>
+  <data name="login_why2" xml:space="preserve"><value>Laterna only reads the public channels in your list and downloads their images. It doesn’t request or show your chats or messages.</value></data>
+  <data name="login_why3" xml:space="preserve"><value>It doesn’t post or send anything on your behalf, join channels or mark anything as read.</value></data>
+  <data name="login_why4" xml:space="preserve"><value>Laterna’s source code is public on GitHub, so you can see what the app does.</value></data>
+  <data name="login_whyTitle" xml:space="preserve"><value>Why sign in?</value></data>
   <data name="logout_body" xml:space="preserve"><value>The session will end and wallpapers will stop updating. Downloaded files stay in the folder.</value></data>
   <data name="logout_bodyPhone" xml:space="preserve"><value>The session will end and wallpapers will stop updating. Downloaded images stay in the app.</value></data>
   <data name="logout_busy" xml:space="preserve"><value>Signing out…</value></data>
@@ -196,6 +247,25 @@
   <data name="offline_body" xml:space="preserve"><value>Check your internet. I’ll retry by myself in {s} s.</value></data>
   <data name="offline_retry" xml:space="preserve"><value>Try now</value></data>
   <data name="offline_title" xml:space="preserve"><value>No connection</value></data>
+  <data name="player_empty" xml:space="preserve"><value>Nothing to choose from yet. Check the channels below.</value></data>
+  <data name="player_firstCount" xml:space="preserve"><value>{m} of {n}</value></data>
+  <data name="player_firstSync" xml:space="preserve"><value>Downloading the first pictures…</value></data>
+  <data name="player_hide" xml:space="preserve"><value>Don’t show again</value></data>
+  <data name="player_hideName" xml:space="preserve"><value>Don’t show this wallpaper again</value></data>
+  <data name="player_loading" xml:space="preserve"><value>{n} more downloading</value></data>
+  <data name="player_next" xml:space="preserve"><value>Next</value></data>
+  <data name="player_nextAt" xml:space="preserve"><value>Next at {time}</value></data>
+  <data name="player_nextName" xml:space="preserve"><value>Next wallpaper</value></data>
+  <data name="player_noNext" xml:space="preserve"><value>None yet</value></data>
+  <data name="player_pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="player_paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="player_play" xml:space="preserve"><value>Resume</value></data>
+  <data name="player_prev" xml:space="preserve"><value>Back</value></data>
+  <data name="player_prevName" xml:space="preserve"><value>Previous wallpaper</value></data>
+  <data name="player_start" xml:space="preserve"><value>Start</value></data>
+  <data name="player_total" xml:space="preserve"><value>In the mix: {n}</value></data>
+  <data name="player_viewClose" xml:space="preserve"><value>Tap to close</value></data>
+  <data name="player_viewFrom" xml:space="preserve"><value>@{channel} · post {post}</value></data>
   <data name="pwd_back" xml:space="preserve"><value>Back to QR code</value></data>
   <data name="pwd_backPhone" xml:space="preserve"><value>Use another number</value></data>
   <data name="pwd_checking" xml:space="preserve"><value>Checking…</value></data>
@@ -267,7 +337,9 @@
   <data name="set_int_15" xml:space="preserve"><value>15 min</value></data>
   <data name="set_int_180" xml:space="preserve"><value>3 hours</value></data>
   <data name="set_int_30" xml:space="preserve"><value>30 min</value></data>
+  <data name="set_int_360" xml:space="preserve"><value>6 hours</value></data>
   <data name="set_int_60" xml:space="preserve"><value>1 hour</value></data>
+  <data name="set_int_720" xml:space="preserve"><value>12 hours</value></data>
   <data name="set_int_custom" xml:space="preserve"><value>Custom…</value></data>
   <data name="set_int_errEmpty" xml:space="preserve"><value>Enter a number.</value></data>
   <data name="set_int_errMax" xml:space="preserve"><value>At most 24 hours.</value></data>
@@ -341,6 +413,9 @@
   <data name="set_statusCount_other" xml:space="preserve"><value>{n} wallpapers in rotation</value></data>
   <data name="set_statusSync" xml:space="preserve"><value>Updating…</value></data>
   <data name="set_statusTime" xml:space="preserve"><value>Updated at {time}</value></data>
+  <data name="set_sync" xml:space="preserve"><value>Check channels</value></data>
+  <data name="set_sync_helpAny" xml:space="preserve"><value>More often means more requests to Telegram and more data.</value></data>
+  <data name="set_sync_helpWifi" xml:space="preserve"><value>More often means more requests to Telegram. I check when there’s Wi-Fi.</value></data>
   <data name="set_target" xml:space="preserve"><value>Where to set</value></data>
   <data name="set_target_both" xml:space="preserve"><value>Both</value></data>
   <data name="set_target_bothHelp" xml:space="preserve"><value>One picture for both the home and lock screens.</value></data>
@@ -348,7 +423,21 @@
   <data name="set_target_homeHelp" xml:space="preserve"><value>Home screen only. I leave the lock screen alone.</value></data>
   <data name="set_target_lock" xml:space="preserve"><value>Lock</value></data>
   <data name="set_target_lockHelp" xml:space="preserve"><value>Lock screen only. I leave the home screen alone.</value></data>
+  <data name="set_theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="set_theme_dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="set_theme_light" xml:space="preserve"><value>Light</value></data>
+  <data name="set_theme_system" xml:space="preserve"><value>System</value></data>
   <data name="set_title" xml:space="preserve"><value>What to show</value></data>
+  <data name="tour_1b" xml:space="preserve"><value>Tap a side picture to go back or forward, the middle one to pause. Hold any picture to see it full screen.</value></data>
+  <data name="tour_1t" xml:space="preserve"><value>Player</value></data>
+  <data name="tour_2b" xml:space="preserve"><value>This is where pictures come from. Tap a channel to choose what to take from it.</value></data>
+  <data name="tour_2t" xml:space="preserve"><value>Channels</value></data>
+  <data name="tour_3b" xml:space="preserve"><value>How often to change, where to set, language and theme — all here.</value></data>
+  <data name="tour_3t" xml:space="preserve"><value>Settings</value></data>
+  <data name="tour_done" xml:space="preserve"><value>Got it</value></data>
+  <data name="tour_next" xml:space="preserve"><value>Next</value></data>
+  <data name="tour_skip" xml:space="preserve"><value>Skip</value></data>
+  <data name="tour_step" xml:space="preserve"><value>{n} of 3</value></data>
   <data name="tray_about" xml:space="preserve"><value>About {app}…</value></data>
   <data name="tray_folder" xml:space="preserve"><value>Open folder</value></data>
   <data name="tray_hide" xml:space="preserve"><value>Don’t show this one</value></data>
@@ -382,8 +471,8 @@
   <data name="tray_tip" xml:space="preserve"><value>{app} — updated at {time}</value></data>
   <data name="tray_updateReady" xml:space="preserve"><value>Update to {version} and restart</value></data>
   <data name="upd_auto" xml:space="preserve"><value>Update automatically</value></data>
-  <data name="upd_autoHelp" xml:space="preserve"><value>Once a day I ask GitHub for a new version and download it. It’s installed on the next start.</value></data>
-  <data name="upd_autoHelpPhone" xml:space="preserve"><value>Once a day I ask GitHub whether there’s a new version. I don’t download anything myself.</value></data>
+  <data name="upd_autoHelp" xml:space="preserve"><value>Every 3 hours I ask GitHub for a new version and download it. It’s installed on the next start.</value></data>
+  <data name="upd_autoHelpPhone" xml:space="preserve"><value>Every 3 hours I ask GitHub whether there’s a new version. I don’t download anything myself.</value></data>
   <data name="upd_autoPhone" xml:space="preserve"><value>Check for updates</value></data>
   <data name="upd_available" xml:space="preserve"><value>Version {version} is available.</value></data>
   <data name="upd_banner" xml:space="preserve"><value>Version {version} is available</value></data>

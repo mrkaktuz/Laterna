@@ -37,6 +37,9 @@ public partial class GalleryView
     internal Control? PhoneActions { get; private set; }
 
     private Button? _filterButton;
+
+    /// <summary>The filter button (a channel's page puts it next to "Albums / Each").</summary>
+    internal Button? FilterButton => _filterButton;
     private Ellipse? _filterDot;
     private Button? _moreButton;
     private Border? _filterRow;
@@ -97,7 +100,17 @@ public partial class GalleryView
             _menu.FlyoutPresenterClasses.Add("menu-card"); // App.axaml: Surface, 1 px Border, radius 12, padding 0
             _menu.ShowAt(_moreButton);
         };
-        PhoneActions = new StackPanel { Orientation = Orientation.Horizontal, Children = { _filterButton, _moreButton } };
+        // Stage 4 (П4): a channel's page has the filter next to "Albums / Each" (framed) and "⋮" alone in the bar.
+        if (_onlyChannel is not null)
+        {
+            _filterButton.Classes.Remove("ghost");
+            _filterButton.BorderThickness = new Thickness(1);
+            _filterButton.CornerRadius = new CornerRadius(10);
+            _filterButton[!Button.BorderBrushProperty] = this.GetResourceObservable("BorderStrong").ToBinding();
+            _filterButton.Background = Brushes.Transparent;
+            PhoneActions = _moreButton;
+        }
+        else PhoneActions = new StackPanel { Orientation = Orientation.Horizontal, Children = { _filterButton, _moreButton } };
 
         // The view (17h–17j): back arrow and the post line on top; caption and a full-width select button at the bottom;
         // swipes instead of arrows.
@@ -164,6 +177,7 @@ public partial class GalleryView
     {
         if (ConfirmOverlay.IsVisible) { HideConfirm(); return true; }
         if (Viewer.IsVisible) { CloseViewer(); return true; }
+        if (CloseAlbum()) return true; // stage 4: an open album goes back to the grid
         return false;
     }
 

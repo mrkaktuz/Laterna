@@ -4,7 +4,9 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Input.TextInput;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Twp.App.Controls;
 using Twp.Core;
 using Twp.Core.Abstractions;
 
@@ -40,6 +42,16 @@ public partial class PhoneLoginView : UserControl
         Avalonia.Automation.AutomationProperties.SetName(LoginAbout, T.Get("tray.about"));
         NumberTitle.Text = T.Get("login.title");
         NumberLead.Text = T.Get("login.leadPhone");
+        WhySlot.Content = BuildWhy();
+        // П7: with "Why sign in?" open the number field must never be covered: the lock / "unofficial" lines go into the
+        // scrolled content after the field (not pinned over the footer); no scroll bar at rest.
+        if (Bottom.Parent is Panel pinned && Scroll.Content is StackPanel scrolled)
+        {
+            pinned.Children.Remove(Bottom);
+            Bottom.Margin = new Thickness(0, 20, 0, 0);
+            scrolled.Children.Add(Bottom);
+        }
+        Scroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden;
         PhoneLabel.Text = T.Get("login.phoneLabel");
         PhoneHelp.Text = T.Get("login.phoneHelp");
         Avalonia.Automation.AutomationProperties.SetName(PhoneBox, T.Get("login.phoneLabel"));
@@ -364,6 +376,7 @@ public partial class PhoneLoginView : UserControl
         Banner.IsVisible = b is not null && step == LoginStep.Number;
         // 15s, 15t: the lead is hidden so everything fits.
         NumberLead.IsVisible = !Banner.IsVisible;
+        WhySlot.IsVisible = NumberLead.IsVisible;
         if (b is not { } bn) return;
         Banner.Background = Res(bn.Bg);
         BannerIcon.Foreground = Res(bn.Fg);
@@ -481,4 +494,109 @@ public partial class PhoneLoginView : UserControl
 
     private IBrush Res(string key) =>
         this.TryFindResource(key, ActualThemeVariant, out var v) && v is IBrush b ? b : Brushes.Transparent;
+
+    /// <summary>The browser for the repository link of "Why sign in?" (the host's, set by the shell).</summary>
+    internal Action<Uri>? OpenUrl { get; set; }
+
+    /// <summary>"Why sign in?" is open (tests); it always starts closed.</summary>
+    internal bool WhyOpen => _whyBody?.IsVisible == true;
+
+    private StackPanel? _whyBody;
+
+    /// <summary>
+    /// П7 (24a, 24e): a card with a 48 high header row — help icon, the title, a chevron — that opens four lines (the
+    /// agreed texts) and the repository link. Closed every time the page opens.
+    /// </summary>
+    private Control BuildWhy()
+    {
+        LineIcon Ic(string key, double size, string brush)
+        {
+            var i = new LineIcon { Size = size, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+            i[!LineIcon.DataProperty] = this.GetResourceObservable(key).ToBinding();
+            i[!LineIcon.ForegroundProperty] = this.GetResourceObservable(brush).ToBinding();
+            return i;
+        }
+        var chevron = Ic("Icon.chev", 20, "Muted");
+        chevron.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        chevron.RenderTransformOrigin = Avalonia.RelativePoint.Center;
+        var title = new TextBlock { Text = T.Get("login.whyTitle"), FontSize = 14, LineHeight = 20, FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Avalonia.Thickness(10, 0) };
+        var help = Ic("Icon.help", 20, "Accent");
+        help.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        Grid.SetColumn(title, 1);
+        Grid.SetColumn(chevron, 2);
+        head.Children.AddRange([help, title, chevron]);
+        var toggle = new Avalonia.Controls.Primitives.ToggleButton { Name = "WhyToggle", Content = head, MinHeight = 48, Padding = new Avalonia.Thickness(14, 0),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            Background = Avalonia.Media.Brushes.Transparent, BorderThickness = default, CornerRadius = new Avalonia.CornerRadius(12) };
+        Avalonia.Automation.AutomationProperties.SetName(toggle, T.Get("login.whyTitle"));
+        Control Line(string icon, string key)
+        {
+            var text = new TextBlock { Text = T.Get(key), FontSize = 13, LineHeight = 18, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(10, 0, 0, 0) };
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+            var i = Ic(icon, 16, "Accent");
+            i.Margin = new Avalonia.Thickness(0, 1, 0, 0);
+            Grid.SetColumn(text, 1);
+            g.Children.AddRange([i, text]);
+            return g;
+        }
+        var link = new Button { Name = "WhyGithub", Classes = { "link" }, MinHeight = 44, Margin = new Avalonia.Thickness(26, -6, 0, -12), Padding = new Avalonia.Thickness(0, 0, 12, 0),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 4, Children =
+            {
+                new TextBlock { Text = T.Get("about.github"), FontSize = 13, FontWeight = Avalonia.Media.FontWeight.Medium, TextDecorations = Avalonia.Media.TextDecorations.Underline,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center },
+                Ic("Icon.ext", 16, "Accent"),
+            } } };
+        Avalonia.Automation.AutomationProperties.SetName(link, T.Get("about.github"));
+        link.Click += (_, _) =>
+        {
+            try { OpenUrl?.Invoke(new Uri(AboutView.RepoUrl)); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Twp.Core.AppLog.Warn($"Could not open the browser ({ex.GetType().Name})."); }
+        };
+        var body = _whyBody = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(14, 0, 14, 12), IsVisible = false, Children =
+        {
+            Line("Icon.info", "login.why1"), Line("Icon.eye", "login.why2"), Line("Icon.shield", "login.why3"), Line("Icon.code", "login.why4"), link,
+        } };
+        if (!Motion.Off)
+        {
+            chevron.Transitions = [new Avalonia.Animation.TransformOperationsTransition { Property = Avalonia.Visual.RenderTransformProperty, Duration = Motion.Ms(200), Easing = Motion.Appear }];
+            body.Transitions = [new Avalonia.Animation.DoubleTransition { Property = Avalonia.Visual.OpacityProperty, Duration = Motion.Ms(150), Delay = Motion.Ms(50) }];
+        }
+        chevron.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("rotate(0deg)");
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            var open = toggle.IsChecked == true;
+            // П7: the content fades in (150 ms after 50), the chevron turns 180° (200 ms); closing hides it at once.
+            body.Opacity = open && !Motion.Off ? 0 : 1;
+            body.IsVisible = open;
+            if (open && !Motion.Off) Avalonia.Threading.Dispatcher.UIThread.Post(() => body.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
+            chevron.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(open ? "rotate(180deg)" : "rotate(0deg)");
+        };
+        // The keyboard's focus: an Accent ring of the row's own shape inside the card, not the system's square frame.
+        toggle.FocusAdorner = null;
+        var ring = new Border { CornerRadius = new Avalonia.CornerRadius(12), BorderThickness = new Avalonia.Thickness(2), IsHitTestVisible = false, IsVisible = false };
+        ring[!Border.BorderBrushProperty] = this.GetResourceObservable("Accent").ToBinding();
+        toggle.GotFocus += (_, e) => ring.IsVisible = e.NavigationMethod is Avalonia.Input.NavigationMethod.Tab or Avalonia.Input.NavigationMethod.Directional;
+        toggle.LostFocus += (_, _) => ring.IsVisible = false;
+        var card = new Border { Name = "WhyCard", CornerRadius = new Avalonia.CornerRadius(12), BorderThickness = new Avalonia.Thickness(1),
+            Child = new StackPanel { Children = { new Panel { Children = { toggle, ring } }, body } } };
+        card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        title[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
+        // The header row is a toggle with no plate of its own (Fluent fills a checked or hovered toggle).
+        foreach (var state in new[] { ":checked", ":pointerover", ":pressed", ":checked:pointerover" })
+            card.Styles.Add(new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.Template(
+                state.Split(':', StringSplitOptions.RemoveEmptyEntries).Aggregate(Avalonia.Styling.Selectors.OfType(x, typeof(Avalonia.Controls.Primitives.ToggleButton)),
+                    (sel, c) => Avalonia.Styling.Selectors.Class(sel, ":" + c))).OfType(typeof(Avalonia.Controls.Presenters.ContentPresenter)))
+            {
+                Setters =
+                {
+                    new Avalonia.Styling.Setter(Avalonia.Controls.Presenters.ContentPresenter.BackgroundProperty, Brushes.Transparent),
+                    new Avalonia.Styling.Setter(Avalonia.Controls.Presenters.ContentPresenter.BorderBrushProperty, Brushes.Transparent),
+                },
+            });
+        return card;
+    }
 }

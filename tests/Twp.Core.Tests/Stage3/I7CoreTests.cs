@@ -168,6 +168,7 @@ public class I7CoreTests
     public async Task ThePictureOfTheQuestionStaysWhileTheSyncGoesOnAndIsTheOneSet()
     {
         await using var f = Asking();
+        f.Engine.ApplySettings(f.Engine.Settings with { LatestCount = 100 }); // all the new posts stay in the rotation
         f.Engine.SetSource(f.Telegram);
         await f.SyncAsync();
         var shown = f.Engine.FirstCandidate!;

@@ -54,6 +54,14 @@ public sealed class SettingsStore(string path)
         if (doc.RootElement.ValueKind != JsonValueKind.Object) return s;
         var named = doc.RootElement.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.Ordinal); // as the reader: names are case-sensitive
         var d = new TwpSettings();
+        // Stage 4: no channel at all (neither "channel" nor "channels") = the channels of a new installation.
+        if (!named.Contains("channel") && !named.Contains("channels"))
+        {
+            var fresh = TwpSettings.ForNewInstall();
+            s = s with { Channel = fresh.Channel, Channels = fresh.Channels };
+            named.Add("channel");
+            named.Add("channels");
+        }
         return s with
         {
             Channel = named.Contains("channel") ? s.Channel : d.Channel,
@@ -70,7 +78,10 @@ public sealed class SettingsStore(string path)
             Language = named.Contains("language") ? s.Language : d.Language,
             Fit = named.Contains("fit") ? s.Fit : d.Fit,
             Target = named.Contains("target") ? s.Target : d.Target,
+            Sources = named.Contains("sources") ? s.Sources : null,
             SyncNetwork = named.Contains("syncNetwork") ? s.SyncNetwork : d.SyncNetwork,
+            SyncHours = named.Contains("syncHours") ? s.SyncHours : d.SyncHours,
+            Theme = named.Contains("theme") ? s.Theme : d.Theme,
             AutoUpdate = named.Contains("autoUpdate") ? s.AutoUpdate : d.AutoUpdate,
         };
     }

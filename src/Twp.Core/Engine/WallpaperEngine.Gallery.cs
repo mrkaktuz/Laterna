@@ -50,6 +50,25 @@ public sealed partial class WallpaperEngine
     /// <summary>How many images are ticked in the gallery.</summary>
     public int PickedCount => _picked.Count;
 
+    /// <summary>
+    /// Stage 4 (П4, variant B): the images of this channel that a draft of its source would take — by the same selection
+    /// that builds the rotation, over everything known of the channel (not only what is downloaded). Saves nothing, no
+    /// network. An invalid draft (no words…) takes nothing.
+    /// </summary>
+    public IReadOnlySet<string> WouldTake(string channel, ChannelSource draft)
+    {
+        ValidSettings? valid;
+        lock (_gate) valid = SettingsValidator.Validate(_settings.Settings.WithSource(channel, draft), hasPicked: true, pickedIn: _ => true).Valid;
+        if (valid is null) return new HashSet<string>();
+        var picked = _picked.Snapshot();
+        return ImageSelector.Select(_index.Images(channel), valid, _blacklist, picked)
+            .Where(i => string.Equals(i.Channel, channel, StringComparison.OrdinalIgnoreCase)).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Stage 4: how many images of this channel are ticked ("Selected" of its page).</summary>
+    public int PickedCountIn(string channel) =>
+        _picked.Snapshot().Count(i => string.Equals(i.Channel, channel, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Ticked images (all channels, also of channels removed from the list).</summary>
     public IReadOnlyList<ChannelImage> Picked => _picked.Snapshot();
 
@@ -125,7 +144,7 @@ public sealed partial class WallpaperEngine
     private void AfterPicks(bool download)
     {
         bool posts;
-        lock (_gate) posts = _settings.Settings.Mode == SourceMode.Posts;
+        lock (_gate) posts = _settings.Settings.AllChannels.Any(c => _settings.RuleOf(c).Rule.Mode == SourceMode.Posts);
         var previous = _pickTask;
         _pickTask = Task.Run(async () =>
         {

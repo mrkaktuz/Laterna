@@ -375,8 +375,10 @@ public class ChannelsReviewTests
             .Concat(Enumerable.Range(1, 5).Select(i => MultiTelegram.Img("small_pics", i, "forest"))).ToList();
         var valid = SettingsValidator.Validate(new TwpSettings { Channels = ["big_pics", "small_pics"], Mode = SourceMode.Keywords, Keywords = "forest" }).Valid!;
         var picked = ImageSelector.Select(images, valid, new NoBlacklist());
-        Assert.Equal(ImageSelector.MaxKeywordMatches, picked.Count);
+        // Stage 4 (I1): the limit is per channel — the big one gives its newest 1000, the small one all 5.
+        Assert.Equal(ImageSelector.MaxKeywordMatches + 5, picked.Count);
         Assert.Equal(5, picked.Count(i => i.Channel == "small_pics"));
+        Assert.Equal(11_100, picked.Where(i => i.Channel == "big_pics").Max(i => i.MessageId));
     }
 
     [Fact]

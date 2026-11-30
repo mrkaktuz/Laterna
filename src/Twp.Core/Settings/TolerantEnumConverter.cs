@@ -66,3 +66,16 @@ public sealed class TargetConverter : TolerantEnumConverter<Twp.Core.Abstraction
 {
     protected override Twp.Core.Abstractions.WallpaperScreen Fallback => Twp.Core.Abstractions.WallpaperScreen.Both;
 }
+
+/// <summary>A whole number that never fails reading: anything else reads as 0 (an internal file stays usable).</summary>
+public sealed class TolerantIntConverter : JsonConverter<int>
+{
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var n)) return n;
+        reader.Skip();
+        return 0;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}

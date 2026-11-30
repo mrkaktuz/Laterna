@@ -9,7 +9,7 @@ namespace Twp.Android.Platform;
 
 /// <summary>
 /// The background work of a phone (stage 3, I3) through the system's JobScheduler (no extra library): the rotation every
-/// interval (15 min – 24 h; no network needed) and the sync every 6 h on Wi-Fi or any network (settings, I7), both kept over a
+/// interval (15 min – 24 h; no network needed) and the sync every 1–12 h (settings, stage 4) on Wi-Fi or any network (settings, I7), both kept over a
 /// reboot. The system defers them in Doze and runs a missed periodic job once afterwards (never a backlog). Scheduling
 /// again with the same id replaces the job: there is always exactly one of each.
 /// </summary>
@@ -35,7 +35,7 @@ internal static class BackgroundJobs
             }
             if (changed)
             {
-                var line = $"Background work scheduled: rotation every {Minutes(settings)} min, sync every 6 h on {(BackgroundWork.SyncNeedsUnmetered(settings) ? "Wi-Fi" : "any network")}";
+                var line = $"Background work scheduled: rotation every {Minutes(settings)} min, sync every {settings.SyncInterval.TotalHours:0} h on {(BackgroundWork.SyncNeedsUnmetered(settings) ? "Wi-Fi" : "any network")}";
                 AppLog.Info(line + ".");
                 global::Android.Util.Log.Info("Laterna", line); // the smoke test: never in a job's own process
             }
@@ -58,7 +58,7 @@ internal static class BackgroundJobs
     /// <summary>The sync job as wanted: Wi-Fi only (unmetered) or any network, as the settings say (I7).</summary>
     internal static JobInfo Sync(Context context, TwpSettings settings) =>
         new JobInfo.Builder(SyncJob, Service(context))
-            .SetPeriodic((long)Twp.Core.Engine.WallpaperEngine.SyncInterval.TotalMilliseconds)!
+            .SetPeriodic((long)settings.SyncInterval.TotalMilliseconds)!
             .SetRequiredNetworkType(BackgroundWork.SyncNeedsUnmetered(settings) ? NetworkType.Unmetered : NetworkType.Any)!
             .SetPersisted(true)!
             .Build()!;

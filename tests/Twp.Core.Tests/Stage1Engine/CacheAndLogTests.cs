@@ -79,11 +79,11 @@ public class ImageCacheTests
     {
         await using var f = new EngineFixture();
         f.Telegram.Post(Enumerable.Range(1, 15).Select(i => Img(i, size: 90L * 1024 * 1024)).ToArray());
-        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { CacheLimitGb = 2 }));
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { CacheLimitGb = 2, LatestCount = 100 }));
         f.Engine.SetSource(f.Telegram);
         await f.SyncAsync();
         Assert.True(new ImageCache(f.Paths.CacheDir).TotalBytes() > 1024L * 1024 * 1024);
-        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { CacheLimitGb = 1 }));
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { CacheLimitGb = 1, LatestCount = 100 }));
         await f.Engine.EvictTask;
         Assert.True(new ImageCache(f.Paths.CacheDir).TotalBytes() <= 1024L * 1024 * 1024);
         Assert.NotNull(f.Engine.Current);
