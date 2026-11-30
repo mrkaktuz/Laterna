@@ -49,10 +49,13 @@
   <data name="ch_removeName" xml:space="preserve"><value>Remove @{channel}</value></data>
   <data name="ch_sum_new" xml:space="preserve"><value>Latest {n}, {orient}</value></data>
   <data name="ch_sum_picked" xml:space="preserve"><value>Selected: {n}</value></data>
+  <data name="ch_sum_pickedNone" xml:space="preserve"><value>Selected: none</value></data>
   <data name="ch_sum_word" xml:space="preserve"><value>Words: {word} · {orient}</value></data>
+  <data name="ch_sum_wordNone" xml:space="preserve"><value>By word: no words</value></data>
   <data name="ch_syncCheck" xml:space="preserve"><value>Looking for new posts…</value></data>
   <data name="ch_syncLoad" xml:space="preserve"><value>Downloading {m} of {n}</value></data>
   <data name="ch_syncSoon" xml:space="preserve"><value>Checking soon</value></data>
+  <data name="chp_clearTitle" xml:space="preserve"><value>Clear all ticks in @{channel}?</value></data>
   <data name="chp_gallery" xml:space="preserve"><value>Channel pictures</value></data>
   <data name="chp_mode_new" xml:space="preserve"><value>Latest</value></data>
   <data name="chp_mode_picked" xml:space="preserve"><value>Selected</value></data>
@@ -60,11 +63,15 @@
   <data name="chp_newCount" xml:space="preserve"><value>newest</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Tick pictures below — I take only those.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Tick at least one picture or choose another mode.</value></data>
+  <data name="chp_pickedZero" xml:space="preserve"><value>Nothing selected — I take nothing from this channel.</value></data>
+  <data name="chp_suggestAdd" xml:space="preserve"><value>Add word {word}</value></data>
+  <data name="chp_suggestList" xml:space="preserve"><value>Words from this channel</value></data>
   <data name="chp_taken" xml:space="preserve"><value>Marked what I’ll take: {n}</value></data>
   <data name="chp_takenLoading" xml:space="preserve"><value>I’ll mark them once the pictures load.</value></data>
   <data name="chp_viewOnlyA" xml:space="preserve"><value>Ticks are for the Selected mode.</value></data>
   <data name="chp_wordEmpty" xml:space="preserve"><value>Nothing in this channel matches these words. Try others.</value></data>
   <data name="chp_wordHere" xml:space="preserve"><value>I search this channel only.</value></data>
+  <data name="chp_wordNone" xml:space="preserve"><value>With no words I take nothing. Add at least one.</value></data>
   <data name="code_changePhone" xml:space="preserve"><value>Change</value></data>
   <data name="code_expired" xml:space="preserve"><value>The code has expired. Send a new one.</value></data>
   <data name="code_label" xml:space="preserve"><value>Code</value></data>
@@ -174,6 +181,7 @@
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Couldn’t load the original — showing the thumbnail.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Post {post} · {date}</value></data>
   <data name="gs_app" xml:space="preserve"><value>App</value></data>
+  <data name="gs_diag" xml:space="preserve"><value>Diagnostics</value></data>
   <data name="gs_dl" xml:space="preserve"><value>Downloads</value></data>
   <data name="gs_title" xml:space="preserve"><value>Settings</value></data>
   <data name="gs_wall" xml:space="preserve"><value>Wallpapers</value></data>
@@ -248,10 +256,13 @@
   <data name="offline_retry" xml:space="preserve"><value>Try now</value></data>
   <data name="offline_title" xml:space="preserve"><value>No connection</value></data>
   <data name="player_empty" xml:space="preserve"><value>Nothing to choose from yet. Check the channels below.</value></data>
+  <data name="player_emptyNone" xml:space="preserve"><value>Your channels give nothing right now. Choose what to take in a channel below.</value></data>
   <data name="player_firstCount" xml:space="preserve"><value>{m} of {n}</value></data>
   <data name="player_firstSync" xml:space="preserve"><value>Downloading the first pictures…</value></data>
   <data name="player_hide" xml:space="preserve"><value>Don’t show again</value></data>
+  <data name="player_hideBody" xml:space="preserve"><value>I won’t set it as the wallpaper again. You can bring it back only by hand: tick it in Selected on the channel page.</value></data>
   <data name="player_hideName" xml:space="preserve"><value>Don’t show this wallpaper again</value></data>
+  <data name="player_hideTitle" xml:space="preserve"><value>Stop showing this picture?</value></data>
   <data name="player_loading" xml:space="preserve"><value>{n} more downloading</value></data>
   <data name="player_next" xml:space="preserve"><value>Next</value></data>
   <data name="player_nextAt" xml:space="preserve"><value>Next at {time}</value></data>
@@ -260,8 +271,13 @@
   <data name="player_pause" xml:space="preserve"><value>Pause</value></data>
   <data name="player_paused" xml:space="preserve"><value>Paused</value></data>
   <data name="player_play" xml:space="preserve"><value>Resume</value></data>
+  <data name="player_preparing" xml:space="preserve"><value>Loading…</value></data>
+  <data name="player_preparingNext" xml:space="preserve"><value>The next wallpaper is still loading</value></data>
+  <data name="player_preparingPrev" xml:space="preserve"><value>The previous wallpaper is still loading</value></data>
   <data name="player_prev" xml:space="preserve"><value>Back</value></data>
   <data name="player_prevName" xml:space="preserve"><value>Previous wallpaper</value></data>
+  <data name="player_setting" xml:space="preserve"><value>Setting…</value></data>
+  <data name="player_settingName" xml:space="preserve"><value>Setting the wallpaper</value></data>
   <data name="player_start" xml:space="preserve"><value>Start</value></data>
   <data name="player_total" xml:space="preserve"><value>In the mix: {n}</value></data>
   <data name="player_viewClose" xml:space="preserve"><value>Tap to close</value></data>
@@ -315,6 +331,7 @@
   <data name="set_channelsFix" xml:space="preserve"><value>Fix or remove the channels with errors.</value></data>
   <data name="set_channelsHelp" xml:space="preserve"><value>Public channels to take wallpapers from. Up to 10 channels.</value></data>
   <data name="set_channelsMax" xml:space="preserve"><value>At most {n} channels.</value></data>
+  <data name="set_diagShown" xml:space="preserve"><value>Diagnostics shown below</value></data>
   <data name="set_discardBody" xml:space="preserve"><value>What you changed on this page will be lost.</value></data>
   <data name="set_discardKeep" xml:space="preserve"><value>Keep editing</value></data>
   <data name="set_discardOk" xml:space="preserve"><value>Discard</value></data>
@@ -340,7 +357,7 @@
   <data name="set_int_360" xml:space="preserve"><value>6 hours</value></data>
   <data name="set_int_60" xml:space="preserve"><value>1 hour</value></data>
   <data name="set_int_720" xml:space="preserve"><value>12 hours</value></data>
-  <data name="set_int_custom" xml:space="preserve"><value>Custom…</value></data>
+  <data name="set_int_custom" xml:space="preserve"><value>Other…</value></data>
   <data name="set_int_errEmpty" xml:space="preserve"><value>Enter a number.</value></data>
   <data name="set_int_errMax" xml:space="preserve"><value>At most 24 hours.</value></data>
   <data name="set_int_errMin" xml:space="preserve"><value>At least 1 min.</value></data>
@@ -363,6 +380,10 @@
   <data name="set_lang_restart" xml:space="preserve"><value>The language changes after you save.</value></data>
   <data name="set_lang_system" xml:space="preserve"><value>System default</value></data>
   <data name="set_lang_uk" xml:space="preserve"><value>Українська</value></data>
+  <data name="set_logFail" xml:space="preserve"><value>Couldn’t save the log. Try another place.</value></data>
+  <data name="set_logHelp" xml:space="preserve"><value>A technical log of what Laterna did and when. Phone numbers in it are hidden. I don’t send it anywhere — I only save it where you choose. Look through the file before you share it.</value></data>
+  <data name="set_logSave" xml:space="preserve"><value>Save log</value></data>
+  <data name="set_logSaved" xml:space="preserve"><value>Log saved</value></data>
   <data name="set_logout" xml:space="preserve"><value>Sign out of Telegram</value></data>
   <data name="set_more" xml:space="preserve"><value>Advanced</value></data>
   <data name="set_net" xml:space="preserve"><value>Download new pictures</value></data>
@@ -428,16 +449,26 @@
   <data name="set_theme_light" xml:space="preserve"><value>Light</value></data>
   <data name="set_theme_system" xml:space="preserve"><value>System</value></data>
   <data name="set_title" xml:space="preserve"><value>What to show</value></data>
-  <data name="tour_1b" xml:space="preserve"><value>Tap a side picture to go back or forward, the middle one to pause. Hold any picture to see it full screen.</value></data>
+  <data name="tour_1b" xml:space="preserve"><value>Swipe left for the next one, right for the previous one. Or tap a side picture: left goes back, right goes forward. The middle one pauses.</value></data>
   <data name="tour_1t" xml:space="preserve"><value>Player</value></data>
-  <data name="tour_2b" xml:space="preserve"><value>This is where pictures come from. Tap a channel to choose what to take from it.</value></data>
-  <data name="tour_2t" xml:space="preserve"><value>Channels</value></data>
-  <data name="tour_3b" xml:space="preserve"><value>How often to change, where to set, language and theme — all here.</value></data>
-  <data name="tour_3t" xml:space="preserve"><value>Settings</value></data>
+  <data name="tour_2b" xml:space="preserve"><value>Hold it to see it full screen. The crossed-out eye stops showing this picture.</value></data>
+  <data name="tour_2t" xml:space="preserve"><value>Current wallpaper</value></data>
+  <data name="tour_3b" xml:space="preserve"><value>This is where pictures come from. Tap a channel to choose what to take from it.</value></data>
+  <data name="tour_3t" xml:space="preserve"><value>Channels</value></data>
+  <data name="tour_4b" xml:space="preserve"><value>How often to change, where to set, language and theme — all here.</value></data>
+  <data name="tour_4t" xml:space="preserve"><value>Settings</value></data>
+  <data name="tour_c1b" xml:space="preserve"><value>Latest — the newest, Selected — the ones you tick, By word — posts with your words. It applies at once, no saving needed.</value></data>
+  <data name="tour_c1t" xml:space="preserve"><value>What to take</value></data>
+  <data name="tour_c2b" xml:space="preserve"><value>In Selected I take only ticked pictures. In that mode there’s a ⋮ at the top: select all, clear all, invert.</value></data>
+  <data name="tour_c2t" xml:space="preserve"><value>Picking with ticks</value></data>
+  <data name="tour_c3b" xml:space="preserve"><value>Show albums whole or every picture on its own. The button on the right filters by orientation and size.</value></data>
+  <data name="tour_c3t" xml:space="preserve"><value>Albums and filters</value></data>
+  <data name="tour_c4b" xml:space="preserve"><value>A tick in the top-right corner means the picture goes into the mix. Tap a picture to look closer; a stack with a number is an album.</value></data>
+  <data name="tour_c4t" xml:space="preserve"><value>Channel pictures</value></data>
   <data name="tour_done" xml:space="preserve"><value>Got it</value></data>
   <data name="tour_next" xml:space="preserve"><value>Next</value></data>
   <data name="tour_skip" xml:space="preserve"><value>Skip</value></data>
-  <data name="tour_step" xml:space="preserve"><value>{n} of 3</value></data>
+  <data name="tour_step" xml:space="preserve"><value>{n} of {total}</value></data>
   <data name="tray_about" xml:space="preserve"><value>About {app}…</value></data>
   <data name="tray_folder" xml:space="preserve"><value>Open folder</value></data>
   <data name="tray_hide" xml:space="preserve"><value>Don’t show this one</value></data>

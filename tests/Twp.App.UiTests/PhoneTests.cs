@@ -34,7 +34,7 @@ public class PhoneStateTests
     internal static (AppController App, PhoneUi Ui, Window Win) Phone(string dir, int width, int height, bool ownKeys = false, AppController? controller = null)
     {
         var app = controller ?? Fakes.Controller(dir, ownKeys);
-        var ui = new PhoneUi(app);
+        var ui = new PhoneUi(app) { ChannelTourEnabled = false, HomeTourOnShow = false }; // a test that looks at them turns them on
         app.Phone = ui;
         var win = new Window { Width = width, Height = height, Content = ui.Shell };
         win.Show();
@@ -177,7 +177,8 @@ public class PhoneStateTests
                     home.CountsForTests = null;
                     // 24b–24d: the first-run tour over the home page.
                     home.ThumbsForTests = (pic2, pic, pic3); home.StatusForTests = Ok(); home.Update(); Wait();
-                    for (var step = 0; step < 3; step++) { ui.ShowTour(step); Wait(); Check($"24{(char)('b' + step)}"); }
+                    string[] tourIds = ["24b", "24c", "24d", "24f"]; // 24e is the sign-in spoiler
+                    for (var step = 0; step < PhoneUi.HomeTourSteps; step++) { ui.ShowTour(step); Wait(); Check(tourIds[step]); }
                     ui.Shell.CloseModal(); ui.Shell.ModalBack = null; home.ThumbsForTests = null; home.StatusForTests = null;
                     // 24a / 24e: "Why sign in?" closed and open.
                     // Without the animations: the renders show their ends (24e: open, the toggle focused by the keyboard).
@@ -216,7 +217,7 @@ public class PhoneStateTests
                     var segs = s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Intervals")!.Children.OfType<RadioButton>().ToList();
                     segs[^1].IsChecked = true; Ui.Pump();
                     s.FindControl<NumericUpDown>("CustomValue")!.Value = 10;
-                    s.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Twp.App.UiTests.Wait.Until(() => s.FindControl<Control>("IntervalErrRow")!.IsVisible, 10); // applied after the pause: an error
                     Show("IntervalErrRow"); Check("16c");                                   // under 15 min
                     segs[0].IsChecked = true; Ui.Pump();
                     s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Targets")!.Children.OfType<RadioButton>().First().IsChecked = true;
@@ -243,10 +244,7 @@ public class PhoneStateTests
                     s.FindControl<Border>("LogoutSeparator")!.IsVisible = true;
                     Ui.Pump(); scroll.ScrollToEnd(); Check("16e");
                     scroll.Offset = default;
-                    s.FindControl<TextBox>("ChannelBox")!.Text = "seaside";                  // a change
-                    ui.Shell.GoBack(); Check("16h");                                          // asks
-                    ui.Shell.GoBack(); Ui.Pump();                                             // = Keep editing
-                    s.FindControl<TextBox>("ChannelBox")!.Text = "";
+                    // 16h ("Back" with changes asks) is gone in rc.10: the general page applies every change itself.
                     app.ShowSignOut(); Check("16i");
                     ui.Shell.GoBack(); Ui.Pump();
 
@@ -320,7 +318,7 @@ public class PhoneBehaviourTests
         });
     }
 
-    [Fact] // I1.3 and I1.6: 15 min and 24 h are saved; 14 min is an error under the field and nothing is written
+    [Fact] // I1.3 and I1.6: 15 min and 24 h are applied; 14 min is an error under the field and nothing is written
     public void TheIntervalIs15MinutesTo24Hours()
     {
         OnPhone(dir =>
@@ -337,8 +335,8 @@ public class PhoneBehaviourTests
                 Ui.Pump();
                 v.FindControl<NumericUpDown>("CustomValue")!.Value = value;
                 v.FindControl<ComboBox>("CustomUnit")!.SelectedIndex = unit;
-                Click(v, "SaveButton");
-                Ui.Pump();
+                Wait.For(100);
+                Wait.Until(() => !v.ApplyPending, 10);                    // rc.10: applied 1 s after the last change
             }
             ui.ShowHome();
             var before = File.ReadAllBytes(file);
@@ -347,12 +345,12 @@ public class PhoneBehaviourTests
             Assert.Equal(T.Get("set.int.errMinPhone"), ui.Settings!.FindControl<TextBlock>("IntervalErr")!.Text);
             Assert.Equal(before, File.ReadAllBytes(file));
             Assert.NotNull(ui.Settings);                                  // the page stays
-            ui.Shell.GoBack(); Ui.Pump();                                  // back: asks; "Discard" from the card
-            Assert.True(ui.Shell.ModalOpen && ui.Settings!.DiscardOpen);
-            Click(ui.Shell, "DiscardOk"); Ui.Pump();
+            ui.Shell.GoBack(); Ui.Pump();                                  // rc.10: no question, the page goes
+            Assert.False(ui.Shell.ModalOpen);
+            Assert.Null(ui.Settings);
             Custom(15, 0);
             Assert.Equal(15, Saved());
-            Assert.Null(ui.Settings);                                     // saved: back on the home page
+            Assert.NotNull(ui.Settings);                                  // applied: the page stays
             Custom(24, 1);
             Assert.Equal(1440, Saved());
             win.Close();
@@ -375,7 +373,7 @@ public class PhoneBehaviourTests
                 Assert.True(v.FindControl<Control>("TargetSection")!.IsVisible);
                 Assert.True(v.FindControl<Control>("NetworkSection")!.IsVisible);   // I7: right after "Where to set"
                 // Stage 4 (П6): three groups; "Check channels" right before the network; no channels or "What to take" here.
-                var groups = v.GetVisualDescendants().OfType<StackPanel>().Where(p => p.Name?.StartsWith("Group_") == true).Select(p => p.Name).ToList();
+                var groups = v.GetVisualDescendants().OfType<StackPanel>().Where(p => p.Name?.StartsWith("Group_") == true && p.IsVisible).Select(p => p.Name).ToList(); // "Diagnostics" is hidden
                 Assert.Equal(["Group_gs.wall", "Group_gs.dl", "Group_gs.app"], groups);
                 var dl = v.GetVisualDescendants().OfType<StackPanel>().First(p => p.Name == "Group_gs.dl").Children;
                 var sync = dl.First(c => c.Name == "SyncSection");
@@ -406,22 +404,18 @@ public class PhoneBehaviourTests
             Assert.Equal(1, ui.Shell.Depth);
             Assert.False(ui.Shell.GoBack());                              // the root: the system closes the app
 
-            ui.ShowSettings(); Ui.Pump();
-            var v = ui.Settings!;
-            v.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Targets")!.Children.OfType<RadioButton>().First().IsChecked = true;
-            ui.Shell.GoBack(); Ui.Pump();
-            Assert.True(ui.Shell.ModalOpen && v.DiscardOpen);              // 16h, over the page bar too
-            ui.Shell.GoBack(); Ui.Pump();                                  // "Back" in the card = Keep editing
-            Assert.False(ui.Shell.ModalOpen || v.DiscardOpen);
-            Assert.Same(v, ui.Settings);
-            ui.Shell.GoBack(); Ui.Pump();
-            Click(ui.Shell, "DiscardOk"); Ui.Pump();
-            Assert.Null(ui.Settings);
-            Assert.Equal(before, File.ReadAllBytes(file));
-            // A theme change while a page is open does not break anything.
+            // A theme change while a page is open does not break anything, nor writes anything.
             ui.ShowSettings(); Ui.Pump();
             Ui.Theme("dark"); Ui.Pump(); Ui.Theme("light"); Ui.Pump();
             Assert.Equal(before, File.ReadAllBytes(file));
+            // rc.10: a change is applied at once; "Back" asks nothing (16h is gone).
+            var v = ui.Settings!;
+            v.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Targets")!.Children.OfType<RadioButton>().First().IsChecked = true;
+            Wait.Until(() => !File.ReadAllBytes(file).SequenceEqual(before), 10);
+            Assert.NotEqual(before, File.ReadAllBytes(file));
+            ui.Shell.GoBack(); Ui.Pump();
+            Assert.False(ui.Shell.ModalOpen);
+            Assert.Null(ui.Settings);
             win.Close();
         });
     }

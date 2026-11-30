@@ -97,14 +97,15 @@ public class I1SourcesTests
         finally { File.Delete(file); }
     }
 
-    [Fact] // I1.5
-    public void SelectedWithoutTicksInThatChannelIsNotSaved()
+    [Fact] // rc.10 (was I1.5): a channel's "Selected" with no tick, or "By word" with no words, is kept — it gives nothing
+    public void AChannelWithNothingToTakeIsKept()
     {
         var (valid, problems) = SettingsValidator.Validate(ThreeChannels(), pickedIn: c => c == "aaaaa");
-        Assert.Null(valid);
-        Assert.Equal(new SettingsProblem(SettingsError.NothingPicked, null, "bbbbb"), Assert.Single(problems));
-        var bad = ThreeChannels().WithSource("ccccc", new ChannelSource { Mode = SourceMode.Keywords, Keywords = " , " });
-        Assert.Contains(new SettingsProblem(SettingsError.KeywordsEmpty, null, "ccccc"), SettingsValidator.Validate(bad, pickedIn: _ => true).Problems);
+        Assert.Empty(problems);
+        Assert.Equal(SourceMode.Posts, valid!.Settings.RuleOf("bbbbb").Mode);
+        var empty = ThreeChannels().WithSource("ccccc", new ChannelSource { Mode = SourceMode.Keywords, Keywords = " , " });
+        var kept = SettingsValidator.Validate(empty, pickedIn: _ => true).Valid!.Settings.RuleOf("ccccc");
+        Assert.Equal((SourceMode.Keywords, ""), (kept.Mode, kept.Keywords));             // its own "no words", not the common ones
         var many = ThreeChannels().WithSource("aaaaa", new ChannelSource { LatestCount = 5000 });
         Assert.Equal("aaaaa", SettingsValidator.Validate(many, pickedIn: _ => true).Problems.Single().Channel);
     }
@@ -172,9 +173,6 @@ public class I1SourcesTests
 
     [Theory] // a channel's own source that would not pass falls back to the common values; the channel list stays
     [InlineData("""{"latestCount":5}""")]
-    [InlineData("""{"mode":"Keywords","keywords":" , "}""")]
-    [InlineData("""{"mode":"Keywords"}""")]
-    [InlineData("""{"keywords":" , "}""", "Keywords")]          // the common mode is "By word": its own words are checked too
     [InlineData("""{"keywords":"a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z"}""", "Keywords")]
     public async Task ABadOwnSourceNeverLosesTheChannels(string own, string common = "Latest")
     {
@@ -205,12 +203,26 @@ public class I1SourcesTests
         Assert.Equal(["aaaaa", "bbbbb"], f.Engine.Settings.AllChannels);
     }
 
-    [Fact] // a channel's "By word" without words of its own needs common words, even if no channel takes the common mode
-    public void InheritedWordsMustExist()
+    [Fact] // rc.10: a channel's "By word" with no words of its own and none common is kept: it gives nothing
+    public void ByWordWithNoWordsAnywhereGivesNothing()
     {
         var s = new TwpSettings { Channel = "aaaaa", Channels = ["aaaaa", "bbbbb"], Mode = SourceMode.Keywords, Keywords = "" }
             .WithSource("aaaaa", new ChannelSource { Mode = SourceMode.Latest })
             .WithSource("bbbbb", new ChannelSource { Mode = SourceMode.Keywords });
-        Assert.Contains(SettingsValidator.Validate(s).Problems, p => p is { Error: SettingsError.KeywordsEmpty, Channel: "bbbbb" });
+        Assert.Empty(SettingsValidator.Validate(s).Problems);
+    }
+
+    [Theory] // rc.10: a file with a channel's own "By word" and no words keeps it (the phone may write it), the list stays
+    [InlineData("""{"mode":"Keywords","keywords":" , "}""")]
+    [InlineData("""{"mode":"Keywords"}""")]
+    [InlineData("""{"keywords":" , "}""", "Keywords")]
+    public async Task AnOwnSourceWithNoWordsIsKept(string own, string common = "Latest")
+    {
+        await using var f = new EngineFixture();
+        File.WriteAllText(f.Paths.SettingsFile, """{"channel":"aaaaa","channels":["aaaaa","bbbbb"],"keywords":""" + (common == "Keywords" ? "\"cat\"" : "\"\"")
+            + ""","mode":""" + "\"" + common + "\"" + ""","sources":{"bbbbb":""" + own + "}}");
+        await f.RestartAsync();
+        Assert.Equal(["aaaaa", "bbbbb"], f.Engine.Settings.AllChannels);
+        Assert.Equal(SourceMode.Keywords, f.Engine.Settings.RuleOf("bbbbb").Mode);
     }
 }

@@ -128,6 +128,7 @@ public partial class GalleryView : UserControl
             _scroll = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
             if (_scroll is not null) _scroll.ScrollChanged += (_, _) => MaybeLoadMore();
         };
+        Rows.SelectionChanged += (_, _) => { if (Rows.SelectedIndex >= 0) Rows.SelectedIndex = -1; }; // rows are not chosen
         Rows.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) Relayout(); };
 
         foreach (var channel in onlyChannel is null ? app.Engine.Settings.AllChannels : [onlyChannel]) AddTab(channel);
@@ -328,7 +329,9 @@ public partial class GalleryView : UserControl
     /// </summary>
     private async Task LoadAvatarsAsync()
     {
-        try { _app.Engine.PruneAvatars(_tabs.Select(t => t.Channel)); }
+        // Every channel of the list, not this view's tabs: a channel's page has one tab, and the photos of the others must
+        // stay (rc.9: opening a channel's page removed every other channel's photo).
+        try { _app.Engine.PruneAvatars(_app.Engine.Settings.AllChannels); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Old avatars not removed ({ex.GetType().Name})."); }
         foreach (var tab in _tabs) if (_app.Engine.StoredAvatar(tab.Channel) is { } stored) await ShowAvatarAsync(tab, stored);
         foreach (var tab in _tabs.ToList())
@@ -517,6 +520,17 @@ public partial class GalleryView : UserControl
 
     private int Head => _header is null ? 0 : 1;
 
+    /// <summary>
+    /// Empties the grid. The header row stays where it is (its container is not made again): the words' field in it keeps
+    /// the focus while the marks rebuild the grid, so the phone's keyboard stays open (rc.9: it closed on every letter).
+    /// </summary>
+    private void ClearRows()
+    {
+        if (_header is null) { _rows.Clear(); return; }
+        if (_rows.Count == 0 || _rows[0] is not HeaderRow) { _rows.Clear(); _rows.Add(TheHeader); return; }
+        while (_rows.Count > 1) _rows.RemoveAt(_rows.Count - 1);
+    }
+
     /// <summary>Scrolls back to the header (a channel's page: an error of its settings after Save).</summary>
     internal void ScrollToHeader()
     {
@@ -524,6 +538,10 @@ public partial class GalleryView : UserControl
         if (_scroll is not null) _scroll.Offset = default;
         Rows.ScrollIntoView(0);
     }
+
+    /// <summary>The first row of pictures on the screen (the channel page's tour), or null.</summary>
+    internal Control? FirstRow => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(Rows).OfType<ListBoxItem>()
+        .FirstOrDefault(i => i.Content is TileRow && i.IsEffectivelyVisible);
 
     /// <summary>The grid's scroller (tests).</summary>
     internal ScrollViewer? Scroller => _scroll;
@@ -597,8 +615,7 @@ public partial class GalleryView : UserControl
     {
         foreach (var t in _live.ToList()) t.Release();
         _live.Clear();
-        _rows.Clear();
-        if (_header is not null) _rows.Add(TheHeader);
+        ClearRows();
         CenterState.IsVisible = false;
         CenterButtons.IsVisible = CenterEnd.IsVisible = false;
         Rows.IsVisible = true;
@@ -848,8 +865,9 @@ public partial class GalleryView : UserControl
                 FontFeatures = FontFeatureCollection.Parse("tnum") };
             _dl = new Border
             {
+                // rc.10 (Д8а): bottom right — the top right corner is the tick's / "taken" mark's in every mode now.
                 Name = "DownloadPill", Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(4, 0, 8, 0), Margin = new Thickness(6),
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false,
                 Background = new SolidColorBrush(Color.FromArgb(184, 0x14, 0x12, 0x10)),
                 Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { new Panel { Width = 16, Height = 16, Children = { track, _arc } }, _dlText } },
             };
@@ -878,14 +896,15 @@ public partial class GalleryView : UserControl
             UpdateDownload(image);
             if (_owner.TakenMarks is { } taken)
             {
-                // Variant B: taken = an Accent frame and a 22 check in the corner; not taken = dimmed; no ticks.
+                // Variant B (rc.10, Д8а): "taken" looks like a tick of "Selected" — the 28 circle top right, Accent, and
+                // the tile's Accent frame; not taken = dimmed, no empty circle (there is nothing to tick in this mode).
                 var yes = taken(image);
                 _check.IsVisible = yes;
                 _check.IsHitTestVisible = false;
-                _check.RenderTransform = new ScaleTransform(22.0 / 28, 22.0 / 28);
-                _check.VerticalAlignment = VerticalAlignment.Bottom; // "taken": bottom right (the tick's corner stays free)
+                _check.RenderTransform = null;
+                _check.VerticalAlignment = VerticalAlignment.Top;
                 _circle.Fill = _owner.Res("Accent");
-                _circle.Stroke = Brushes.White;
+                _circle.Stroke = _owner.Res("Accent");
                 _checkIcon.Data = _owner.Geo("Icon.check");
                 _checkIcon.Foreground = _owner.Res("OnAccent");
                 _frame.BorderBrush = _owner.Res("Accent");
@@ -1187,7 +1206,7 @@ public partial class GalleryView : UserControl
         var full = _app.Engine.PickedCount >= PickedImages.Max;
         SelAll.IsEnabled = SelAllItem.IsEnabled = targets.Count > picked && !full && !onlyPicked;
         ToolTip.SetTip(SelAll, full ? T.Get("gal.limit") : T.Get("gal.selTip"));
-        SelNone.IsEnabled = SelNoneItem.IsEnabled = picked > 0;
+        SelNone.IsEnabled = SelNoneItem.IsEnabled = _onlyChannel is { } ch ? _app.Engine.PickedCountIn(ch) > 0 : picked > 0;
         SelInvert.IsEnabled = SelInvertItem.IsEnabled = targets.Count > 0 && !onlyPicked;
         SelMenu.IsEnabled = SelAll.IsEnabled || SelNone.IsEnabled || SelInvert.IsEnabled;
     }
@@ -1200,9 +1219,14 @@ public partial class GalleryView : UserControl
 
     private void ClearAll()
     {
-        var remove = ActionTargets().Where(_app.Engine.IsPicked).ToList();
+        // rc.10 (Д8е): a channel's page clears every tick of the channel — not loaded or filtered out ones too — so that 0
+        // can be reached (it is a state of its own there); the gallery of all channels keeps "the loaded ones".
+        var remove = _onlyChannel is { } channel
+            ? [.. _app.Engine.Picked.Where(i => i.Channel.Equals(channel, StringComparison.OrdinalIgnoreCase)).DistinctBy(i => i.Key)]
+            : ActionTargets().Where(_app.Engine.IsPicked).ToList();
+        var title = _onlyChannel is { } c ? T.Get("chp.clearTitle", ("channel", c)) : T.Get("gal.confirmNone");
         if (remove.Count >= 10)
-            AskConfirm(T.Get("gal.confirmNone"), T.Get("gal.confirmNoneBody", ("n", remove.Count)), T.Get("gal.confirmNoneOk"), () => Apply([], remove));
+            AskConfirm(title, T.Get("gal.confirmNoneBody", ("n", remove.Count)), T.Get("gal.confirmNoneOk"), () => Apply([], remove));
         else Apply([], remove);
     }
 

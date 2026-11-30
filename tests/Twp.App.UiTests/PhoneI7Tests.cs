@@ -84,18 +84,22 @@ public class PhoneI7Tests
         Stop(app, win);
     });
 
-    [Fact] // a changed network is an unsaved change: "Back" asks (16h); unchanged, it does not
-    public void AChangedNetworkCountsForBack() => OnPhone(dir =>
+    [Fact] // rc.10: a changed network is applied at once; "Back" asks nothing
+    public void AChangedNetworkIsAppliedAtOnce() => OnPhone(dir =>
     {
         var (app, ui, win) = PhoneStateTests.Phone(dir, 360, 800);
         ui.ShowHome(); ui.ShowSettings(); Ui.Pump();
         var s = ui.Settings!;
-        Assert.False(s.HasChanges());
         var nets = s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Networks")!.Children.OfType<RadioButton>().ToList();
-        nets[^1].IsChecked = true; Ui.Pump();
-        Assert.True(s.HasChanges());
-        nets[0].IsChecked = true; Ui.Pump();
-        Assert.False(s.HasChanges());
+        nets[^1].IsChecked = true;
+        Wait.Until(() => app.Engine.Settings.SyncNetwork == SyncNetwork.Any, 10);
+        Assert.Equal(SyncNetwork.Any, app.Engine.Settings.SyncNetwork);
+        nets[0].IsChecked = true;
+        Wait.Until(() => app.Engine.Settings.SyncNetwork == SyncNetwork.WifiOnly, 10);
+        Assert.Equal(SyncNetwork.WifiOnly, app.Engine.Settings.SyncNetwork);
+        ui.Shell.GoBack(); Ui.Pump();
+        Assert.False(ui.Shell.ModalOpen);
+        Assert.Null(ui.Settings);
         Stop(app, win);
     });
 

@@ -18,6 +18,17 @@ public sealed class RotationQueue(Random? random = null)
     /// <summary>"Next" needs at least two images to change anything.</summary>
     public bool CanAdvance { get { lock (_gate) return _all.Count >= 2; } }
 
+    /// <summary>rc.10: the mix is empty on purpose (every channel gives nothing by its settings), not "nothing found".</summary>
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _all.Clear();
+            _remaining.Clear();
+            Current = null;
+        }
+    }
+
     /// <summary>
     /// Replaces the set of images. An empty set is ignored ("nothing found" keeps the previous rotation);
     /// returns false then. Images already shown in this round are not repeated; new ones join the round.

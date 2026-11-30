@@ -108,6 +108,9 @@ internal sealed partial class PhoneUi
         view.ChannelRequested += ShowChannel;
         view.RemoveRequested += ConfirmRemove;
         view.AddRequested += ShowAddChannel;
+        // rc.10 (26f): "Don't show again" asks — the picture comes back only by a tick in "Selected".
+        view.HideRequested += () => ShowConfirm(T.Get("player.hideTitle"), T.Get("player.hideBody"), T.Get("set.cancel"), T.Get("player.hide"), danger: true,
+            () => _ = view.HideNowAsync());
         // П1: the gear at the right of the bar opens the general settings (23a).
         var gear = new Button { Name = "GearButton", Classes = { "ghost" }, Width = 44, Height = 44, Padding = default,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center };
@@ -132,6 +135,10 @@ internal sealed partial class PhoneUi
             {
                 if (!initialized) { initialized = true; view.Init(); }
                 view.Update();
+                // rc.10: the home page's tour also when the home page just opens (an update from rc.9 has no first
+                // wallpaper's question to come after); not while that question is still ahead.
+                if (HomeTourOnShow && !_app.Engine.AwaitingFirstChoice)
+                    Avalonia.Threading.Dispatcher.UIThread.Post(ShowTourIfNew, Avalonia.Threading.DispatcherPriority.Background);
             },
             Closed = view.OnClosed,
         };
@@ -243,10 +250,8 @@ internal sealed partial class PhoneUi
             Back = () =>
             {
                 if (gallery.HandleBack()) return true;
-                if (!view.HasChanges()) return false;
-                ShowConfirm(T.Get("set.discardTitle"), T.Get("set.discardBody"), T.Get("set.discardKeep"), T.Get("set.discardOk"), danger: false,
-                    () => { if (page is not null) Shell.Close(page); });
-                return true;
+                view.ApplyPendingOnBack(); // rc.10: nothing to lose, no question
+                return false;
             },
             BottomInset = view.SetBottomInset,
             Shown = () =>
@@ -254,12 +259,20 @@ internal sealed partial class PhoneUi
                 if (opened) return;
                 opened = true;
                 gallery.OnOpened();
+                // rc.10 (Д8з): the channel page's tour the first time any channel is opened.
+                if (ChannelTourEnabled) Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowChannelTourIfNew(view), Avalonia.Threading.DispatcherPriority.Background);
             },
             Closed = () => { view.Detach(); gallery.OnClosed(); if (Channel == view) Channel = null; _homeView?.Update(); },
         };
         view.Saved += () => _homeView?.Update();
         Shell.Push(page);
     }
+
+    /// <summary>The home page's tour may show when the home page opens (tests turn it off unless they look at it).</summary>
+    internal bool HomeTourOnShow { get; set; } = true;
+
+    /// <summary>The channel page's tour may show (tests turn it off unless they look at it).</summary>
+    internal bool ChannelTourEnabled { get; set; } = true;
 
     /// <summary>The open channel page (tests).</summary>
     internal ChannelPageView? Channel { get; private set; }
@@ -293,7 +306,31 @@ internal sealed partial class PhoneUi
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, MinHeight = 44 };
         if (danger) act.Classes.Add("primary");
         var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*"), Margin = new Thickness(0, 8, 0, 0) };
-        Grid.SetColumn(act, 2);
+        // Two equal halves when both labels fit; else, by their own width at the right in a row ("Cancel", then the
+        // action); only when even that does not fit, one over the other with the action on top (26f).
+        var room = Math.Min(400, Shell.Bounds.Width - 32) - 40;
+        static double Need(string label)
+        {
+            // The label's own width (the buttons are not styled yet) plus the button's padding.
+            var t = new TextBlock { Text = label, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium };
+            t.Measure(Size.Infinity);
+            return t.DesiredSize.Width + 36;
+        }
+        var (keepW, actW) = (Need(cancel), Need(ok));
+        if (Math.Max(keepW, actW) <= (room - 8) / 2) Grid.SetColumn(act, 2);
+        else if (keepW + 8 + actW <= room)
+        {
+            buttons.ColumnDefinitions = new ColumnDefinitions("*,Auto,8,Auto");
+            keep.HorizontalAlignment = act.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+            Grid.SetColumn(keep, 1);
+            Grid.SetColumn(act, 3);
+        }
+        else
+        {
+            buttons.ColumnDefinitions = new ColumnDefinitions("*");
+            buttons.RowDefinitions = new RowDefinitions("Auto,8,Auto");
+            Grid.SetRow(keep, 2);
+        }
         buttons.Children.AddRange([keep, act]);
         var titleText = new TextBlock { Text = title, FontSize = 18, LineHeight = 24, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var bodyText = new TextBlock { Text = body, Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -424,12 +461,25 @@ internal sealed partial class PhoneUi
         view.ModalClosed += () => { Shell.ModalBack = null; Shell.CloseModal(); };
         PhonePage? page = null;
         var initialized = false;
+        // rc.10: five taps on the title, each within 1 s of the previous one, show the hidden "Diagnostics".
+        var taps = 0;
+        var lastTap = DateTime.MinValue;
+        view.SaveLogRequested += () => _ = SaveLogAsync();
         page = new PhonePage
         {
             Content = view,
             Title = () => view.PageTitle,
             Back = view.HandleBack,
             BottomInset = view.SetBottomInset,
+            TitleTapped = () =>
+            {
+                var now = DateTime.UtcNow;
+                taps = now - lastTap <= TimeSpan.FromSeconds(1) ? taps + 1 : 1;
+                lastTap = now;
+                if (taps < 5 || view.DiagnosticsShown) return;
+                view.ShowDiagnostics();
+                Shell.ShowToast(T.Get("set.diagShown"));
+            },
             Shown = () =>
             {
                 if (!initialized)
@@ -452,6 +502,49 @@ internal sealed partial class PhoneUi
         _settings = page;
         Shell.Push(page);
     }
+
+    /// <summary>
+    /// rc.10 "Save log": the system's save dialog (Android: the storage access framework, no permission), then the log's
+    /// two files as one text. Cancelling says nothing; a failed write says so.
+    /// </summary>
+    private async Task SaveLogAsync()
+    {
+        try
+        {
+            Stream? target;
+            if (LogTargetForTests is { } forTests) target = await forTests();
+            else
+            {
+                var storage = TopLevel.GetTopLevel(Shell)?.StorageProvider;
+                if (storage is null || !storage.CanSave) { Shell.ShowToast(T.Get("set.logFail")); return; }
+                var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+                {
+                    SuggestedFileName = $"laterna-log-{DateTime.Now:yyyy-MM-dd}.txt",
+                    DefaultExtension = "txt",
+                    FileTypeChoices = [new Avalonia.Platform.Storage.FilePickerFileType("Text") { MimeTypes = ["text/plain"], Patterns = ["*.txt"] }],
+                });
+                if (file is null) return; // cancelled
+                target = await file.OpenWriteAsync();
+            }
+            if (target is null) return;
+            await using (target)
+            {
+                var text = await Task.Run(Twp.Core.AppLog.Snapshot);
+                await using var writer = new StreamWriter(target, new System.Text.UTF8Encoding(false));
+                await writer.WriteAsync(text);
+            }
+            Twp.Core.AppLog.Info("Log saved by the user.");
+            Shell.ShowToast(T.Get("set.logSaved"));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Twp.Core.AppLog.Warn($"Log not saved ({ex.GetType().Name}).");
+            Shell.ShowToast(T.Get("set.logFail"));
+        }
+    }
+
+    /// <summary>Tests: where "Save log" writes instead of asking the system (null = cancelled).</summary>
+    internal Func<Task<Stream?>>? LogTargetForTests { get; set; }
 
     /// <summary>"About" (16k): from "Advanced", and from the sign-in page's info button.</summary>
     public void ShowAbout()
@@ -509,8 +602,12 @@ internal sealed partial class PhoneUi
     /// <summary>New UI language: the pages are made again with the new texts.</summary>
     public void ApplyLanguage()
     {
-        if (_login is not null) ShowLogin(LoginBanner.None);
-        else { _home = null; ShowHome(); }
+        if (_login is not null) { ShowLogin(LoginBanner.None); return; }
+        // rc.10: the language is chosen on the general settings page; it stays open (made again, at the same block).
+        var settingsOpen = _settings is not null && Shell.Top == _settings;
+        _home = null;
+        ShowHome();
+        if (settingsOpen) ShowSettings(SettingsBlock.Language);
     }
 
     /// <summary>The sign-in page's view (tests).</summary>

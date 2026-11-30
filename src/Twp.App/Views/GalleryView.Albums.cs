@@ -105,7 +105,7 @@ public partial class GalleryView
         private readonly List<Image> _cards = [];
         private readonly TextBlock _dlText = new() { FontSize = 12, LineHeight = 16, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
         private readonly Border _dl = new() { Height = 24, CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 0), Margin = new Thickness(6), IsVisible = false,
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, // Д8а
             Background = new SolidColorBrush(Color.FromArgb(184, 0x14, 0x12, 0x10)) };
         private readonly List<Bitmap> _bitmaps = [];
         private CancellationTokenSource? _cts;
@@ -186,10 +186,10 @@ public partial class GalleryView
             _check.Width = part ? double.NaN : 44;
             _check.Padding = part ? new Thickness(8, 0) : default;
             _check.HorizontalContentAlignment = part ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-            // Variant B: "taken" bottom right like a picture's (the circle 22, the pill full size).
-            _check.VerticalAlignment = marks is null ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-            _check.RenderTransform = marks is not null && !part ? new ScaleTransform(22.0 / 28, 22.0 / 28) : null;
-            _pill.BorderBrush = marks is null ? Brushes.White : _owner.Res("Accent");
+            // Variant B (rc.10, Д8а): where a tick of "Selected" is — top right, full size.
+            _check.VerticalAlignment = VerticalAlignment.Top;
+            _check.RenderTransform = null;
+            _pill.BorderBrush = Brushes.White; // the same pill in every mode (Д8а)
             _pillText.Text = T.Get("alb.partialShort", ("m", n), ("n", images.Count));
             _circle.IsVisible = !part;
             _circle.Fill = all ? _owner.Res("Accent") : new SolidColorBrush(Color.FromArgb(77, 0, 0, 0));

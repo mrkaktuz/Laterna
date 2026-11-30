@@ -48,7 +48,7 @@
           <StaticResource x:Key="RepeatButtonBorderBrushPointerOver" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonBorderBrushPressed" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonForeground" ResourceKey="Text" />
-          <StaticResource x:Key="RepeatButtonBackgroundDisabled" ResourceKey="Surface" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundDisabled" Color="Transparent" />
           <StaticResource x:Key="RepeatButtonBorderBrushDisabled" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonForegroundDisabled" ResourceKey="Muted" />
           <StaticResource x:Key="ExpanderContentBorderBrush" ResourceKey="Border" />
@@ -100,7 +100,7 @@
           <StaticResource x:Key="RepeatButtonBorderBrushPointerOver" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonBorderBrushPressed" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonForeground" ResourceKey="Text" />
-          <StaticResource x:Key="RepeatButtonBackgroundDisabled" ResourceKey="Surface" />
+          <SolidColorBrush x:Key="RepeatButtonBackgroundDisabled" Color="Transparent" />
           <StaticResource x:Key="RepeatButtonBorderBrushDisabled" ResourceKey="BorderStrong" />
           <StaticResource x:Key="RepeatButtonForegroundDisabled" ResourceKey="Muted" />
           <StaticResource x:Key="ExpanderContentBorderBrush" ResourceKey="Border" />
@@ -296,6 +296,33 @@
     <Style Selector="NumericUpDown /template/ ButtonSpinner /template/ RepeatButton#PART_DecreaseButton">
       <Setter Property="CornerRadius" Value="0,7,7,0" />
     </Style>
+    <!-- rc.10 (Д8ж): the phone's number box — 140 wide, the number at the left (14 in), two 44 buttons inside the frame,
+         dividers in Border; the frame stays whole (no fill of the buttons, the last one follows the right corners). -->
+    <Style Selector="NumericUpDown.phone">
+      <Setter Property="TextAlignment" Value="Left" />
+    </Style>
+    <Style Selector="NumericUpDown.phone /template/ ButtonSpinner /template/ RepeatButton">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="MinWidth" Value="44" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+    </Style>
+    <!-- No fill of their own at rest (the box's Surface shows, its rounded frame whole); pressed Surface2 in the
+         button's own corners: the right one 0,7,7,0, the left one square. -->
+    <Style Selector="NumericUpDown.phone /template/ ButtonSpinner">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="NumericUpDown.phone /template/ ButtonSpinner /template/ RepeatButton /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="NumericUpDown.phone /template/ ButtonSpinner /template/ RepeatButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <Style Selector="NumericUpDown.phone /template/ ButtonSpinner /template/ RepeatButton#PART_IncreaseButton">
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="NumericUpDown.phone /template/ TextBox">
+      <Setter Property="Padding" Value="14,0,8,0" />
+    </Style>
     <!-- Number boxes: the frame is the box's own (focus Accent 2, error Danger 2); the inner text box has none. -->
     <Style Selector="NumericUpDown /template/ TextBox">
       <Setter Property="BorderThickness" Value="0" />
@@ -447,6 +474,17 @@
     </Style>
     <Style Selector="RadioButton.seg.first /template/ Border#seg">
       <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <!-- The end segments follow the group's rounded corners (8 outside, 7 inside its 1 px frame): ClipToBounds cuts a
+         rectangle, so a filled end segment stuck out of the corner (rc.9). -->
+    <Style Selector="RadioButton.seg:nth-child(1) /template/ Border#seg">
+      <Setter Property="CornerRadius" Value="7,0,0,7" />
+    </Style>
+    <Style Selector="RadioButton.seg:nth-last-child(1) /template/ Border#seg">
+      <Setter Property="CornerRadius" Value="0,7,7,0" />
+    </Style>
+    <Style Selector="RadioButton.seg:nth-child(1):nth-last-child(1) /template/ Border#seg">
+      <Setter Property="CornerRadius" Value="7" />
     </Style>
     <Style Selector="RadioButton.seg:checked /template/ Border#seg">
       <Setter Property="Background" Value="{DynamicResource Accent}" />

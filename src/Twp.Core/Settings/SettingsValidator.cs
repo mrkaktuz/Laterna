@@ -138,18 +138,16 @@ public static class SettingsValidator
             if (own.LatestOrientation is { } lo && !ImageClassifier.IsKnown(lo)) source = source with { LatestOrientation = null };
             if (own.KeywordOrientation is { } ko && !ImageClassifier.IsKnown(ko)) source = source with { KeywordOrientation = null };
             var mode = own.Mode ?? s.Mode;
-            if (own.Mode == SourceMode.Posts && !(pickedIn?.Invoke(listed) ?? hasPicked))
-                problems.Add(new(SettingsError.NothingPicked, null, listed));
+            // rc.10: a channel's own "Selected" with no tick, or "By word" with no words, is allowed: that channel gives
+            // nothing to the mix (the phone applies every change at once, so an empty state must be one the file can
+            // hold). The common values (Windows' "What to take") keep their rules above.
             if (mode == SourceMode.Keywords && own.Keywords is { } ownWords)
             {
                 var parsed = KeywordMatcher.Parse(ownWords);
-                if (parsed.Count == 0) problems.Add(new(SettingsError.KeywordsEmpty, null, listed));
-                else if (KeywordMatcher.CountRaw(ownWords) > KeywordMatcher.MaxKeywords)
+                if (KeywordMatcher.CountRaw(ownWords) > KeywordMatcher.MaxKeywords)
                     problems.Add(new(SettingsError.KeywordsTooMany, KeywordMatcher.MaxKeywords.ToString(System.Globalization.CultureInfo.InvariantCulture), listed));
                 else source = source with { Keywords = string.Join(", ", parsed) };
             }
-            else if (mode == SourceMode.Keywords && !(commonUsed && s.Mode == SourceMode.Keywords) && KeywordMatcher.Parse(s.Keywords).Count == 0)
-                problems.Add(new(SettingsError.KeywordsEmpty, null, listed)); // "By word" with no words of its own or common
             if (source.IsEmpty) continue;
             sources ??= new(StringComparer.OrdinalIgnoreCase);
             sources[listed] = source;

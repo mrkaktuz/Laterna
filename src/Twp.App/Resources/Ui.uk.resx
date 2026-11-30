@@ -49,10 +49,13 @@
   <data name="ch_removeName" xml:space="preserve"><value>Видалити @{channel}</value></data>
   <data name="ch_sum_new" xml:space="preserve"><value>Нові {n}, {orient}</value></data>
   <data name="ch_sum_picked" xml:space="preserve"><value>Вибрані: {n}</value></data>
+  <data name="ch_sum_pickedNone" xml:space="preserve"><value>Вибрані: жодної</value></data>
   <data name="ch_sum_word" xml:space="preserve"><value>Слова: {word} · {orient}</value></data>
+  <data name="ch_sum_wordNone" xml:space="preserve"><value>За словом: слів немає</value></data>
   <data name="ch_syncCheck" xml:space="preserve"><value>Шукаю нові дописи…</value></data>
   <data name="ch_syncLoad" xml:space="preserve"><value>Завантажую {m} з {n}</value></data>
   <data name="ch_syncSoon" xml:space="preserve"><value>Скоро перевірю</value></data>
+  <data name="chp_clearTitle" xml:space="preserve"><value>Зняти всі галки в @{channel}?</value></data>
   <data name="chp_gallery" xml:space="preserve"><value>Картинки каналу</value></data>
   <data name="chp_mode_new" xml:space="preserve"><value>Нові</value></data>
   <data name="chp_mode_picked" xml:space="preserve"><value>Вибрані</value></data>
@@ -60,11 +63,15 @@
   <data name="chp_newCount" xml:space="preserve"><value>найновіших</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Позначте картинки нижче — беру лише їх.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Позначте хоча б одну картинку або виберіть інший режим.</value></data>
+  <data name="chp_pickedZero" xml:space="preserve"><value>Нічого не вибрано — з цього каналу нічого не беру.</value></data>
+  <data name="chp_suggestAdd" xml:space="preserve"><value>Додати слово {word}</value></data>
+  <data name="chp_suggestList" xml:space="preserve"><value>Слова з цього каналу</value></data>
   <data name="chp_taken" xml:space="preserve"><value>Позначено те, що братиму: {n}</value></data>
   <data name="chp_takenLoading" xml:space="preserve"><value>Позначу, коли картинки завантажаться.</value></data>
   <data name="chp_viewOnlyA" xml:space="preserve"><value>Галки ставлять у режимі «Вибрані».</value></data>
   <data name="chp_wordEmpty" xml:space="preserve"><value>За цими словами в каналі нічого немає. Спробуйте інші.</value></data>
   <data name="chp_wordHere" xml:space="preserve"><value>Шукаю лише в цьому каналі.</value></data>
+  <data name="chp_wordNone" xml:space="preserve"><value>Без слів нічого не беру. Додайте хоча б одне.</value></data>
   <data name="code_changePhone" xml:space="preserve"><value>Змінити</value></data>
   <data name="code_expired" xml:space="preserve"><value>Код застарів. Надішліть новий.</value></data>
   <data name="code_label" xml:space="preserve"><value>Код</value></data>
@@ -174,6 +181,7 @@
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Оригінал не завантажився — показую мініатюру.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Допис {post} · {date}</value></data>
   <data name="gs_app" xml:space="preserve"><value>Застосунок</value></data>
+  <data name="gs_diag" xml:space="preserve"><value>Діагностика</value></data>
   <data name="gs_dl" xml:space="preserve"><value>Завантаження</value></data>
   <data name="gs_title" xml:space="preserve"><value>Налаштування</value></data>
   <data name="gs_wall" xml:space="preserve"><value>Шпалери</value></data>
@@ -248,10 +256,13 @@
   <data name="offline_retry" xml:space="preserve"><value>Спробувати зараз</value></data>
   <data name="offline_title" xml:space="preserve"><value>Немає зв’язку</value></data>
   <data name="player_empty" xml:space="preserve"><value>Поки нема з чого вибирати. Перевірте канали нижче.</value></data>
+  <data name="player_emptyNone" xml:space="preserve"><value>Канали зараз нічого не дають. Виберіть у каналі нижче, що брати.</value></data>
   <data name="player_firstCount" xml:space="preserve"><value>{m} з {n}</value></data>
   <data name="player_firstSync" xml:space="preserve"><value>Завантажую перші картинки…</value></data>
   <data name="player_hide" xml:space="preserve"><value>Не показувати</value></data>
+  <data name="player_hideBody" xml:space="preserve"><value>Я більше не ставитиму її на шпалеру. Повернути можна лише вручну: позначте її в режимі «Вибрані» на сторінці каналу.</value></data>
   <data name="player_hideName" xml:space="preserve"><value>Більше не показувати цю шпалеру</value></data>
+  <data name="player_hideTitle" xml:space="preserve"><value>Більше не показувати цю картинку?</value></data>
   <data name="player_loading" xml:space="preserve"><value>ще {n} завантажую</value></data>
   <data name="player_next" xml:space="preserve"><value>Далі</value></data>
   <data name="player_nextAt" xml:space="preserve"><value>Наступна о {time}</value></data>
@@ -260,8 +271,13 @@
   <data name="player_pause" xml:space="preserve"><value>Пауза</value></data>
   <data name="player_paused" xml:space="preserve"><value>На паузі</value></data>
   <data name="player_play" xml:space="preserve"><value>Продовжити</value></data>
+  <data name="player_preparing" xml:space="preserve"><value>Готую…</value></data>
+  <data name="player_preparingNext" xml:space="preserve"><value>Наступна шпалера ще готується</value></data>
+  <data name="player_preparingPrev" xml:space="preserve"><value>Попередня шпалера ще готується</value></data>
   <data name="player_prev" xml:space="preserve"><value>Назад</value></data>
   <data name="player_prevName" xml:space="preserve"><value>Попередня шпалера</value></data>
+  <data name="player_setting" xml:space="preserve"><value>Ставлю…</value></data>
+  <data name="player_settingName" xml:space="preserve"><value>Ставлю шпалеру</value></data>
   <data name="player_start" xml:space="preserve"><value>Початок</value></data>
   <data name="player_total" xml:space="preserve"><value>У добірці: {n}</value></data>
   <data name="player_viewClose" xml:space="preserve"><value>Торкніться, щоб закрити</value></data>
@@ -315,6 +331,7 @@
   <data name="set_channelsFix" xml:space="preserve"><value>Виправте або приберіть канали з помилкою.</value></data>
   <data name="set_channelsHelp" xml:space="preserve"><value>Публічні канали, з яких беру шпалери. До 10 каналів.</value></data>
   <data name="set_channelsMax" xml:space="preserve"><value>Не більше {n} каналів.</value></data>
+  <data name="set_diagShown" xml:space="preserve"><value>Діагностику показано внизу</value></data>
   <data name="set_discardBody" xml:space="preserve"><value>Те, що ви змінили на цій сторінці, пропаде.</value></data>
   <data name="set_discardKeep" xml:space="preserve"><value>Повернутися</value></data>
   <data name="set_discardOk" xml:space="preserve"><value>Не зберігати</value></data>
@@ -363,6 +380,10 @@
   <data name="set_lang_restart" xml:space="preserve"><value>Мова зміниться після збереження.</value></data>
   <data name="set_lang_system" xml:space="preserve"><value>Як у системі</value></data>
   <data name="set_lang_uk" xml:space="preserve"><value>Українська</value></data>
+  <data name="set_logFail" xml:space="preserve"><value>Не вдалося зберегти журнал. Спробуйте інше місце.</value></data>
+  <data name="set_logHelp" xml:space="preserve"><value>Технічний журнал: що й коли робила Laterna. Номери телефонів у ньому приховано. Нікуди сам не надсилаю — лише зберігаю туди, куди виберете. Перш ніж комусь передати, перегляньте файл.</value></data>
+  <data name="set_logSave" xml:space="preserve"><value>Зберегти журнал</value></data>
+  <data name="set_logSaved" xml:space="preserve"><value>Журнал збережено</value></data>
   <data name="set_logout" xml:space="preserve"><value>Вийти з Telegram</value></data>
   <data name="set_more" xml:space="preserve"><value>Додатково</value></data>
   <data name="set_net" xml:space="preserve"><value>Завантажувати нові картинки</value></data>
@@ -428,16 +449,26 @@
   <data name="set_theme_light" xml:space="preserve"><value>Світла</value></data>
   <data name="set_theme_system" xml:space="preserve"><value>Системна</value></data>
   <data name="set_title" xml:space="preserve"><value>Що показувати</value></data>
-  <data name="tour_1b" xml:space="preserve"><value>Торкніться збоку — назад або далі, по центру — пауза. Утримайте картинку, щоб побачити її на весь екран.</value></data>
+  <data name="tour_1b" xml:space="preserve"><value>Проведіть ліворуч — далі, праворуч — назад. Або торкніться картинки збоку: ліва — назад, права — далі. Середня — пауза.</value></data>
   <data name="tour_1t" xml:space="preserve"><value>Плеєр</value></data>
-  <data name="tour_2b" xml:space="preserve"><value>Звідси беру картинки. Торкніться каналу, щоб вибрати, що з нього брати.</value></data>
-  <data name="tour_2t" xml:space="preserve"><value>Канали</value></data>
-  <data name="tour_3b" xml:space="preserve"><value>Як часто міняти, куди ставити, мова й тема — тут.</value></data>
-  <data name="tour_3t" xml:space="preserve"><value>Налаштування</value></data>
+  <data name="tour_2b" xml:space="preserve"><value>Утримайте, щоб побачити її на весь екран. Око з рискою — більше не показувати цю картинку.</value></data>
+  <data name="tour_2t" xml:space="preserve"><value>Поточна шпалера</value></data>
+  <data name="tour_3b" xml:space="preserve"><value>Звідси беру картинки. Торкніться каналу, щоб вибрати, що з нього брати.</value></data>
+  <data name="tour_3t" xml:space="preserve"><value>Канали</value></data>
+  <data name="tour_4b" xml:space="preserve"><value>Як часто міняти, куди ставити, мова й тема — тут.</value></data>
+  <data name="tour_4t" xml:space="preserve"><value>Налаштування</value></data>
+  <data name="tour_c1b" xml:space="preserve"><value>Нові — найсвіжіші, Вибрані — ті, що позначите, За словом — дописи з вашими словами. Діє одразу, зберігати не треба.</value></data>
+  <data name="tour_c1t" xml:space="preserve"><value>Що брати</value></data>
+  <data name="tour_c2b" xml:space="preserve"><value>У «Вибраних» беру лише картинки з галками. У цьому режимі вгорі є ⋮: вибрати всі, зняти всі, інвертувати.</value></data>
+  <data name="tour_c2t" xml:space="preserve"><value>Вибір галками</value></data>
+  <data name="tour_c3b" xml:space="preserve"><value>Показуйте альбоми цілими або кожну картинку окремо. Кнопка праворуч — фільтри за орієнтацією й розміром.</value></data>
+  <data name="tour_c3t" xml:space="preserve"><value>Альбоми й фільтри</value></data>
+  <data name="tour_c4b" xml:space="preserve"><value>Галка вгорі праворуч — картинка йде в добірку. Торкніться картинки, щоб роздивитися; стос із числом — альбом.</value></data>
+  <data name="tour_c4t" xml:space="preserve"><value>Картинки каналу</value></data>
   <data name="tour_done" xml:space="preserve"><value>Зрозуміло</value></data>
   <data name="tour_next" xml:space="preserve"><value>Далі</value></data>
   <data name="tour_skip" xml:space="preserve"><value>Пропустити</value></data>
-  <data name="tour_step" xml:space="preserve"><value>{n} з 3</value></data>
+  <data name="tour_step" xml:space="preserve"><value>{n} з {total}</value></data>
   <data name="tray_about" xml:space="preserve"><value>Про застосунок…</value></data>
   <data name="tray_folder" xml:space="preserve"><value>Відкрити теку</value></data>
   <data name="tray_hide" xml:space="preserve"><value>Не показувати цю</value></data>

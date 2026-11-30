@@ -33,7 +33,7 @@ public sealed class PlayerHomeView : UserControl
     private bool _closed;
     private readonly Dictionary<string, (string File, Bitmap Bitmap)> _avatars = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Bitmap> _retiredAvatars = [];
-    private readonly StackPanel _hero = new() { Margin = new Thickness(0, 0, 0, 16) };
+    private readonly StackPanel _hero = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly StackPanel _player = new(); // the count row, the three pictures, "Don't show" (the tour's first hole)
 
     // Banners.
@@ -60,9 +60,13 @@ public sealed class PlayerHomeView : UserControl
     private readonly StackPanel _prevColumn, _nextColumn;
     private readonly Border _playButton = new() { Name = "PlayButton", Width = 56, Height = 56, CornerRadius = new CornerRadius(28), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 14) };
     private readonly LineIcon _playIcon = new() { Size = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _pausedChip = new() { Name = "PausedChip", CornerRadius = new CornerRadius(14), Padding = new Thickness(8, 4, 10, 4), Margin = new Thickness(10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Background = new SolidColorBrush(Color.FromArgb(158, 0x14, 0x12, 0x10)), IsVisible = false };
-    private readonly TextBlock _pausedChipText = new() { FontSize = 12, LineHeight = 16, FontWeight = FontWeight.Medium, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _hide = new() { Name = "HideButton", MinHeight = 44, CornerRadius = new CornerRadius(22), Padding = new Thickness(18, 0), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+    // rc.10 (Д8в): "Don't show" is an eye-off on the current picture, right of the pause (top right when it is narrow).
+    private readonly Button _hide = new() { Name = "HideButton", Classes = { "free-content" }, Width = 48, Height = 48, Padding = default, Background = Brushes.Transparent,
+        BorderThickness = default, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+        HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly Border _settingVeil = new() { Name = "SettingVeil", IsVisible = false, IsHitTestVisible = false, Background = new SolidColorBrush(Color.FromArgb(115, 0x14, 0x12, 0x10)) };
+    private readonly LineIcon _settingPillIcon = new() { Size = 16, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _hideCircle = new() { Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Background = new SolidColorBrush(Color.FromArgb(140, 0x14, 0x12, 0x10)) };
     private readonly Button _setNow = new() { Name = "SetNowButton", Classes = { "primary" }, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Center };
 
     // Channels.
@@ -91,16 +95,19 @@ public sealed class PlayerHomeView : UserControl
     /// <summary>The room the status bar takes at the top: the hero reaches under it, its content starts below it.</summary>
     public void SetTopInset(double inset)
     {
-        // The page scrolls below the status bar (nothing to touch under it); the strip there shows the hero's blurred
-        // picture while the page is at its top, and Bg with a line under it once scrolled (П1, 19o).
-        _scroll.Margin = new Thickness(0, inset, 0, _scroll.Margin.Bottom);
+        // rc.10 (Д8г): the player stays; only the list scrolls, below the "Channels" header — nothing goes under the
+        // status bar but the hero's blurred picture.
+        _main.Margin = new Thickness(0, inset, 0, 0);
         _statusStrip.Height = inset;
         _inset = inset;
         SizeLayer();
+        Layout();
     }
 
     private void SizeLayer() => _bgLayer.Height = _inset + _heroBg.Bounds.Height;
-    private StackPanel _channelsBlock = null!;
+    private Control _channelsBlock = null!;
+    private readonly Border _headerLine = new() { Height = 1, VerticalAlignment = VerticalAlignment.Bottom, IsVisible = false };
+    private readonly Grid _main = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
     private bool _busy;
     private LineIcon _refreshIcon = null!;
     private TextBlock _refreshText = null!;
@@ -116,9 +123,11 @@ public sealed class PlayerHomeView : UserControl
         _prevColumn = SideColumn(_prev, _prevLabel, "Icon.prev", iconFirst: true);
         _nextColumn = SideColumn(_next, _nextLabel, "Icon.next", iconFirst: false);
         _prevColumn.Name = "PrevColumn";
+        _prev.PreparingChanged += () => { if (!_closed) Update(); };
+        _next.PreparingChanged += () => { if (!_closed) Update(); };
         _nextColumn.Name = "NextColumn";
         Content = Build();
-        RegisterNames(this, _prevColumn, _nextColumn, _prev, _current, _next, _playButton, _pausedChip);
+        RegisterNames(this, _prevColumn, _nextColumn, _prev, _current, _next, _playButton, _hide);
     }
 
     /// <summary>A view built in code: its named parts are registered, so FindControl works (tests, automation).</summary>
@@ -145,13 +154,33 @@ public sealed class PlayerHomeView : UserControl
     public event Action<ChannelImage>? ViewRequested;
     /// <summary>A channel row or its sliders: the channel's page (П4).</summary>
     public event Action<string>? ChannelRequested;
+    /// <summary>The eye-off on the current picture: the page asks first (26f), then <see cref="HideNowAsync"/>.</summary>
+    public event Action? HideRequested;
+
+    /// <summary>"Don't show again" confirmed: the current picture is hidden, the next one is set.</summary>
+    internal Task HideNowAsync()
+    {
+        var key = _hideKey;
+        return RunAsync(() => _app.Engine.HideAsync(key));
+    }
+
+    /// <summary>The picture the eye-off was tapped on (hidden even if a change came while the question was open).</summary>
+    private string? _hideKey;
+
     /// <summary>A channel's trash: the removal question (20f).</summary>
     public event Action<string>? RemoveRequested;
     /// <summary>"Add channel" at the end of the list (20b).</summary>
     public event Action? AddRequested;
 
     /// <summary>The room the system takes at the bottom.</summary>
-    public void SetBottomInset(double inset) => _scroll.Margin = new Thickness(0, _scroll.Margin.Top, 0, inset); // nothing to touch under the bar
+    public void SetBottomInset(double inset)
+    {
+        _scroll.Margin = new Thickness(0, 0, 0, inset); // nothing to touch under the bar
+        _bottomInset = inset;
+        Layout();
+    }
+
+    private double _bottomInset;
 
     internal StackPanel Body { get; } = new() { Name = "Body" };
 
@@ -165,6 +194,12 @@ public sealed class PlayerHomeView : UserControl
     internal string? BannerForTests { get; set; }
     /// <summary>Picture files for the three thumbnails (null: the engine's).</summary>
     internal (string? Prev, string? Current, string? Next)? ThumbsForTests { get; set; }
+
+    /// <summary>Tests: the channel's row shows its photo (not the letter).</summary>
+    internal bool HasPhotoForTests(string channel) => _avatarHolders.TryGetValue(channel, out var h) && h.Child is Image;
+
+    /// <summary>Tests: which of the three cards show a decoded picture.</summary>
+    internal (bool Prev, bool Current, bool Next) PicturesForTests => (_prev.HasPicture, _current.HasPicture, _next.HasPicture);
     internal DateTimeOffset? NextAtForTests { get; set; }
     internal IReadOnlyDictionary<string, int>? CountsForTests { get; set; }
     internal ScrollViewer Scroller => _scroll;
@@ -212,24 +247,32 @@ public sealed class PlayerHomeView : UserControl
 
         // The stage: three thumbnails, the side ones centred on the current one.
         _playButton.Child = _playIcon;
-        var chipIcon = new LineIcon { Size = 16, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
-        chipIcon[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.pause").ToBinding();
-        _pausedChip.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { chipIcon, _pausedChipText } };
         _setNow.VerticalAlignment = VerticalAlignment.Center;
         _setNow.Margin = new Thickness(0, 150, 0, 0);
-        _current.Overlay.Children.AddRange([_pausedChip, _playButton, _setNow]);
+        // The eye-off: a 40 circle (as the pause's), eye-off 20 white; its confirmation is the page's (26f).
+        var eye = new LineIcon { Size = 20, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        eye[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.eyeOff").ToBinding();
+        _hideCircle.Child = eye;
+        _hide.Content = _hideCircle;
+        _settingPillIcon[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.loader").ToBinding();
+        var settingText = new TextBlock { Text = T.Get("player.setting"), FontSize = 13, LineHeight = 18, FontWeight = FontWeight.Medium, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+        _settingVeil.Child = new Border
+        {
+            Height = 36, CornerRadius = new CornerRadius(18), Padding = new Thickness(12, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(Color.FromArgb(184, 0x14, 0x12, 0x10)),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _settingPillIcon, settingText } },
+        };
+        _current.Overlay.Children.AddRange([_settingVeil, _playButton, _hide, _setNow]);
         var stage = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,*"), HorizontalAlignment = HorizontalAlignment.Center };
         Grid.SetColumn(_prevColumn, 1); Grid.SetColumn(_current, 2); Grid.SetColumn(_nextColumn, 3);
         _prevColumn.VerticalAlignment = _nextColumn.VerticalAlignment = VerticalAlignment.Center;
         stage.Children.AddRange([_prevColumn, _current, _nextColumn]);
+        InitSwipe(stage);
 
-        // "Don't show this" (a pill under the stage) and I7's "Set wallpaper".
-        _hide[!Button.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
-        _hide[!Button.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
-        _hide.BorderThickness = new Thickness(1);
-        _hide.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Icon("Icon.eyeOff", 16, "Text"), new TextBlock { Text = T.Get("player.hide"), FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center } } };
+        // "Don't show this" asks first (26f): the picture cannot be brought back in the app but by a tick in "Selected".
         Avalonia.Automation.AutomationProperties.SetName(_hide, T.Get("player.hideName"));
-        _hide.Click += async (_, _) => await RunAsync(_app.Engine.HideCurrentAsync);
+        _hide.AddHandler(PointerPressedEvent, (_, e) => e.Handled = true, Avalonia.Interactivity.RoutingStrategies.Bubble); // not a tap on the picture
+        _hide.Click += (_, _) => { _hideKey = _current.Image?.Key ?? _app.Engine.Status.CurrentKey; HideRequested?.Invoke(); };
         _setNow.Content = T.Get("home.setNow");
         _setNow.Click += (_, _) => SetFirstRequested?.Invoke();
 
@@ -248,7 +291,7 @@ public sealed class PlayerHomeView : UserControl
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { mark, name } };
         Grid.SetColumn(_gearSlot, 1);
         _topBar.Children.AddRange([brand, _gearSlot]);
-        _player.Children.AddRange([count, stage, _hide]);
+        _player.Children.AddRange([count, stage]);
         _hero.Children.AddRange([_topBar, _updateBanner, _banner, _player]);
         // The blurred picture is the zone's background brush (it never sizes the zone), the fade over it, the player on top.
         _heroFade.Child = _hero;
@@ -275,17 +318,34 @@ public sealed class PlayerHomeView : UserControl
         list[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
 
         _listNote[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
-        _channelsBlock = new StackPanel { Children = { header, list, _listNote } };
-        Body.Children.AddRange([heroLayer, _channelsBlock]);
-        Body.Margin = new Thickness(0, 0, 0, 24);
+        // rc.10 (Д8г): the hero and the "Channels" header stay; only the list scrolls under the header (a line under it
+        // once scrolled, 150 ms).
+        var headerHolder = new Border { Name = "ChannelsHeader", Child = new Panel { Children = { header, _headerLine } } };
+        headerHolder[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
+        _headerLine[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+        _headerLine.Margin = new Thickness(0, 0, 0, -4);
+        Body.Children.AddRange([list, _listNote]);
+        Body.Margin = new Thickness(0, 0, 0, 16);
         var scroll = _scroll = new ScrollViewer { Name = "Scroll", Content = Body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden }; // a phone shows no bar at rest
-        _statusStrip[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
-        _statusStrip[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
-        var shift = new TranslateTransform();
-        _bgLayer.RenderTransform = shift;
-        scroll.ScrollChanged += (_, _) => { _statusStrip.IsVisible = scroll.Offset.Y > 0.5; shift.Y = -scroll.Offset.Y; };
+        _statusStrip.IsVisible = false;
+        scroll.ScrollChanged += (_, _) =>
+        {
+            var on = scroll.Offset.Y > 0.5;
+            if (on == _headerLine.IsVisible) return;
+            _headerLine.IsVisible = on;
+            if (on) Motion.Reveal(_headerLine, 150, 1);
+        };
         _heroBg.SizeChanged += (_, _) => SizeLayer();
+        Grid.SetRow(headerHolder, 1);
+        Grid.SetRow(scroll, 2);
+        _main.Children.AddRange([heroLayer, headerHolder, scroll]);
+        // The tour's "Channels" hole: the header and the list as one area.
+        var channelsArea = new Border { IsHitTestVisible = false };
+        Grid.SetRow(channelsArea, 1);
+        Grid.SetRowSpan(channelsArea, 2);
+        _main.Children.Add(channelsArea);
+        _channelsBlock = channelsArea;
         _bgLayer.Child = _bgFade;
         // "Update" in the header: a ghost button with no plate when disabled (its text turns Muted instead).
         Styles.Add(new Avalonia.Styling.Style(x => x.OfType<Button>().Class("plain").Class(":disabled").Template().OfType<Avalonia.Controls.Presenters.ContentPresenter>())
@@ -295,7 +355,7 @@ public sealed class PlayerHomeView : UserControl
         ActualThemeVariantChanged += (_, _) => { _bgKey = "\0"; Update(); }; // the fade is in the theme's Bg: built again
         SizeChanged += (_, _) => Layout();
         this[!BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
-        return new Panel { ClipToBounds = true, Children = { _bgLayer, scroll, _statusStrip } };
+        return new Panel { ClipToBounds = true, Children = { _bgLayer, _main } };
     }
 
     private StackPanel SideColumn(Thumb thumb, TextBlock label, string icon, bool iconFirst)
@@ -313,35 +373,164 @@ public sealed class PlayerHomeView : UserControl
     {
         _prevLabel.Text = T.Get("player.prev");
         _nextLabel.Text = T.Get("player.next");
-        _pausedChipText.Text = T.Get("player.paused");
         _signIn.Content = T.Get("home.signin");
         Avalonia.Automation.AutomationProperties.SetName(_prevColumn, T.Get("player.prevName"));
         Avalonia.Automation.AutomationProperties.SetName(_nextColumn, T.Get("player.nextName"));
         Layout();
         Update();
+        _ = FetchAvatarsAsync();
+    }
+
+    // The rows' avatar holders by channel (the newest row of each), for a photo that arrives after the row was made.
+    private readonly Dictionary<string, Border> _avatarHolders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CancellationTokenSource _avatarsCts = new();
+    private DateTimeOffset? _avatarsSync;
+
+    /// <summary>
+    /// The channels' photos: the home page asks for them itself (rc.9 showed only those whose page had been opened), one
+    /// after another, a new version once per photo (the engine keeps them in avatars\). Again after each sync.
+    /// </summary>
+    private async Task FetchAvatarsAsync()
+    {
+        if (_fetchingAvatars) return;
+        _fetchingAvatars = true;
+        try { await FetchAvatarsOnceAsync(); }
+        finally { _fetchingAvatars = false; }
+    }
+
+    private bool _fetchingAvatars;
+
+    private async Task FetchAvatarsOnceAsync()
+    {
+        var token = _avatarsCts.Token;
+        foreach (var channel in _app.Engine.Settings.AllChannels.ToList())
+        {
+            if (token.IsCancellationRequested || _closed) return;
+            try
+            {
+                var path = await _app.Engine.GetAvatarAsync(channel, token);
+                if (path is null || _closed || !_avatarHolders.TryGetValue(channel, out var holder)) continue;
+                if (_avatars.TryGetValue(channel, out var known) && known.File == path && holder.Child is Image) continue;
+                await LoadAvatarAsync(channel, holder, path);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (FloodWaitException) { return; }
+            catch (GalleryUnavailableException) { return; }
+            catch (Exception ex) when (ex is IOException or TimeoutException) { AppLog.Warn($"Channel avatars not loaded ({ex.GetType().Name})."); return; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Channel avatar not loaded ({ex.GetType().Name})."); }
+        }
     }
 
     /// <summary>Sizes by the screen's width (П1: 360 → 184×327 / 64×114 / 12; 412 → 216×384 / 72×128 / 14).</summary>
     private void Layout()
     {
         var wide = Bounds.Width >= 400;
-        _current.Size(wide ? 216 : 184, wide ? 384 : 327, 16);
-        _prev.Size(wide ? 72 : 64, wide ? 128 : 114, 10);
-        _next.Size(wide ? 72 : 64, wide ? 128 : 114, 10);
+        var (cwMax, swMax) = wide ? (216.0, 72.0) : (184.0, 64.0);
+        // rc.10 (Д8г): the scene from the height too, so that a whole channel row and the edge of the next stay in sight:
+        // what stays put = bar 56 + banners (+12 each) + count 40 + the zone's bottom 12 + the "Channels" header 56.
+        var cw = cwMax;
+        if (Bounds.Height > 0)
+        {
+            var h = Bounds.Height - _inset - _bottomInset;
+            var banners = (_updateBanner.IsVisible ? _updateBanner.Bounds.Height + 12 : 0) + (_banner.IsVisible ? _banner.Bounds.Height + 12 : 0);
+            var fixedPart = 56 + banners + 40 + 12 + 56;
+            cw = Math.Clamp(Math.Floor((h - fixedPart - 100) * 9 / 16), 112, cwMax);
+        }
+        var sw = Math.Round(swMax * cw / cwMax);
+        if (Math.Abs(cw - _sceneWidth) < 0.5 && Math.Abs(sw - _sideWidth) < 0.5) return;
+        _sceneWidth = cw;
+        _sideWidth = sw;
+        _current.Size(cw, Math.Round(cw * 16 / 9), 16);
+        _prev.Size(sw, Math.Round(sw * 16 / 9), 10);
+        _next.Size(sw, Math.Round(sw * 16 / 9), 10);
         var gap = wide ? 14 : 12;
         _prevColumn.Margin = new Thickness(0, 0, gap, 0);
         _nextColumn.Margin = new Thickness(gap, 0, 0, 0);
+        // The pause: 56 (icon 24) from 150 up, 48 (20) below; the eye-off right of it, or top right when narrow (< 176).
+        var small = cw < 150;
+        _playButton.Width = _playButton.Height = small ? 48 : 56;
+        _playButton.CornerRadius = new CornerRadius(small ? 24 : 28);
+        _playIcon.Size = small ? 20 : 24;
+        if (cw < 176)
+        {
+            _hide.HorizontalAlignment = HorizontalAlignment.Right;
+            _hide.VerticalAlignment = VerticalAlignment.Top;
+            _hide.Margin = new Thickness(0, 4, 4, 0);
+            _hideCircle.Width = _hideCircle.Height = 36;
+            _hideCircle.CornerRadius = new CornerRadius(18);
+        }
+        else
+        {
+            _hide.HorizontalAlignment = HorizontalAlignment.Right;
+            _hide.VerticalAlignment = VerticalAlignment.Bottom;
+            _hide.Margin = new Thickness(0, 0, 4, 14 + _playButton.Height / 2 - 24); // its centre on the pause's centre
+            _hideCircle.Width = _hideCircle.Height = 40;
+            _hideCircle.CornerRadius = new CornerRadius(20);
+        }
     }
+
+    private double _sceneWidth, _sideWidth;
 
     private async Task RunAsync(Func<Task<bool>> action)
     {
         if (_busy) return;
         _busy = true; // a double tap must not queue two changes
         Update();
+        // rc.10 (Д8б, п.13): the system setting the wallpaper is the slow part; "Setting…" on the current picture when it
+        // takes over 150 ms, kept 400 ms at least (no blink); its duration goes to the log (numbers only).
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var shownAt = TimeSpan.Zero;
+        var gen = ++_settingGen;
+        _ = Task.Delay(SettingDelay).ContinueWith(_ =>
+        {
+            if (gen != _settingGen || !_busy) return;
+            shownAt = watch.Elapsed;
+            ShowSetting(true);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
         try { await action(); }
         catch (Exception ex) { AppLog.Warn($"Player action failed ({ex.GetType().Name})."); }
-        finally { _busy = false; Update(); }
+        finally
+        {
+            var took = watch.ElapsedMilliseconds;
+            if (_settingShown)
+            {
+                var left = SettingMinShown - (watch.Elapsed - shownAt);
+                if (left > TimeSpan.Zero) await Task.Delay(left);
+            }
+            _settingGen++;
+            AppLog.Info($"Player change: {took} ms.");
+            ShowSetting(false);
+            _busy = false;
+            Update();
+        }
     }
+
+    internal static TimeSpan SettingDelay { get; set; } = TimeSpan.FromMilliseconds(150);
+    internal static TimeSpan SettingMinShown { get; set; } = TimeSpan.FromMilliseconds(400);
+    private int _settingGen;
+    private bool _settingShown;
+
+    /// <summary>"Setting…" (26e): a dark veil on the current picture, a pill with a spinner; the pause and eye-off hidden.</summary>
+    private void ShowSetting(bool on)
+    {
+        if (_closed) return;
+        _settingShown = on;
+        _settingVeil.IsVisible = on;
+        _settingPillIcon.Classes.Set("spin", on && !Motion.Off);
+        _playButton.IsVisible = !on && (_current.Image is not null);
+        _hide.IsVisible = !on && _current.Image is not null && !_notSet;
+        _prevColumn.Opacity = _nextColumn.Opacity = on ? 0.45 : 1;
+        Avalonia.Automation.AutomationProperties.SetName(_current, on ? T.Get("player.settingName") : T.Get(_app.Engine.IsPaused ? "player.play" : "player.pause"));
+    }
+
+    /// <summary>Renders: "Setting…" on (26e) / off.</summary>
+    internal void SettingForRenders(bool on) => ShowSetting(on);
+
+    /// <summary>Renders: the pictures as in the middle of a swipe of <paramref name="dx"/> (26b).</summary>
+    internal void SwipeForRenders(double dx) { if (dx == 0) ResetSwipe(); else DrawSwipe(dx, true); }
+
+    /// <summary>Tests: "Setting…" is shown.</summary>
+    internal bool SettingForTests => _settingShown;
 
     private async Task RunAsync(Func<Task> action, bool busy)
     {
@@ -359,6 +548,160 @@ public sealed class PlayerHomeView : UserControl
         if (PausedForTests is { } p) { PausedForTests = !p; Update(); return; }
         if (_app.Engine.IsPaused) _app.Engine.Play(); else _app.Engine.Pause();
         Update();
+    }
+
+    // ---- rc.10 (Д8б): a swipe over the stage = Back / Next, the picture it goes to grows to the current place ----
+
+    private Grid _stage = null!;
+    private readonly TranslateTransform _stageShift = new();
+    private Point? _swipeStart;
+    private bool _swiping;
+    private double _swipeDx, _swipeV;
+    private long _swipeLastTicks;
+    private double _swipeLastX;
+    private Avalonia.Threading.DispatcherTimer? _swipeAnim;
+
+    /// <summary>Tests: a swipe is being dragged (the pictures follow the finger).</summary>
+    internal bool SwipingForTests => _swiping;
+
+    private void InitSwipe(Grid stage)
+    {
+        _stage = stage;
+        stage.Background = Brushes.Transparent; // the gaps between the pictures take the finger too
+        stage.RenderTransform = _stageShift;
+        stage.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            FinishSwipeAnimation();
+            _swipeStart = e.GetPosition(this);
+            _swiping = false;
+            _swipeDx = _swipeV = 0;
+            _swipeLastTicks = Environment.TickCount64;
+            _swipeLastX = _swipeStart.Value.X;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (_swipeStart is not { } start) return;
+            var pos = e.GetPosition(this);
+            var d = pos - start;
+            if (!_swiping)
+            {
+                // Horizontal once |dx| > 8 and |dx| > 1.5 |dy|; before that nothing moves.
+                if (Math.Abs(d.X) <= MoveSlop || Math.Abs(d.X) <= 1.5 * Math.Abs(d.Y)) return;
+                _swiping = true;
+                _press?.Cancel(); // no tap, no long press
+            }
+            var now = Environment.TickCount64;
+            if (now > _swipeLastTicks) _swipeV = (pos.X - _swipeLastX) / (now - _swipeLastTicks) * 1000; // dp/s
+            _swipeLastTicks = now;
+            _swipeLastX = pos.X;
+            _swipeDx = d.X;
+            if (!Motion.Off) DrawSwipe(_swipeDx, CanSwipe(_swipeDx < 0));
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => EndSwipe(), Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerCaptureLostEvent, (_, _) => { if (_swiping) EndSwipe(); }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <summary>The distance between the current picture's centre and a side one's.</summary>
+    private double SwipeDistance => _sceneWidth / 2 + (_stage.Bounds.Width >= 0 && Bounds.Width >= 400 ? 14 : 12) + _sideWidth / 2;
+
+    /// <summary>A swipe towards <paramref name="next"/> can change the picture now (else it is a spring).</summary>
+    private bool CanSwipe(bool next) =>
+        !_busy && !_settingShown && !_notSet && (next ? _nextColumn.IsEnabled : _prevColumn.IsEnabled);
+
+    private void DrawSwipe(double dx, bool can)
+    {
+        var next = dx < 0;
+        var d = Math.Max(1, SwipeDistance);
+        if (!can)
+        {
+            // A direction that cannot go: the whole stage gives a little (dx × 0.25, at most 16), sizes stay.
+            _stageShift.X = Math.Clamp(dx * 0.25, -16, 16);
+            ResetSwipeScales();
+            return;
+        }
+        var p = Math.Min(1, Math.Abs(dx) / d);
+        _stageShift.X = Math.Clamp(dx, -d, d);
+        var target = next ? _next : _prev;
+        var other = next ? _prevColumn : _nextColumn;
+        var grow = _sideWidth > 0 ? _sceneWidth / _sideWidth : 1;
+        target.RenderTransformOrigin = RelativePoint.Center;
+        target.RenderTransform = new ScaleTransform(1 + p * (grow - 1), 1 + p * (grow - 1));
+        _current.RenderTransformOrigin = RelativePoint.Center;
+        _current.RenderTransform = new ScaleTransform(1 - p * (1 - 1 / grow), 1 - p * (1 - 1 / grow));
+        other.Opacity = 1 - p;
+        _prevLabel.Opacity = _nextLabel.Opacity = _playButton.Opacity = _hide.Opacity = Math.Max(0, 1 - 2 * p);
+    }
+
+    private void ResetSwipeScales()
+    {
+        _prev.RenderTransform = _next.RenderTransform = _current.RenderTransform = null;
+        _prevColumn.Opacity = _nextColumn.Opacity = _settingShown ? 0.45 : 1;
+        _prevLabel.Opacity = _nextLabel.Opacity = _playButton.Opacity = _hide.Opacity = 1;
+    }
+
+    /// <summary>Thresholds: 0.35 of the distance, or a fling of 500 dp/s over 12 dp the same way.</summary>
+    private void EndSwipe()
+    {
+        var start = _swipeStart;
+        _swipeStart = null;
+        if (!_swiping || start is null) return;
+        _swiping = false;
+        var dx = _swipeDx;
+        var next = dx < 0;
+        var d = Math.Max(1, SwipeDistance);
+        var p = Math.Min(1, Math.Abs(dx) / d);
+        var fling = Math.Abs(_swipeV) >= 500 && Math.Abs(dx) >= 12 && Math.Sign(_swipeV) == Math.Sign(dx);
+        var go = CanSwipe(next) && (p >= 0.35 || fling);
+        if (Motion.Off)
+        {
+            ResetSwipe();
+            if (go) _ = RunAsync(next ? _app.Engine.NextAsync : _app.Engine.PreviousAsync);
+            return;
+        }
+        if (go)
+        {
+            // The change happens at the release; the pictures finish their way (250 × (1 − p) ms, 120 at least).
+            _ = RunAsync(next ? _app.Engine.NextAsync : _app.Engine.PreviousAsync);
+            AnimateSwipe(dx, Math.Sign(dx) * d, Math.Max(120, 250 * (1 - p)), can: true, ResetSwipe);
+        }
+        else AnimateSwipe(dx, 0, 200, can: CanSwipe(next), ResetSwipe);
+    }
+
+    private void ResetSwipe()
+    {
+        FinishSwipeAnimation(run: false);
+        _stageShift.X = 0;
+        ResetSwipeScales();
+    }
+
+    private Action? _swipeDone;
+
+    private void AnimateSwipe(double from, double to, double ms, bool can, Action done)
+    {
+        FinishSwipeAnimation();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var total = Motion.Ms(ms).TotalMilliseconds;
+        _swipeDone = done;
+        _swipeAnim = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _swipeAnim.Tick += (_, _) =>
+        {
+            var t = total <= 0 ? 1 : Math.Min(1, watch.Elapsed.TotalMilliseconds / total);
+            var eased = 1 - Math.Pow(1 - t, 3); // close to cubic-bezier(0.2, 0, 0, 1)
+            DrawSwipe(from + (to - from) * eased, can);
+            if (t >= 1) FinishSwipeAnimation();
+        };
+        _swipeAnim.Start();
+    }
+
+    /// <summary>A running animation ends at once (a new finger, the page closing); its end action runs.</summary>
+    private void FinishSwipeAnimation(bool run = true)
+    {
+        if (_swipeAnim is null) return;
+        _swipeAnim.Stop();
+        _swipeAnim = null;
+        var done = _swipeDone;
+        _swipeDone = null;
+        if (run) done?.Invoke();
     }
 
     // ---- gestures ----
@@ -434,11 +777,12 @@ public sealed class PlayerHomeView : UserControl
 
     // ---- state ----
 
-    /// <summary>П8: what each tip of the tour points at — the player (count, stage, "Don't show this"), the channels, the gear.</summary>
+    /// <summary>rc.10 (Д8з): what each tip of the tour points at — the stage, the current picture, the channels, the gear.</summary>
     internal Control TourTarget(int step, Control? gear) => step switch
     {
-        0 => _player,
-        1 => _channelsBlock,
+        0 => _stage,
+        1 => _current,
+        2 => _channelsBlock,
         _ => gear ?? (Control)_hero,
     };
 
@@ -453,7 +797,10 @@ public sealed class PlayerHomeView : UserControl
         var notSet = st.State != EngineState.Login && (NotSetForTests ?? (engine.AwaitingFirstChoice && st.CurrentKey is null));
         var external = !notSet && !ours && st.CurrentKey is not null && (OursForTests is not null || SomeoneElsesWallpaper());
         var first = !notSet && st.CurrentKey is null && st.ImageCount == 0 && sync;      // 19e
-        var empty = !notSet && st.CurrentKey is null && st.ImageCount == 0 && !sync;     // 19q
+        // 19q; rc.10 (26k): also when every channel gives nothing by its settings — the picture on the phone stays, but
+        // the player shows the empty state (no pause, no eye-off, no "Next at").
+        var zeroAll = StatusForTests is null && !notSet && st.ImageCount == 0 && !sync && ZeroBySettings();
+        var empty = !notSet && (st.CurrentKey is null || zeroAll) && st.ImageCount == 0 && !sync;
 
         RefreshUpdateBanner();
         RefreshBanner(st, sync);
@@ -474,15 +821,21 @@ public sealed class PlayerHomeView : UserControl
         var next = ThumbsForTests is null ? engine.PeekNext() : null;
         var (prevPath, curPath, nextPath) = ThumbsForTests
             ?? (prev is null ? null : engine.PathOf(prev), current is null || !ours ? null : engine.PathOf(current), next is null ? null : engine.PathOf(next));
+        if (zeroAll) (prevPath, curPath, nextPath) = (null, null, null);
         var curShown = curPath is not null && !external;
 
         _current.Show(curShown ? curPath : null, current, Placeholder(notSet, external, first, empty, st),
             notSet ? "Icon.image" : external ? "Icon.info" : empty ? "Icon.images" : "Icon.loader");
-        _prev.Show(prevPath, prev, prevPath is null ? (st.CurrentKey is null ? "" : T.Get("player.start")) : null);
+        _prev.Show(prevPath, prev, prevPath is null ? (st.CurrentKey is null || zeroAll ? "" : T.Get("player.start")) : null);
         _next.Show(nextPath, next, nextPath is null ? (st.ImageCount > 0 && !first && !empty ? T.Get("player.noNext") : "") : null);
         var people = !notSet && !first && !empty;
-        _prevColumn.IsEnabled = people && prevPath is not null && !_busy;
-        _nextColumn.IsEnabled = people && nextPath is not null && !_busy;
+        _prevColumn.IsEnabled = people && prevPath is not null && !_busy && !_prev.Preparing;
+        _nextColumn.IsEnabled = people && nextPath is not null && !_busy && !_next.Preparing;
+        // 26d: a side still being prepared says so in place of "Back" / "Next".
+        _prevLabel.Text = T.Get(_prev.Preparing ? "player.preparing" : "player.prev");
+        _nextLabel.Text = T.Get(_next.Preparing ? "player.preparing" : "player.next");
+        Avalonia.Automation.AutomationProperties.SetName(_prevColumn, T.Get(_prev.Preparing ? "player.preparingPrev" : "player.prevName"));
+        Avalonia.Automation.AutomationProperties.SetName(_nextColumn, T.Get(_next.Preparing ? "player.preparingNext" : "player.nextName"));
         _prevColumn.Opacity = _prevColumn.IsEnabled || _busy ? 1 : 0.45;
         _nextColumn.Opacity = _nextColumn.IsEnabled || _busy ? 1 : 0.45;
         _current.IsEnabled = people && (curShown || external) || notSet; // 19f: its "Set wallpaper" works, a tap does nothing
@@ -498,19 +851,26 @@ public sealed class PlayerHomeView : UserControl
         else _current.FirstProgress(0, 0, 0);
 
         // Pause / play: an Accent circle with "play" while paused, else a dark one with "pause".
-        _playButton.IsVisible = curShown || external;
+        _playButton.IsVisible = (curShown || external) && !_settingShown;
         _playButton.Background = paused ? Res("Accent") : new SolidColorBrush(Color.FromArgb(140, 0x14, 0x12, 0x10));
         _playIcon.Data = Geo(paused ? "Icon.play" : "Icon.pause");
         _playIcon.Foreground = paused ? Res("OnAccent") : Brushes.White;
         Avalonia.Automation.AutomationProperties.SetName(_current, T.Get(paused ? "player.play" : "player.pause"));
-        _pausedChip.IsVisible = paused && curShown;
-
+        // rc.10 (Д8ґ): "Paused" only in the count row (no chip on the picture). The eye-off only on a real picture.
+        _hide.IsVisible = people && curShown && !_settingShown;
         _hide.IsEnabled = people && curShown && !_busy;
         _setNow.IsVisible = notSet;
         _setNow.IsEnabled = NotSetForTests is not null || engine.FirstCandidate is not null;
 
         // The hero's background: the current wallpaper, blurred (a 32 px decode stretched), fading into the page.
         SetBackground(curShown ? curPath : null);
+
+        // A sync that ended may have learned a new photo version: ask for the photos again.
+        if (StatusForTests is null && st.LastSync is { } done && done != _avatarsSync && _avatarHolders.Count > 0)
+        {
+            _avatarsSync = done;
+            _ = FetchAvatarsAsync();
+        }
 
         // Channels: the header's status and "Update"; the rows.
         _chSpinner.IsVisible = sync;
@@ -523,13 +883,15 @@ public sealed class PlayerHomeView : UserControl
         _refreshIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable(refreshBrush).ToBinding();
         _refreshText[!TextBlock.ForegroundProperty] = this.GetResourceObservable(refreshBrush).ToBinding();
         UpdateRows(st);
+        // A banner shown or gone changes the room for the scene (Д8г): after its layout.
+        Avalonia.Threading.Dispatcher.UIThread.Post(Layout, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private string? Placeholder(bool notSet, bool external, bool first, bool empty, EngineStatus st) =>
         notSet ? T.Get("home.notSet")
         : external ? T.Get("home.external")
         : first ? T.Get("player.firstSync")
-        : empty ? T.Get("player.empty")
+        : empty ? T.Get(ZeroBySettings() ? "player.emptyNone" : "player.empty")
         : st.CurrentKey is null ? T.Get("player.firstSync") : null;
 
     private void RefreshUpdateBanner()
@@ -580,6 +942,7 @@ public sealed class PlayerHomeView : UserControl
         _rowsKey = key;
         foreach (var part in _rowParts.Values) StopRunning(part);
         _rowParts.Clear();
+        _avatarHolders.Clear();
         _rows.Children.Clear();
         foreach (var channel in s.AllChannels)
         {
@@ -613,6 +976,7 @@ public sealed class PlayerHomeView : UserControl
             var letter = new TextBlock { Text = System.Globalization.StringInfo.GetNextTextElement(string.IsNullOrWhiteSpace(title) ? channel : title).ToUpperInvariant(), FontSize = 16, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             letter[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
             avatar.Child = letter;
+            _avatarHolders[channel] = avatar;
             if (_app.Engine.StoredAvatar(channel) is { } file)
             {
                 if (_avatars.TryGetValue(channel, out var known) && known.File == file) avatar.Child = new Image { Source = known.Bitmap, Stretch = Stretch.UniformToFill };
@@ -790,12 +1154,23 @@ public sealed class PlayerHomeView : UserControl
         return row;
     }
 
-    private static string Summary(ChannelRule rule, int count)
+    /// <summary>26k: the mix is empty because of the channels' own settings ("Selected" with no tick, "By word" with none).</summary>
+    private bool ZeroBySettings()
+    {
+        var s = _app.Engine.Settings;
+        return s.AllChannels.Any(c => s.RuleOf(c) is var r
+            && (r.Mode == SourceMode.Posts && _app.Engine.PickedCountIn(c) == 0 || r.Mode == SourceMode.Keywords && KeywordMatcher.Parse(r.Keywords).Count == 0));
+    }
+
+    private string Summary(ChannelRule rule, int count)
     {
         string Orient(ImageOrientation o) => T.Get(o switch { ImageOrientation.Landscape => "ch.orient.land", ImageOrientation.Portrait => "ch.orient.port", _ => "ch.orient.all" });
         return rule.Mode switch
         {
+            // rc.10 (Д8е): a channel that gives nothing by its own settings says why.
+            SourceMode.Posts when _app.Engine.PickedCountIn(rule.Channel) == 0 => T.Get("ch.sum.pickedNone"),
             SourceMode.Posts => T.Get("ch.sum.picked", ("n", count)),
+            SourceMode.Keywords when KeywordMatcher.Parse(rule.Keywords).Count == 0 => T.Get("ch.sum.wordNone"),
             SourceMode.Keywords => T.Get("ch.sum.word", ("word", rule.Keywords), ("orient", Orient(rule.KeywordOrientation))),
             _ => T.Get("ch.sum.new", ("n", rule.LatestCount), ("orient", Orient(rule.LatestOrientation))),
         };
@@ -829,6 +1204,8 @@ public sealed class PlayerHomeView : UserControl
     internal void OnClosed()
     {
         _closed = true;
+        _avatarsCts.Cancel();
+        _swipeAnim?.Stop();
         _bgLayer.Background = null;
         foreach (var part in _rowParts.Values) StopRunning(part); // the endless "Looking for new posts" bars
         _markImage.Source = null;
@@ -953,6 +1330,13 @@ public sealed class PlayerHomeView : UserControl
             _placeholder.FontSize = side ? 11 : 13;
             _placeholder.LineHeight = side ? 14 : 18;
             _placeholder.TextWrapping = side ? TextWrapping.NoWrap : TextWrapping.Wrap;
+            if (side)
+            {
+                _placeholder.TextTrimming = TextTrimming.CharacterEllipsis;
+                _placeholder.Classes.Add("may-trim");
+                // A side narrower than 56: no text, the dashed frame only ("Back" is under it anyway).
+                PropertyChanged += (_, e) => { if (e.Property == WidthProperty) _placeholder.IsVisible = !(Width < 56); };
+            }
             _placeholder[!TextBlock.ForegroundProperty] = this.GetResourceObservable(side ? "Muted" : "Text").ToBinding();
             Inner[!Border.BackgroundProperty] = this.GetResourceObservable("Surface2").ToBinding();
             Inner[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
@@ -974,6 +1358,8 @@ public sealed class PlayerHomeView : UserControl
         }
 
         /// <param name="icon">The placeholder's icon over its text (the current one only), with "spin" for the loader.</param>
+        public bool HasPicture => _image.Source is not null;
+
         public void Show(string? path, ChannelImage? image, string? placeholder, string? icon = null)
         {
             Image = path is null ? null : image;
@@ -1000,15 +1386,51 @@ public sealed class PlayerHomeView : UserControl
             _image.Source = null;
             old?.Dispose();
             if (path is null) return;
-            var width = (int)Math.Max(64, Width * 2);
+            // Decoded for the largest size the card takes (2× for a sharp picture): not from Width, which is NaN until the
+            // first layout — a page made again (new language) asked for NaN and showed nothing (rc.9).
+            var width = _side ? 2 * 72 : 2 * 216;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            // rc.10 (Д8б, 26d): a decode taking over 150 ms shows "Preparing…" (the side can't be gone to meanwhile).
+            _decoding = true;
+            if (_side) Avalonia.Threading.DispatcherTimer.RunOnce(() => { if (gen == _gen && _decoding) SetPreparing(true); }, PrepareDelay);
             _ = Task.Run(() => { using var fs = File.OpenRead(path); return Bitmap.DecodeToWidth(fs, width); }).ContinueWith(t =>
             {
+                if (gen == _gen) { _decoding = false; SetPreparing(false); } // a failed decode too: never stuck "Preparing…"
                 if (t.Exception is { } ex) { AppLog.Warn($"Thumbnail not shown ({ex.InnerException?.GetType().Name})."); return; }
                 if (gen != _gen) { t.Result.Dispose(); return; }   // a newer picture was asked for meanwhile (A → B → A too)
                 (_image.Source as IDisposable)?.Dispose();
                 _image.Source = t.Result;
+                if (watch.ElapsedMilliseconds > 150) AppLog.Info($"Player thumbnail decoded in {watch.ElapsedMilliseconds} ms.");
                 if (reveal) Motion.Reveal(_image, _side ? 220 : 320, _side ? 1 : 0.96);
             }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        internal static TimeSpan PrepareDelay { get; set; } = TimeSpan.FromMilliseconds(150);
+
+        /// <summary>A side picture still being decoded after 150 ms: "Preparing…" (a skeleton with a spinner).</summary>
+        public bool Preparing { get; private set; }
+
+        private bool _decoding;
+
+        public event Action? PreparingChanged;
+
+        private LineIcon? _prepIcon;
+
+        private void SetPreparing(bool on)
+        {
+            if (Preparing == on) return;
+            Preparing = on;
+            if (_prepIcon is null)
+            {
+                _prepIcon = new LineIcon { Size = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+                _prepIcon[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.loader").ToBinding();
+                _prepIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+                Overlay.Children.Add(_prepIcon);
+            }
+            _prepIcon.IsVisible = on;
+            _prepIcon.Classes.Set("spin", on && !Motion.Off);
+            if (on) Inner[!Border.BackgroundProperty] = this.GetResourceObservable("Surface2").ToBinding();
+            PreparingChanged?.Invoke();
         }
 
         /// <summary>The page is gone: the picture is freed; a load still running is dropped.</summary>

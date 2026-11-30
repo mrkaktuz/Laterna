@@ -330,3 +330,25 @@ I4–I6 — channels, albums, sign-in, tour:
 9. Sign out, sign in again: "Why sign in?" is closed; a tap opens the four lines and "Code on GitHub" (opens the browser).
 10. After a clean install: after the first wallpaper's question the tour shows three tips (player, channels, gear);
     "Skip" closes it; it does not come back after a restart.
+
+## Stage 4 — rc.10: what changed after the run of rc.9
+
+On the phone, install rc.10 over rc.9 (settings and sign-in stay); about 15 minutes.
+
+1. Home: the tour shows again (4 steps: the pictures, the current one, the channels, the gear); "Skip" closes it.
+2. Only the channels' list scrolls, the player stays; there is no empty band under the status bar on any page (home,
+   a channel's page, settings), also after minimizing and opening the app, after the whole-screen view and the keyboard.
+3. Swipe left over the pictures: the right one grows to the middle and becomes the current one (= Next); right = Back;
+   a short swipe changes nothing. While the phone sets the wallpaper, "Setting…" is on the current picture.
+4. The crossed eye on the current picture asks; "Cancel" keeps it, "Don't show again" hides it and sets the next one.
+   Paused: "Paused" only in the count line, not on the picture.
+5. Change the theme and the language in Settings: the three pictures are still there; there is no Save, the page stays.
+6. Every channel has its photo (the ones that have one in Telegram), also after opening a channel's page and coming back.
+7. A channel's page: the first time, its own tour (4 steps). "By word": type a word — the keyboard stays open; the
+   marks follow, and the channel's number on the home page changes a second after the last letter. "Selected" with no
+   tick: "Nothing selected…", the channel gives 0; ⋮ → "Clear all" clears every tick of the channel. A tap on a tile
+   does not light the whole row. With a filter on, its line is under "Albums / Each".
+8. "Newest" / "By word": the marks of what will be taken are top right, like the ticks of "Selected".
+9. Settings: the corners of every segment group and of the number boxes are round; "Custom…" is not cut.
+10. Five taps on "Settings" show "Diagnostics"; "Save log" saves a file where you choose; leaving the page hides it.
+    If anything above looks wrong (the band at the top above all), send that file.

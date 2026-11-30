@@ -18,15 +18,12 @@ public sealed class ChannelPageView : UserControl
     private readonly string _channel;
     private ChannelRule _saved;
     private readonly List<RadioButton> _modes = [], _latestOrient = [], _wordOrient = [];
-    private readonly NumericUpDown _count = new() { Name = "ChannelCount", Minimum = TwpSettings.MinLatestCount, Maximum = TwpSettings.MaxLatestCount, Increment = 10, FormatString = "0", Width = 120, MinHeight = 44 };
+    private readonly NumericUpDown _count = new() { Name = "ChannelCount", Minimum = TwpSettings.MinLatestCount, Maximum = TwpSettings.MaxLatestCount, Increment = 10, FormatString = "0", Width = 140, MinHeight = 44, Classes = { "phone" } };
     private readonly TextBox _words = new() { Name = "ChannelWords", MinHeight = 44 };
     private readonly TextBlock _countErr = Err(), _wordErr = Err(), _pickedErr = Err();
     private readonly TextBlock _latestHelp, _wordOrientHelp, _pickedLine = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _latest, _picked, _keywords;
     private readonly TextBlock _sub = new() { FontSize = 13, LineHeight = 18, Margin = new Thickness(16, 0, 16, 8) };
-    private readonly Button _save = new() { Name = "ChannelSave", Classes = { "primary" }, MinHeight = 48, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
-    private readonly Border _footer;
-    private bool _saving;
     private readonly StackPanel _takenRow;
     private readonly LineIcon _takenIcon;
     private readonly Control _albumRow;
@@ -35,14 +32,13 @@ public sealed class ChannelPageView : UserControl
 
     private void UpdateAlbumRow()
     {
-        if (_footer is null) return; // still in the constructor (Albums = true)
+        if (_settings is null) return; // still in the constructor (Albums = true)
         var album = Gallery.OpenAlbumImages;
         // 22b: the open album is a page of its own — no settings, no Save, no "⋮"; "Back" closes it.
-        _settings.IsVisible = _footer.IsVisible = album is null;
+        _settings.IsVisible = album is null;
         _viewRow.IsVisible = album is null;
         if (album is not null) _takenRow.IsVisible = false; else UpdateMarks();
         if (Gallery.PhoneActions is { } more) more.IsVisible = album is null && Mode == SourceMode.Posts;
-        Gallery.SetBottomInset(album is null ? 0 : _inset);
         _albumRow.IsVisible = album is not null && Mode == SourceMode.Posts;
         if (album is null) return;
         _albumPost.Text = T.Get("gal.viewPost", ("post", album[0].MessageId), ("date", album[0].Date.ToLocalTime().ToString("d", T.Culture)));
@@ -61,6 +57,110 @@ public sealed class ChannelPageView : UserControl
         _albumChip.Content = chip;
     }
     private readonly StackPanel _settings;
+
+    // ---- rc.10 (п. 17): hints of this channel's words and tags under the words' field ----
+
+    // Д8и: one row under the field (4 below it, 44 high), scrolled sideways to the page's edges, no bar.
+    private readonly StackPanel _hints = new() { Name = "WordHints", Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(16, 0) };
+    private ScrollViewer? _hintsScroll;
+    private Control _hintsRow => _hintsScroll ??= MakeHintsRow();
+
+    private ScrollViewer MakeHintsRow()
+    {
+        var sv = new ScrollViewer { Content = _hints, Height = 44, Margin = new Thickness(-16, 4, -16, 0), IsVisible = false,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        Avalonia.Automation.AutomationProperties.SetName(sv, T.Get("chp.suggestList"));
+        return sv;
+    }
+    private int _hintsGen;
+
+    /// <summary>The field's last word (after the last comma): what the hints complete.</summary>
+    private string LastWord() => (_words.Text ?? "").Split([',', ';', '\n']).LastOrDefault()?.Trim() ?? "";
+
+    private void UpdateHintsSoon()
+    {
+        if (_detached || Mode != SourceMode.Keywords || !_words.IsFocused) { _hintsRow.IsVisible = false; return; }
+        var gen = ++_hintsGen;
+        var prefix = LastWord();
+        var taken = KeywordMatcher.Parse(_words.Text).ToList();
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(MarksDelay);
+            return _app.Engine.WordHints(_channel, prefix, taken);
+        }).ContinueWith(t =>
+        {
+            if (gen != _hintsGen || _detached || !t.IsCompletedSuccessfully) return;
+            ShowHints(t.Result);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void ShowHints(IReadOnlyList<Twp.Core.Engine.WordHint> hints)
+    {
+        _hints.Children.Clear();
+        var typed = KeywordMatcher.Tokens(LastWord()).FirstOrDefault() ?? "";
+        foreach (var h in hints)
+        {
+            // The typed part SemiBold ("#" with it), the rest Regular; 14/20 Text; at most 200 wide.
+            var text = new TextBlock { FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 176 };
+            text[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
+            var lead = (h.IsTag ? 1 : 0) + Math.Min(typed.Length, h.Text.Length - (h.IsTag ? 1 : 0));
+            text.Inlines = [];
+            if (typed.Length > 0) text.Inlines.Add(new Avalonia.Controls.Documents.Run(h.Text[..lead]) { FontWeight = FontWeight.SemiBold });
+            text.Inlines.Add(new Avalonia.Controls.Documents.Run(typed.Length > 0 ? h.Text[lead..] : h.Text) { FontWeight = FontWeight.Normal });
+            // Д8и: a 44 touch zone, the visible pill 36 in its middle (radius 18, Surface, Border).
+            var pill = new Border { Height = 36, MinWidth = 44, MaxWidth = 200, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center, Child = text };
+            pill[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+            pill[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+            var chip = new Button
+            {
+                Content = pill, Focusable = false, IsTabStop = false, Height = 44, Padding = default, Background = Brushes.Transparent, BorderThickness = default,
+                VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
+                Classes = { "free-content", "chip" },
+            };
+            chip.Tag = h.Text;
+            Avalonia.Automation.AutomationProperties.SetName(chip, T.Get("chp.suggestAdd", ("word", h.Text)));
+            var word = h.Text;
+            chip.Click += (_, _) => TakeHint(word);
+            _hints.Children.Add(chip);
+        }
+        _hintsScroll!.Offset = default; // a new list starts at its beginning
+        _hintsRow.IsVisible = _hints.Children.Count > 0 && Mode == SourceMode.Keywords && _words.IsFocused;
+    }
+
+    /// <summary>A hint tapped: it takes the place of the word being typed; the field keeps the focus (and the keyboard).</summary>
+    private void TakeHint(string hint)
+    {
+        var text = _words.Text ?? "";
+        var cut = text.LastIndexOfAny([',', ';', '\n']);
+        var head = cut < 0 ? "" : text[..(cut + 1)].TrimEnd() + " ";
+        _words.Text = head + hint + ", ";
+        _words.CaretIndex = _words.Text.Length;
+        _words.Focus(); // the field keeps the focus (and the phone its keyboard)
+        UpdateHintsSoon();
+    }
+
+    /// <summary>The hints now shown (tests).</summary>
+    internal IReadOnlyList<string> HintsForTests => _hintsRow.IsVisible ? [.. _hints.Children.OfType<Button>().Select(b => b.Tag as string ?? "")] : [];
+    private readonly StackPanel _modeSection;
+
+    /// <summary>
+    /// rc.10 (Д8з): the targets of the channel page's tour — "What to take", the ⋮ in "Selected" (else the "Selected"
+    /// segment), "Albums / Each" with the filter, the first row of the grid.
+    /// </summary>
+    internal Control TourTarget(int step) => step switch
+    {
+        0 => _modeSection,
+        1 => TourRound ? Gallery.PhoneActions! : _modes[1],
+        2 => _viewRow,
+        _ => Gallery.FirstRow ?? (Control)Gallery,
+    };
+
+    /// <summary>The second step's hole is the ⋮ (a circle) — only in "Selected", where it is shown.</summary>
+    internal bool TourRound => Mode == SourceMode.Posts && Gallery.PhoneActions is { IsVisible: true };
+    private readonly LineIcon _pickedIcon = new() { Size = 16, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Control _wordsNone;
     private double _inset;
     private readonly Grid _viewRow;
     private readonly Border _takenBox;
@@ -94,11 +194,12 @@ public sealed class ChannelPageView : UserControl
         // What to take: three segments, the chosen mode's settings under them.
         var modeGrid = new EvenGrid { Name = "ChannelModes", Columns = 3 };
         foreach (var (mode, key) in new[] { (SourceMode.Latest, "chp.mode.new"), (SourceMode.Posts, "chp.mode.picked"), (SourceMode.Keywords, "chp.mode.word") })
-            modeGrid.Children.Add(Seg(_modes, "mode", T.Get(key), mode, _saved.Mode == mode, Refresh));
+            modeGrid.Children.Add(Seg(_modes, "mode", T.Get(key), mode, _saved.Mode == mode, () => { Refresh(); ApplySoon(now: true); }));
         Avalonia.Automation.AutomationProperties.SetName(modeGrid, T.Get("set.source"));
 
         _count.Value = _saved.LatestCount;
-        _count.ValueChanged += (_, _) => Refresh();
+        _count.ValueChanged += (_, _) => { Refresh(); ApplySoon(now: false); };
+        _count.LostFocus += (_, _) => { if (_applyWaiting) ApplySoon(now: true); };
         _latest = new StackPanel { Spacing = 0, Children =
         {
             Label("set.cfg.count"),
@@ -107,7 +208,11 @@ public sealed class ChannelPageView : UserControl
             Label("gal.f.orient", top: 16), Segs("ChannelLatestOrient", _latestOrient, "lo", _saved.LatestOrientation), _latestHelp,
         } };
 
-        var pickedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon("Icon.check", "Accent"), _pickedLine } };
+        var pickedRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        _pickedLine.Margin = new Thickness(6, 0, 0, 0);
+        Grid.SetColumn(_pickedLine, 1);
+        pickedRow.Children.AddRange([_pickedIcon, _pickedLine]);
+        _pickedLine.TextWrapping = TextWrapping.Wrap;
         _picked = new StackPanel { Spacing = 8, Children =
         {
             new TextBlock { Text = T.Get("chp.pickedHelp"), TextWrapping = TextWrapping.Wrap },
@@ -115,17 +220,30 @@ public sealed class ChannelPageView : UserControl
             new ErrLine(_pickedErr, pickedRow), // 21c: the error in place of the count
         } };
 
+        // Д8е: an empty field — info 16 + chp.wordNone 13/18 Muted (not an error).
+        var noneText = new TextBlock { Text = T.Get("chp.wordNone"), FontSize = 13, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 0, 0, 0) };
+        noneText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        var noneIcon = Icon("Icon.info", "Muted");
+        noneIcon.VerticalAlignment = VerticalAlignment.Top;
+        var noneGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
+        Grid.SetColumn(noneText, 1);
+        noneGrid.Children.AddRange([noneIcon, noneText]);
+        _wordsNone = noneGrid;
         _words.Text = _saved.Keywords;
-        _words.TextChanged += (_, _) => { _wordsTyped = true; Refresh(); };
+        _words.TextChanged += (_, _) => { _wordsTyped = true; Refresh(); ApplySoon(now: false); UpdateHintsSoon(); };
+        _words.GotFocus += (_, _) => UpdateHintsSoon();
+        _words.LostFocus += (_, _) => { _hintsGen++; _hintsRow.IsVisible = false; }; // Д8и: only while typing
+        _words.LostFocus += (_, _) => { if (_applyWaiting) ApplySoon(now: true); };
         _keywords = new StackPanel { Children =
         {
-            Label("set.cfg.words"), _words, Help(T.Get("set.src.wordHelp") + " " + T.Get("chp.wordHere")), new ErrLine(_wordErr),
+            Label("set.cfg.words"), _words, _hintsRow, Help(T.Get("set.src.wordHelp") + " " + T.Get("chp.wordHere")), new ErrLine(_wordErr), _wordsNone,
             Label("gal.f.orient", top: 16), Segs("ChannelWordOrient", _wordOrient, "ko", _saved.KeywordOrientation), _wordOrientHelp,
         } };
 
+        _modeSection = new StackPanel { Children = { Label("set.source"), new Border { Classes = { "segs" }, Child = modeGrid } } };
         var editor = new StackPanel { Margin = new Thickness(16, 8, 16, 0), Spacing = 20, Children =
         {
-            new StackPanel { Children = { Label("set.source"), new Border { Classes = { "segs" }, Child = modeGrid } } },
+            _modeSection,
             _latest, _picked, _keywords,
         } };
         var galleryLabel = Label("chp.gallery");
@@ -169,23 +287,23 @@ public sealed class ChannelPageView : UserControl
         // The settings are the gallery's first row: they scroll away with the grid (design check).
         _settings = new StackPanel { Children = { _sub, editor, galleryLabel } };
         var head = new StackPanel { Name = "ChannelHead", Margin = new Thickness(0, 8, 0, 0), Children = { _settings, viewRow, _takenRow, _albumRow } };
+        // The filters that are on: under "Albums / Each" and the filter button, over the grid (П4; rc.9 had it on top).
+        if (Gallery.FilterRow is { } filters)
+        {
+            (filters.Parent as Panel)?.Children.Remove(filters);
+            head.Children.Insert(head.Children.IndexOf(viewRow) + 1, filters);
+        }
 
-        _save.Content = T.Get("set.save");
-        _save.Click += async (_, _) => await SaveAsync();
-        _footer = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 12), Child = _save };
-        _footer[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
-        _footer[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
-
-        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-        Grid.SetRow(_footer, 1);
-        grid.Children.AddRange([Gallery, _footer]);
+        // rc.10 (Д8д): no "Save" and no footer — every change applies itself.
+        var grid = new Grid();
+        grid.Children.Add(Gallery);
         Gallery.Header = head;
         Content = grid;
         this[!BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         _app.Engine.StatusChanged += OnStatus;
         Refresh();
         UpdateCounts();
-        PlayerHomeView.RegisterNames(this, modeGrid, _count, _words, _save, view);
+        PlayerHomeView.RegisterNames(this, modeGrid, _count, _words, view);
     }
 
     private void OnStatus(Twp.Core.Engine.EngineStatus st) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -241,8 +359,7 @@ public sealed class ChannelPageView : UserControl
     public void SetBottomInset(double inset)
     {
         _inset = inset;
-        _footer.Padding = new Thickness(16, 12, 16, 12 + inset);
-        Gallery.SetBottomInset(Gallery.AlbumOpen ? inset : 0);
+        Gallery.SetBottomInset(inset); // no footer: the grid's last row stays above the navigation bar
     }
 
     /// <summary>Saved (the page closes it itself? no: it stays, П4), or nothing to save.</summary>
@@ -264,12 +381,12 @@ public sealed class ChannelPageView : UserControl
         KeywordOrientation = Chosen(_wordOrient, _saved.KeywordOrientation),
     };
 
-    /// <summary>"Back" asks (16h) when the draft differs from what is saved (the ticks are saved already).</summary>
+    /// <summary>The draft differs from what is applied (a field waiting for its pause; tests).</summary>
     public bool HasChanges()
     {
         var d = Draft();
         return d.Mode != _saved.Mode || d.LatestCount != _saved.LatestCount || d.LatestOrientation != _saved.LatestOrientation
-            || (d.Keywords ?? "") != _saved.Keywords || d.KeywordOrientation != _saved.KeywordOrientation;
+            || KeywordMatcher.Parse(d.Keywords) is var w && string.Join(", ", w) != _saved.Keywords || d.KeywordOrientation != _saved.KeywordOrientation;
     }
 
     private void Refresh()
@@ -279,6 +396,7 @@ public sealed class ChannelPageView : UserControl
         _latest.IsVisible = mode == SourceMode.Latest;
         _picked.IsVisible = mode == SourceMode.Posts;
         _keywords.IsVisible = mode == SourceMode.Keywords;
+        if (mode == SourceMode.Keywords) UpdateHintsSoon(); else _hintsRow.IsVisible = false;
         _latestHelp.Text = OrientHelp(Chosen(_latestOrient, _saved.LatestOrientation));
         _wordOrientHelp.Text = OrientHelp(Chosen(_wordOrient, _saved.KeywordOrientation));
         _countErr.IsVisible = false;
@@ -326,7 +444,8 @@ public sealed class ChannelPageView : UserControl
             _takenRow.IsVisible = !Gallery.AlbumOpen;
             _takenIcon.Classes.Set("spin", false);
             // 21e: "By word" with nothing in the channel — a WarnSoft banner instead of a count of 0 and the grid.
-            var none = Mode == SourceMode.Keywords && taken.Count == 0;
+            // 21e: words that nothing has (an empty field is the info line, not this banner).
+            var none = Mode == SourceMode.Keywords && taken.Count == 0 && KeywordMatcher.Parse(_words.Text).Count > 0;
             TakenStyle(none);
             _takenIcon[!LineIcon.DataProperty] = this.GetResourceObservable(none ? "Icon.warn" : "Icon.check").ToBinding();
             _takenIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable(none ? "Warn" : "Muted").ToBinding();
@@ -353,8 +472,15 @@ public sealed class ChannelPageView : UserControl
         _sub.Inlines.Add(at);
         _sub.Inlines.Add(new Avalonia.Controls.Documents.Run(T.Get("ch.count", ("n", saved))) { FontWeight = FontWeight.SemiBold });
         var picked = _app.Engine.PickedCountIn(_channel);
-        _pickedLine.Text = T.Get("gal.picked", ("n", picked));
-        if (picked > 0 && _pickedErr.Text == T.Get("chp.pickedNone")) _pickedErr.IsVisible = false; // the first tick takes the error away
+        // rc.10 (Д8е): 0 ticks is allowed — an info line instead of "Selected: N" (the channel gives nothing).
+        _pickedLine.Text = picked > 0 ? T.Get("gal.picked", ("n", picked)) : T.Get("chp.pickedZero");
+        _pickedLine.FontWeight = picked > 0 ? FontWeight.SemiBold : FontWeight.Normal;
+        _pickedLine.FontSize = picked > 0 ? 14 : 13;
+        _pickedLine[!TextBlock.ForegroundProperty] = this.GetResourceObservable(picked > 0 ? "Text" : "Muted").ToBinding();
+        _pickedIcon[!LineIcon.DataProperty] = this.GetResourceObservable(picked > 0 ? "Icon.check" : "Icon.info").ToBinding();
+        _pickedIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable(picked > 0 ? "Accent" : "Muted").ToBinding();
+        // "By word" with an empty field: not an error, an info line under the field's help.
+        _wordsNone.IsVisible = Mode == SourceMode.Keywords && KeywordMatcher.Parse(_words.Text).Count == 0;
     }
 
     private static string OrientHelp(ImageOrientation o) => T.Get(o switch
@@ -364,65 +490,92 @@ public sealed class ChannelPageView : UserControl
         _ => "set.cfg.allHelp",
     });
 
-    private async Task SaveAsync()
+    // ---- rc.10 (Д8д): applied as it changes ----------------------------------------------------------------------
+
+    /// <summary>The pause after the last key / ▲▼ before a field is applied (tests shorten it).</summary>
+    internal static TimeSpan ApplyDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+    private int _applyGen;
+    private bool _applyWaiting, _applying, _applyAgain;
+
+    /// <summary>A tap applies now; a field after the pause of typing (one apply and one sync for a word, not per letter).</summary>
+    private void ApplySoon(bool now)
     {
-        if (_saving) return;
-        _saving = true;
-        _save.IsEnabled = false;
-        _save.Content = T.Get("set.saving");
+        if (_detached) return;
+        var gen = ++_applyGen;
+        if (now)
+        {
+            _applyWaiting = false;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = ApplyNowAsync(), Avalonia.Threading.DispatcherPriority.Background);
+            return;
+        }
+        _applyWaiting = true;
+        _ = Task.Delay(ApplyDelay).ContinueWith(_ =>
+        {
+            if (gen != _applyGen || !_applyWaiting || _detached) return;
+            _applyWaiting = false;
+            _ = ApplyNowAsync();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Something is waiting to be applied, or being applied (tests).</summary>
+    internal bool ApplyPending => _applyWaiting || _applying;
+
+    /// <summary>"Back": a field waiting for its pause is applied now (if it passes); the page goes at once.</summary>
+    public void ApplyPendingOnBack()
+    {
+        if (!_applyWaiting) return;
+        _applyGen++;
+        _applyWaiting = false;
+        _ = ApplyNowAsync();
+    }
+
+    /// <summary>
+    /// The draft over the settings in effect: a part that does not pass (N out of range, too many words) shows its error at
+    /// the field and the last good value stays; "Selected" with no tick and "By word" with no words are fine (0).
+    /// </summary>
+    internal async Task ApplyNowAsync()
+    {
+        if (_applying) { _applyAgain = true; return; }
+        _applying = true;
         try
         {
-            var settings = _app.Engine.Settings.WithSource(_channel, Draft());
-            var problems = await Task.Run(() => _app.Engine.ApplySettings(settings));
-            var mine = problems.FirstOrDefault(p => p.Channel is null || string.Equals(p.Channel, _channel, StringComparison.OrdinalIgnoreCase));
-            Control? show = null; // the error to bring into view (the settings may be scrolled away with the grid)
-            switch (mine?.Error)
+            do
             {
-                case null when problems.Count == 0:
-                    _saved = _app.Engine.Settings.RuleOf(_channel); // the page stays: its draft is what is saved now
-                    if (_saved.Mode == SourceMode.Keywords) _words.Text = _saved.Keywords; // as saved (normalized words)
-                    Saved?.Invoke();
-                    break;
-                case SettingsError.NothingPicked:
-                    _pickedErr.Text = T.Get("chp.pickedNone");
-                    _pickedErr.IsVisible = true;
-                    show = _pickedErr;
-                    break;
-                case SettingsError.KeywordsEmpty or SettingsError.KeywordsTooMany:
-                    _wordErr.Text = mine.Error == SettingsError.KeywordsEmpty ? T.Get("set.src.wordNone") : T.Get("set.src.wordTooMany", ("n", KeywordMatcher.MaxKeywords));
-                    _wordErr.IsVisible = true;
-                    show = _words;
-                    break;
-                case SettingsError.LatestCountOutOfRange:
-                    _countErr.Text = T.Get("set.cfg.countErr");
-                    _countErr.IsVisible = true;
-                    show = _count;
-                    break;
-                default:
-                    _pickedErr.Text = T.Get("set.saveFailed");
-                    _pickedErr.IsVisible = true;
-                    show = _pickedErr;
-                    break;
-            }
-            if (show is not null)
-            {
-                // The settings are the gallery's first row: scrolled down, it is not in the tree. Back to the top first,
-                // then the error (and the words' field gets the focus) once the row is laid out again.
-                Gallery.ScrollToHeader();
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                _applyAgain = false;
+                var d = Draft();
+                var countBad = _count.Value is not { } n || n < TwpSettings.MinLatestCount || n > TwpSettings.MaxLatestCount;
+                var wordsBad = KeywordMatcher.CountRaw(d.Keywords) > KeywordMatcher.MaxKeywords;
+                _countErr.Text = T.Get("set.cfg.countErr");
+                _countErr.IsVisible = countBad && Mode == SourceMode.Latest;
+                _wordErr.Text = T.Get("set.src.wordTooMany", ("n", KeywordMatcher.MaxKeywords));
+                _wordErr.IsVisible = wordsBad && Mode == SourceMode.Keywords;
+                var source = d with
                 {
-                    show.BringIntoView();
-                    if (show == _words) _words.Focus();
-                }, Avalonia.Threading.DispatcherPriority.Loaded);
+                    LatestCount = countBad ? _saved.LatestCount : d.LatestCount,
+                    Keywords = wordsBad ? _saved.Keywords : d.Keywords,
+                };
+                var now = _app.Engine.Settings;
+                var settings = now.WithSource(_channel, source);
+                if (settings.RuleOf(_channel) == now.RuleOf(_channel)) continue;
+                var problems = await Task.Run(() => _app.Engine.ApplySettings(settings));
+                if (problems.Count > 0)
+                {
+                    AppLog.Warn($"Channel settings not applied ({problems[0].Error}).");
+                    _pickedErr.Text = T.Get("set.saveFailed");
+                    _pickedErr.IsVisible = Mode == SourceMode.Posts;
+                    continue;
+                }
+                _saved = _app.Engine.Settings.RuleOf(_channel);
+                Saved?.Invoke();
             }
+            while (_applyAgain && !_detached);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Channel settings not saved ({ex.GetType().Name})."); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Channel settings not applied ({ex.GetType().Name})."); }
         finally
         {
-            _saving = false;
-            _save.IsEnabled = true;
-            _save.Content = T.Get("set.save");
-            UpdateCounts();
+            _applying = false;
+            if (!_detached) UpdateCounts();
         }
     }
 
@@ -450,7 +603,7 @@ public sealed class ChannelPageView : UserControl
     {
         var grid = new EvenGrid { Name = name, Columns = 3 };
         foreach (var (o, text) in new[] { (ImageOrientation.All, "gal.f.all"), (ImageOrientation.Landscape, "gal.f.land"), (ImageOrientation.Portrait, "gal.f.port") })
-            grid.Children.Add(Seg(group, key, T.Get(text), o, saved == o, Refresh));
+            grid.Children.Add(Seg(group, key, T.Get(text), o, saved == o, () => { Refresh(); ApplySoon(now: true); }));
         foreach (var b in group) { b.FontSize = 13; b.FontWeight = FontWeight.Medium; }
         return new Border { Classes = { "segs" }, Child = grid };
     }

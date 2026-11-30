@@ -25,7 +25,7 @@ No data migration: Laterna neither reads nor removes `%LocalAppData%\TWP` or the
 | `src/Twp.Desktop` | Windows head: tray, DPAPI, wallpaper, autostart | net10.0-windows |
 | `src/Twp.Android` | Android head (stage 3): one Activity, the phone pages of `Twp.App` (`PhoneUi`), Keystore, WallpaperManager | net10.0-android |
 | `src/Shared` | built into both heads: the masked built-in API keys (`TwpKeys.targets`, `BuiltInKeys.cs`) | — |
-| `tests/Twp.Core.Tests` | Core tests, run on Linux, Windows and macOS | net10.0 |
+| `tests/Twp.Core.Tests` | Core tests, run on Linux, Windows and macOS (macOS not required for a release) | net10.0 |
 | `tests/Twp.App.Tests` | UI texts: plural forms, en/uk key parity, name rules | net10.0 |
 | `tests/Twp.Telegram.Tests` | Mapping of Telegram objects (content protection, sizes) | net10.0 |
 | `tests/Twp.Desktop.Tests` | Windows platform tests | net10.0-windows |
@@ -182,7 +182,7 @@ tests use `NextPreview.Decode` / `NextPreview.Maker` on the session's thread (co
 ## CI
 
 `.github/workflows/ci.yml`:
-- Core and Telegram-mapping tests on ubuntu-24.04, windows-2022, windows-2025, macos-15;
+- Core and Telegram-mapping tests on ubuntu-24.04, windows-2022, windows-2025; also on macos-15 (public repository only), which a release does not wait for: no macOS head is shipped and a hosted macOS runner may not be given (capacity). It becomes required with an iOS head;
 - Windows head: platform tests, publish, smoke start on windows-2022 and windows-2025;
 - Android head (every push, ubuntu-24.04): `tools/check_apk.py selftest`, test APK (`yydev.laterna.test`, versionName
   `X.Y.Z-test.N`) with the badging, 16 KB alignment and marker-keys checks (see "Android build"); a keyed test APK on
@@ -272,8 +272,19 @@ Rotation: random order without repeats until every image was shown once; a new r
 - **Phone UI of stage 4**: `PlayerHomeView` (player, banners, channel rows), `ChannelPageView` (a channel's source and
   `GalleryView(onlyChannel)`; variant B marks from `WallpaperEngine.WouldTake(channel, draft)` — the rotation's own
   selection over the channel's index, off the UI thread, words debounced 300 ms), albums in `GalleryView.Albums.cs`
-  (by `ChannelImage.GroupId`; a last album that may continue on the next page waits for it), the tour `PhoneUi.Tour.cs`
-  (marker `tour.shown`, written at the first show).
+  (by `ChannelImage.GroupId`; a last album that may continue on the next page waits for it), the tours `PhoneUi.Tour.cs`
+  (markers written at the first show: `tour-home-2.shown` — rc.10's 4 steps, a new name so that rc.9's `tour.shown`
+  does not hide it — and `tour-channel.shown` for a channel page's own tour).
+- **rc.10, no "Save" on the phone**: the general settings (`SettingsView.AutoApply.cs`) and a channel's page apply a tap
+  at once (after the radio group settles) and a field 1 s after its last change or when it loses the focus
+  (`ApplyDelay`; a `Task.Delay` with a generation, not a `DispatcherTimer` — the headless tests have no timers). A value
+  that does not pass shows its error at the field and the last good one stays; "Back" applies a pending field and goes.
+  The home page: the hero and the "Channels" header stay, only the list scrolls; the scene's size comes from the height
+  (`Layout`: `cw = clamp((H − fixed − 100) × 9/16, 112, 184|216)`); a swipe over the stage (horizontal after 8 dp and
+  1.5 × |dy|, threshold 0.35 of the centre distance or a 500 dp/s fling) runs Back / Next at the release; "Setting…" on
+  the current picture when a change takes over 150 ms (kept 400 ms); a side picture decoding over 150 ms is "Preparing…"
+  and cannot be gone to. The log gets every change's duration and the system insets when they change (numbers only);
+  hidden "Diagnostics" (five taps on the settings' title) saves `AppLog.Snapshot()` through the system's save dialog.
 - **Channels only, no groups (stage 4)**: `WTelegramSource.GetChannelAsync` accepts a resolved `Channel` only when it is
   a broadcast channel (`TlMapping.IsBroadcast`: the `broadcast` flag set and no `megagroup`/`gigagroup` flag); a public group (a `Channel` in TL too)
   counts as "not found", so its chat and members' photos are never read.
@@ -284,7 +295,8 @@ Rotation: random order without repeats until every image was shown once; a new r
   are selected together as before (newest N per channel with its own N and orientation; the ticked images of the
   "Selected" channels; "By word" matches with each channel's own words, up to 1000 per channel, the channels in turns), so one
   source for all gives exactly the earlier result. `SettingsValidator` checks a channel's own values for that channel
-  (`SettingsProblem.Channel`; its own "Selected" needs ticks in that channel), keeps sources only for channels in the
+  (`SettingsProblem.Channel`; rc.10: its own "Selected" with no tick and "By word" with no words are allowed — that
+  channel gives nothing; the common values keep their rules, so Windows still asks for a tick), keeps sources only for channels in the
   list under their names there and drops empty ones. A change of any channel's resolved source is a source change
   (`TwpSettings.SameSource`: sync, rebuild). Windows edits one source for all: its page shows the first channel's
   (`WithCommonFromFirst`) and "Save" writes the common values with no `sources`. A file without `sources` (rc.8 and

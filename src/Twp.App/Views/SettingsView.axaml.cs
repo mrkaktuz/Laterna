@@ -19,7 +19,7 @@ public partial class SettingsView : UserControl
     private const int CustomInterval = -1; // Tag of the "Custom…" segment
     private readonly AppController _app;
     private readonly List<RadioButton> _intervalButtons = [];
-    private readonly TwpSettings _initial;
+    private TwpSettings _initial; // rc.10: the phone's general page moves it with every applied change
     private readonly CustomApiKeys _initialKeys;
     private bool _saving;
     private CancellationTokenSource? _saveCts;
@@ -84,7 +84,7 @@ public partial class SettingsView : UserControl
             if (e.Key == Key.Enter && e.Source != CfgCancel && e.Source != CfgDone) { e.Handled = true; FinishConfig(); }
             else if (e.Key == Key.Escape) { e.Handled = true; CloseConfig(); }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        LangBox.SelectionChanged += (_, _) => LangRestart.IsVisible = SelectedLanguage() != _initial.Language;
+        LangBox.SelectionChanged += (_, _) => LangRestart.IsVisible = !AutoApply && SelectedLanguage() != _initial.Language;
         NextButton.Click += async (_, _) =>
         {
             ShowNextBusy(true); // at once, before the engine starts (a double click must not queue two changes)
@@ -135,10 +135,13 @@ public partial class SettingsView : UserControl
     /// <summary>The window or the page is shown.</summary>
     internal void OnOpened()
     {
+        if (AutoApply && !_autoApplyHooked) { _autoApplyHooked = true; HookAutoApply(); }
         if (TopLevel.GetTopLevel(this)?.Screens is { } sc) sc.Changed += (_, _) => UpdateFitHelp();
         UpdateStatus();
         Relayout();
     }
+
+    private bool _autoApplyHooked;
 
     /// <summary>The window or the page is gone: the last preview is not left to the finalizer.</summary>
     internal void OnClosed()

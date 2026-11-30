@@ -104,7 +104,12 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Focusable" Value="False" />
     </Style>
-    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter, ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
+    <!-- A row of the grid is never "selected", hovered or pressed: only its tiles react (rc.9: a tap lit the whole row).
+         Every state of the Fluent item's presenter, the touch ones (:pressed, :focus) included. -->
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter, ListBoxItem:pressed /template/ ContentPresenter,
+                     ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter,
+                     ListBoxItem:selected:pressed /template/ ContentPresenter, ListBoxItem:selected:focus /template/ ContentPresenter,
+                     ListBoxItem:focus /template/ ContentPresenter, ListBoxItem:focus-visible /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <!-- The zoomed view is always dark (photos read better on dark). -->

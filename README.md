@@ -91,19 +91,23 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   which says "No wallpaper set yet" and has **Set wallpaper** to ask again; until then nothing is changed in the
   background either. (The question is only on a new installation; an update or a new sign-in keeps what was chosen.)
 - **The home page is a wallpaper player:** the picture on screen in the middle, the previous one on the left and the next
-  one on the right (exactly what **Back** / **Next** will set; a tap on them changes), a tap on the middle one pauses or
-  plays the automatic changes (paused, nothing changes by itself, also in the background, until you play again; Play
-  counts the interval from that moment), **Don't show this** under it. Hold any of the three to see it on the whole
-  screen; a touch closes it. Above: how many pictures are in the mix and **Next at HH:MM**. **Back** goes through the
-  last 20 pictures shown. Below: your channels, when they were last checked and **Update**. The gear at the top opens the
-  settings (interval, where to set, how often to check the channels, network, cache, theme, language, updates, About,
-  sign out).
+  one on the right (exactly what **Back** / **Next** will set; a tap on them or a swipe over the pictures changes), a tap
+  on the middle one pauses or plays the automatic changes (paused, nothing changes by itself, also in the background,
+  until you play again; Play counts the interval from that moment), and the crossed eye on it is **Don't show again**
+  (it asks first; such a picture comes back only if you tick it in a channel's "Selected"). Hold any of the three to see
+  it on the whole screen; a touch closes it. Above: how many pictures are in the mix and **Next at HH:MM**. **Back** goes
+  through the last 20 pictures shown. Below: your channels (only the list scrolls, the player stays), when they were
+  last checked and **Update**. The gear at the top opens the settings (interval, where to set, how often to check the
+  channels, network, cache, theme, language, updates, About, sign out); every setting applies at once, there is no
+  Save.
 - **Channels on a phone:** under the player, every channel with how many of its pictures are in the mix; the sliders
   open its page: what to take from it (the newest N with an orientation, the pictures you tick, or words in the caption)
   and its gallery, where in "Newest" and "By word" the pictures it will take are marked as you change the settings. The
   gallery shows albums (several pictures of one post) as one tile: its tick takes the whole album, "2/5" means part of
-  it; a tap opens it; "Albums / Each" switches. The trash removes a channel (after a question), **Add channel** at the end
-  adds one (10 newest at first).
+  it; a tap opens it; "Albums / Each" switches. A change applies at once (a typed number or word a second after the last
+  key); there is no Save. A channel in "Selected" with no tick, or "By word" with no words, gives nothing to the mix
+  (⋮ → **Clear all** clears every tick of the channel). The trash removes a channel (after a question), **Add channel** at
+  the end adds one (10 newest at first).
 - **How it works on a phone:** Laterna sets the picture on the home screen, the lock screen or both (**Settings →
   Where to set**); the phone places it (cropped to the screen), large pictures are scaled down to about the screen's
   size first. The interval is 15 minutes to 24 hours: Android runs the change in the background even with Laterna closed,

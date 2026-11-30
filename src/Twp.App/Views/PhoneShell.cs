@@ -41,6 +41,9 @@ public sealed class PhonePage
     public Action<double>? TopInset { get; init; }
     /// <summary>Stage 4 (П4): a control before the title (the channel's avatar).</summary>
     public Control? Leading { get; init; }
+
+    /// <summary>A tap on the page's title (rc.10: five of them show the hidden "Diagnostics" of the settings).</summary>
+    public Action? TitleTapped { get; init; }
     /// <summary>The page is dark right now (the gallery's view, 17h): a dark bar behind the system's, light icons.</summary>
     public Func<bool>? Dark { get; init; }
 }
@@ -97,15 +100,45 @@ public sealed class PhoneShell : UserControl
         _bar[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         _host = new ContentControl { Name = "PageHost", HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         _modal = new Panel { Name = "ModalLayer", IsVisible = false };
+        _title.Background = Avalonia.Media.Brushes.Transparent; // the whole text takes a tap
+        _title.Tapped += (_, _) => Top?.TitleTapped?.Invoke();
+        // A short notice at the bottom (rc.10: "Diagnostics shown below", "Log saved"): over the page, never in the way.
+        _toastText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 14, LineHeight = 20 };
+        _toastText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Bg").ToBinding();
+        // The width of the page with 16 at the sides, radius 12, 12/16 in, the tour card's shadow (26q, 26r).
+        _toast = new Border { Name = "Toast", Classes = { "on-top" }, CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12),
+            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Bottom, IsVisible = false,
+            IsHitTestVisible = false, Child = _toastText, BoxShadow = BoxShadows.Parse("0 8 24 0 #33000000") };
+        _toast[!Border.BackgroundProperty] = this.GetResourceObservable("Text").ToBinding();
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         Grid.SetRow(_host, 1);
         Grid.SetRowSpan(_modal, 2);
+        Grid.SetRowSpan(_toast, 2);
         root.Children.Add(_bar);
         root.Children.Add(_host);
         root.Children.Add(_modal);
+        root.Children.Add(_toast);
         Content = root;
         AttachedToVisualTree += (_, _) => OnAttached();
     }
+
+    private readonly Border _toast;
+    private readonly TextBlock _toastText;
+    private int _toastGen;
+
+    /// <summary>A short notice over the bottom of the page for 3 s (no action, not focusable, read out by TalkBack).</summary>
+    public void ShowToast(string text)
+    {
+        _toastText.Text = text;
+        _toast.Margin = new Thickness(16, 0, 16, 16 + BottomInset);
+        _toast.IsVisible = true;
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(_toastText, Avalonia.Automation.AutomationLiveSetting.Polite);
+        var gen = ++_toastGen;
+        DispatcherTimer.RunOnce(() => { if (gen == _toastGen) _toast.IsVisible = false; }, TimeSpan.FromSeconds(3));
+    }
+
+    /// <summary>The notice now shown (tests).</summary>
+    internal string? ToastForTests => _toast.IsVisible ? _toastText.Text : null;
 
     /// <summary>The page on top (null before the first one).</summary>
     public PhonePage? Top => _stack.Count > 0 ? _stack[^1] : null;
@@ -289,6 +322,22 @@ public sealed class PhoneShell : UserControl
         if (GoBack()) e.Handled = true;
     }
 
+    private string? _loggedInsets;
+
+    /// <summary>
+    /// rc.10 (п.1, a band at the top on a phone): the system's insets in the log whenever they change — numbers only
+    /// (dp, the scaling, the window's size, the page on top), to compare with what the owner sees.
+    /// </summary>
+    private void LogInsets()
+    {
+        var top = TopLevel.GetTopLevel(this);
+        var line = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Insets: top {_safe.Top:0.#} bottom {_safe.Bottom:0.#} left {_safe.Left:0.#} right {_safe.Right:0.#} keyboard {_keyboard:0.#}; scale {top?.RenderScaling:0.##}; window {top?.ClientSize.Width:0}x{top?.ClientSize.Height:0}; page {Top?.Content?.GetType().Name ?? "-"}");
+        if (line == _loggedInsets) return;
+        _loggedInsets = line;
+        Twp.Core.AppLog.Info(line);
+    }
+
     /// <summary>The room taken at the bottom: the keyboard (it covers the navigation bar too) or the navigation bar.</summary>
     internal double BottomInset => Math.Max(_keyboard, _safe.Bottom);
 
@@ -302,6 +351,7 @@ public sealed class PhoneShell : UserControl
 
     private void ApplyInsets()
     {
+        LogInsets();
         _bar.Padding = new Thickness(4 + _safe.Left, _safe.Top, 4 + _safe.Right, 0);
         _host.Margin = new Thickness(_safe.Left, 0, _safe.Right, 0);
         Top?.BottomInset?.Invoke(BottomInset);

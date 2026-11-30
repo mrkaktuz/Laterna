@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Android, after the owner's run of rc.9 (rc.10): the player stays and only the channels' list scrolls (the pictures get
+  smaller on a short screen); a swipe over the pictures is Back / Next, the picture it goes to grows to the middle;
+  **Don't show again** is a crossed eye on the current picture and asks first; "Paused" only in the count line; a side
+  picture still being prepared says so; "Setting…" on the current picture while the phone sets the wallpaper. The
+  settings and a channel's page apply every change at once (no Save, no question on Back; a typed value a second after
+  the last key). "Selected" with no tick / "By word" with no words is allowed: that channel gives nothing; ⋮ → **Clear
+  all** on a channel's page clears every tick of the channel. The "taken" marks in "Newest" and "By word" sit where the
+  ticks of "Selected" do. The tour is 4 steps (shown again once after the update), and a channel's page has its own
+  tour the first time. Hidden **Diagnostics** (five taps on the settings' title): **Save log** to a place you choose.
+  Fixed: the keyboard closed after every letter in "By word"; the player's pictures were empty after a new language;
+  opening a channel's page removed the other channels' photos (and the home page did not fetch them itself); a tap lit
+  the whole row of the gallery; the filters' line was over the whole channel page; the corners of the segments.
+
+- CI: the macOS Core tests no longer hold a release (a hosted macOS runner was not given for rc.9); they still run
+  in the public repository and become required with an iOS head.
+
 - Stage 4 / I4–I6 (Android): the channels on the home page with their own pages (what to take, the channel's gallery
   with "what I take" marks as the draft changes), add / remove; albums in the gallery (one tile, a tick for all of it,
   "m/n" for part of it, "Albums / Each"); "Why sign in?" on the sign-in page (closed, opens on a tap, a link to the

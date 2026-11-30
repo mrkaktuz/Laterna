@@ -53,7 +53,7 @@ public static class KeywordMatcher
         string.IsNullOrWhiteSpace(text) ? [] : text.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Lowercase NFC word tokens; apostrophes inside words are dropped ("комп'ютер" → "компютер").</summary>
-    internal static List<string> Tokens(string text)
+    public static List<string> Tokens(string text)
     {
         // NFKC folds styled letters (𝐒𝐩𝐚𝐜𝐞) and ligatures (ﬁ); the stress mark U+0301 is dropped (ко́т = кот),
         // other combining marks stay (й, ї are single letters after composition).

@@ -284,7 +284,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         {
             if (AutoSyncAllowed()) return false;
             var now = _clock.UtcNow;
-            lock (_gate) return _source is not null && _authorized && _network && (_state.LastSync is not { } last || last > now || now - last >= SyncInterval);
+            lock (_gate) return _source is not null && _authorized && _network && (_sourceSyncDue || _state.LastSync is not { } last || last > now || now - last >= SyncInterval);
         }
     }
 
@@ -458,11 +458,22 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     }
 
     /// <summary>"Don't show this": hides the current image for good and shows the next one. False if it could not be saved.</summary>
-    public async Task<bool> HideCurrentAsync()
+    public Task<bool> HideCurrentAsync()
     {
         string? key;
         lock (_gate) key = _state.CurrentKey;
+        return HideAsync(key);
+    }
+
+    /// <summary>
+    /// rc.10: hides <paramref name="key"/> — the picture the person confirmed for (a change may have come meanwhile);
+    /// the wallpaper moves on only if that picture is still the current one.
+    /// </summary>
+    public async Task<bool> HideAsync(string? key)
+    {
         if (key is null) return false;
+        bool current;
+        lock (_gate) current = _state.CurrentKey == key;
         // Stage 2: "Don't show this" also unticks it in the gallery. A selection that cannot be written now must not
         // stop hiding (the tick stays; ticking a hidden image is undone by the gallery's tick anyway).
         try { _picked.Remove(key); }
@@ -486,7 +497,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             // Stage 4: out of the history too; "Next" then sets what was after it (the right thumbnail).
             DropFromHistory(key);
         }
-        await ChangeAsync(onlyIfDue: false, "hidden");
+        if (current) await ChangeAsync(onlyIfDue: false, "hidden");
+        else Raise();
         return true;
     }
 
@@ -495,6 +507,15 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// Changing the source starts a sync; the cache is not cleared (the limit evicts old files).
     /// </summary>
     public IReadOnlyList<SettingsProblem> ApplySettings(TwpSettings settings)
+    {
+        // rc.10: one at a time — the phone applies as it changes, from more than one place (a channel's page, the home
+        // page's add / remove): the file and the settings in memory stay the same.
+        lock (_applyGate) return ApplySettingsCore(settings);
+    }
+
+    private readonly object _applyGate = new();
+
+    private IReadOnlyList<SettingsProblem> ApplySettingsCore(TwpSettings settings)
     {
         var (valid, problems) = SettingsValidator.Validate(settings, hasPicked: HasPickedIn(settings.AllChannels), pickedIn: c => HasPickedIn([c]));
         if (valid is null) return problems;
@@ -549,7 +570,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 _failuresInRow = 0;
                 _retryAt = null;
             }
-            _ = StartSync(force: true);
+            // rc.10: the phone applies a change as it is made (no "Save"): the network rule of the automatic sync holds
+            // here too — on a metered network with "Wi-Fi only" the sync waits (as "Waiting for Wi-Fi"), it is due.
+            // Due either way: a FLOOD wait or no network now makes StartSync return early; the due flag survives that
+            // and is cleared only when a sync really starts.
+            lock (_gate) _sourceSyncDue = true;
+            if (AutoSyncAllowed()) _ = StartSync(force: true);
         }
         Raise();
         SettingsApplied?.Invoke(valid.Settings);
@@ -558,6 +584,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
 
     /// <summary>New settings were applied (a phone re-plans its background work: the interval).</summary>
     public event Action<TwpSettings>? SettingsApplied;
+
+    /// <summary>A source change waits for a network the automatic sync may use (rc.10).</summary>
+    private bool _sourceSyncDue;
 
     private Task StartSync(bool force)
     {
@@ -577,6 +606,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (_floodUntil is { } f && f > now) return Task.CompletedTask;
             if (!force && _retryAt is { } r && now < r) return Task.CompletedTask;
             _syncing = true;
+            _sourceSyncDue = false; // only once a sync really starts (not under a FLOOD wait, offline…)
             _forceAllChannels = force;
             _interruptedByOffline = false;
             _syncCts?.Dispose();
@@ -705,7 +735,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 if (restart) _restartPending = true;
             }
             Raise();
-            if (restart) _ = Task.Run(() => StartSync(force: true));
+            // A restart for new settings follows the network rule too (rc.10: changes come as they are made).
+            if (restart)
+            {
+                if (AutoSyncAllowed()) _ = Task.Run(() => StartSync(force: true));
+                else lock (_gate) { _sourceSyncDue = true; _restartPending = false; } // due, not pending (WhenIdleAsync returns)
+            }
         }
     }
 
@@ -948,11 +983,36 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         lock (_gate) valid = _settings;
         var selection = ImageSelector.Select(valid.Settings.AllChannels.SelectMany(_index.Images), valid, _blacklist, _picked.Snapshot());
         var available = selection.Where(_cache.Has).ToDictionary(i => i.Key, StringComparer.Ordinal);
+        // rc.10 (Д8е): every channel gives nothing by its own settings ("Selected" with no tick, "By word" with no words) —
+        // the mix is empty and nothing changes; not the case below of "nothing found / not downloaded yet".
+        var picked = _picked.Snapshot();
+        // Only channels with their own source (the phone's pages): Windows' one "Selected" for all keeps the previous
+        // rotation when its last tick goes, as before.
+        bool GivesNothing(string c) => valid.Settings.SourceOf(c) is not null && valid.Settings.RuleOf(c) is var r
+            && (r.Mode == SourceMode.Posts && !picked.Any(i => string.Equals(i.Channel, c, StringComparison.OrdinalIgnoreCase))
+                || r.Mode == SourceMode.Keywords && KeywordMatcher.Parse(r.Keywords).Count == 0);
+        var nothingFrom = valid.Settings.AllChannels.Where(GivesNothing).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var zeroBySettings = selection.Count == 0 && nothingFrom.Count == valid.Settings.AllChannels.Count;
         lock (_gate)
         {
             _selection = selection;
-            // Nothing found / nothing downloaded yet: keep the previous rotation.
-            if (available.Count == 0) return;
+            if (zeroBySettings)
+            {
+                // The image on screen stays resolvable (Back, the player), but the mix is empty.
+                _available = _state.CurrentKey is { } on && _available.TryGetValue(on, out var shown)
+                    ? new Dictionary<string, ChannelImage>(StringComparer.Ordinal) { [on] = shown } : new Dictionary<string, ChannelImage>(StringComparer.Ordinal);
+                _rotation.Clear();
+                return;
+            }
+            // Nothing found / nothing downloaded yet: keep the previous rotation — without the channels that give nothing
+            // by their own settings now (rc.10: a cleared "Selected" must not keep its old pictures turning).
+            if (available.Count == 0)
+            {
+                if (nothingFrom.Count == 0) return;
+                var kept = _rotation.Keys().Where(k => _available.TryGetValue(k, out var i) && !nothingFrom.Contains(i.Channel)).ToList();
+                if (kept.Count == 0) _rotation.Clear(); else _rotation.Update(kept);
+                return;
+            }
             // The image on screen stays resolvable even if it left the selection.
             if (_state.CurrentKey is { } k && !available.ContainsKey(k) && _available.TryGetValue(k, out var cur)) available[k] = cur;
             _available = available;
@@ -1026,7 +1086,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         {
             var last = _state.LastSync;
             // A time in the future (clock moved back, edited file) counts as overdue.
-            return _interruptedByOffline
+            return _interruptedByOffline || _sourceSyncDue
                 // A retry further ahead than any backoff step (or the check period) means the clock moved: due now.
                 || (_retryAt is { } r ? now >= r || r - now > (SyncInterval > ErrorBackoff[^1] ? SyncInterval : ErrorBackoff[^1]) : last is null || last > now || now - last >= SyncInterval);
         }

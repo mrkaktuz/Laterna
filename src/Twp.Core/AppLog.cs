@@ -48,6 +48,27 @@ public static partial class AppLog
             m.Value.Count(char.IsAsciiDigit) >= 10 && !IsoDate().IsMatch(m.Value) ? "[***]" : m.Value);
     }
 
+    /// <summary>
+    /// rc.10 "Save log": the previous file then the current one, as one text (both already redacted when written). Empty
+    /// when there is no log yet.
+    /// </summary>
+    public static string Snapshot()
+    {
+        var file = _file;
+        if (file is null) return "";
+        lock (Gate)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var f in new[] { file + ".1", file })
+            {
+                try { if (File.Exists(f)) sb.Append(File.ReadAllText(f)); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return sb.ToString();
+        }
+    }
+
     private static void Write(string level, string message)
     {
         var file = _file;

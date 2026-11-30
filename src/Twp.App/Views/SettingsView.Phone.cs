@@ -15,7 +15,7 @@ namespace Twp.App.Views;
 /// page of its own and "Back" that asks before unsaved changes are lost.
 /// </summary>
 /// <summary>A block of the phone's settings page to scroll to.</summary>
-public enum SettingsBlock { Top, Channels, Source, Interval, Target }
+public enum SettingsBlock { Top, Channels, Source, Interval, Target, Language }
 
 /// <summary>Stage 4: which phone page a <see cref="SettingsView"/> is.</summary>
 public enum PhoneSettingsPage
@@ -39,6 +39,7 @@ public partial class SettingsView
     private void InitPhone(InputElement keyRoot)
     {
         StatusCard.IsVisible = false;
+        foreach (var box in new[] { CacheGb, CustomValue }) { box.Width = 140; box.Classes.Add("phone"); } // Д8ж
         SwitchesCard.IsVisible = false;   // position (9r) and "Start with Windows"
         OpenFolder.IsVisible = false;
         TargetSection.IsVisible = true;
@@ -197,7 +198,59 @@ public partial class SettingsView
         content.Children.Add(Group("gs.wall", first: true, interval, TargetSection));
         content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
         content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, aboutList));
+        content.Children.Add(_diagnostics = DiagnosticsGroup());
     }
+
+    // ---- rc.10: the hidden "Diagnostics" (26q): five taps on the title show it, leaving the page hides it ----
+
+    private StackPanel? _diagnostics;
+
+    /// <summary>"Save log" was tapped (the page asks where, through the system's dialog).</summary>
+    public event Action? SaveLogRequested;
+
+    private StackPanel DiagnosticsGroup()
+    {
+        var text = new TextBlock { Text = T.Get("set.logSave"), FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
+        text[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
+        LineIcon Ic(string key, double size, string brush, Thickness margin)
+        {
+            var i = new LineIcon { Size = size, VerticalAlignment = VerticalAlignment.Center, Margin = margin };
+            i[!LineIcon.DataProperty] = this.GetResourceObservable(key).ToBinding();
+            i[!LineIcon.ForegroundProperty] = this.GetResourceObservable(brush).ToBinding();
+            return i;
+        }
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        var down = Ic("Icon.download", 16, "Muted", default);
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(down, 2);
+        grid.Children.AddRange([Ic("Icon.file", 20, "Text", new Thickness(0, 0, 12, 0)), text, down]);
+        var save = new Button { Name = "SaveLog", Content = grid, MinHeight = 52, Padding = new Thickness(16, 0), Background = Avalonia.Media.Brushes.Transparent,
+            BorderThickness = default, CornerRadius = default, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(save, T.Get("set.logSave"));
+        save.Click += (_, _) => SaveLogRequested?.Invoke();
+        var card = new Border { Name = "DiagnosticsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true, Child = save };
+        card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        var help = new TextBlock { Text = T.Get("set.logHelp"), FontSize = 13, LineHeight = 18, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, -12, 0, 0) };
+        help[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        var group = Group("gs.diag", first: false, card, help);
+        group.IsVisible = false;
+        return group;
+    }
+
+    /// <summary>Shows the hidden group and scrolls to it (the page is made again when it is opened next time).</summary>
+    internal void ShowDiagnostics()
+    {
+        if (_diagnostics is null || _diagnostics.IsVisible) return;
+        _diagnostics.IsVisible = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _diagnostics.BringIntoView(), Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Leaving the page hides the group again.</summary>
+    internal void HideDiagnostics() { if (_diagnostics is not null) _diagnostics.IsVisible = false; }
+
+    internal bool DiagnosticsShown => _diagnostics?.IsVisible == true;
 
     private Border AboutCard()
     {
@@ -291,6 +344,7 @@ public partial class SettingsView
     public void SetBottomInset(double inset)
     {
         Footer.Padding = new Thickness(16, 12, 16, 12 + inset);
+        if (AutoApply) Scroll.Margin = new Thickness(0, 0, 0, inset); // no footer: the page stops above the navigation bar
         if (CfgFooter is { } f) f.Padding = new Thickness(16, 12, 16, 12 + inset);
     }
 
@@ -303,6 +357,7 @@ public partial class SettingsView
             SettingsBlock.Source => SourceLabel.Parent as Control,
             SettingsBlock.Interval => IntervalLabel.Parent as Control,
             SettingsBlock.Target => TargetSection,
+            SettingsBlock.Language => LangLabel.Parent as Control,
             _ => null,
         };
         if (target is null) return;
@@ -393,6 +448,7 @@ public partial class SettingsView
     {
         if (DiscardOpen) { CloseDiscard(); return true; }                // = "Keep editing"
         if (CfgOverlay.IsVisible) { CloseConfig(); return true; }        // = "Cancel", the draft unchanged
+        if (AutoApply) { ApplyPendingOnBack(); return false; }           // rc.10: nothing to lose, no question
         if (_saving) { _saveCts?.Cancel(); return true; }
         if (!HasChanges()) return false;
         ShowDiscard();

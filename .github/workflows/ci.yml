@@ -25,9 +25,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Core is shared by Windows, Android and iOS heads: test it on every host OS.
-        # While the repository is private (paid Actions minutes, macOS = 10x) only Linux + Windows 2025.
-        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04","windows-2022","windows-2025","macos-15"]') }}
+        # Core is shared by the Windows and Android heads: tested on their host OSes. macOS is the core-macos job
+        # below (public repository only), which a release does not wait for.
+        # While the repository is private (paid Actions minutes) only Linux + Windows 2025.
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04","windows-2022","windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,6 +58,24 @@ jobs:
           python3 -I tools/strings_resx.py
           python3 -I tools/icons_axaml.py
           test -z "$(git status --porcelain -- src/Twp.App/Resources src/Twp.App/Assets/Icons.axaml)" || { git status --porcelain; git diff; exit 1; }
+
+  # Core on macOS (for a future iOS head): run, but not a gate of the release — no macOS head is shipped, and a
+  # hosted macOS runner may not be given at all (capacity), which must not hold a release. Required with an iOS head.
+  core-macos:
+    name: Core tests (macos-15, not required)
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet test --project tests/Twp.Core.Tests -c Release
+      - run: dotnet test --project tests/Twp.Telegram.Tests -c Release
+      - run: dotnet test --project tests/Twp.App.Tests -c Release
 
   windows:
     name: Windows head (${{ matrix.os }})

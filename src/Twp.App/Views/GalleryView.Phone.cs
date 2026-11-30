@@ -40,6 +40,9 @@ public partial class GalleryView
 
     /// <summary>The filter button (a channel's page puts it next to "Albums / Each").</summary>
     internal Button? FilterButton => _filterButton;
+
+    /// <summary>The line of the filters that are on, with "Reset" (a channel's page puts it under "Albums / Each").</summary>
+    internal Border? FilterRow => _filterRow;
     private Ellipse? _filterDot;
     private Button? _moreButton;
     private Border? _filterRow;
@@ -55,6 +58,8 @@ public partial class GalleryView
     {
         Footer.Padding = new Thickness(16, 12, 16, 12 + inset);
         if (_viewBottom is not null) _viewBottom.Margin = new Thickness(16, 8, 16, 16 + inset);
+        // A channel's page has no footer (rc.10): the grid itself stops above the navigation bar.
+        if (_onlyChannel is not null) Rows.Margin = new Thickness(0, 0, 0, inset);
     }
 
     private void InitPhone()

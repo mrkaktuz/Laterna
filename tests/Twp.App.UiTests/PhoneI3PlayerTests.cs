@@ -67,11 +67,166 @@ public class PhoneI3PlayerTests
         Assert.True(app.Engine.IsPaused);
         Settle(ui);
         Assert.Equal(T.Get("player.paused"), home.FindControl<TextBlock>("NextAtText")!.Text);
-        Assert.True(home.FindControl<Control>("PausedChip")!.IsVisible);
+        Assert.Null(home.FindControl<Control>("PausedChip"));                       // rc.10 (Д8ґ): only in the count row
         Tap(win, home.FindControl<Control>("CurrentThumb")!);
         Assert.False(app.Engine.IsPaused);
         Settle(ui);
         Assert.StartsWith(T.Get("player.nextAt", ("time", "")).Trim(), home.FindControl<TextBlock>("NextAtText")!.Text); // I3.8
+        Stop(app, win);
+    });
+
+    [Fact] // rc.10 п.15: the pictures are there again after a new theme and a new language (the page is made again)
+    public void PicturesStayAfterThemeAndLanguage() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        app.Engine.NextAsync().GetAwaiter().GetResult(); // a "Back" picture too
+        ui.Home!.Update();
+        bool All() => ui.Home!.PicturesForTests is (true, true, true);
+        void Check(string when) { Wait.Until(All, 10); Assert.True(All(), $"{when}: {ui.Home!.PicturesForTests}"); }
+        try
+        {
+            Check("at start");
+            AppController.ApplyTheme(UiTheme.Dark); Check("dark theme");
+            app.ApplyLanguage(UiLanguage.Uk); Settle(ui); Check("new language");
+            AppController.ApplyTheme(UiTheme.System); Check("system theme");
+        }
+        finally { AppController.ApplyTheme(UiTheme.System); Localization.Apply(UiLanguage.En); }
+        Stop(app, win);
+    });
+
+    [Fact] // rc.10: five taps on the settings' title show "Diagnostics"; "Save log" writes the log; leaving hides it
+    public void HiddenDiagnosticsSaveTheLog() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        Twp.Core.AppLog.Init(Path.Combine(dir, "logs"));
+        Twp.Core.AppLog.Info("A line before the save.");
+        ui.ShowSettings(); Ui.Pump();
+        var view = ui.Settings!;
+        for (var i = 0; i < 4; i++) ui.Shell.Top!.TitleTapped!();
+        Assert.False(view.DiagnosticsShown);                                     // four are not enough
+        ui.Shell.Top!.TitleTapped!();
+        Ui.Pump();
+        Assert.True(view.DiagnosticsShown);
+        Assert.Equal(T.Get("set.diagShown"), ui.Shell.ToastForTests);
+        var saved = new MemoryStream();
+        ui.LogTargetForTests = () => Task.FromResult<Stream?>(saved);
+        view.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SaveLog").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Wait.Until(() => ui.Shell.ToastForTests == T.Get("set.logSaved"), 10);
+        Assert.Equal(T.Get("set.logSaved"), ui.Shell.ToastForTests);
+        Assert.Contains("A line before the save.", System.Text.Encoding.UTF8.GetString(saved.ToArray()));
+        ui.LogTargetForTests = () => Task.FromResult<Stream?>(null);              // cancelled: nothing said
+        ui.Shell.GoBack(); Ui.Pump();
+        ui.ShowSettings(); Ui.Pump();
+        Assert.False(ui.Settings!.DiagnosticsShown);                              // leaving the page hid it
+        Stop(app, win);
+    });
+
+    [Fact] // rc.10 (Д8б): a swipe left = Next, right = Back; a short one changes nothing; no tap, no long press
+    public void ASwipeOverTheStageChangesThePicture() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        var home = ui.Home!;
+        home.HoldTime = TimeSpan.FromSeconds(5);
+        var stage = home.FindControl<Control>("CurrentThumb")!;
+        var c = Centre(win, stage);
+        string? Key() => app.Engine.Current?.Key;
+        void Swipe(double dx, int steps = 6)
+        {
+            win.MouseDown(c, MouseButton.Left);
+            for (var i = 1; i <= steps; i++) { win.MouseMove(c + new Point(dx * i / steps, 2), RawInputModifiers.LeftMouseButton); Ui.Pump(); }
+            win.MouseUp(c + new Point(dx, 2), MouseButton.Left);
+            Wait.For(400);
+        }
+        var first = Key();
+        var next = home.ShownKeys.Next;
+        Swipe(-20);                                                             // under the threshold: nothing
+        Assert.Equal(first, Key());
+        Assert.False(app.Engine.IsPaused);                                      // not a tap on the picture either
+        Swipe(-120);                                                            // left: Next
+        Wait.Until(() => Key() != first, 10);
+        Assert.Equal(next, Key());
+        Settle(ui);
+        Swipe(120);                                                             // right: Back
+        Wait.Until(() => Key() == first, 10);
+        Assert.Equal(first, Key());
+        Assert.Null(ui.Viewer);                                                 // no long press
+        Stop(app, win);
+    });
+
+    [Fact] // rc.10 (Д8в): the eye-off on the current picture asks first; "Cancel" keeps it, "Don't show" hides it
+    public void TheEyeOffAsksBeforeHiding() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        var home = ui.Home!;
+        var current = app.Engine.Current!.Key;
+        var hide = home.FindControl<Button>("HideButton")!;
+        Assert.True(hide.IsEffectivelyVisible);
+        hide.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Ui.Pump();
+        Assert.True(ui.Shell.ModalOpen);
+        Assert.False(app.Engine.IsPaused);                                      // the eye-off is not a tap on the picture
+        ui.Shell.GoBack(); Ui.Pump();                                           // = Cancel
+        Assert.Equal(current, app.Engine.Current!.Key);
+        hide.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Ui.Pump();
+        ui.Shell.GetVisualDescendants().OfType<Button>().First(b => b.Name == "QuestionOk").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Wait.Until(() => app.Engine.Current?.Key != current, 10);
+        Assert.NotEqual(current, app.Engine.Current!.Key);
+        Stop(app, win);
+    });
+
+    [Fact] // review: the eye-off hides the picture it was tapped on, even when a change comes while the question is open
+    public void TheEyeOffHidesThePictureItWasTappedOn() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        var home = ui.Home!;
+        var tapped = app.Engine.Current!.Key;
+        home.FindControl<Button>("HideButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Ui.Pump();
+        app.Engine.NextAsync().GetAwaiter().GetResult();                        // the schedule changed it meanwhile
+        var now = app.Engine.Current!.Key;
+        var count = app.Engine.Status.ImageCount;
+        ui.Shell.GetVisualDescendants().OfType<Button>().First(b => b.Name == "QuestionOk").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Wait.Until(() => app.Engine.Status.ImageCount == count - 1, 10);
+        Assert.Equal(count - 1, app.Engine.Status.ImageCount);
+        Assert.Equal(now, app.Engine.Current!.Key);                             // not hidden: the one on screen now
+        for (var i = 0; i < 10; i++) { app.Engine.NextAsync().GetAwaiter().GetResult(); Assert.NotEqual(tapped, app.Engine.Current!.Key); }
+        Stop(app, win);
+    });
+
+    [Fact] // rc.10 (Д8г): the player stays, only the list scrolls; on 360×640 the scene gets smaller so a row is in sight
+    public void OnlyTheListScrollsAndTheSceneFitsTheHeight() => OnPhone(dir =>
+    {
+        GalleryTelegram.MakeImage();
+        var app = Fakes.Controller(dir);
+        var tg = new GalleryTelegram();
+        foreach (var c in new[] { "vizualhub", "mountains", "seaside", "forest", "cities" }) tg.Channels[c] = new() { Count = 4 };
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub", "mountains", "seaside", "forest", "cities"], Channel = "vizualhub", LatestOrientation = ImageOrientation.All }));
+        app.Engine.SetSource(tg);
+        Wait.Until(() => app.Engine.SyncTask.IsCompleted && app.Engine.Status.State != Twp.Core.Engine.EngineState.Sync && app.Engine.Current is not null, 30);
+        var (_, ui, win) = PhoneStateTests.Phone(dir, 360, 640, controller: app);
+        ui.ShowHome(); Settle(ui); Wait.For(200);
+        var home = ui.Home!;
+        var cur = home.FindControl<Control>("CurrentThumb")!;
+        Assert.InRange(cur.Bounds.Width, 112, 183);                             // smaller than 184 on 640
+        double Y(Visual v) => v.TranslatePoint(default, win)!.Value.Y;
+        var before = Y(cur);
+        home.Scroller.Offset = new Vector(0, 300); Wait.For(100);
+        Assert.Equal(before, Y(cur));                                           // the player did not move
+        Assert.True(home.Scroller.Offset.Y > 0);                                // the list did
+        Stop(app, win);
+    });
+
+    [Fact] // rc.10 (QA P1): after an update from rc.9 (its tour.shown, no new marker) the home page's tour shows once
+    public void TheNewTourShowsOnceAfterTheUpdate() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        File.WriteAllBytes(app.Host.Paths.TourFile, []);                       // rc.9's marker
+        ui.HomeTourOnShow = true;
+        ui.ApplyLanguage();                                                    // the home page made again (as at a start)
+        Wait.Until(() => ui.TourStep == 0, 10);
+        Assert.Equal(0, ui.TourStep);
+        ui.Shell.GoBack(); Ui.Pump();                                          // = Skip
+        Assert.Null(ui.TourStep);
+        ui.ShowHome(); Wait.For(400);                                          // the home page again: not again
+        Assert.Null(ui.TourStep);
         Stop(app, win);
     });
 
@@ -172,21 +327,22 @@ public class PhoneI3PlayerTests
         Stop(app, win);
     });
 
-    [Fact] // "Check channels: 6 h" on the settings page is saved as syncHours 6
+    [Fact] // "Check channels: 6 h" on the settings page is applied at once as syncHours 6 (rc.10: no "Save")
     public void TheCheckPeriodIsSaved() => OnPhone(dir =>
     {
         var (app, ui, win) = Ready(dir);
         ui.ShowSettings(); Ui.Pump();
         var s = ui.Settings!;
         s.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>().First(g => g.Name == "SyncHours").Children.OfType<RadioButton>().ElementAt(2).IsChecked = true;
-        s.FindControl<Button>("SaveButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Wait.Until(() => ui.Settings is null, 10);
+        Wait.Until(() => app.Engine.Settings.SyncHours == 6, 10);
         Assert.Equal(6, app.Engine.Settings.SyncHours);
+        Assert.False(s.FindControl<Control>("Footer")!.IsVisible);                    // no "Save"
+        Assert.NotNull(ui.Settings);                                                   // the page stays
         Assert.Contains("\"syncHours\": 6", File.ReadAllText(Path.Combine(dir, "settings.json")));
         Stop(app, win);
     });
 
-    [Fact] // the general page keeps every channel's own source; its Save does not write one for all
+    [Fact] // the general page keeps every channel's own source; applying it does not write one for all
     public void TheGeneralPageKeepsTheChannelsSources() => OnPhone(dir =>
     {
         var (app, ui, win) = Ready(dir);
@@ -194,8 +350,7 @@ public class PhoneI3PlayerTests
         ui.ShowSettings(); Ui.Pump();
         var s = ui.Settings!;
         s.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Targets")!.Children.OfType<RadioButton>().First().IsChecked = true;
-        s.FindControl<Button>("SaveButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Wait.Until(() => ui.Settings is null, 10);
+        Wait.Until(() => app.Engine.Settings.Target == Twp.Core.Abstractions.WallpaperScreen.Home, 10);
         Assert.Equal(20, app.Engine.Settings.RuleOf("vizualhub").LatestCount);
         Assert.Equal(Twp.Core.Abstractions.WallpaperScreen.Home, app.Engine.Settings.Target);
         Stop(app, win);
