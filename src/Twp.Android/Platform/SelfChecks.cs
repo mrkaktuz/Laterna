@@ -113,41 +113,43 @@ internal static class SelfChecks
             {
                 await engine.SyncNowAsync();
                 await engine.WhenIdleAsync();
-                var count = engine.Status.ImageCount;
-                // I7: a clean install waits for the person's choice — nothing set by the sync; "Set" ends the wait.
-                var asked = engine.AwaitingFirstChoice;
-                var setWhileAsked = asked && engine.Current is not null;
-                var chosen = !asked || await engine.ChooseFirstAsync();
+                // 0.3.0: the engine only syncs and downloads; the screens change the wallpapers. A clean install sets
+                // nothing by itself (both screens "not set up" until the first choice).
+                var screens = AppHost.Current.Screens ?? throw new InvalidOperationException("no screens");
+                var wm = global::Android.App.WallpaperManager.GetInstance(global::Android.App.Application.Context)!;
+                var setBeforeChoice = !screens.NothingSetUp || screens.CurrentOf(Twp.Core.Mixes.ScreenKind.Home) is not null;
+                var count = AppHost.Current.Mixes?.Find(Twp.Core.Mixes.Screens.FirstHomeMix) is { } mix ? screens.PicturesOf(mix).Count(i => engine.PathOf(i) is not null) : 0;
+                screens.FollowMixes(Twp.Core.Mixes.ScreenKind.Home, [Twp.Core.Mixes.Screens.FirstHomeMix], 30, Twp.Core.Mixes.QueueOrder.Newest);
                 // The best of three: a CI emulator has slow moments of its own (one Next took 6 s there, the next ones 1–2 s).
                 var changed = true;
                 var best = TimeSpan.MaxValue;
                 for (var i = 0; i < 3; i++)
                 {
+                    var idBefore = wm.GetWallpaperId(global::Android.App.WallpaperManagerFlags.System);
                     var one = System.Diagnostics.Stopwatch.StartNew();
-                    changed &= await engine.NextAsync();
+                    changed &= await screens.NextAsync(Twp.Core.Mixes.ScreenKind.Home);
                     one.Stop();
+                    changed &= wm.GetWallpaperId(global::Android.App.WallpaperManagerFlags.System) != idBefore;
                     if (one.Elapsed < best) best = one.Elapsed;
                 }
                 var clock = new { Elapsed = best };
-                // Stage 4 (I2.9): paused, a due background rotation changes nothing; "Play" lets the schedule change again.
+                // Stage 4 (I2.9), per screen now: paused, a due background change changes nothing; "Play" lets it change again.
                 bool pauseHeld;
-                engine.Pause();
+                screens.Pause(Twp.Core.Mixes.ScreenKind.Home, true);
                 try
                 {
-                    var wm = global::Android.App.WallpaperManager.GetInstance(global::Android.App.Application.Context)!;
                     var idBefore = wm.GetWallpaperId(global::Android.App.WallpaperManagerFlags.System);
                     var pausedChanged = await BackgroundWork.RotateAsync(AppHost.Current, TimeSpan.FromDays(2));
-                    pauseHeld = engine.IsPaused && !pausedChanged && wm.GetWallpaperId(global::Android.App.WallpaperManagerFlags.System) == idBefore;
+                    pauseHeld = !pausedChanged && wm.GetWallpaperId(global::Android.App.WallpaperManagerFlags.System) == idBefore;
                 }
-                finally { engine.Play(); } // never leave the test APK paused
-                var size = engine.CurrentFilePath() is { } path ? new FileInfo(path).Length / 1024.0 / 1024 : 0;
+                finally { screens.Pause(Twp.Core.Mixes.ScreenKind.Home, false); } // never leave the test APK paused
+                var size = screens.CurrentOf(Twp.Core.Mixes.ScreenKind.Home) is { } current && engine.PathOf(current) is { } path ? new FileInfo(path).Length / 1024.0 / 1024 : 0;
                 result = count < 2 ? $"failed ({count} images)"
-                    : setWhileAsked ? "failed (a wallpaper was set before the first choice)"
-                    : !pauseHeld ? "failed (the paused rotation changed the wallpaper)"
-                    : !chosen || engine.AwaitingFirstChoice ? "failed (the first choice did not set a wallpaper)"
+                    : setBeforeChoice ? "failed (a wallpaper was set before the first choice)"
+                    : !pauseHeld ? "failed (the paused screen changed the wallpaper)"
                     : !changed ? "failed (Next did not change)"
                     : clock.Elapsed > TimeSpan.FromSeconds(3) ? $"failed (Next took {clock.Elapsed.TotalSeconds:0.0} s)"
-                    : $"ok ({count} images, Next {clock.Elapsed.TotalSeconds:0.0} s, {size:0.0} MB, first choice {(asked ? "asked" : "not asked")}, pause held)";
+                    : $"ok ({count} images, Next {clock.Elapsed.TotalSeconds:0.0} s, {size:0.0} MB, first choice waited, pause held)";
             }
             finally
             {
