@@ -21,6 +21,8 @@ internal sealed class GalleryTelegram : ITelegramSource
         public bool BadPhoto;
         /// <summary>Only portrait images (id % 5 == 0 decides otherwise).</summary>
         public bool AllLandscape;
+        /// <summary>rc.12 (27m): no post has a caption.</summary>
+        public bool NoCaptions;
     }
 
     public int PhotoDownloads;
@@ -85,7 +87,8 @@ internal sealed class GalleryTelegram : ITelegramSource
         var c = Channels[channel.Username];
         var top = beforeMessageId == 0 ? c.Count : beforeMessageId - 1;
         var ids = Enumerable.Range(1, Math.Max(0, top)).Reverse().Where(i => i > afterMessageId).Take(maxMessages).ToList();
-        var images = ids.Select(i => Img(channel.Username, i)).Select(i => c.AllLandscape && i.Height > i.Width ? i with { Width = 1920, Height = 1080 } : i).ToList();
+        var images = ids.Select(i => Img(channel.Username, i)).Select(i => c.AllLandscape && i.Height > i.Width ? i with { Width = 1920, Height = 1080 } : i)
+            .Select(i => c.NoCaptions ? i with { Caption = "" } : i).ToList();
         var reachedStart = ids.Count == 0 || ids.Min() == 1;
         return new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart);
     }

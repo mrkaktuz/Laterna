@@ -210,7 +210,9 @@ public static class LayoutChecks
     /// <summary>Two interactive controls (not one inside the other) that overlap.</summary>
     public static IEnumerable<string> OverlappingControls(Window w)
     {
-        var modal = Shown(w).OfType<StyledElement>().LastOrDefault(e => e.Classes.Contains(Modal)) as Visual;
+        // An open flyout (the ⋮ menu, rc.12 27n) is over everything and closes on a tap outside: it is the layer then.
+        var modal = (Visual?)Shown(w).OfType<FlyoutPresenter>().LastOrDefault()
+            ?? Shown(w).OfType<StyledElement>().LastOrDefault(e => e.Classes.Contains(Modal)) as Visual;
         var items = Shown(w).Where(IsInteractive)
             .Where(v => modal is null || v.GetVisualAncestors().Contains(modal))
             .Where(v => !v.GetVisualAncestors().Any(IsInteractive))

@@ -19,7 +19,8 @@ public static class ImageSelector
         var s = valid.Settings;
         // Stage 4: every channel takes what its own source says; the rotation is the union. Channels of one mode are
         // taken together as before (one source for all = exactly the earlier result).
-        var rules = s.AllChannels.Select(valid.RuleOf).ToList();
+        // rc.12: a channel turned off ("None") gives nothing.
+        var rules = s.AllChannels.Select(valid.RuleOf).Where(r => !r.Rule.Off).ToList();
         var byMode = rules.ToLookup(r => r.Rule.Mode);
         var known1 = known as IReadOnlyCollection<ChannelImage> ?? known.ToList();
         var result = new List<ChannelImage>();

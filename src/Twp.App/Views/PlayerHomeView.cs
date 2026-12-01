@@ -167,8 +167,6 @@ public sealed class PlayerHomeView : UserControl
     /// <summary>The picture the eye-off was tapped on (hidden even if a change came while the question was open).</summary>
     private string? _hideKey;
 
-    /// <summary>A channel's trash: the removal question (20f).</summary>
-    public event Action<string>? RemoveRequested;
     /// <summary>"Add channel" at the end of the list (20b).</summary>
     public event Action? AddRequested;
 
@@ -790,6 +788,10 @@ public sealed class PlayerHomeView : UserControl
     internal void Update()
     {
         var engine = _app.Engine;
+        // rc.12 (Д9е): the current one is laid out as the wallpaper will be (the screen's proportions, the chosen way).
+        if (TopLevel.GetTopLevel(this)?.ClientSize is { Width: > 1, Height: > 1 } screen) Thumb.ScreenAspect = Math.Max(screen.Height, screen.Width) / Math.Min(screen.Height, screen.Width);
+        _current.Placement = engine.Settings.Fit is WallpaperFit.Fit or WallpaperFit.Stretch ? engine.Settings.Fit : WallpaperFit.Fill;
+        _current.ApplyPlacement();
         var st = StatusForTests ?? engine.Status;
         var sync = SyncForTests ?? _app.Sync.Shown;
         var paused = PausedForTests ?? engine.IsPaused;
@@ -825,7 +827,7 @@ public sealed class PlayerHomeView : UserControl
         var curShown = curPath is not null && !external;
 
         _current.Show(curShown ? curPath : null, current, Placeholder(notSet, external, first, empty, st),
-            notSet ? "Icon.image" : external ? "Icon.info" : empty ? "Icon.images" : "Icon.loader");
+            notSet ? "Icon.image" : external ? "Icon.info" : empty ? (AllOff() ? "Icon.power" : "Icon.images") : "Icon.loader");
         _prev.Show(prevPath, prev, prevPath is null ? (st.CurrentKey is null || zeroAll ? "" : T.Get("player.start")) : null);
         _next.Show(nextPath, next, nextPath is null ? (st.ImageCount > 0 && !first && !empty ? T.Get("player.noNext") : "") : null);
         var people = !notSet && !first && !empty;
@@ -891,7 +893,7 @@ public sealed class PlayerHomeView : UserControl
         notSet ? T.Get("home.notSet")
         : external ? T.Get("home.external")
         : first ? T.Get("player.firstSync")
-        : empty ? T.Get(ZeroBySettings() ? "player.emptyNone" : "player.empty")
+        : empty ? T.Get(AllOff() ? "player.emptyOff" : ZeroBySettings() ? "player.emptyNone" : "player.empty") // 27j / 26k / 19q
         : st.CurrentKey is null ? T.Get("player.firstSync") : null;
 
     private void RefreshUpdateBanner()
@@ -959,8 +961,8 @@ public sealed class PlayerHomeView : UserControl
         _rows.Children.Add(addLine);
         _rows.Children.Add(AddRow());
         // Under the list: why "Add" or the trash is off (20h, 20g).
-        _listNote.Text = s.AllChannels.Count >= TwpSettings.MaxChannels ? T.Get("set.channelsMax", ("n", TwpSettings.MaxChannels))
-            : s.AllChannels.Count == 1 ? T.Get("set.channelLast") : "";
+        // rc.12 (Д9б): no trash on the rows — "the last channel stays" is said on the channel's page now.
+        _listNote.Text = s.AllChannels.Count >= TwpSettings.MaxChannels ? T.Get("set.channelsMax", ("n", TwpSettings.MaxChannels)) : "";
         _listNote.IsVisible = _listNote.Text.Length > 0;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => UpdateRowProgress(SyncForTests ?? _app.Sync.Shown), Avalonia.Threading.DispatcherPriority.Background);
     }
@@ -997,20 +999,28 @@ public sealed class PlayerHomeView : UserControl
         {
             ChannelProblem.NotFound => T.Get("ch.notFound"),
             ChannelProblem.Protected => T.Get("ch.protected"),
+            _ when rule.Off => T.Get("ch.sum.off"),          // rc.12 (Д9в)
             _ => Summary(rule, count),
         }, FontSize = 12, LineHeight = 16, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+        if (rule.Off && problem is null)
+        {
+            // 27i: a channel turned off — dimmed, but fully active (it opens its page).
+            avatar.Opacity = 0.45;
+            name[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        }
         summary[!TextBlock.ForegroundProperty] = this.GetResourceObservable(problem switch { ChannelProblem.NotFound => "Danger", ChannelProblem.Protected => "Warn", _ => "Muted" }).ToBinding();
         var texts = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Children = { name, second, summary } };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
+        // rc.12 (Д9б): no buttons on the row — a chevron; the whole row opens the channel's page ("Remove" is there).
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,24") };
         Grid.SetColumn(texts, 1);
-        var configure = IconButton($"Configure_{channel}", "Icon.sliders", "Text", T.Get("ch.configure", ("channel", channel)), () => ChannelRequested?.Invoke(channel));
-        var remove = IconButton($"Remove_{channel}", "Icon.trash", "Muted", T.Get("ch.removeName", ("channel", channel)), () => RemoveRequested?.Invoke(channel));
-        remove.IsEnabled = _app.Engine.Settings.AllChannels.Count > 1;   // 20g: the last channel stays
-        Grid.SetColumn(configure, 2);
-        Grid.SetColumn(remove, 3);
-        grid.Children.AddRange([avatar, texts, configure, remove]);
-        var row = new Button { Name = $"Channel_{channel}", Content = grid, MinHeight = 76, Padding = new Thickness(14, 10, 4, 10), CornerRadius = default, BorderThickness = default, Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        Avalonia.Automation.AutomationProperties.SetName(row, T.Get("ch.configure", ("channel", channel)));
+        var chevron = Icon("Icon.right", 20, "Muted", center: true);
+        chevron.Name = $"Open_{channel}";
+        Grid.SetColumn(chevron, 2);
+        grid.Children.AddRange([avatar, texts, chevron]);
+        var row = new Button { Name = $"Channel_{channel}", Classes = { "channel-row" }, Content = grid, MinHeight = 76, Padding = new Thickness(14, 10, 10, 10), CornerRadius = default, BorderThickness = default, Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        // "{title}, @{channel}: …"; a channel without a name — without "{title}, ".
+        var rowName = T.Get("ch.rowName", ("title", titled ? title! : ""), ("channel", channel), ("n", count), ("mode", summary.Text ?? ""));
+        Avalonia.Automation.AutomationProperties.SetName(row, titled ? rowName : rowName.TrimStart(',', ' '));
         row.Click += (_, _) => ChannelRequested?.Invoke(channel);
         // П11.3: a 3 px bar along the row's bottom edge while the channel syncs (determinate or running).
         var bar = new Border { Name = $"SyncBar_{channel}", Height = 3, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
@@ -1175,11 +1185,18 @@ public sealed class PlayerHomeView : UserControl
     }
 
     /// <summary>26k: the mix is empty because of the channels' own settings ("Selected" with no tick, "By word" with none).</summary>
+    /// <summary>27j: every channel is turned off.</summary>
+    private bool AllOff()
+    {
+        var s = _app.Engine.Settings;
+        return s.AllChannels.Count > 0 && s.AllChannels.All(c => s.RuleOf(c).Off);
+    }
+
     private bool ZeroBySettings()
     {
         var s = _app.Engine.Settings;
         return s.AllChannels.Any(c => s.RuleOf(c) is var r
-            && (r.Mode == SourceMode.Posts && _app.Engine.PickedCountIn(c) == 0 || r.Mode == SourceMode.Keywords && KeywordMatcher.Parse(r.Keywords).Count == 0));
+            && (r.Off || r.Mode == SourceMode.Posts && _app.Engine.PickedCountIn(c) == 0 || r.Mode == SourceMode.Keywords && KeywordMatcher.Parse(r.Keywords).Count == 0));
     }
 
     private string Summary(ChannelRule rule, int count)
@@ -1310,6 +1327,9 @@ public sealed class PlayerHomeView : UserControl
     private sealed class Thumb : Border
     {
         private readonly Image _image = new() { Stretch = Stretch.UniformToFill };
+        // rc.12 (Д9е): "Fit" — the bands are the same picture, blurred and darkened 40 %.
+        private readonly Image _backdrop = new() { Name = "FitBackdrop", Stretch = Stretch.UniformToFill, IsVisible = false, Effect = new BlurEffect { Radius = 14 } };
+        private readonly Border _dim = new() { Background = new SolidColorBrush(Color.FromArgb(102, 0, 0, 0)), IsVisible = false, IsHitTestVisible = false };
         private readonly TextBlock _placeholder = new() { TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         private readonly LineIcon _icon = new() { Size = 24, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) };
         private readonly StackPanel _empty;
@@ -1344,7 +1364,7 @@ public sealed class PlayerHomeView : UserControl
                 Children = { _firstCount, track } };
             _firstCount[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
             _empty = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(side ? 4 : 12), Children = { _icon, _placeholder, _first } };
-            var clip = new Border { ClipToBounds = true, Child = new Panel { Children = { _empty, _image, Overlay, _dash } } };
+            var clip = new Border { ClipToBounds = true, Child = new Panel { Children = { _empty, _backdrop, _dim, _image, Overlay, _dash } } };
             Inner = clip;
             Child = clip;
             _placeholder.FontSize = side ? 11 : 13;
@@ -1373,6 +1393,7 @@ public sealed class PlayerHomeView : UserControl
             Inner.CornerRadius = new CornerRadius(radius);
             CornerRadius = new CornerRadius(radius);
             _dash.RadiusX = _dash.RadiusY = radius;
+            ApplyPlacement();
             _shadow = _side ? BoxShadows.Parse("0 2 10 0 #2E000000") : BoxShadows.Parse("0 10 30 0 #47000000");
             BoxShadow = _path is null ? default : _shadow;
         }
@@ -1404,6 +1425,7 @@ public sealed class PlayerHomeView : UserControl
             var gen = ++_gen;
             var old = _image.Source as IDisposable;
             _image.Source = null;
+            _backdrop.Source = null;
             old?.Dispose();
             if (path is null) return;
             // Decoded for the largest size the card takes (2× for a sharp picture): not from Width, which is NaN until the
@@ -1420,6 +1442,7 @@ public sealed class PlayerHomeView : UserControl
                 if (gen != _gen) { t.Result.Dispose(); return; }   // a newer picture was asked for meanwhile (A → B → A too)
                 (_image.Source as IDisposable)?.Dispose();
                 _image.Source = t.Result;
+                _backdrop.Source = t.Result;
                 if (watch.ElapsedMilliseconds > 150) AppLog.Info($"Player thumbnail decoded in {watch.ElapsedMilliseconds} ms.");
                 if (reveal) Motion.Reveal(_image, _side ? 220 : 320, _side ? 1 : 0.96);
             }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -1460,7 +1483,33 @@ public sealed class PlayerHomeView : UserControl
             _path = null;
             var old = _image.Source as IDisposable;
             _image.Source = null;
+            _backdrop.Source = null;
             old?.Dispose();
         }
+
+        /// <summary>rc.12 (Д9е): how the current one is placed, as the wallpaper will be (the side ones always fill).</summary>
+        public WallpaperFit Placement { get; set; } = WallpaperFit.Fill;
+
+        /// <summary>The screen's height to its width (the frame the picture is laid out in).</summary>
+        public static double ScreenAspect { get; set; } = 20.0 / 9;
+
+        /// <summary>
+        /// The screen's frame (width = the card's, height by <see cref="ScreenAspect"/>) laid as the system will: Fill — the
+        /// middle; Fit — all of it over its blurred copy; Stretch — pulled to the frame. The card shows the frame's middle.
+        /// </summary>
+        public void ApplyPlacement()
+        {
+            var fit = _side ? WallpaperFit.Fill : Placement;
+            var framed = fit is WallpaperFit.Fit or WallpaperFit.Stretch && !double.IsNaN(Width) && Width > 0;
+            _image.Stretch = !framed ? Stretch.UniformToFill : fit == WallpaperFit.Fit ? Stretch.Uniform : Stretch.Fill;
+            _image.Width = framed ? Width : double.NaN;
+            _image.Height = framed ? Width * ScreenAspect : double.NaN;
+            _image.VerticalAlignment = VerticalAlignment.Center;
+            _image.HorizontalAlignment = HorizontalAlignment.Center;
+            _backdrop.IsVisible = _dim.IsVisible = framed && fit == WallpaperFit.Fit;
+        }
+
+        /// <summary>Tests: the backdrop of "Fit" is shown.</summary>
+        internal bool BackdropForTests => _backdrop.IsVisible;
     }
 }

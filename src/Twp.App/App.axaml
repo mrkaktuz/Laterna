@@ -354,6 +354,28 @@
       <Setter Property="Padding" Value="12,0,0,0" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- rc.12 (Д9б): a channel's row on the home page — pressed Surface2 (no Fluent fill); focus ring inside. -->
+    <Style Selector="Button.channel-row:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.channel-row:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <!-- rc.12 (Д9б): "Remove" on a channel's page — no frame, no fill; pressed DangerSoft, radius 8. -->
+    <Style Selector="Button.danger-ghost">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.danger-ghost:pointerover /template/ ContentPresenter, Button.danger-ghost:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+    </Style>
+    <Style Selector="Button.danger-ghost:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <!-- Icon-only button (password eye): the icon sits in the middle of its square. -->
     <Style Selector="Button.ghost">
       <Setter Property="Background" Value="Transparent" />
@@ -513,6 +535,9 @@
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="MinWidth" Value="248" />
+      <!-- rc.12 (RC11 п.6): the note under the items wraps; no sideways scrolling inside the menu -->
+      <Setter Property="MaxWidth" Value="280" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     </Style>
     <Style Selector="Button.menu-row:pointerover /template/ ContentPresenter, Button.menu-row:pressed /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Surface2}" />

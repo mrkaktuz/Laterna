@@ -182,6 +182,15 @@
           <TextBlock x:Name="TargetHelp" Classes="help" TextWrapping="Wrap" />
         </StackPanel>
 
+        <!-- rc.12 (Д9е, 27p): how the picture is placed (phone), right after "Where to set" -->
+        <StackPanel x:Name="FitPSection" IsVisible="False">
+          <TextBlock x:Name="FitPLabel" Classes="label" />
+          <Border Classes="segs">
+            <c:EvenGrid x:Name="FitPs" Columns="3" />
+          </Border>
+          <TextBlock x:Name="FitPHelp" Classes="help" TextWrapping="Wrap" />
+        </StackPanel>
+
         <!-- I7 (phone): the network of the automatic sync, right after "Where to set" -->
         <StackPanel x:Name="NetworkSection" IsVisible="False">
           <TextBlock x:Name="NetworkLabel" Classes="label" />

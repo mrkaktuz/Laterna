@@ -29,7 +29,7 @@ public partial class SettingsView
     {
         Footer.IsVisible = false;
         foreach (var b in _intervalButtons) b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true && (int)b.Tag! != CustomInterval) ApplySoon(now: true); };
-        foreach (var group in new[] { _targetButtons, _networkButtons, _syncButtons, _themeButtons })
+        foreach (var group in new[] { _targetButtons, _fitButtons, _networkButtons, _syncButtons, _themeButtons })
             foreach (var b in group) b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) ApplySoon(now: true); };
         AutoUpdate.IsCheckedChanged += (_, _) => ApplySoon(now: true);
         LangBox.SelectionChanged += (_, _) => ApplySoon(now: true);
@@ -86,6 +86,7 @@ public partial class SettingsView
                 {
                     IntervalMinutes = SelectedInterval() ?? now.IntervalMinutes,
                     Target = SelectedTarget(),
+                    Fit = SelectedFitP(),
                     SyncNetwork = SelectedNetwork(),
                     SyncHours = SelectedSyncHours(),
                     Theme = SelectedTheme(),

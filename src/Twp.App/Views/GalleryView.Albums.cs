@@ -87,6 +87,7 @@ public partial class GalleryView
         LimitBanner.IsVisible = result == PickResult.Limit;
         UpdateCommon();
         RefreshMarks();
+        PicksChanged?.Invoke();
     }
 
     /// <summary>The album tile: a stack of up to three of its pictures on Surface2, the count, one tick for all of it.</summary>
@@ -199,6 +200,7 @@ public partial class GalleryView
             _check.IsVisible = marks is null || n > 0;
             _check.IsHitTestVisible = marks is null;
             _tile.Opacity = marks is not null && n == 0 ? 0.32 : 1;
+            if (_owner.Plain && marks is not null) { _check.IsVisible = false; _frame.IsVisible = false; _pill.IsVisible = false; _tile.Opacity = 1; } // rc.12: plain
             // П11.2: one of its pictures downloading for the mix — its percent top left.
             var dl = _owner._app.Engine.DownloadingNow;
             var mine = dl is not null && images.Any(i => i.Key == dl.Key);

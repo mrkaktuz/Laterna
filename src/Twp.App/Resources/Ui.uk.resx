@@ -48,8 +48,10 @@
   <data name="ch_orient_port" xml:space="preserve"><value>вертикальні</value></data>
   <data name="ch_protected" xml:space="preserve"><value>Не дозволяє зберігати картинки</value></data>
   <data name="ch_removeName" xml:space="preserve"><value>Видалити @{channel}</value></data>
-  <data name="ch_sum_new" xml:space="preserve"><value>Нові {n}, {orient}</value></data>
-  <data name="ch_sum_picked" xml:space="preserve"><value>Вибрані: {n}</value></data>
+  <data name="ch_rowName" xml:space="preserve"><value>{title}, @{channel}: {n} у добірці, {mode}. Відкрити канал</value></data>
+  <data name="ch_sum_new" xml:space="preserve"><value>Нові · {orient}</value></data>
+  <data name="ch_sum_off" xml:space="preserve"><value>Вимкнено</value></data>
+  <data name="ch_sum_picked" xml:space="preserve"><value>Вибрані</value></data>
   <data name="ch_sum_pickedNone" xml:space="preserve"><value>Вибрані: жодної</value></data>
   <data name="ch_sum_word" xml:space="preserve"><value>Слова: {word} · {orient}</value></data>
   <data name="ch_sum_wordNone" xml:space="preserve"><value>За словом: слів немає</value></data>
@@ -57,22 +59,34 @@
   <data name="ch_syncLoad" xml:space="preserve"><value>Завантажую {m} з {n}</value></data>
   <data name="ch_syncSoon" xml:space="preserve"><value>Скоро перевірю</value></data>
   <data name="chp_clearTitle" xml:space="preserve"><value>Зняти всі галки в @{channel}?</value></data>
+  <data name="chp_delete" xml:space="preserve"><value>Видалити</value></data>
+  <data name="chp_deleteLast" xml:space="preserve"><value>Це єдиний канал. Щоб видалити його, спершу додайте інший.</value></data>
   <data name="chp_gallery" xml:space="preserve"><value>Картинки каналу</value></data>
+  <data name="chp_hiddenCount" xml:space="preserve"><value>приховано {n}</value></data>
+  <data name="chp_menuNote" xml:space="preserve"><value>«Виділити всі» й «Інвертувати» діють на завантажені картинки, що проходять фільтр; приховані не чіпають. «Зняти всі» знімає всі галки каналу.</value></data>
   <data name="chp_mode_new" xml:space="preserve"><value>Нові</value></data>
   <data name="chp_mode_picked" xml:space="preserve"><value>Вибрані</value></data>
   <data name="chp_mode_word" xml:space="preserve"><value>За словом</value></data>
   <data name="chp_newCount" xml:space="preserve"><value>найновіших</value></data>
+  <data name="chp_noCaptions" xml:space="preserve"><value>У дописах цього каналу немає підписів — за словом нічого не знайду.</value></data>
+  <data name="chp_notFoundBody" xml:space="preserve"><value>Канал не знайдено: його видалили, перейменували або закрили. Нових картинок з нього не буде.</value></data>
+  <data name="chp_offHelp" xml:space="preserve"><value>Канал вимкнено: не оновлюю його й нічого з нього не беру. Що брати — збережу.</value></data>
+  <data name="chp_on" xml:space="preserve"><value>Брати з цього каналу</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Позначте картинки нижче — беру лише їх.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Позначте хоча б одну картинку або виберіть інший режим.</value></data>
+  <data name="chp_pickedPending" xml:space="preserve"><value>Вибрано {m}, ще не завантажено {n}</value></data>
   <data name="chp_pickedZero" xml:space="preserve"><value>Нічого не вибрано — з цього каналу нічого не беру.</value></data>
+  <data name="chp_protectedBody" xml:space="preserve"><value>Канал забороняє зберігати картинки, тому я їх не беру.</value></data>
   <data name="chp_suggestAdd" xml:space="preserve"><value>Додати слово {word}</value></data>
   <data name="chp_suggestList" xml:space="preserve"><value>Слова з цього каналу</value></data>
   <data name="chp_taken" xml:space="preserve"><value>Позначено те, що братиму: {n}</value></data>
   <data name="chp_takenLoading" xml:space="preserve"><value>Позначу, коли картинки завантажаться.</value></data>
+  <data name="chp_takenPending" xml:space="preserve"><value>Беру {m}, ще не завантажено {n}</value></data>
   <data name="chp_viewOnlyA" xml:space="preserve"><value>Галки ставлять у режимі «Вибрані».</value></data>
   <data name="chp_wordEmpty" xml:space="preserve"><value>За цими словами в каналі нічого немає. Спробуйте інші.</value></data>
+  <data name="chp_wordFound" xml:space="preserve"><value>Збіги позначено галками нижче.</value></data>
   <data name="chp_wordHere" xml:space="preserve"><value>Шукаю лише в цьому каналі.</value></data>
-  <data name="chp_wordNone" xml:space="preserve"><value>Без слів нічого не беру. Додайте хоча б одне.</value></data>
+  <data name="chp_wordNone" xml:space="preserve"><value>Слів ще немає — нічого не беру. Тег пишіть із літерами: #осінь.</value></data>
   <data name="code_changePhone" xml:space="preserve"><value>Змінити</value></data>
   <data name="code_expired" xml:space="preserve"><value>Код застарів. Надішліть новий.</value></data>
   <data name="code_label" xml:space="preserve"><value>Код</value></data>
@@ -258,6 +272,7 @@
   <data name="offline_title" xml:space="preserve"><value>Немає зв’язку</value></data>
   <data name="player_empty" xml:space="preserve"><value>Поки нема з чого вибирати. Перевірте канали нижче.</value></data>
   <data name="player_emptyNone" xml:space="preserve"><value>Канали зараз нічого не дають. Виберіть у каналі нижче, що брати.</value></data>
+  <data name="player_emptyOff" xml:space="preserve"><value>Усі канали вимкнено. Увімкніть хоча б один нижче.</value></data>
   <data name="player_firstCount" xml:space="preserve"><value>{m} з {n}</value></data>
   <data name="player_firstSync" xml:space="preserve"><value>Завантажую перші картинки…</value></data>
   <data name="player_hide" xml:space="preserve"><value>Не показувати</value></data>
@@ -351,6 +366,13 @@
   <data name="set_fit_stretchHelp" xml:space="preserve"><value>На весь екран, пропорції не зберігаються</value></data>
   <data name="set_fit_tile" xml:space="preserve"><value>Замостити</value></data>
   <data name="set_fit_tileHelp" xml:space="preserve"><value>Повторюється плиткою в оригінальному розмірі</value></data>
+  <data name="set_fitP" xml:space="preserve"><value>Спосіб установки</value></data>
+  <data name="set_fitP_fill" xml:space="preserve"><value>Заповнити</value></data>
+  <data name="set_fitP_fillHelp" xml:space="preserve"><value>На весь екран. Що не влазить, обрізаю по краях — центр лишається.</value></data>
+  <data name="set_fitP_fit" xml:space="preserve"><value>Вписати</value></data>
+  <data name="set_fitP_fitHelp" xml:space="preserve"><value>Видно всю картинку. Порожні смуги заповнює вона ж, розмита.</value></data>
+  <data name="set_fitP_stretch" xml:space="preserve"><value>Розтягнути</value></data>
+  <data name="set_fitP_stretchHelp" xml:space="preserve"><value>На весь екран без обрізання. Пропорції не зберігаються.</value></data>
   <data name="set_int_1440" xml:space="preserve"><value>Доба</value></data>
   <data name="set_int_15" xml:space="preserve"><value>15 хв</value></data>
   <data name="set_int_180" xml:space="preserve"><value>3 год</value></data>

@@ -48,8 +48,10 @@
   <data name="ch_orient_port" xml:space="preserve"><value>portrait</value></data>
   <data name="ch_protected" xml:space="preserve"><value>Doesn’t allow saving pictures</value></data>
   <data name="ch_removeName" xml:space="preserve"><value>Remove @{channel}</value></data>
-  <data name="ch_sum_new" xml:space="preserve"><value>Latest {n}, {orient}</value></data>
-  <data name="ch_sum_picked" xml:space="preserve"><value>Selected: {n}</value></data>
+  <data name="ch_rowName" xml:space="preserve"><value>{title}, @{channel}: {n} in the mix, {mode}. Open channel</value></data>
+  <data name="ch_sum_new" xml:space="preserve"><value>Latest · {orient}</value></data>
+  <data name="ch_sum_off" xml:space="preserve"><value>Turned off</value></data>
+  <data name="ch_sum_picked" xml:space="preserve"><value>Selected</value></data>
   <data name="ch_sum_pickedNone" xml:space="preserve"><value>Selected: none</value></data>
   <data name="ch_sum_word" xml:space="preserve"><value>Words: {word} · {orient}</value></data>
   <data name="ch_sum_wordNone" xml:space="preserve"><value>By word: no words</value></data>
@@ -57,22 +59,34 @@
   <data name="ch_syncLoad" xml:space="preserve"><value>Downloading {m} of {n}</value></data>
   <data name="ch_syncSoon" xml:space="preserve"><value>Checking soon</value></data>
   <data name="chp_clearTitle" xml:space="preserve"><value>Clear all ticks in @{channel}?</value></data>
+  <data name="chp_delete" xml:space="preserve"><value>Remove</value></data>
+  <data name="chp_deleteLast" xml:space="preserve"><value>This is the only channel. Add another one before removing it.</value></data>
   <data name="chp_gallery" xml:space="preserve"><value>Channel pictures</value></data>
+  <data name="chp_hiddenCount" xml:space="preserve"><value>{n} hidden</value></data>
+  <data name="chp_menuNote" xml:space="preserve"><value>“Select all” and “Invert” work on downloaded pictures that pass the filter, not on hidden ones. “Clear all” removes every tick in the channel.</value></data>
   <data name="chp_mode_new" xml:space="preserve"><value>Latest</value></data>
   <data name="chp_mode_picked" xml:space="preserve"><value>Selected</value></data>
   <data name="chp_mode_word" xml:space="preserve"><value>By word</value></data>
   <data name="chp_newCount" xml:space="preserve"><value>newest</value></data>
+  <data name="chp_noCaptions" xml:space="preserve"><value>Posts in this channel have no captions — I can’t find anything by word.</value></data>
+  <data name="chp_notFoundBody" xml:space="preserve"><value>Channel not found: it was deleted, renamed or made private. No new pictures will come from it.</value></data>
+  <data name="chp_offHelp" xml:space="preserve"><value>The channel is off: I don’t update it or take anything from it. Your choice is kept.</value></data>
+  <data name="chp_on" xml:space="preserve"><value>Take from this channel</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Tick pictures below — I take only those.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Tick at least one picture or choose another mode.</value></data>
+  <data name="chp_pickedPending" xml:space="preserve"><value>{m} selected, {n} not downloaded yet</value></data>
   <data name="chp_pickedZero" xml:space="preserve"><value>Nothing selected — I take nothing from this channel.</value></data>
+  <data name="chp_protectedBody" xml:space="preserve"><value>This channel doesn’t allow saving pictures, so I don’t take them.</value></data>
   <data name="chp_suggestAdd" xml:space="preserve"><value>Add word {word}</value></data>
   <data name="chp_suggestList" xml:space="preserve"><value>Words from this channel</value></data>
   <data name="chp_taken" xml:space="preserve"><value>Marked what I’ll take: {n}</value></data>
   <data name="chp_takenLoading" xml:space="preserve"><value>I’ll mark them once the pictures load.</value></data>
+  <data name="chp_takenPending" xml:space="preserve"><value>Taking {m}, {n} not downloaded yet</value></data>
   <data name="chp_viewOnlyA" xml:space="preserve"><value>Ticks are for the Selected mode.</value></data>
   <data name="chp_wordEmpty" xml:space="preserve"><value>Nothing in this channel matches these words. Try others.</value></data>
+  <data name="chp_wordFound" xml:space="preserve"><value>Matches are ticked below.</value></data>
   <data name="chp_wordHere" xml:space="preserve"><value>I search this channel only.</value></data>
-  <data name="chp_wordNone" xml:space="preserve"><value>With no words I take nothing. Add at least one.</value></data>
+  <data name="chp_wordNone" xml:space="preserve"><value>No words yet — I take nothing. Write a tag with letters: #autumn.</value></data>
   <data name="code_changePhone" xml:space="preserve"><value>Change</value></data>
   <data name="code_expired" xml:space="preserve"><value>The code has expired. Send a new one.</value></data>
   <data name="code_label" xml:space="preserve"><value>Code</value></data>
@@ -258,6 +272,7 @@
   <data name="offline_title" xml:space="preserve"><value>No connection</value></data>
   <data name="player_empty" xml:space="preserve"><value>Nothing to choose from yet. Check the channels below.</value></data>
   <data name="player_emptyNone" xml:space="preserve"><value>Your channels give nothing right now. Choose what to take in a channel below.</value></data>
+  <data name="player_emptyOff" xml:space="preserve"><value>All channels are turned off. Turn at least one on below.</value></data>
   <data name="player_firstCount" xml:space="preserve"><value>{m} of {n}</value></data>
   <data name="player_firstSync" xml:space="preserve"><value>Downloading the first pictures…</value></data>
   <data name="player_hide" xml:space="preserve"><value>Don’t show again</value></data>
@@ -351,6 +366,13 @@
   <data name="set_fit_stretchHelp" xml:space="preserve"><value>Fills the screen, proportions aren’t kept</value></data>
   <data name="set_fit_tile" xml:space="preserve"><value>Tile</value></data>
   <data name="set_fit_tileHelp" xml:space="preserve"><value>Repeated as tiles at original size</value></data>
+  <data name="set_fitP" xml:space="preserve"><value>How to fit</value></data>
+  <data name="set_fitP_fill" xml:space="preserve"><value>Fill</value></data>
+  <data name="set_fitP_fillHelp" xml:space="preserve"><value>Fills the screen. What doesn’t fit is cropped at the edges; the centre stays.</value></data>
+  <data name="set_fitP_fit" xml:space="preserve"><value>Fit</value></data>
+  <data name="set_fitP_fitHelp" xml:space="preserve"><value>Shows the whole picture. The empty bands get a blurred copy of it.</value></data>
+  <data name="set_fitP_stretch" xml:space="preserve"><value>Stretch</value></data>
+  <data name="set_fitP_stretchHelp" xml:space="preserve"><value>Fills the screen without cropping. Proportions aren’t kept.</value></data>
   <data name="set_int_1440" xml:space="preserve"><value>Daily</value></data>
   <data name="set_int_15" xml:space="preserve"><value>15 min</value></data>
   <data name="set_int_180" xml:space="preserve"><value>3 hours</value></data>

@@ -100,17 +100,20 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   last checked and **Update**. The gear at the top opens the settings (interval, where to set, how often to check the
   channels, network, cache, theme, language, updates, About, sign out); every setting applies at once, there is no
   Save.
-- **Channels on a phone:** under the player, every channel with how many of its pictures are in the mix; the sliders
-  open its page: what to take from it (the newest N with an orientation, the pictures you tick, or words in the caption)
+- **Channels on a phone:** under the player, every channel with how many of its pictures are in the mix; a tap on its
+  row opens its page: how many are in the mix and hidden, **Remove** (after a question; not the only channel), **Take
+  from this channel** (off: it gives nothing and is not checked, what to take is kept), what to take from it (the newest N with an orientation, the pictures you tick, or words in the caption)
   and its gallery, where in "Newest" and "By word" the pictures it will take are marked as you change the settings. The
   gallery shows albums (several pictures of one post) as one tile: its tick takes the whole album, "2/5" means part of
   it; a tap opens it; "Albums / Each" switches. A change applies at once (a typed number or word a second after the last
   key); there is no Save. A channel in "Selected" with no tick, or "By word" with no words, gives nothing to the mix
-  (⋮ → **Clear all** clears every tick of the channel). The trash removes a channel (after a question), **Add channel** at
-  the end adds one (10 newest at first).
+  (⋮ → **Clear all** clears every tick of the channel). In "By word" the channel's most frequent words and #tags are
+  offered under the field (a tap adds one); a channel whose posts have no captions says so. **Add channel** at the end
+  of the list adds one (10 newest at first).
 - **How it works on a phone:** Laterna sets the picture on the home screen, the lock screen or both (**Settings →
-  Where to set**); the phone places it (cropped to the screen), large pictures are scaled down to about the screen's
-  size first. The interval is 15 minutes to 24 hours: Android runs the change in the background even with Laterna closed,
+  Where to set**) and places it as **Settings → How to fit** says: **Fill** (the middle of it, cropped to the screen),
+  **Fit** (all of it over a blurred copy of itself) or **Stretch**; the current picture in the player shows it so.
+  Large pictures are scaled down to about the screen's size first. The interval is 15 minutes to 24 hours: Android runs the change in the background even with Laterna closed,
   but a few minutes early or, while the phone sleeps, later, and after a long sleep there is one change, not all the
   missed ones.
   The channels are checked every 3 hours by default (**Settings → Check channels**: 1, 3, 6 or 12 hours). New pictures

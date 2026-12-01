@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- rc.12, after the owner's run of rc.11: a channel's page says the number of its pictures in the mix once (with
+  "· K hidden"; a second number only when some are not downloaded yet) and has **Remove** (the rows on the home page have
+  a chevron and open the page; the only channel cannot be removed); a channel not found or restricting saving opens its
+  page with a banner. **Take from this channel** turns a channel off: it gives nothing, is not synced, and what to take
+  stays for when it is on again (all off — the player says so). "By word": no word ("#" alone), nothing found and found
+  read differently; the most frequent words and tags of the channel are offered without typing (a tap adds one, no
+  keyboard); a channel without captions says so. **How to fit** on a phone: Fill (the middle — a wide picture was set
+  from its left edge), Fit (over a blurred copy), Stretch; the current picture in the player shows it. Fixes: "Select the
+  whole album" lost its tick when ticks were taken off by hand; ⋮ → Clear all left the albums' ticks shown; the ⋮
+  menu's note did not wrap. The log tells how many posts of a channel have captions (numbers only).
 - rc.11: a tap on the version number in **About** checks for updates at once (when updates are on; the line under it
   shows "Checking…" and the result).
 - rc.11, from the owner's diagnostics log of rc.10: the band at the top of a phone's page came from insets taken while

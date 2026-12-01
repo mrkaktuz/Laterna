@@ -60,7 +60,7 @@ public class PhoneStage4RenderTests
                     Wait.Until(() => page.Taken is not null, 10);
                     Check("21a");
                     page.FindControl<NumericUpDown>("ChannelCount")!.Value = 20;
-                    Wait.Until(() => page.Taken!.Count == 20, 10);
+                    Wait.Until(() => page.Taken?.Count == 20, 10);
                     Wait.Until(() => app.Engine.CountsByChannel().GetValueOrDefault("vizualhub") == 20, 20); // Д8д: the applied value
                     Ui.Pump();
                     Check("21g");
@@ -111,9 +111,12 @@ public class PhoneStage4RenderTests
                     ui.Shell.CloseModal(); ui.Shell.ModalBack = null;
                     // 20f: removing asks.
                     ui.Home!.Update(); Ui.Pump();
-                    ui.Home!.GetVisualDescendants().OfType<Button>().First(b => b.Name == "Remove_mountains").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    // rc.12 (Д9б): from the channel's page.
+                    ui.ShowChannel("mountains"); Ui.Pump();
+                    ui.Channel!.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ChannelDelete").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Check("20f");
                     ui.Shell.CloseModal(); ui.Shell.ModalBack = null;
+                    ui.Shell.GoBack(); Ui.Pump();
                     // 20g: one channel (its trash off, the note under the list); 20h: ten (no "Add").
                     Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub"], Channel = "vizualhub" }));
                     ui.Home!.Update(); ui.Home.Scroller.Offset = new Vector(0, 2000); Check("20g");
@@ -259,6 +262,165 @@ public class PhoneStage4RenderTests
                     ui.Settings!.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SaveLog").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Wait.Until(() => ui.Shell.ToastForTests == T.Get("set.logSaved"), 10);
                     Check("26r");
+                    win.Close();
+                    var stop = app.DisposeAsync().AsTask();
+                    Wait.Until(() => stop.IsCompleted, 10);
+                }
+                finally
+                {
+                    T.DeviceKey = "app.device";
+                    NextPreview.SizedMaker = (p, side) => Task.Run(() => NextPreview.Decode(p, side));
+                    GalleryView.SharedFilter = GalleryFilter.None;
+                }
+            });
+        }
+        finally
+        {
+            TwpSettings.PlatformOrientation = orient;
+            TwpSettings.PlatformMinInterval = min;
+            for (var i = 0; i < 5; i++) { try { dir.Delete(true); break; } catch (IOException) { Thread.Sleep(100); } }
+        }
+        Assert.True(issues.Count == 0, $"{issues.Count} layout issue(s):\n" + string.Join("\n", issues.Take(60)));
+    }
+
+    [Theory] // rc.12 (Д9, group 27): the new states through the layout checks, uk/en × light/dark, 360 and 412
+    [MemberData(nameof(PhoneStateTests.Variants), MemberType = typeof(PhoneStateTests))]
+    public void TheRc12StatesPassTheLayoutChecks(string lang, string theme, int width, int height)
+    {
+        var issues = new List<string>();
+        var dir = Directory.CreateTempSubdirectory("laterna-r12");
+        var (orient, min) = (TwpSettings.PlatformOrientation, TwpSettings.PlatformMinInterval);
+        try
+        {
+            HeadlessApp.OnUi(() =>
+            {
+                TwpSettings.PlatformOrientation = ImageOrientation.Portrait;
+                TwpSettings.PlatformMinInterval = 15;
+                try
+                {
+                    Ui.Theme(theme);
+                    Localization.Apply(lang == "uk" ? UiLanguage.Uk : UiLanguage.En);
+                    T.DeviceKey = "app.deviceAndroid";
+                    GalleryTelegram.MakeImage();
+                    NextPreview.SizedMaker = (p, side) => Task.FromResult(NextPreview.Decode(p, side));
+                    var app = Fakes.Controller(dir.FullName);
+                    var tg = new GalleryTelegram();
+                    tg.Channels["vizualhub"] = new() { Count = 30, Title = "Візуальний хаб" };
+                    tg.Channels["mountains"] = new() { Count = 6, Title = "Гори · шпалери" };
+                    tg.Channels["plainpics"] = new() { Count = 8, NoCaptions = true };
+                    Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub", "mountains", "plainpics", "gonechannel"], Channel = "vizualhub", LatestOrientation = ImageOrientation.All }));
+                    app.Engine.SetSource(tg);
+                    Wait.Until(() => app.Engine.SyncTask.IsCompleted && app.Engine.Status.State != Twp.Core.Engine.EngineState.Sync && app.Engine.Current is not null, 30);
+                    var prefix = $"phone-{lang}-{theme}-{width}-";
+                    var (_, ui, win) = PhoneStateTests.Phone(dir.FullName, width, height, controller: app);
+                    void Check(string id)
+                    {
+                        for (var i = 0; i < 25; i++) { Ui.Pump(); Thread.Sleep(15); }
+                        Ui.Save(win, prefix + id);
+                        issues.AddRange(LayoutChecks.Run(win).Concat(PhoneStateTests.UnderSystemBars(win, PhoneStateTests.Bars)).Select(i => $"[{prefix}{id}] {i}"));
+                    }
+                    RadioButton ModeSeg(ChannelPageView p, int n) => p.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.Children.OfType<RadioButton>().ElementAt(n);
+                    void Settle(ChannelPageView p) { Wait.Until(() => !p.ApplyPending, 10); Wait.Until(() => app.Engine.SyncTask.IsCompleted, 20); for (var i = 0; i < 20; i++) { Ui.Pump(); Thread.Sleep(15); } }
+
+                    // 27d: the rows with a chevron (one channel not found at the end of the list).
+                    ui.ShowHome(); ui.Home!.Update();
+                    var home = ui.Home!;
+                    home.Scroller.Offset = new Vector(0, 2000); Check("27d");
+                    home.Scroller.Offset = default;
+
+                    // 27a: a channel's numbers with "· 4 hidden" and "Remove".
+                    foreach (var id in new[] { 3, 4, 8, 9 }) _ = app.Engine.HideAsync(GalleryTelegram.Img("vizualhub", id).Key);
+                    Wait.Until(() => app.Engine.HiddenCountIn("vizualhub") == 4, 10);
+                    ui.ShowChannel("vizualhub");
+                    var page = ui.Channel!;
+                    Wait.Until(() => page.Taken is not null, 10);
+                    Check("27a");
+                    // 27b: "Selected" — 12 ticked, some not downloaded yet.
+                    for (var id = 10; id <= 21; id++) app.Engine.SetPicked(GalleryTelegram.Img("vizualhub", id), true);
+                    ModeSeg(page, 1).IsChecked = true; Settle(page);
+                    Check("27b");
+                    // 27n: the ⋮ menu (its note wraps).
+                    (page.Gallery.PhoneActions as Button)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check("27n");
+                    page.Gallery.CloseMenuForTests(); Ui.Pump();
+                    // 27h: the channel turned off.
+                    page.GetVisualDescendants().OfType<ToggleSwitch>().First(t => t.Name == "ChannelOn").IsChecked = false; Settle(page);
+                    Check("27h");
+                    page.GetVisualDescendants().OfType<ToggleSwitch>().First(t => t.Name == "ChannelOn").IsChecked = true; Settle(page);
+                    // 27g / 27k / 27l: "By word" — "#" only, matches, nothing found; the pills without the focus.
+                    ModeSeg(page, 2).IsChecked = true;
+                    var box = page.FindControl<TextBox>("ChannelWords")!;
+                    box.Text = "#"; Settle(page);
+                    Wait.Until(() => page.HintsForTests.Count > 0, 10);
+                    Check("27g");
+                    box.Text = "ліс"; Settle(page); Wait.Until(() => page.Taken is { Count: > 0 }, 10);
+                    Check("27k");
+                    box.Text = "жирафа"; Settle(page);
+                    // QA: the number under the bar follows (0), not the previous word's count.
+                    Wait.Until(() => app.Engine.CountsByChannel().GetValueOrDefault("vizualhub") == 0, 20);
+                    Wait.Until(() => page.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "ChannelSub").Inlines!.OfType<Avalonia.Controls.Documents.Run>().First().Text == T.Get("ch.count", ("n", 0)), 10);
+                    Check("27l");
+                    // 27c: "Newest" taking more than is downloaded yet — "Taking M, K not downloaded yet" over the grid.
+                    tg.HoldOriginals = new TaskCompletionSource();
+                    ModeSeg(page, 0).IsChecked = true;
+                    page.FindControl<NumericUpDown>("ChannelCount")!.Value = 30;
+                    Wait.Until(() => !page.ApplyPending, 10);
+                    Wait.Until(() => page.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "ChannelTaken" && t.IsEffectivelyVisible && t.Text?.Length > 0), 20);
+                    // QA 27c: "K not downloaded" = what it takes − what is in the mix, also after the mix grows.
+                    Wait.Until(() => page.Taken is { } tk && page.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "ChannelTaken").Text
+                        == T.Get("chp.takenPending", ("m", tk.Count), ("n", tk.Count - app.Engine.CountsByChannel().GetValueOrDefault("vizualhub"))), 10);
+                    Check("27c");
+                    tg.HoldOriginals.TrySetResult(); tg.HoldOriginals = null;
+                    Settle(page);
+                    ui.Shell.GoBack(); Ui.Pump();
+
+                    // 27m: a channel without captions.
+                    ui.ShowChannel("plainpics");
+                    var plain = ui.Channel!;
+                    ModeSeg(plain, 2).IsChecked = true; Settle(plain);
+                    Check("27m");
+                    ui.Shell.GoBack(); Ui.Pump();
+
+                    // 27f: a channel not found — its page opens: the numbers, "Remove", the banner.
+                    ui.ShowChannel("gonechannel"); Ui.Pump();
+                    Check("27f");
+                    // 20f from the page: "Remove @gonechannel?"
+                    ui.Channel!.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ChannelDelete").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check("27e2");
+                    ui.Shell.CloseModal(); ui.Shell.ModalBack = null;
+                    ui.Shell.GoBack(); Ui.Pump();
+
+                    // 27i / 27j: a channel off on the home page; all of them off.
+                    Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings.WithSource("mountains", new ChannelSource { Off = true })));
+                    Wait.Until(() => app.Engine.SyncTask.IsCompleted, 20);
+                    home.Update(); home.Scroller.Offset = new Vector(0, 2000); Check("27i");
+                    home.Scroller.Offset = default;
+                    var off = app.Engine.Settings;
+                    foreach (var c in off.AllChannels) off = off.WithSource(c, (off.SourceOf(c) ?? new ChannelSource()) with { Off = true });
+                    Assert.Empty(app.Engine.ApplySettings(off));
+                    Wait.Until(() => app.Engine.SyncTask.IsCompleted, 20);
+                    home.Update(); Check("27j");
+
+                    // 27e: the only channel — "Remove" off with the reason.
+                    Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub"], Channel = "vizualhub", Sources = null }));
+                    Wait.Until(() => app.Engine.SyncTask.IsCompleted, 20);
+                    ui.ShowChannel("vizualhub"); Wait.Until(() => ui.Channel!.Taken is not null, 10);
+                    Check("27e");
+                    ui.Shell.GoBack(); Ui.Pump();
+
+                    // 27p / 27p2: "How to fit" in the settings; 27r2: the current one in "Fit".
+                    ui.ShowSettings(); Ui.Pump();
+                    Check("27p");
+                    ui.Settings!.FindControl<Avalonia.Controls.Primitives.UniformGrid>("FitPs")!.Children.OfType<RadioButton>().ElementAt(1).IsChecked = true;
+                    Wait.Until(() => app.Engine.Settings.Fit == WallpaperFit.Fit, 10);
+                    Check("27p2");
+                    ui.Shell.GoBack(); Ui.Pump();
+                    home.Update(); Check("27r2");
+                    // 27r / 27r3: the current one in "Fill" and "Stretch".
+                    Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Fit = WallpaperFit.Fill }));
+                    home.Update(); Check("27r");
+                    Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Fit = WallpaperFit.Stretch }));
+                    home.Update(); Check("27r3");
                     win.Close();
                     var stop = app.DisposeAsync().AsTask();
                     Wait.Until(() => stop.IsCompleted, 10);

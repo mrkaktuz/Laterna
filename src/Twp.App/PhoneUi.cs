@@ -106,7 +106,6 @@ internal sealed partial class PhoneUi
         view.SignIn += () => ShowLogin(_app.Engine.SessionRevoked ? LoginBanner.Revoked : LoginBanner.None);
         view.ViewRequested += ShowViewer;
         view.ChannelRequested += ShowChannel;
-        view.RemoveRequested += ConfirmRemove;
         view.AddRequested += ShowAddChannel;
         // rc.10 (26f): "Don't show again" asks — the picture comes back only by a tick in "Selected".
         view.HideRequested += () => ShowConfirm(T.Get("player.hideTitle"), T.Get("player.hideBody"), T.Get("set.cancel"), T.Get("player.hide"), danger: true,
@@ -260,11 +259,13 @@ internal sealed partial class PhoneUi
                 opened = true;
                 gallery.OnOpened();
                 // rc.10 (Д8з): the channel page's tour the first time any channel is opened.
-                if (ChannelTourEnabled) Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowChannelTourIfNew(view), Avalonia.Threading.DispatcherPriority.Background);
+                if (ChannelTourEnabled && view.Problem is null) Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowChannelTourIfNew(view), Avalonia.Threading.DispatcherPriority.Background);
             },
             Closed = () => { view.Detach(); gallery.OnClosed(); if (Channel == view) Channel = null; _homeView?.Update(); },
         };
         view.Saved += () => _homeView?.Update();
+        // rc.12 (Д9б): "Remove" is on the channel's page now; removed — back to the home page.
+        view.DeleteRequested += c => ConfirmRemove(c, () => { if (Channel == view) Shell.GoBack(); });
         Shell.Push(page);
     }
 
@@ -278,10 +279,12 @@ internal sealed partial class PhoneUi
     internal ChannelPageView? Channel { get; private set; }
 
     /// <summary>20f: "Remove @x?" — the channel leaves the list and the mix at once.</summary>
-    private void ConfirmRemove(string channel) =>
+    private void ConfirmRemove(string channel, Action? removed) =>
         ShowConfirm(T.Get("ch.delTitle", ("channel", channel)), T.Get("ch.delBody"), T.Get("set.cancel"), T.Get("ch.delOk"), danger: true, async () =>
         {
-            // One change of the list at a time: each one starts from the settings the previous one saved.
+            // One change of the list at a time: each one starts from the settings the previous one saved. A channel page's
+            // apply still running ends first (it reads the settings before it writes them — review rc.12).
+            for (var i = 0; i < 100 && Channel is { ApplyPending: true }; i++) await Task.Delay(20);
             await _listGate.WaitAsync();
             try
             {
@@ -289,9 +292,10 @@ internal sealed partial class PhoneUi
                 var left = s.AllChannels.Where(c => !string.Equals(c, channel, StringComparison.OrdinalIgnoreCase)).ToArray();
                 if (left.Length == 0 || left.Length == s.AllChannels.Count) return;
                 var problems = await Task.Run(() => _app.Engine.ApplySettings(s with { Channels = left, Channel = left[0] }));
-                if (problems.Count > 0) Twp.Core.AppLog.Warn($"Channel not removed ({problems[0].Error}).");
+                if (problems.Count > 0) { Twp.Core.AppLog.Warn($"Channel not removed ({problems[0].Error})."); return; }
             }
             finally { _listGate.Release(); }
+            removed?.Invoke();
             _homeView?.Update();
         });
 

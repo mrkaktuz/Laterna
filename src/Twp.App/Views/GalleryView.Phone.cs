@@ -101,7 +101,8 @@ public partial class GalleryView
         AutomationProperties.SetName(_moreButton, T.Get("gal.selMenuName"));
         _moreButton.Click += (_, _) =>
         {
-            _menu = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight, Content = BuildMenu() };
+            // Д9ґ: 8 from the screen's right edge (the ⋮ button itself sits 4 from it).
+            _menu = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight, HorizontalOffset = -4, Content = BuildMenu() };
             _menu.FlyoutPresenterClasses.Add("menu-card"); // App.axaml: Surface, 1 px Border, radius 12, padding 0
             _menu.ShowAt(_moreButton);
         };
@@ -334,7 +335,9 @@ public partial class GalleryView
     private Control BuildMenu()
     {
         UpdateSelection();
-        var list = new StackPanel { MinWidth = 248, Margin = new Thickness(0, 4) };
+        // rc.12 (Д9ґ): 280 wide (never wider than the window − 32); the note wraps.
+        var window = TopLevel.GetTopLevel(this)?.ClientSize.Width ?? 360;
+        var list = new StackPanel { Width = Math.Min(280, Math.Max(200, window - 32)), Margin = new Thickness(0, 4) };
         foreach (var (source, key, act) in new (Button, string, Action)[] { (SelAll, "gal.selAll", SelectAll), (SelNone, "gal.selNone", ClearAll), (SelInvert, "gal.selInvert", Invert) })
         {
             // Not "ghost" (a 44 px icon button): a full-width row 48, the text 14/20 Normal (design review I4-1).
@@ -348,10 +351,13 @@ public partial class GalleryView
             list.Children.Add(item);
         }
         list.Children.Add(Line(new Thickness(0, 4)));
-        list.Children.Add(new TextBlock { Text = T.Get("gal.selTip"), Classes = { "small", "muted", "may-wrap" }, TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(16, 8, 16, 12) });
+        list.Children.Add(new TextBlock { Name = "MenuNote", Text = T.Get("chp.menuNote"), Classes = { "small", "muted", "may-wrap" }, TextWrapping = TextWrapping.Wrap,
+            FontSize = 12, LineHeight = 16, Margin = new Thickness(12, 8, 12, 8) });
         return list;
     }
+
+    /// <summary>Closes the open "⋮" menu (tests).</summary>
+    internal void CloseMenuForTests() => _menu?.Hide();
 
     /// <summary>The menu's content as it would open now (tests).</summary>
     internal Control MenuForTests() => BuildMenu();

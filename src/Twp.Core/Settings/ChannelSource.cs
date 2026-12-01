@@ -16,13 +16,19 @@ public sealed record ChannelSource
     public string? Keywords { get; init; }
     public ImageOrientation? KeywordOrientation { get; init; }
 
+    /// <summary>
+    /// rc.12 (RC11 п.5, "None"): the channel stays in the list but gives nothing and is not synced; its mode and its other
+    /// values stay as they were, so turning it on again brings them back. Only true is written.
+    /// </summary>
+    public bool? Off { get; init; }
+
     /// <summary>Nothing of its own: the channel uses the common values.</summary>
-    public bool IsEmpty => Mode is null && LatestCount is null && LatestOrientation is null && Keywords is null && KeywordOrientation is null;
+    public bool IsEmpty => Mode is null && LatestCount is null && LatestOrientation is null && Keywords is null && KeywordOrientation is null && Off is not true;
 }
 
 /// <summary>One channel's source with the common values filled in (what the selection and the sync use).</summary>
 public sealed record ChannelRule(string Channel, SourceMode Mode, int LatestCount, ImageOrientation LatestOrientation, string Keywords,
-    ImageOrientation KeywordOrientation)
+    ImageOrientation KeywordOrientation, bool Off = false)
 {
     /// <summary>The orientation of the channel's mode ("Selected" has none: the ticked images are taken as they are).</summary>
     public ImageOrientation Orientation => Mode == SourceMode.Keywords ? KeywordOrientation : LatestOrientation;
@@ -57,6 +63,7 @@ public sealed class ChannelSourcesConverter : JsonConverter<Dictionary<string, C
                     "latestOrientation" => source with { LatestOrientation = Orientation(ref reader) },
                     "keywords" => source with { Keywords = reader.TokenType == JsonTokenType.String ? reader.GetString() : null },
                     "keywordOrientation" => source with { KeywordOrientation = Orientation(ref reader) },
+                    "off" => source with { Off = reader.TokenType == JsonTokenType.True ? true : null },
                     _ => source,
                 };
                 if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray) reader.Skip();
@@ -86,6 +93,7 @@ public sealed class ChannelSourcesConverter : JsonConverter<Dictionary<string, C
             if (s.LatestOrientation is { } lo) writer.WriteString("latestOrientation", lo.ToString());
             if (s.Keywords is { } k) writer.WriteString("keywords", k);
             if (s.KeywordOrientation is { } ko) writer.WriteString("keywordOrientation", ko.ToString());
+            if (s.Off is true) writer.WriteBoolean("off", true);
             writer.WriteEndObject();
         }
         writer.WriteEndObject();

@@ -148,7 +148,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                     _rotation.Count == 0 ? EngineState.Empty :
                     EngineState.Ok;
                 var channels = _settings.Settings.AllChannels;
-                var problems = channels.Where(c => _channelProblems.ContainsKey(c))
+                var problems = channels.Where(c => _channelProblems.ContainsKey(c) && !_settings.Settings.RuleOf(c).Off) // rc.12: an off channel has no problem to show
                     .ToDictionary(c => c, c => _channelProblems[c].Problem, StringComparer.OrdinalIgnoreCase);
                 var canAdvance = _rotation.CanAdvance || HistoryKey(forward: true) is not null;
                 return new EngineStatus(state, _state.LastSync, flood, _rotation.Count, _state.CurrentKey, canAdvance, _protected, _notFound, _nothingFound)
@@ -631,12 +631,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             bool force;
             lock (_gate) force = _forceAllChannels;
             var problems = 0;
+            // rc.12: a channel turned off ("None") is not synced, neither in the background nor by "Refresh".
+            var active = s.AllChannels.Where(c => !s.RuleOf(c).Off).ToList();
             lock (_gate)
             {
-                _progress = s.AllChannels.ToDictionary(c => c, _ => new ChannelSync(SyncStep.Soon), StringComparer.OrdinalIgnoreCase);
+                _progress = active.ToDictionary(c => c, _ => new ChannelSync(SyncStep.Soon), StringComparer.OrdinalIgnoreCase);
                 _downloading = null;
             }
-            foreach (var name in s.AllChannels)
+            foreach (var name in active)
             {
                 ct.ThrowIfCancellationRequested();
                 lock (_gate)
@@ -672,13 +674,13 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             lock (_gate)
             {
                 // The flags of stage 1 mean "no channel works": then the sync as a whole backs off too.
-                var all = problems == s.AllChannels.Count;
-                var kinds = _channelProblems.Where(kv => s.AllChannels.Contains(kv.Key, StringComparer.OrdinalIgnoreCase)).Select(kv => kv.Value.Problem).ToList();
+                var all = active.Count > 0 && problems == active.Count;
+                var kinds = _channelProblems.Where(kv => active.Contains(kv.Key, StringComparer.OrdinalIgnoreCase)).Select(kv => kv.Value.Problem).ToList();
                 // Only when every channel has the same problem; mixed problems are "some channels are unavailable".
                 _protected = all && kinds.Count > 0 && kinds.All(k => k == ChannelProblem.Protected);
                 _notFound = all && kinds.Count > 0 && kinds.All(k => k == ChannelProblem.NotFound);
             }
-            if (problems == s.AllChannels.Count)
+            if (active.Count > 0 && problems == active.Count)
             {
                 Backoff(ErrorBackoff); // nothing to sync now: wait like stage 1 did for its one channel
                 return;
@@ -989,7 +991,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         // Only channels with their own source (the phone's pages): Windows' one "Selected" for all keeps the previous
         // rotation when its last tick goes, as before.
         bool GivesNothing(string c) => valid.Settings.SourceOf(c) is not null && valid.Settings.RuleOf(c) is var r
-            && (r.Mode == SourceMode.Posts && !picked.Any(i => string.Equals(i.Channel, c, StringComparison.OrdinalIgnoreCase))
+            && (r.Off
+                || r.Mode == SourceMode.Posts && !picked.Any(i => string.Equals(i.Channel, c, StringComparison.OrdinalIgnoreCase))
                 || r.Mode == SourceMode.Keywords && KeywordMatcher.Parse(r.Keywords).Count == 0);
         var nothingFrom = valid.Settings.AllChannels.Where(GivesNothing).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var zeroBySettings = selection.Count == 0 && nothingFrom.Count == valid.Settings.AllChannels.Count;
@@ -1009,6 +1012,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (available.Count == 0)
             {
                 if (nothingFrom.Count == 0) return;
+                // Not reachable by "Back" either (review rc.12): only the picture on screen stays resolvable.
+                foreach (var gone in _available.Where(kv => nothingFrom.Contains(kv.Value.Channel) && kv.Key != _state.CurrentKey).Select(kv => kv.Key).ToList())
+                    _available.Remove(gone);
                 var kept = _rotation.Keys().Where(k => _available.TryGetValue(k, out var i) && !nothingFrom.Contains(i.Channel)).ToList();
                 if (kept.Count == 0) _rotation.Clear(); else _rotation.Update(kept);
                 return;

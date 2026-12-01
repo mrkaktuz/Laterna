@@ -61,15 +61,19 @@ public class PhoneI4ChannelTests
         Assert.Equal((SourceMode.Latest, 10, ImageOrientation.Portrait), (rule.Mode, rule.LatestCount, rule.LatestOrientation)); // not the common "All"
         Assert.False(ui.Shell.ModalOpen);
         ui.Home!.Update(); Ui.Pump();
-        Click(ui.Home!, "Remove_mountains");
+        // rc.12 (Д9б): "Remove" is on the channel's page.
+        ui.ShowChannel("mountains"); Ui.Pump();
+        Click(ui.Channel!, "ChannelDelete");
         Assert.True(ui.Shell.ModalOpen);
         Click(ui.Shell, "QuestionOk");
+        Wait.Until(() => app.Engine.Settings.AllChannels.Count == 2, 10);
         Assert.Equal(["vizualhub", "seaside_pics"], app.Engine.Settings.AllChannels);
-        ui.Home!.Update(); Ui.Pump();
-        Click(ui.Home!, "Remove_seaside_pics");
+        ui.ShowChannel("seaside_pics"); Ui.Pump();
+        Click(ui.Channel!, "ChannelDelete");
         Click(ui.Shell, "QuestionOk");
-        ui.Home!.Update(); Ui.Pump();
-        Assert.False(ui.Home!.GetVisualDescendants().OfType<Button>().First(b => b.Name == "Remove_vizualhub").IsEnabled); // 20g
+        Wait.Until(() => app.Engine.Settings.AllChannels.Count == 1, 10);
+        ui.ShowChannel("vizualhub"); Ui.Pump();
+        Assert.False(ui.Channel!.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ChannelDelete").IsEnabled); // 20g → 27e
         Stop(app, win);
     });
 
@@ -102,7 +106,7 @@ public class PhoneI4ChannelTests
         Wait.Until(() => page.Taken is not null);
         Assert.Equal(10, page.Taken!.Count);
         page.FindControl<NumericUpDown>("ChannelCount")!.Value = 20; Ui.Pump();
-        Wait.Until(() => page.Taken!.Count == 20);
+        Wait.Until(() => page.Taken?.Count == 20);
         var marked = page.Taken!;
         Wait.Until(() => app.Engine.Settings.RuleOf("vizualhub").LatestCount == 20 && !page.HasChanges(), 10);
         Assert.False(page.HasChanges(), $"draft {page.Draft()} rule {app.Engine.Settings.RuleOf("vizualhub")}");
@@ -356,6 +360,191 @@ public class PhoneI4ChannelTests
         Ui.Pump();
         Assert.Equal(0, app.Engine.PickedCountIn("vizualhub"));
         Assert.Equal(1, app.Engine.PickedCountIn("mountains"));                                  // another channel's stays
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (Д9б): the rows have a chevron and no buttons; "Remove" is on the channel's page, asks, and goes home
+    public void RemoveIsOnTheChannelPage() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        var home = ui.Home!;
+        Assert.DoesNotContain(home.GetVisualDescendants().OfType<Button>(), b => b.Name?.StartsWith("Remove_") == true || b.Name?.StartsWith("Configure_") == true);
+        Assert.Contains(home.GetVisualDescendants().OfType<Control>(), c => c.Name == "Open_mountains");
+        Click(home, "Channel_mountains");                                                       // the whole row opens the page
+        var page = ui.Channel!;
+        Assert.Equal("Mountains", page.Title);
+        var delete = page.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ChannelDelete");
+        Assert.True(delete.IsEnabled);
+        delete.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Ui.Pump();
+        Assert.True(ui.Shell.ModalOpen);                                                          // 20f asks first
+        Click(ui.Shell, "QuestionOk");
+        Wait.Until(() => !app.Engine.Settings.AllChannels.Contains("mountains", StringComparer.OrdinalIgnoreCase), 10);
+        Wait.Until(() => ui.Shell.Top?.Content == ui.Home, 10);                                    // back on the home page
+        // The only channel left: "Remove" is off, the reason is under the numbers.
+        ui.ShowChannel("vizualhub"); Ui.Pump();
+        var only = ui.Channel!;
+        Assert.False(only.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ChannelDelete").IsEnabled);
+        Assert.True(only.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "ChannelDeleteLast").IsEffectivelyVisible);
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (Д9б, 27f): a channel not found opens its page — the numbers, "Remove", the banner; no modes, no gallery
+    public void ABrokenChannelPageHasOnlyTheBanner() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub", "mountains", "gonechannel"] }));
+        Wait.Until(() => app.Engine.Status.ChannelProblems.ContainsKey("gonechannel"), 20);
+        ui.ShowChannel("gonechannel");
+        var page = ui.Channel!;
+        for (var i = 0; i < 10; i++) Ui.Pump();
+        Assert.Equal("@gonechannel", page.Title);
+        Assert.True(page.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ChannelProblem").IsEffectivelyVisible);
+        Assert.True(page.GetVisualDescendants().OfType<Button>().First(b => b.Name == "ChannelDelete").IsEnabled);
+        bool Shown(string name) => page.GetVisualDescendants().OfType<Control>().Any(c => c.Name == name && c.IsEffectivelyVisible);
+        Assert.False(Shown("ChannelModes"));
+        Assert.False(Shown("AlbumModes"));
+        Assert.DoesNotContain(page.Gallery.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("tile") && b.IsEffectivelyVisible);
+        Assert.DoesNotContain(page.Gallery.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == T.Get("gal.notFound", ("channel", "gonechannel")));
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (Д9в): "Take from this channel" off — nothing from it, the mode stays; on — the mode is back
+    public void TheChannelCanBeTurnedOff() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        ui.ShowChannel("mountains");
+        var page = ui.Channel!;
+        page.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.Children.OfType<RadioButton>().ElementAt(2).IsChecked = true; // "By word"
+        page.FindControl<TextBox>("ChannelWords")!.Text = "ліс";
+        Wait.Until(() => !page.ApplyPending, 10);
+        Wait.Until(() => app.Engine.Settings.RuleOf("mountains").Keywords == "ліс", 10);
+        var on = page.GetVisualDescendants().OfType<ToggleSwitch>().First(t => t.Name == "ChannelOn");
+        Assert.True(on.IsChecked);
+        on.IsChecked = false;
+        Wait.Until(() => app.Engine.Settings.RuleOf("mountains").Off, 10);
+        Assert.Equal(SourceMode.Keywords, app.Engine.Settings.RuleOf("mountains").Mode);          // what to take is kept
+        Assert.False(page.FindControl<TextBox>("ChannelWords")!.IsEffectivelyVisible);              // the mode's settings hidden
+        Assert.False(page.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.IsEffectivelyEnabled);
+        Wait.Until(() => app.Engine.CountsByChannel().GetValueOrDefault("mountains") == 0, 10);
+        on.IsChecked = true;
+        Wait.Until(() => !app.Engine.Settings.RuleOf("mountains").Off, 10);
+        Assert.Equal(("ліс", SourceMode.Keywords), (app.Engine.Settings.RuleOf("mountains").Keywords, app.Engine.Settings.RuleOf("mountains").Mode));
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (Д9г): the pills are there without the focus; a tap adds the word, no focus, no keyboard; "#" alone is replaced
+    public void PillsWithoutTheFocus() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        ui.ShowChannel("vizualhub");
+        var page = ui.Channel!;
+        page.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.Children.OfType<RadioButton>().ElementAt(2).IsChecked = true;
+        var box = page.FindControl<TextBox>("ChannelWords")!;
+        box.Text = "#";
+        Assert.False(box.IsFocused);
+        Wait.Until(() => page.HintsForTests.Count > 0, 10);                                          // without the focus
+        var first = page.HintsForTests[0];
+        page.GetVisualDescendants().OfType<Button>().First(b => b.Tag as string == first).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Ui.Pump();
+        Assert.Equal(first + ", ", box.Text);                                                       // "#" replaced
+        Assert.False(box.IsFocused);                                                                // no focus, no keyboard
+        Wait.Until(() => !page.HintsForTests.Contains(first) && page.HintsForTests.Count > 0, 10);  // it left the row
+        var second = page.HintsForTests[0];
+        page.GetVisualDescendants().OfType<Button>().First(b => b.Tag as string == second).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Ui.Pump();
+        Assert.Equal(first + ", " + second + ", ", box.Text);
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (Д9а): the number of the mix once; "· K hidden" when K > 0; no "Selected: N" line
+    public void TheNumberIsSaidOnce() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        foreach (var id in new[] { 3, 4 }) _ = app.Engine.HideAsync(GalleryTelegram.Img("vizualhub", id).Key);
+        Wait.Until(() => app.Engine.HiddenCountIn("vizualhub") == 2, 10);
+        for (var id = 10; id <= 14; id++) app.Engine.SetPicked(GalleryTelegram.Img("vizualhub", id), true);
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings.WithSource("vizualhub", new ChannelSource { Mode = SourceMode.Posts })));
+        Wait.Until(() => app.Engine.SyncTask.IsCompleted, 20);
+        Wait.Until(() => app.Engine.CountsByChannel().GetValueOrDefault("vizualhub") == 5, 20);
+        ui.ShowChannel("vizualhub");
+        var page = ui.Channel!;
+        Ui.Pump();
+        var sub = page.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "ChannelSub");
+        var text = string.Concat(sub.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text));
+        Assert.Equal(T.Get("ch.count", ("n", 5)) + " · " + T.Get("chp.hiddenCount", ("n", 2)), text);
+        var all = string.Join("|", page.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+        Assert.DoesNotContain(T.Get("gal.picked", ("n", 5)), all);                                  // not said twice
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (QA 27l): a word with no match — the number under the bar goes to 0 (not the previous word's count)
+    public void AWordWithoutMatchesShowsZero() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        ui.ShowChannel("vizualhub");
+        var page = ui.Channel!;
+        string Sub() => string.Concat(page.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "ChannelSub").Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text));
+        page.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.Children.OfType<RadioButton>().ElementAt(2).IsChecked = true;
+        var box = page.FindControl<TextBox>("ChannelWords")!;
+        box.Text = "ліс";
+        Wait.Until(() => app.Engine.Settings.RuleOf("vizualhub").Keywords == "ліс" && app.Engine.CountsByChannel().GetValueOrDefault("vizualhub") > 0, 20);
+        Wait.Until(() => Sub() != T.Get("ch.count", ("n", 0)), 10);
+        box.Text = "жирафа";
+        Wait.Until(() => app.Engine.Settings.RuleOf("vizualhub").Keywords == "жирафа", 20);
+        Wait.Until(() => app.Engine.SyncTask.IsCompleted, 20);
+        Wait.Until(() => Sub() == T.Get("ch.count", ("n", 0)), 10);
+        Assert.Equal(0, app.Engine.CountsByChannel().GetValueOrDefault("vizualhub"));
+        Assert.Equal(T.Get("ch.count", ("n", 0)), Sub());
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (Д9е): "How to fit" applies at once; the current one in "Fit" has the blurred bands
+    public void HowToFitAppliesAtOnce() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        Assert.Equal(WallpaperFit.Fill, app.Engine.Settings.Fit);
+        ui.ShowSettings(); Ui.Pump();
+        var section = ui.Settings!.FindControl<StackPanel>("FitPSection")!;
+        Assert.NotNull(section.Parent);                                                             // in the page (QA: a detached one is "visible" too)
+        Assert.True(section.IsEffectivelyVisible && section.Bounds.Height > 0);
+        var segs = ui.Settings!.FindControl<Avalonia.Controls.Primitives.UniformGrid>("FitPs")!.Children.OfType<RadioButton>().ToList();
+        Assert.Equal(3, segs.Count);
+        Assert.All(segs, b => Assert.True(b.Bounds.Width > 0));
+        ui.Settings!.FindControl<Avalonia.Controls.Primitives.UniformGrid>("FitPs")!.Children.OfType<RadioButton>().ElementAt(1).IsChecked = true;
+        Wait.Until(() => app.Engine.Settings.Fit == WallpaperFit.Fit, 10);
+        ui.Shell.GoBack(); Ui.Pump();
+        ui.Home!.Update(); Ui.Pump();
+        Assert.Contains(ui.Home.GetVisualDescendants().OfType<Image>(), i => i.Name == "FitBackdrop" && i.IsVisible);
+        Stop(app, win);
+    });
+
+    [Fact] // rc.12 (RC11 п.1, п.3): "Select the whole album" follows single ticks; ⋮ "Clear all" clears the album tiles too
+    public void TheAlbumTickFollowsSingleTicksAndClearAll() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Ready(dir);
+        ui.ShowChannel("vizualhub");
+        var page = ui.Channel!;
+        page.FindControl<Avalonia.Controls.Primitives.UniformGrid>("ChannelModes")!.Children.OfType<RadioButton>().ElementAt(1).IsChecked = true; // "Selected"
+        Panel Album() => page.Gallery.GetVisualDescendants().OfType<Panel>().First(p => p.Name == "Album_27");
+        Wait.Until(() => page.Gallery.GetVisualDescendants().OfType<Panel>().Any(p => p.Name == "Album_27"), 20);
+        Album().Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); // a tap opens the album
+        Ui.Pump();
+        Assert.True(page.Gallery.AlbumOpen);
+        page.GetVisualDescendants().OfType<Button>().First(b => b.Name == "AlbumPickAll").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Ui.Pump();
+        Assert.Equal(2, page.AlbumChipStateForTests);                                            // all
+        page.Gallery.Toggle(GalleryTelegram.Img("vizualhub", 28)); Ui.Pump();                     // one tick off by hand
+        Assert.Equal(1, page.AlbumChipStateForTests);                                            // part, not "all"
+        page.Gallery.Toggle(GalleryTelegram.Img("vizualhub", 27)); Ui.Pump();
+        Assert.Equal(0, page.AlbumChipStateForTests);
+        // Back to the grid, the album ticked; ⋮ "Clear all": the album tile loses its tick too.
+        page.GetVisualDescendants().OfType<Button>().First(b => b.Name == "AlbumPickAll").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Ui.Pump();
+        page.Gallery.CloseAlbum(); Ui.Pump();
+        Wait.Until(() => page.Gallery.GetVisualDescendants().OfType<Panel>().Any(p => p.Name == "Album_27"), 20);
+        Assert.Equal(2, Album().Children.OfType<Button>().Last().Tag);
+        page.Gallery.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SelNone").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Ui.Pump();
+        Assert.Equal(0, app.Engine.PickedCountIn("vizualhub"));
+        Assert.Equal(0, Album().Children.OfType<Button>().Last().Tag);                            // no stale tick on the album
         Stop(app, win);
     });
 

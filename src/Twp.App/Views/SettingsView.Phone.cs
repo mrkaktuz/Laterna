@@ -29,6 +29,7 @@ public enum PhoneSettingsPage
 public partial class SettingsView
 {
     private readonly List<RadioButton> _targetButtons = [];
+    private readonly List<RadioButton> _fitButtons = [];
 
     /// <summary>The page's title changed ("What to show", or the mode while "Set up" is open).</summary>
     public event Action? PageTitleChanged;
@@ -63,6 +64,22 @@ public partial class SettingsView
             Targets.Children.Add(b);
         }
         UpdateTargetHelp();
+
+        // rc.12 (Д9е): "How to fit" — Fill / Fit / Stretch, the text of the chosen one under them; Windows' other ways = Fill.
+        FitPSection.IsVisible = true;
+        FitPLabel.Text = T.Get("set.fitP");
+        Avalonia.Automation.AutomationProperties.SetName(FitPs, T.Get("set.fitP"));
+        var fitNow = _initial.Fit is WallpaperFit.Fit or WallpaperFit.Stretch ? _initial.Fit : WallpaperFit.Fill;
+        foreach (var (fit, key) in new[] { (WallpaperFit.Fill, "fill"), (WallpaperFit.Fit, "fit"), (WallpaperFit.Stretch, "stretch") })
+        {
+            var b = new RadioButton { Classes = { "seg" }, GroupName = "fitp", Content = T.Get($"set.fitP.{key}"), Tag = fit, Name = $"FitP_{key}" };
+            if (_fitButtons.Count == 0) b.Classes.Add("first");
+            b.IsChecked = fitNow == fit;
+            b.IsCheckedChanged += (_, _) => UpdateFitPHelp();
+            _fitButtons.Add(b);
+            FitPs.Children.Add(b);
+        }
+        UpdateFitPHelp();
 
         // I7, "Download new pictures": Wi-Fi only / any network, the text of the chosen one under them.
         NetworkSection.IsVisible = true;
@@ -195,7 +212,7 @@ public partial class SettingsView
         // П6: "About" and "Sign out" as a card list (rows 52: icon 20, Medium text; About with a chevron, Sign out Danger).
         var aboutList = AboutCard();
         Scroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden; // no bar at rest
-        content.Children.Add(Group("gs.wall", first: true, interval, TargetSection));
+        content.Children.Add(Group("gs.wall", first: true, interval, TargetSection, FitPSection)); // rc.12 (Д9е): after "Where to set"
         content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
         content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, aboutList));
         content.Children.Add(_diagnostics = DiagnosticsGroup());
@@ -377,6 +394,17 @@ public partial class SettingsView
         _networkButtons.FirstOrDefault(b => b.IsChecked == true)?.Tag is SyncNetwork n ? n : _initial.SyncNetwork;
 
     private void UpdateNetworkHelp() => NetworkHelp.Text = T.Get(SelectedNetwork() == SyncNetwork.Any ? "set.net.anyHelp" : "set.net.wifiHelp");
+
+    /// <summary>The phone's way of placing the picture (Fill when nothing is chosen).</summary>
+    private WallpaperFit SelectedFitP() =>
+        _fitButtons.FirstOrDefault(b => b.IsChecked == true)?.Tag is WallpaperFit f ? f : _initial.Fit;
+
+    private void UpdateFitPHelp() => FitPHelp.Text = T.Get(SelectedFitP() switch
+    {
+        WallpaperFit.Fit => "set.fitP.fitHelp",
+        WallpaperFit.Stretch => "set.fitP.stretchHelp",
+        _ => "set.fitP.fillHelp",
+    });
 
     private void UpdateTargetHelp() => TargetHelp.Text = T.Get(SelectedTarget() switch
     {

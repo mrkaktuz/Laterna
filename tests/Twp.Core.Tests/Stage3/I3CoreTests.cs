@@ -171,6 +171,24 @@ public class I3BackgroundTests
     public void ALargeImageIsScaledDownByPowersOfTwoNotBelowTheScreen(int w, int h, int sw, int sh, int expected) =>
         Assert.Equal(expected, Downscale.SampleSize(w, h, sw, sh));
 
+    [Theory] // rc.12 (review): "Fit" decodes for the picture inside the screen, not for the cover
+    [InlineData(6000, 4000, 1220, 2712, 4)]    // 1500×1000 still fills the 1220 width
+    [InlineData(3788, 8192, 1220, 2712, 2)]    // 1894×4096 ≥ 2712 high
+    [InlineData(800, 600, 1220, 2712, 1)]
+    [InlineData(0, 0, 1220, 2712, 1)]
+    public void FitDecodesForThePictureInsideTheScreen(int w, int h, int sw, int sh, int expected) =>
+        Assert.Equal(expected, Downscale.FitSampleSize(w, h, sw, sh));
+
+    [Theory] // rc.12 (RC11 п.4а): "Fill" shows the middle of the picture, at the screen's proportions
+    [InlineData(4000, 3000, 1080, 2400, 1325, 0, 1350, 3000)]   // landscape on a portrait phone: the middle third
+    [InlineData(1080, 3000, 1080, 2400, 0, 300, 1080, 2400)]    // taller than the screen: top and bottom go evenly
+    [InlineData(1080, 2400, 1080, 2400, 0, 0, 1080, 2400)]      // the screen's own proportions: all of it
+    [InlineData(0, 0, 1080, 2400, 0, 0, 0, 0)]
+    public void FillShowsTheMiddle(int w, int h, int sw, int sh, int ex, int ey, int ew, int eh)
+    {
+        Assert.Equal((ex, ey, ew, eh), Downscale.CenterCrop(w, h, sw, sh));
+    }
+
     [Theory] // rc.11: the decoded image goes to the system just big enough to cover the screen
     [InlineData(1894, 4096, 1220, 2712, 1255, 2712)]  // the owner's 3788×8192 after the 2× decode
     [InlineData(4000, 3000, 1080, 2400, 3200, 2400)]  // landscape: the height decides

@@ -86,6 +86,9 @@ public sealed partial class WallpaperEngine
 
     public bool IsHidden(ChannelImage image) => _blacklist.Contains(image.Key);
 
+    /// <summary>rc.12 (Д9а): the channel's hidden pictures ("Don't show again"), downloaded or not.</summary>
+    public int HiddenCountIn(string channel) => _blacklist.CountIn(channel);
+
     /// <summary>
     /// Ticks or unticks an image; saved at once. Ticking a hidden image shows it again ("Don't show this" is undone).
     /// In "Selected" mode the rotation changes at once and a new tick is downloaded by a sync.

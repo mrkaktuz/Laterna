@@ -153,7 +153,7 @@ public sealed record TwpSettings
     {
         var own = SourceOf(channel);
         return new ChannelRule(channel, own?.Mode ?? Mode, own?.LatestCount ?? LatestCount, own?.LatestOrientation ?? LatestOrientation,
-            own?.Keywords ?? Keywords, own?.KeywordOrientation ?? KeywordOrientation);
+            own?.Keywords ?? Keywords, own?.KeywordOrientation ?? KeywordOrientation, own?.Off is true);
     }
 
     /// <summary>The same channels taking the same images (the sync and the rotation need nothing new).</summary>

@@ -34,6 +34,9 @@ public sealed partial class WallpaperEngine
             .Take(max)];
     }
 
+    /// <summary>rc.12 (Д9г): the channel's index is read and none of its posts has a word in its caption.</summary>
+    public bool HasNoCaptions(string channel) => _index.Images(channel).Count > 0 && WordsOf(channel).Count == 0;
+
     private static string Bare(WordHint w) => w.IsTag ? w.Text[1..] : w.Text;
 
     /// <summary>The channel's words and tags (3+ letters, not numbers), by the number of posts with them.</summary>
@@ -44,9 +47,12 @@ public sealed partial class WallpaperEngine
         lock (_wordsGate) if (_words.TryGetValue(channel, out var known) && known.Version == version) return known.Words;
         var words = new Dictionary<string, int>(StringComparer.Ordinal);
         var tags = new Dictionary<string, int>(StringComparer.Ordinal);
+        int posts = 0, withCaption = 0;
         foreach (var post in images.DistinctBy(i => (i.GroupId ?? -i.MessageId)))
         {
+            posts++;
             if (string.IsNullOrWhiteSpace(post.Caption)) continue;
+            withCaption++;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var tag in TagPattern().Matches(post.Caption).Select(m => KeywordMatcher.Tokens(m.Value).FirstOrDefault()))
                 if (tag is { Length: >= 2 } && seen.Add("#" + tag)) tags[tag] = tags.GetValueOrDefault(tag) + 1;
@@ -57,6 +63,8 @@ public sealed partial class WallpaperEngine
             .Concat(words.Select(w => new WordHint(w.Key, false, w.Value)))
             .OrderByDescending(w => w.IsTag).ThenByDescending(w => w.Posts).ThenBy(w => w.Text, StringComparer.Ordinal)]; // Д8и: tags, then words
         lock (_wordsGate) _words[channel] = (version, list);
+        // rc.12 (RC11 п.9, "no hints"): numbers only, to tell a channel without captions from a fault.
+        if (images.Count > 0) AppLog.Info($"Words of a channel: {posts} posts, {withCaption} with a caption, {tags.Count} tags, {words.Count} words.");
         return list;
     }
 

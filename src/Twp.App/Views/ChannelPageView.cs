@@ -23,7 +23,31 @@ public sealed class ChannelPageView : UserControl
     private readonly TextBlock _countErr = Err(), _wordErr = Err(), _pickedErr = Err();
     private readonly TextBlock _latestHelp, _wordOrientHelp, _pickedLine = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _latest, _picked, _keywords;
-    private readonly TextBlock _sub = new() { FontSize = 13, LineHeight = 18, Margin = new Thickness(16, 0, 16, 8) };
+    // rc.12 (Д9а, Д9б): under the bar — @username (when the channel has a name), "N in the mix · K hidden", "Remove".
+    private readonly TextBlock _subAt = new() { Name = "ChannelAt", FontSize = 13, LineHeight = 18, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _sub = new() { Name = "ChannelSub", FontSize = 13, LineHeight = 18, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _delete;
+    private readonly TextBlock _delText;
+    private readonly LineIcon _delIcon;
+    private readonly TextBlock _deleteLast;
+    private readonly Control _subBlock;
+    // rc.12 (Д9в): "Take from this channel".
+    private readonly ToggleSwitch _on = new() { Name = "ChannelOn", OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _offHelp;
+    private readonly Control _onRow;
+    // rc.12 (Д9г): state 3 "matches are ticked", a channel without captions; the problem banner (27f).
+    private readonly Control _wordsFound, _noCaptions;
+    private readonly Border _problem = new() { Name = "ChannelProblem", CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10), Margin = new Thickness(16, 0, 16, 12), IsVisible = false };
+    private readonly Control _galleryLabel;
+    private readonly Panel _filtersHolder = new();
+
+    /// <summary>"Remove" on the page (Д9б): the shell asks and removes.</summary>
+    public event Action<string>? DeleteRequested;
+
+    /// <summary>The channel is not found / restricts saving: the page has the numbers, "Remove" and a banner only (27f).</summary>
+    internal Twp.Core.Engine.ChannelProblem? Problem => _app.Engine.Status.ChannelProblems.TryGetValue(_channel, out var p) && p != Twp.Core.Engine.ChannelProblem.Failed ? p : null;
+
+    private bool Off => _on.IsChecked == false;
     private readonly StackPanel _takenRow;
     private readonly LineIcon _takenIcon;
     private readonly Control _albumRow;
@@ -42,20 +66,27 @@ public sealed class ChannelPageView : UserControl
         _albumRow.IsVisible = album is not null && Mode == SourceMode.Posts;
         if (album is null) return;
         _albumPost.Text = T.Get("gal.viewPost", ("post", album[0].MessageId), ("date", album[0].Date.ToLocalTime().ToString("d", T.Culture)));
-        var n = album.Count(_app.Engine.IsPicked);
+        // Hidden pictures are never ticked (as the album's own tick): "all" is all of the others.
+        var takeable = album.Where(i => !_app.Engine.IsHidden(i)).ToList();
+        var n = takeable.Count(_app.Engine.IsPicked);
+        var total = takeable.Count;
         var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children =
         {
-            ChipMark(n == album.Count ? 2 : n > 0 ? 1 : 0),
+            ChipMark(total > 0 && n == total ? 2 : n > 0 ? 1 : 0),
             new TextBlock { Text = T.Get("alb.pickAll"), VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.Medium },
         } };
-        if (n > 0 && n < album.Count)
+        if (n > 0 && n < total)
         {
-            var part = new TextBlock { Text = T.Get("alb.partialShort", ("m", n), ("n", album.Count)), FontSize = 12, LineHeight = 16, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var part = new TextBlock { Text = T.Get("alb.partialShort", ("m", n), ("n", total)), FontSize = 12, LineHeight = 16, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             part[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
             chip.Children.Add(part);
         }
         _albumChip.Content = chip;
+        AlbumChipStateForTests = total > 0 && n == total ? 2 : n > 0 ? 1 : 0;
     }
+
+    /// <summary>Tests: the open album's "Select the whole album" — 0 none, 1 part, 2 all.</summary>
+    internal int AlbumChipStateForTests { get; private set; }
     private readonly StackPanel _settings;
 
     // ---- rc.10 (п. 17): hints of this channel's words and tags under the words' field ----
@@ -77,27 +108,34 @@ public sealed class ChannelPageView : UserControl
     /// <summary>The field's last word (after the last comma): what the hints complete.</summary>
     private string LastWord() => (_words.Text ?? "").Split([',', ';', '\n']).LastOrDefault()?.Trim() ?? "";
 
+    /// <summary>
+    /// rc.12 (Д9г): the row is there in "By word" with or without the focus — in the field: completing the word typed (Д8и);
+    /// without it: the most frequent ones not in the field yet.
+    /// </summary>
     private void UpdateHintsSoon()
     {
-        if (_detached || Mode != SourceMode.Keywords || !_words.IsFocused) { _hintsRow.IsVisible = false; return; }
+        if (_detached || Mode != SourceMode.Keywords || Off || Problem is not null) { _hintsGen++; _hintsRow.IsVisible = false; return; }
         var gen = ++_hintsGen;
-        var prefix = LastWord();
+        var focused = _words.IsFocused;
+        var prefix = focused ? LastWord() : "";
         var taken = KeywordMatcher.Parse(_words.Text).ToList();
         _ = Task.Run(async () =>
         {
             await Task.Delay(MarksDelay);
-            return _app.Engine.WordHints(_channel, prefix, taken);
+            // The dictionary is read off the UI thread (review rc.12), "no captions" with it.
+            return (Hints: _app.Engine.WordHints(_channel, prefix, taken), NoCaptions: _app.Engine.HasNoCaptions(_channel));
         }).ContinueWith(t =>
         {
             if (gen != _hintsGen || _detached || !t.IsCompletedSuccessfully) return;
-            ShowHints(t.Result);
+            if (_noCaptionsKnown != t.Result.NoCaptions) { _noCaptionsKnown = t.Result.NoCaptions; UpdateCounts(); }
+            ShowHints(t.Result.Hints, focused);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private void ShowHints(IReadOnlyList<Twp.Core.Engine.WordHint> hints)
+    private void ShowHints(IReadOnlyList<Twp.Core.Engine.WordHint> hints, bool focused)
     {
         _hints.Children.Clear();
-        var typed = KeywordMatcher.Tokens(LastWord()).FirstOrDefault() ?? "";
+        var typed = focused ? KeywordMatcher.Tokens(LastWord()).FirstOrDefault() ?? "" : ""; // no bold part without the focus
         foreach (var h in hints)
         {
             // The typed part SemiBold ("#" with it), the rest Regular; 14/20 Text; at most 200 wide.
@@ -126,13 +164,24 @@ public sealed class ChannelPageView : UserControl
             _hints.Children.Add(chip);
         }
         _hintsScroll!.Offset = default; // a new list starts at its beginning
-        _hintsRow.IsVisible = _hints.Children.Count > 0 && Mode == SourceMode.Keywords && _words.IsFocused;
+        _hintsRow.IsVisible = _hints.Children.Count > 0 && Mode == SourceMode.Keywords && !Off;
     }
 
-    /// <summary>A hint tapped: it takes the place of the word being typed; the field keeps the focus (and the keyboard).</summary>
+    /// <summary>
+    /// A hint tapped. In the field: it takes the place of the word being typed, the field keeps the focus (and the
+    /// keyboard). Without the focus (Д9г): it is added at the end ("a, b, "), a field with no word in it ("#", commas) is
+    /// replaced; the focus does not go to the field and no keyboard opens.
+    /// </summary>
     private void TakeHint(string hint)
     {
         var text = _words.Text ?? "";
+        if (!_words.IsFocused)
+        {
+            var kept = KeywordMatcher.Parse(text).Count == 0 ? "" : text.TrimEnd(' ', ',', ';', '\n') + ", ";
+            _words.Text = kept + hint + ", ";
+            UpdateHintsSoon();
+            return;
+        }
         var cut = text.LastIndexOfAny([',', ';', '\n']);
         var head = cut < 0 ? "" : text[..(cut + 1)].TrimEnd() + " ";
         _words.Text = head + hint + ", ";
@@ -175,8 +224,8 @@ public sealed class ChannelPageView : UserControl
         _takenText.FontSize = none ? 13 : 12;
         _takenText.LineHeight = none ? 18 : 16;
         _takenIcon.VerticalAlignment = none ? VerticalAlignment.Top : VerticalAlignment.Center;
-        _viewRow.IsVisible = !Gallery.AlbumOpen; // 21e: the banner comes under "Albums / Each" and the filter
-        Gallery.GridHidden = none;
+        _viewRow.IsVisible = !Gallery.AlbumOpen && Problem is null; // 21e: the banner comes under "Albums / Each" and the filter
+        Gallery.GridHidden = none || Problem is not null;           // 27f: a broken channel has no gallery
     }
     private readonly TextBlock _takenText = new() { Name = "ChannelTaken", FontSize = 12, LineHeight = 16, VerticalAlignment = VerticalAlignment.Center };
     private CancellationTokenSource? _marks;
@@ -229,25 +278,67 @@ public sealed class ChannelPageView : UserControl
         Grid.SetColumn(noneText, 1);
         noneGrid.Children.AddRange([noneIcon, noneText]);
         _wordsNone = noneGrid;
+        _wordsFound = InfoLine("Icon.check", "Accent", T.Get("chp.wordFound"));   // Д9г state 3
+        _noCaptions = InfoLine("Icon.info", "Muted", T.Get("chp.noCaptions"));    // 27m
         _words.Text = _saved.Keywords;
         _words.TextChanged += (_, _) => { _wordsTyped = true; Refresh(); ApplySoon(now: false); UpdateHintsSoon(); };
         _words.GotFocus += (_, _) => UpdateHintsSoon();
-        _words.LostFocus += (_, _) => { _hintsGen++; _hintsRow.IsVisible = false; }; // Д8и: only while typing
+        _words.LostFocus += (_, _) => UpdateHintsSoon(); // rc.12 (Д9г): the most frequent ones again
         _words.LostFocus += (_, _) => { if (_applyWaiting) ApplySoon(now: true); };
         _keywords = new StackPanel { Children =
         {
-            Label("set.cfg.words"), _words, _hintsRow, Help(T.Get("set.src.wordHelp") + " " + T.Get("chp.wordHere")), new ErrLine(_wordErr), _wordsNone,
+            Label("set.cfg.words"), _words, _hintsRow, Help(T.Get("set.src.wordHelp") + " " + T.Get("chp.wordHere")), new ErrLine(_wordErr), _wordsNone, _wordsFound, _noCaptions,
             Label("gal.f.orient", top: 16), Segs("ChannelWordOrient", _wordOrient, "ko", _saved.KeywordOrientation), _wordOrientHelp,
         } };
 
         _modeSection = new StackPanel { Children = { Label("set.source"), new Border { Classes = { "segs" }, Child = modeGrid } } };
-        var editor = new StackPanel { Margin = new Thickness(16, 8, 16, 0), Spacing = 20, Children =
+
+        // rc.12 (Д9в): "Take from this channel" over "What to take"; off — the help under it, the modes stay visible.
+        _on.IsChecked = !_saved.Off;
+        Avalonia.Automation.AutomationProperties.SetName(_on, T.Get("chp.on"));
+        var onText = new TextBlock { Text = T.Get("chp.on"), FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap };
+        _offHelp = new TextBlock { Text = T.Get("chp.offHelp"), FontSize = 13, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        _offHelp[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        var onCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), Background = Brushes.Transparent, Children = { onText, _offHelp } };
+        onCol.Tapped += (_, _) => _on.IsChecked = _on.IsChecked != true; // a tap on the whole row turns it
+        var onGrid = new Grid { Name = "ChannelOnRow", ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 56 };
+        Grid.SetColumn(_on, 1);
+        onGrid.Children.AddRange([onCol, _on]);
+        _onRow = onGrid;
+        _on.IsCheckedChanged += (_, _) => { Refresh(); ApplySoon(now: true); };
+
+        var editor = new StackPanel { Margin = new Thickness(16, 0, 16, 0), Spacing = 20, Children =
         {
+            _onRow,
             _modeSection,
             _latest, _picked, _keywords,
         } };
         var galleryLabel = Label("chp.gallery");
         galleryLabel.Margin = new Thickness(16, 24, 16, 8);
+        _galleryLabel = galleryLabel;
+
+        // rc.12 (Д9а, Д9б): the numbers and "Remove" under the bar.
+        _subAt[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        var delText = _delText = new TextBlock { Text = T.Get("chp.delete"), FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
+        delText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Danger").ToBinding();
+        _delIcon = Icon("Icon.trash", "Danger");
+        _delete = new Button { Name = "ChannelDelete", Classes = { "danger-ghost" }, Margin = new Thickness(8, 0, -12, 0), VerticalAlignment = VerticalAlignment.Center,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _delIcon, delText } } };
+        Avalonia.Automation.AutomationProperties.SetName(_delete, T.Get("ch.removeName", ("channel", channel)));
+        _delete.Click += (_, _) =>
+        {
+            // Review rc.12: a change still waiting for its pause is applied now (not lost if "Cancel"); the removal waits
+            // for it (ConfirmRemove), so it cannot put the channel back afterwards.
+            ApplyPendingOnBack();
+            DeleteRequested?.Invoke(_channel);
+        };
+        var subCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _subAt, _sub } };
+        var subGrid = new Grid { Name = "ChannelNumbers", ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 44, Margin = new Thickness(16, 0, 16, 12) };
+        Grid.SetColumn(_delete, 1);
+        subGrid.Children.AddRange([subCol, _delete]);
+        _subBlock = subGrid;
+        _deleteLast = new TextBlock { Name = "ChannelDeleteLast", Text = T.Get("chp.deleteLast"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, -8, 16, 12) };
+        _deleteLast[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
         // Variant B: "Marked what I take: N" over the grid (by the draft, over the whole channel).
         _takenIcon = Icon("Icon.check", "Muted");
         _takenText.TextWrapping = TextWrapping.Wrap;
@@ -269,6 +360,7 @@ public sealed class ChannelPageView : UserControl
         _albumRow = albumGrid;
         _albumRow.IsVisible = false;
         Gallery.AlbumChanged += UpdateAlbumRow;
+        Gallery.PicksChanged += UpdateAlbumRow;
         _takenText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
         // П5: "Albums / Each" over the grid; albums by default (not kept after leaving the page).
         var view = new EvenGrid { Name = "AlbumModes", Columns = 2 };
@@ -285,13 +377,14 @@ public sealed class ChannelPageView : UserControl
         }
         Gallery.Albums = true;
         // The settings are the gallery's first row: they scroll away with the grid (design check).
-        _settings = new StackPanel { Children = { _sub, editor, galleryLabel } };
+        _settings = new StackPanel { Children = { _subBlock, _deleteLast, _problem, editor, galleryLabel } };
         var head = new StackPanel { Name = "ChannelHead", Margin = new Thickness(0, 8, 0, 0), Children = { _settings, viewRow, _takenRow, _albumRow } };
         // The filters that are on: under "Albums / Each" and the filter button, over the grid (П4; rc.9 had it on top).
         if (Gallery.FilterRow is { } filters)
         {
             (filters.Parent as Panel)?.Children.Remove(filters);
-            head.Children.Insert(head.Children.IndexOf(viewRow) + 1, filters);
+            _filtersHolder.Children.Add(filters); // a holder of its own: hidden on a broken channel's page (27f)
+            head.Children.Insert(head.Children.IndexOf(viewRow) + 1, _filtersHolder);
         }
 
         // rc.10 (Д8д): no "Save" and no footer — every change applies itself.
@@ -303,12 +396,14 @@ public sealed class ChannelPageView : UserControl
         _app.Engine.StatusChanged += OnStatus;
         Refresh();
         UpdateCounts();
+        ShowProblem();
         PlayerHomeView.RegisterNames(this, modeGrid, _count, _words, view);
     }
 
     private void OnStatus(Twp.Core.Engine.EngineStatus st) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
     {
         UpdateCounts();
+        ShowProblem();
         // A sync that ended brought new posts: the marks follow (the draft may take some of them).
         if (st.LastSync != _lastSync) { _lastSync = st.LastSync; if (Mode != SourceMode.Posts) UpdateMarks(); }
     });
@@ -333,6 +428,15 @@ public sealed class ChannelPageView : UserControl
     {
         var title = _app.Engine.TitleOf(_channel);
         var a = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), ClipToBounds = true };
+        if (Problem is not null)
+        {
+            // 27f: a DangerSoft circle with the alert instead of the photo.
+            a[!Border.BackgroundProperty] = this.GetResourceObservable("DangerSoft").ToBinding();
+            var alert = Icon("Icon.alert", "Danger");
+            alert.HorizontalAlignment = HorizontalAlignment.Center;
+            a.Child = alert;
+            return a;
+        }
         a[!Border.BackgroundProperty] = this.GetResourceObservable("AccentSoft").ToBinding();
         var letter = new TextBlock { Text = System.Globalization.StringInfo.GetNextTextElement(string.IsNullOrWhiteSpace(title) ? _channel : title).ToUpperInvariant(),
             FontSize = 13, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -354,7 +458,8 @@ public sealed class ChannelPageView : UserControl
     private bool _detached;
 
     /// <summary>The page bar's title: the channel's name, else @username.</summary>
-    public string Title => Gallery.OpenAlbumImages is { } album ? T.Get("alb.title", ("n", album.Count)) : _app.Engine.TitleOf(_channel) is { Length: > 0 } t ? t : "@" + _channel;
+    public string Title => Gallery.OpenAlbumImages is { } album ? T.Get("alb.title", ("n", album.Count))
+        : Problem is null && _app.Engine.TitleOf(_channel) is { Length: > 0 } t ? t : "@" + _channel; // 27f: @username on a broken channel
 
     public void SetBottomInset(double inset)
     {
@@ -379,6 +484,7 @@ public sealed class ChannelPageView : UserControl
         LatestOrientation = Chosen(_latestOrient, _saved.LatestOrientation),
         Keywords = _words.Text ?? "",
         KeywordOrientation = Chosen(_wordOrient, _saved.KeywordOrientation),
+        Off = Off ? true : null,
     };
 
     /// <summary>The draft differs from what is applied (a field waiting for its pause; tests).</summary>
@@ -386,16 +492,23 @@ public sealed class ChannelPageView : UserControl
     {
         var d = Draft();
         return d.Mode != _saved.Mode || d.LatestCount != _saved.LatestCount || d.LatestOrientation != _saved.LatestOrientation
-            || KeywordMatcher.Parse(d.Keywords) is var w && string.Join(", ", w) != _saved.Keywords || d.KeywordOrientation != _saved.KeywordOrientation;
+            || KeywordMatcher.Parse(d.Keywords) is var w && string.Join(", ", w) != _saved.Keywords || d.KeywordOrientation != _saved.KeywordOrientation
+            || (d.Off == true) != _saved.Off;
     }
 
     private void Refresh()
     {
         var mode = Mode;
-        if (Gallery.PhoneActions is { } more) more.IsVisible = mode == SourceMode.Posts; // "⋮" (select all…) only in "Selected"
-        _latest.IsVisible = mode == SourceMode.Latest;
-        _picked.IsVisible = mode == SourceMode.Posts;
-        _keywords.IsVisible = mode == SourceMode.Keywords;
+        var off = Off;
+        // "⋮" (select all…) only in "Selected", and not while the channel is off (its ticks do not change then).
+        if (Gallery.PhoneActions is { } more) more.IsVisible = mode == SourceMode.Posts && !off && Problem is null;
+        // Д9в: off — the help under the switch; the modes greyed out (the chosen one stays marked), their settings hidden.
+        _offHelp.IsVisible = off;
+        _modeSection.Opacity = off ? 0.45 : 1;
+        _modeSection.IsEnabled = !off;
+        _latest.IsVisible = mode == SourceMode.Latest && !off;
+        _picked.IsVisible = mode == SourceMode.Posts && !off;
+        _keywords.IsVisible = mode == SourceMode.Keywords && !off;
         if (mode == SourceMode.Keywords) UpdateHintsSoon(); else _hintsRow.IsVisible = false;
         _latestHelp.Text = OrientHelp(Chosen(_latestOrient, _saved.LatestOrientation));
         _wordOrientHelp.Text = OrientHelp(Chosen(_wordOrient, _saved.KeywordOrientation));
@@ -413,6 +526,17 @@ public sealed class ChannelPageView : UserControl
     private void UpdateMarks()
     {
         _marks?.Cancel();
+        _wordsFound.IsVisible = false;
+        // Д9в (off) and Д9г state 1 ("By word" with no word in the field): plain tiles — no ticks, marks or dimming.
+        if (Off || Mode == SourceMode.Keywords && KeywordMatcher.Parse(_words.Text).Count == 0)
+        {
+            _takenRow.IsVisible = false;
+            TakenStyle(false);
+            Taken = null;
+            if (!Gallery.Plain || Gallery.TakenMarks is null) { Gallery.Plain = true; Gallery.TakenMarks = _ => false; Gallery.RefreshMarks(); }
+            return;
+        }
+        if (Gallery.Plain) Gallery.Plain = false;
         if (Mode == SourceMode.Posts)
         {
             _takenRow.IsVisible = false;
@@ -422,6 +546,7 @@ public sealed class ChannelPageView : UserControl
         }
         var cts = _marks = new CancellationTokenSource();
         var draft = Draft();
+        Taken = null; // counting: the pending line waits for the new count (ShowPending)
         // 21i: until the counting is done — a spinner and "I'll mark them once the pictures are loaded".
         _takenRow.IsVisible = !Gallery.AlbumOpen;
         TakenStyle(false);
@@ -441,7 +566,6 @@ public sealed class ChannelPageView : UserControl
             if (cts.IsCancellationRequested || !t.IsCompletedSuccessfully) return;
             var taken = t.Result;
             Taken = taken;
-            _takenRow.IsVisible = !Gallery.AlbumOpen;
             _takenIcon.Classes.Set("spin", false);
             // 21e: "By word" with nothing in the channel — a WarnSoft banner instead of a count of 0 and the grid.
             // 21e: words that nothing has (an empty field is the info line, not this banner).
@@ -450,13 +574,34 @@ public sealed class ChannelPageView : UserControl
             _takenIcon[!LineIcon.DataProperty] = this.GetResourceObservable(none ? "Icon.warn" : "Icon.check").ToBinding();
             _takenIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable(none ? "Warn" : "Muted").ToBinding();
             _takenText[!TextBlock.ForegroundProperty] = this.GetResourceObservable(none ? "Warn" : "Muted").ToBinding();
-            _takenText.Text = none ? T.Get("chp.wordEmpty") : T.Get("chp.taken", ("n", taken.Count));
+            _takenNone = none;
+            if (none) _takenText.Text = T.Get("chp.wordEmpty");
+            ShowPending();
+            _wordsFound.IsVisible = Mode == SourceMode.Keywords && taken.Count > 0 && !_noCaptions.IsVisible; // Д9г state 3
             Gallery.TakenMarks = i => taken.Contains(i.Key);
             Gallery.RefreshMarks();
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private bool _wordsTyped;
+    private bool _takenNone;
+
+    /// <summary>
+    /// Д9а: the count is said once, under the bar; over the grid only "taking M, K not downloaded yet" when M > N — again
+    /// whenever the number in the mix changes (QA 27c: it stayed at "K = M" from before the pictures came).
+    /// </summary>
+    private void ShowPending()
+    {
+        if (Taken is not { } taken || Mode == SourceMode.Posts || Off || Problem is not null) return;
+        var inMix = _app.Engine.CountsByChannel().GetValueOrDefault(_channel);
+        var pending = !_takenNone && taken.Count > inMix;
+        if (pending)
+        {
+            _takenIcon[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.download").ToBinding();
+            _takenText.Text = T.Get("chp.takenPending", ("m", taken.Count), ("n", taken.Count - inMix));
+        }
+        _takenRow.IsVisible = !Gallery.AlbumOpen && (_takenNone || pending);
+    }
     internal static TimeSpan MarksDelay { get; set; } = TimeSpan.FromMilliseconds(300);
 
     /// <summary>What the draft takes now (tests).</summary>
@@ -465,22 +610,88 @@ public sealed class ChannelPageView : UserControl
     private void UpdateCounts()
     {
         var saved = _app.Engine.CountsByChannel().GetValueOrDefault(_channel);
+        // Д9а: "@username" (only when the bar shows the channel's name), then "N in the mix · K hidden".
+        _subAt.Text = "@" + _channel;
+        _subAt.IsVisible = Problem is null && _app.Engine.TitleOf(_channel) is { Length: > 0 };
         _sub.Inlines?.Clear();
         _sub.Inlines ??= [];
-        var at = new Avalonia.Controls.Documents.Run("@" + _channel + " · ");
-        at[!Avalonia.Controls.Documents.TextElement.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
-        _sub.Inlines.Add(at);
         _sub.Inlines.Add(new Avalonia.Controls.Documents.Run(T.Get("ch.count", ("n", saved))) { FontWeight = FontWeight.SemiBold });
+        var hidden = _app.Engine.HiddenCountIn(_channel);
+        if (hidden > 0 && Problem is null)
+        {
+            var h = new Avalonia.Controls.Documents.Run(" · " + T.Get("chp.hiddenCount", ("n", hidden))) { FontWeight = FontWeight.Normal };
+            h[!Avalonia.Controls.Documents.TextElement.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+            _sub.Inlines.Add(h);
+        }
+        // Д9б: the only channel cannot go — "Remove" disabled, the reason under the numbers.
+        var only = _app.Engine.Settings.AllChannels.Count <= 1;
+        _delete.IsEnabled = !only;
+        _delete.Focusable = !only;
+        _delete.Opacity = only ? 0.55 : 1;
+        // 27e: off — Muted (not a pale red that looks tappable).
+        _delText[!TextBlock.ForegroundProperty] = this.GetResourceObservable(only ? "Muted" : "Danger").ToBinding();
+        _delIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable(only ? "Muted" : "Danger").ToBinding();
+        _deleteLast.IsVisible = only;
+
         var picked = _app.Engine.PickedCountIn(_channel);
-        // rc.10 (Д8е): 0 ticks is allowed — an info line instead of "Selected: N" (the channel gives nothing).
-        _pickedLine.Text = picked > 0 ? T.Get("gal.picked", ("n", picked)) : T.Get("chp.pickedZero");
-        _pickedLine.FontWeight = picked > 0 ? FontWeight.SemiBold : FontWeight.Normal;
-        _pickedLine.FontSize = picked > 0 ? 14 : 13;
-        _pickedLine[!TextBlock.ForegroundProperty] = this.GetResourceObservable(picked > 0 ? "Text" : "Muted").ToBinding();
-        _pickedIcon[!LineIcon.DataProperty] = this.GetResourceObservable(picked > 0 ? "Icon.check" : "Icon.info").ToBinding();
-        _pickedIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable(picked > 0 ? "Accent" : "Muted").ToBinding();
-        // "By word" with an empty field: not an error, an info line under the field's help.
-        _wordsNone.IsVisible = Mode == SourceMode.Keywords && KeywordMatcher.Parse(_words.Text).Count == 0;
+        // rc.10 (Д8е): 0 ticks is allowed — an info line (the channel gives nothing). Д9а: "Selected: N" is gone (the
+        // number is under the bar); only "M selected, K not downloaded yet" when some are not downloaded.
+        var pending = picked > saved;
+        _pickedLine.Text = picked == 0 ? T.Get("chp.pickedZero") : pending ? T.Get("chp.pickedPending", ("m", picked), ("n", picked - saved)) : "";
+        ((Control)_pickedLine.Parent!).IsVisible = picked == 0 || pending;
+        _pickedLine.FontWeight = FontWeight.Normal;
+        _pickedLine.FontSize = 13;
+        _pickedLine[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        _pickedIcon[!LineIcon.DataProperty] = this.GetResourceObservable(picked == 0 ? "Icon.info" : "Icon.download").ToBinding();
+        _pickedIcon[!LineIcon.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        // Д9г: a channel without captions says so (instead of the state's line); state 1 — no word in the field.
+        var keywords = Mode == SourceMode.Keywords;
+        _noCaptions.IsVisible = keywords && _noCaptionsKnown;
+        _wordsNone.IsVisible = keywords && !_noCaptions.IsVisible && KeywordMatcher.Parse(_words.Text).Count == 0;
+        if (_noCaptions.IsVisible) _wordsFound.IsVisible = false;
+        ShowPending();
+    }
+
+    /// <summary>27f / 27f2: a channel not found or restricting saving — the numbers, "Remove" and a banner, nothing else.</summary>
+    private void ShowProblem()
+    {
+        var problem = Problem;
+        var broken = problem is not null;
+        _problem.IsVisible = broken;
+        foreach (var c in _settings.Children) if (c != _subBlock && c != _deleteLast && c != _problem) c.IsVisible = !broken;
+        _viewRow.IsVisible = !broken && !Gallery.AlbumOpen;
+        _filtersHolder.IsVisible = !broken;
+        if (broken) { _takenRow.IsVisible = false; Gallery.GridHidden = true; }
+        if (Gallery.PhoneActions is { } more && broken) more.IsVisible = false;
+        if (!broken) { if (_wasBroken) { Gallery.GridHidden = false; Refresh(); } _wasBroken = false; return; }
+        _wasBroken = true;
+        var bad = problem == Twp.Core.Engine.ChannelProblem.NotFound;
+        var brush = bad ? "Danger" : "Warn";
+        _problem[!Border.BackgroundProperty] = this.GetResourceObservable(bad ? "DangerSoft" : "WarnSoft").ToBinding();
+        var text = new TextBlock { Text = T.Get(bad ? "chp.notFoundBody" : "chp.protectedBody"), FontSize = 13, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 0) };
+        text[!TextBlock.ForegroundProperty] = this.GetResourceObservable(brush).ToBinding();
+        var icon = Icon(bad ? "Icon.alert" : "Icon.warn", brush);
+        icon.Size = 20;
+        icon.VerticalAlignment = VerticalAlignment.Top;
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        Grid.SetColumn(text, 1);
+        g.Children.AddRange([icon, text]);
+        _problem.Child = g;
+    }
+    private bool _wasBroken;
+    private bool _noCaptionsKnown;
+
+    /// <summary>An icon 16 and a Muted 13/18 line under a field (Д8е, Д9г).</summary>
+    private Control InfoLine(string icon, string iconBrush, string text)
+    {
+        var t = new TextBlock { Text = text, FontSize = 13, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 0, 0, 0) };
+        t[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        var i = Icon(icon, iconBrush);
+        i.VerticalAlignment = VerticalAlignment.Top;
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
+        Grid.SetColumn(t, 1);
+        g.Children.AddRange([i, t]);
+        return g;
     }
 
     private static string OrientHelp(ImageOrientation o) => T.Get(o switch

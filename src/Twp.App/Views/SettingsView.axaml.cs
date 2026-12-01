@@ -971,7 +971,7 @@ public partial class SettingsView : UserControl
             IntervalMinutes = SelectedInterval() ?? _initial.IntervalMinutes,
             CacheLimitGb = (int)(CacheGb.Value ?? _initial.CacheLimitGb),
             Language = SelectedLanguage(),
-            Fit = FitBox.SelectedIndex is var f and >= 0 and < 6 ? FitOrder[f] : _initial.Fit,
+            Fit = _phone ? SelectedFitP() : FitBox.SelectedIndex is var f and >= 0 and < 6 ? FitOrder[f] : _initial.Fit,
             Target = _phone ? SelectedTarget() : _initial.Target,
             SyncNetwork = _phone ? SelectedNetwork() : _initial.SyncNetwork,
             SyncHours = _phone ? SelectedSyncHours() : _initial.SyncHours,

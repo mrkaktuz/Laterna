@@ -26,6 +26,13 @@ public sealed class Blacklist : IBlacklist
 
     public const long MaxBytes = 4 * 1024 * 1024;
 
+    /// <summary>rc.12 (Д9а): how many pictures of the channel are hidden (keys are "channel/document").</summary>
+    public int CountIn(string channel)
+    {
+        var prefix = channel.ToLowerInvariant() + "/";
+        lock (_gate) return _keys.Count(k => k.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
     public static Blacklist Load(string path)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);

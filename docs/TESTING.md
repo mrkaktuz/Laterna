@@ -331,6 +331,26 @@ I4–I6 — channels, albums, sign-in, tour:
 10. After a clean install: after the first wallpaper's question the tour shows three tips (player, channels, gear);
     "Skip" closes it; it does not come back after a restart.
 
+## Stage 4 — rc.12
+
+Install rc.12 over rc.11 (settings stay); about 15 minutes.
+
+1. Home: the channel rows have a chevron and no buttons; a tap anywhere on a row opens the channel's page.
+2. A channel's page: under the bar "@name" and "N in the mix" once (with "· K hidden" when you hid some); in "Selected"
+   no "Selected: N" line. **Remove** asks; removing goes back home without that row. With one channel it is off and
+   says why.
+3. **Take from this channel** off: the modes grey out, the gallery has no ticks or marks; home: the row says "Turned
+   off", its count is 0; **Update** does not check it. On again: the same mode and words as before. All off: the player
+   says so.
+4. "By word": an empty field or "#" — "No words yet…", the grid plain; a word with matches — "Matches are ticked below";
+   a word without — the yellow banner. The pills under the field show without tapping into it; a tap adds the word
+   and no keyboard opens. A channel without captions says so and has no pills.
+5. An album: "Select the whole album", then take a tick off by hand — the chip is no longer "all". ⋮ → Clear all: no
+   album keeps a tick. The ⋮ menu's note wraps on several lines.
+6. Settings → **How to fit**: Fill / Fit / Stretch apply at once; with a landscape picture: Fill shows its middle on the
+   home screen (not the left edge), Fit — all of it over a blurred copy, Stretch — pulled to the screen; the current
+   picture in the player looks the same.
+
 ## Stage 4 — rc.11
 
 1. Settings → About: tap the version number. The line under it shows "Checking for updates…", then "This is the latest version." (or

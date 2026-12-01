@@ -43,6 +43,12 @@ public partial class GalleryView : UserControl
     /// </summary>
     internal Func<ChannelImage, bool>? TakenMarks { get; set; }
 
+    /// <summary>
+    /// rc.12 (Д9в, Д9г state 1): plain tiles — no tick, no mark, no dimming (a channel turned off, "By word" with no words).
+    /// Set together with <see cref="TakenMarks"/> (nothing is ticked by a tap: it opens the view).
+    /// </summary>
+    internal bool Plain { get; set; }
+
     /// <summary>The tiles on screen show the current marks or ticks again.</summary>
     internal void RefreshMarks()
     {
@@ -894,6 +900,16 @@ public partial class GalleryView : UserControl
         {
             if (Image is not { } image) return;
             UpdateDownload(image);
+            if (_owner.Plain && _owner.TakenMarks is not null)
+            {
+                _check.IsVisible = false;
+                _frame.IsVisible = false;
+                _tile.Opacity = 1;
+                _hiddenLabel.IsVisible = false;
+                _hidden = false;
+                ShowPicture();
+                return;
+            }
             if (_owner.TakenMarks is { } taken)
             {
                 // Variant B (rc.10, Д8а): "taken" looks like a tick of "Selected" — the 28 circle top right, Accent, and
@@ -1082,7 +1098,11 @@ public partial class GalleryView : UserControl
         foreach (var a in _liveAlbums) a.Refresh();
         if (ViewerOpen) UpdateViewPick();
         if (OnlyPicked.IsChecked == true && !pick) Rebuild();
+        PicksChanged?.Invoke();
     }
+
+    /// <summary>rc.12: ticks changed (one, many, an album's): the open album's "Select the whole album" follows (RC11 п.1).</summary>
+    internal event Action? PicksChanged;
 
     /// <summary>Counters on the tabs, the footer, the mode banner.</summary>
     private void UpdateCommon()
@@ -1249,9 +1269,10 @@ public partial class GalleryView : UserControl
         LimitBanner.IsVisible = result == PickResult.Limit;
         if (result == PickResult.Failed) { ErrBanner.IsVisible = true; RetryButton.IsVisible = false; }
         UpdateCommon();
-        foreach (var t in _live) t.Refresh();
+        RefreshMarks(); // rc.12 (RC11 п.3): the album tiles too, not only the single pictures
         if (ViewerOpen) UpdateViewPick();
         if (OnlyPicked.IsChecked == true) Rebuild();
+        PicksChanged?.Invoke();
     }
 
     private void AskConfirm(string title, string body, string ok, Action action)

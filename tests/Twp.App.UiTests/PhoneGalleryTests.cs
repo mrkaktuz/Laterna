@@ -245,7 +245,7 @@ public class PhoneGalleryTests
             Localization.Apply(UiLanguage.En);
             var (app, _, win, view, _) = Open(Path.Combine(dir, "m"), 360, 800);
             var menu = view.MenuForTests();
-            Assert.Contains(T.Get("gal.selTip"), menu.GetLogicalDescendantsText());
+            Assert.Contains(T.Get("chp.menuNote"), menu.GetLogicalDescendantsText());
             // A full-width row, not a 44 px icon button (design review I4-1).
             menu.Measure(new Size(360, 800));
             menu.Arrange(new Rect(menu.DesiredSize));
@@ -254,6 +254,32 @@ public class PhoneGalleryTests
             Assert.True(all.IsEnabled);
             Click(all);
             Assert.Equal(view.LoadedCount, app.Engine.PickedCount);
+            Stop(app, win);
+        });
+    }
+
+    [Fact] // rc.12 (RC11 п.6): in the real "⋮" flyout the note wraps inside the card (no sideways scroll, nothing cut)
+    public void TheMenuNoteWrapsInTheFlyout()
+    {
+        OnPhone(dir =>
+        {
+            Localization.Apply(UiLanguage.Uk);
+            var (app, _, win, view, _) = Open(Path.Combine(dir, "w"), 412, 915);
+            var more = view.PhoneActions as Button ?? ((Panel)view.PhoneActions!).Children.OfType<Button>().First(b => b.Name == "PhoneMore");
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            for (var i = 0; i < 5; i++) Ui.Pump();
+            var presenter = win.GetVisualDescendants().OfType<Avalonia.Controls.FlyoutPresenter>()
+                .Concat(TopLevel.GetTopLevel(win)!.GetVisualDescendants().OfType<Avalonia.Controls.FlyoutPresenter>())
+                .Concat(Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(win)?.GetVisualDescendants().OfType<Avalonia.Controls.FlyoutPresenter>() ?? [])
+                .FirstOrDefault();
+            Assert.NotNull(presenter);
+            var note = presenter!.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == T.Get("chp.menuNote"));
+            var card = presenter.Bounds;
+            Assert.True(card.Width <= 282.5, $"menu {card.Width} wide");                                              // Д9ґ: 280 + the frame
+            Assert.True(note.Bounds.Width <= card.Width - 23, $"note {note.Bounds.Width} in a {card.Width} card");   // 12 + 12 margins
+            Assert.True(note.Bounds.Height > 20, "the note is on more than one line");
+            var scroll = presenter.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+            if (scroll is not null) Assert.Equal(0, scroll.Extent.Width - scroll.Viewport.Width, 1);
             Stop(app, win);
         });
     }
