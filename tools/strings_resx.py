@@ -19,6 +19,31 @@ OUT = ROOT / "src/Twp.App/Resources"
 
 # Strings that need number agreement: key -> {uk: (one, few, many), en: (one, other)}
 PLURALS = {
+    # 0.3.0 (Д11б): pictures in a mix; pictures that leave the mixes with a removed channel.
+    "mix.count": {
+        "uk": ("{n} картинка", "{n} картинки", "{n} картинок"),
+        "en": ("{n} picture", "{n} pictures"),
+    },
+    "ch.delBodyN": {
+        "uk": ("З {mixes} зникне {n} картинка. Канал можна додати знову — вона повернеться.",
+               "З {mixes} зникнуть {n} картинки. Канал можна додати знову — вони повернуться.",
+               "З {mixes} зникне {n} картинок. Канал можна додати знову — вони повернуться."),
+        "en": ("{n} picture will leave {mixes}. You can add the channel again — it’ll come back.",
+               "{n} pictures will leave {mixes}. You can add the channel again — they’ll come back."),
+    },
+    # 0.3.0 (Д11в): "24 pictures in 3 mixes" — {mixes} is formatted first (ch.mixesLoc / ch.mixesGen with M), then {n}.
+    "ch.inMixes": {
+        "uk": ("{n} картинка в {mixes}", "{n} картинки в {mixes}", "{n} картинок у {mixes}"),
+        "en": ("{n} picture in {mixes}", "{n} pictures in {mixes}"),
+    },
+    "ch.mixesLoc": {
+        "uk": ("{n} добірці", "{n} добірках", "{n} добірках"),
+        "en": ("{n} mix", "{n} mixes"),
+    },
+    "ch.mixesGen": {
+        "uk": ("{n} добірки", "{n} добірок", "{n} добірок"),
+        "en": ("{n} mix", "{n} mixes"),
+    },
     "set.statusCount": {
         "uk": ("{n} шпалера в черзі", "{n} шпалери в черзі", "{n} шпалер у черзі"),
         "en": ("{n} wallpaper in rotation", "{n} wallpapers in rotation"),

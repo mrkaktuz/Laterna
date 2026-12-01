@@ -216,7 +216,10 @@ public class UpdateTests
         await u.CheckNowAsync(Ct);
         Assert.Equal(UpdateState.Error, u.Status.State);
         Assert.Null(u.Ready());
-        Assert.Empty(Directory.GetFiles(t.File("update")));               // no part, no staged file (a failed check is not "checked")
+        // No part, no staged file; update.json holds the install's channel only (0.3.0), no check time (a failed check is not "checked").
+        Assert.DoesNotContain(Directory.GetFiles(t.File("update")), f => Path.GetFileName(f) != "update.json");
+        var json = Path.Combine(t.File("update"), "update.json");
+        if (File.Exists(json)) Assert.DoesNotContain("lastCheck", File.ReadAllText(json).Replace("\"lastCheck\": null", ""));
     }
 
     [Fact] // I5.3

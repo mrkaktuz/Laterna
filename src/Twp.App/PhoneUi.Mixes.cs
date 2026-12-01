@@ -1,0 +1,689 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Twp.App.Controls;
+using Twp.App.Views;
+using Twp.Core;
+using Twp.Core.Mixes;
+using Twp.Core.Settings;
+using Screens = Twp.Core.Mixes.Screens;
+
+namespace Twp.App;
+
+/// <summary>
+/// 0.3.0 (Д11б, Д + П; 31k–31r3): the "Mixes" tab — the list, a new mix, the rule, a mix's page, its way of placing,
+/// rename and remove, and the view of a mix with "Set…" (and its warnings), "To mix", "Save" and "More".
+/// </summary>
+internal sealed partial class PhoneUi
+{
+    private MixesView? _mixesView;
+
+    /// <summary>The views open now (tests).</summary>
+    internal MixesView? MixesTab => _mixesView;
+    internal MixPageView? MixPage { get; private set; }
+    internal RuleView? RulePage { get; private set; }
+    internal MixViewer? MixView { get; private set; }
+
+    private PhonePage MixesTabPage()
+    {
+        var view = new MixesView(_app, ScreensOrThrow, MixesOrThrow);
+        _mixesView = view;
+        view.MixRequested += ShowMix;
+        view.AddRequested += () => ShowNewMix(null);
+        return new PhonePage
+        {
+            Content = view,
+            Title = () => T.Get("nav.mixes"),
+            Actions = Gear(),
+            BottomInset = view.SetBottomInset,
+            Shown = view.Update,
+            Reselected = view.ScrollToTop,
+            Closed = () => { view.OnClosed(); if (_mixesView == view) _mixesView = null; },
+        };
+    }
+
+    // ---- a mix's page (31m) -------------------------------------------------------------------------------------
+
+    internal void ShowMix(string id)
+    {
+        var mixes = MixesOrThrow;
+        if (mixes.Find(id) is not { } mix) return;
+        var view = new MixPageView(_app, ScreensOrThrow, mixes, id);
+        MixPage = view;
+        view.RuleRequested += m => ShowRule(m, null);
+        view.FitRequested += ShowFitSheet;
+        view.AddFromRequested += AddFromChannels;
+        view.ColorSheetRequested += v => ShowColorSheet(v.Colors, v.SetColors);
+        view.ViewRequested += (m, pictures, index) => ShowMixViewer(m, pictures, index);
+        Control? actions = null;
+        if (mix.Removable || mix.Renamable)
+        {
+            var dots = new Button { Name = "MixMenu", Classes = { "ghost" }, Width = 44, Height = 44, Padding = default, Content = MixUi.Icon("Icon.dots", 24, "Text") };
+            ((LineIcon)dots.Content).HorizontalAlignment = HorizontalAlignment.Center;
+            Avalonia.Automation.AutomationProperties.SetName(dots, T.Get("mix.menu"));
+            dots.Click += (_, _) => ShowMixMenu(dots, id);
+            actions = dots;
+        }
+        PhonePage? page = null;
+        page = new PhonePage
+        {
+            Content = view,
+            Title = () => mixes.Find(id) is { } m ? MixUi.NameOf(m) : "",
+            Actions = actions,
+            BottomInset = view.SetBottomInset,
+            Shown = () => { view.Update(); Shell.RefreshBar(); },
+            Closed = () => { view.OnClosed(); if (MixPage == view) MixPage = null; },
+        };
+        Shell.Push(page);
+    }
+
+    private void ShowMixMenu(Control anchor, string id)
+    {
+        if (MixesOrThrow.Find(id) is not { } mix) return;
+        var items = new StackPanel { Width = 240 };
+        Button Item(string name, string icon, string text, string brush, Action click)
+        {
+            var label = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+            label[!TextBlock.ForegroundProperty] = label.GetResourceObservable(brush).ToBinding();
+            var b = new Button { Name = name, MinHeight = 48, Padding = new Thickness(16, 0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default,
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { MixUi.Icon(icon, 16, brush), label } } };
+            b.Click += (_, _) => { CloseMenu(); click(); };
+            return b;
+        }
+        if (mix.Renamable) items.Children.Add(Item("MixRename", "Icon.pencil", T.Get("mix.rename"), "Text", () => ShowRename(id)));
+        items.Children.Add(Item("MixDelete", "Icon.trash", T.Get("mix.delete"), "Danger", () => ShowDeleteMix(id)));
+        ShowMenu(anchor, items, 240, highlight: false, "MixMenuCard");
+        MixMenuForTests = items;
+    }
+
+    internal StackPanel? MixMenuForTests { get; private set; }
+
+    // ---- new mix (31k2, 31k3) -----------------------------------------------------------------------------------
+
+    /// <param name="with">A picture the new mix starts with ("To mix" → "New mix…").</param>
+    /// <param name="many">Several chosen on a channel's page ("Add to mix…" → "New mix…").</param>
+    internal void ShowNewMix(ChannelImage? with, IReadOnlyList<ChannelImage>? many = null)
+    {
+        IReadOnlyList<ChannelImage>? start = many ?? (with is null ? null : [with]);
+        var mixes = MixesOrThrow;
+        var box = new TextBox { Name = "NewMixName", PlaceholderText = T.Get("new.namePh"), MaxLength = 60, MinHeight = 44 };
+        var err = new TextBlock { Name = "NewMixError", FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        err[!TextBlock.ForegroundProperty] = err.GetResourceObservable("Danger").ToBinding();
+        var errRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
+        Grid.SetColumn(err, 1);
+        errRow.Children.AddRange([MixUi.Icon("Icon.alert", 16, "Danger"), err]);
+        var auto = new ToggleSwitch { Name = "NewMixAuto", IsChecked = true, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
+        var group = "newmix-" + Guid.NewGuid().ToString("N");
+        var byRule = new RadioButton { Name = "NewMixRule", GroupName = group, IsChecked = true, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6, 0, 6) };
+        var empty = new RadioButton { Name = "NewMixEmpty", GroupName = group, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6, 0, 6) };
+        Control Choice(RadioButton r, string title, string help, Control? extra)
+        {
+            var helpText = MixUi.Muted(help);
+            helpText.Classes.Add("may-wrap");
+            var content = new StackPanel { Children = { new TextBlock { Text = title, FontSize = 14, LineHeight = 20, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Classes = { "may-wrap" } }, helpText } };
+            r.Content = content;
+            var inner = new StackPanel { Children = { r } };
+            if (extra is not null) inner.Children.Add(extra);
+            var card = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(8, 4, 12, 8), Child = inner };
+            card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
+            void Paint()
+            {
+                card.BorderThickness = new Thickness(r.IsChecked == true ? 2 : 1);
+                card[!Border.BorderBrushProperty] = card.GetResourceObservable(r.IsChecked == true ? "Accent" : "Border").ToBinding();
+            }
+            r.IsCheckedChanged += (_, _) => Paint();
+            Paint();
+            return card;
+        }
+        var autoRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(36, 6, 0, 0) };
+        var autoText = new StackPanel { Children = { new TextBlock { Text = T.Get("new.auto"), FontSize = 13, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap }, MixUi.Muted(T.Get("new.autoHelp")) } };
+        Grid.SetColumn(auto, 1);
+        autoRow.Children.AddRange([autoText, auto]);
+        Avalonia.Automation.AutomationProperties.SetName(auto, T.Get("new.auto"));
+        var how = new StackPanel { Spacing = 8, Children =
+        {
+            new TextBlock { Text = T.Get("new.how"), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 0) },
+            Choice(byRule, T.Get("new.rule"), T.Get("new.ruleHelp"), autoRow),
+            Choice(empty, T.Get("new.empty"), T.Get("new.emptyHelp"), null),
+        } };
+        var content = new StackPanel { Children = { new TextBlock { Text = T.Get("new.name"), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) }, box, errRow, how } };
+        var cancel = new Button { Name = "NewMixCancel", Content = T.Get("set.cancel") };
+        var go = new Button { Name = "NewMixGo", Classes = { "primary" } };
+        string? Error()
+        {
+            var name = (box.Text ?? "").Trim();
+            if (name.Length == 0) return T.Get("new.errEmpty");
+            if (name.Length > Mix.MaxName) return T.Get("new.errLong");
+            // A built-in mix's name as people see it is taken too (two «Чорно-білі» in the list would mislead).
+            if (mixes.All.Any(m => string.Equals(MixUi.NameOf(m).Trim(), name, StringComparison.CurrentCultureIgnoreCase))) return T.Get("new.errDup");
+            return null;
+        }
+        var typed = false;
+        void Refresh()
+        {
+            go.Content = T.Get(byRule.IsChecked == true ? "new.next" : "new.create");
+            var e = Error();
+            err.Text = e;
+            errRow.IsVisible = e is not null && typed;
+            box.Classes.Set("error", errRow.IsVisible); // the frame Danger also while focused
+            go.IsEnabled = e is null;
+        }
+        box.TextChanged += (_, _) => { typed = true; Refresh(); };
+        byRule.IsCheckedChanged += (_, _) => Refresh();
+        Refresh();
+        cancel.Click += (_, _) => CloseSheet();
+        go.Click += (_, _) =>
+        {
+            if (Error() is not null) return;
+            var name = (box.Text ?? "").Trim();
+            CloseSheet();
+            if (byRule.IsChecked == true) { ShowRule(null, (name, auto.IsChecked == true, start)); return; }
+            var (error, created) = mixes.Create(name, null, auto: false, start);
+            if (created is null) { AppLog.Warn($"Mix not created ({error})."); return; }
+            AppLog.Info("Mix created (static).");
+            ShowMix(created.Id);
+        };
+        var sheet = Sheet("NewMixSheet", T.Get("new.title"), content, TwoButtons(cancel, go));
+        SheetForTests = sheet;
+        // The keyboard covers the half of the screen: the choices go while it is open (31k3).
+        if (TopLevel.GetTopLevel(Shell)?.InputPane is { } pane)
+        {
+            void OnPane(object? s, Avalonia.Controls.Platform.InputPaneStateEventArgs e) => how.IsVisible = e.NewState != Avalonia.Controls.Platform.InputPaneState.Open;
+            pane.StateChanged += OnPane;
+            sheet.DetachedFromVisualTree += (_, _) => pane.StateChanged -= OnPane;
+        }
+        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ShowModal(sheet, CloseSheet);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => box.Focus());
+    }
+
+    // ---- the rule (31l) -----------------------------------------------------------------------------------------
+
+    /// <param name="mix">The mix whose rule is edited (changes apply at once); null with <paramref name="creating"/>.</param>
+    private void ShowRule(Mix? mix, (string Name, bool Auto, IReadOnlyList<ChannelImage>? With)? creating)
+    {
+        var mixes = MixesOrThrow;
+        var rule = mix?.Rule ?? new MixRule();
+        var view = new RuleView(_app, ScreensOrThrow, rule, creating is not null);
+        RulePage = view;
+        PhonePage? page = null;
+        view.Changed += r => { if (mix is not null) mixes.SetRule(mix.Id, r); };
+        view.CreateRequested += r =>
+        {
+            var c = creating!.Value;
+            var snapshot = c.Auto ? null : ScreensOrThrow.PicturesOf(new Mix { Auto = true, Rule = r }).Take(Mix.MaxManual).ToList();
+            IReadOnlyList<ChannelImage>? pictures = snapshot is null ? c.With : [.. snapshot.Concat(c.With ?? []).DistinctBy(i => i.Key).Take(Mix.MaxManual)];
+            var (error, created) = c.Auto ? mixes.Create(c.Name, r, auto: true, pictures) : mixes.Create(c.Name, r, auto: false, pictures);
+            if (created is null) { AppLog.Warn($"Mix not created ({error})."); return; }
+            AppLog.Info($"Mix created ({(c.Auto ? "automatic" : "snapshot")}).");
+            if (page is not null) Shell.Close(page);
+            ShowMix(created.Id);
+        };
+        view.PerChannelRequested += (channel, own) => ShowPerChannel(view, channel, own, rule);
+        page = new PhonePage
+        {
+            Content = view,
+            Title = () => T.Get("rule.title", ("name", creating?.Name ?? (mix is null ? "" : MixUi.NameOf(mix)))),
+            NoNav = true,
+            BottomInset = view.SetBottomInset,
+            // A new mix's rule before "Create": "Back" asks (new.discardT).
+            Back = () =>
+            {
+                if (creating is null || !view.Dirty) return false;
+                ShowConfirm(T.Get("new.discardT"), T.Get("new.discardB"), T.Get("new.discardKeep"), T.Get("new.discardOk"), danger: true, () => { if (page is not null) Shell.Close(page); });
+                return true;
+            },
+            Closed = () => { if (RulePage == view) RulePage = null; },
+        };
+        Shell.Push(page);
+    }
+
+    /// <summary>What to take from one channel of a rule: as all / the newest N / by word / not this one.</summary>
+    private void ShowPerChannel(RuleView view, string channel, ChannelSource? own, MixRule rule)
+    {
+        var group = "per-" + Guid.NewGuid().ToString("N");
+        var same = new RadioButton { Name = "PerSame", GroupName = group, Content = T.Get("rule.perSame"), MinHeight = 44, IsChecked = own is null };
+        var newest = new RadioButton { Name = "PerNewest", GroupName = group, Content = T.Get("rule.newest"), MinHeight = 44, IsChecked = own is { Off: not true, Mode: not SourceMode.Keywords } };
+        var words = new RadioButton { Name = "PerWords", GroupName = group, Content = T.Get("rule.word"), MinHeight = 44, IsChecked = own is { Off: not true, Mode: SourceMode.Keywords } };
+        var off = new RadioButton { Name = "PerOff", GroupName = group, Content = T.Get("rule.perOff"), MinHeight = 44, IsChecked = own?.Off == true };
+        var count = new NumericUpDown { Name = "PerCount", Minimum = 1, Maximum = 100, Value = own?.LatestCount ?? rule.Count, FormatString = "0", MinHeight = 44, Width = 140,
+            Margin = new Thickness(32, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
+        var text = new TextBox { Name = "PerWordsText", Text = own?.Keywords ?? "", MinHeight = 44, Margin = new Thickness(32, 0, 0, 8) };
+        void Refresh() { count.IsVisible = newest.IsChecked == true; text.IsVisible = words.IsChecked == true; }
+        foreach (var r in new[] { same, newest, words, off }) r.IsCheckedChanged += (_, _) => Refresh();
+        Refresh();
+        var content = new StackPanel { Children = { same, newest, count, words, text, off } };
+        var cancel = new Button { Name = "PerCancel", Content = T.Get("set.cancel") };
+        var done = new Button { Name = "PerDone", Content = T.Get("chg.done"), Classes = { "primary" } };
+        cancel.Click += (_, _) => CloseSheet();
+        done.Click += (_, _) =>
+        {
+            ChannelSource? result = same.IsChecked == true ? null
+                : off.IsChecked == true ? new ChannelSource { Off = true }
+                : words.IsChecked == true ? new ChannelSource { Mode = SourceMode.Keywords, Keywords = text.Text ?? "" }
+                : new ChannelSource { Mode = SourceMode.Latest, LatestCount = (int)(count.Value ?? rule.Count) };
+            CloseSheet();
+            view.SetPerChannel(channel, result);
+        };
+        var sheet = Sheet("PerChannelSheet", "@" + channel, content, TwoButtons(cancel, done));
+        SheetForTests = sheet;
+        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ShowModal(sheet, CloseSheet);
+    }
+
+    // ---- the way of placing (31m7) ------------------------------------------------------------------------------
+
+    private void ShowFitSheet(Mix mix)
+    {
+        var mixes = MixesOrThrow;
+        var help = MixUi.Muted("");
+        help.Margin = new Thickness(0, 8, 0, 0);
+        var segs = FitSegments(mix.Fit, "MixFit", fit =>
+        {
+            mixes.SetFit(mix.Id, fit);
+            _ = ScreensOrThrow.FitChangedAsync(mix.Id); // the picture a screen took from it is put again now
+        }, help);
+        var note = MixUi.Muted(T.Get("fit.note"));
+        note.Margin = new Thickness(0, 0, 0, 12);
+        var content = new StackPanel { Children = { note, segs, help } };
+        var done = new Button { Name = "FitDone", Content = T.Get("chg.done"), Classes = { "primary" }, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center };
+        done.Click += (_, _) => CloseSheet();
+        var sheet = Sheet("FitSheet", T.Get("set.fitP"), content, done);
+        SheetForTests = sheet;
+        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ShowModal(sheet, CloseSheet);
+    }
+
+    /// <summary>Fill / Fit / Stretch with the help line under them.</summary>
+    private static Border FitSegments(WallpaperFit current, string name, Action<WallpaperFit> chosen, TextBlock help)
+    {
+        var segs = new EvenGrid { Rows = 1, Name = name };
+        var group = name + "-" + Guid.NewGuid().ToString("N");
+        void Help(WallpaperFit f) => help.Text = T.Get($"set.fitP.{MixPageView.FitKey(f)}Help");
+        foreach (var f in new[] { WallpaperFit.Fill, WallpaperFit.Fit, WallpaperFit.Stretch })
+        {
+            var b = new RadioButton { Name = $"{name}_{MixPageView.FitKey(f)}", Classes = { "seg" }, GroupName = group, Content = T.Get($"set.fitP.{MixPageView.FitKey(f)}"),
+                IsChecked = (current is WallpaperFit.Fit or WallpaperFit.Stretch ? current : WallpaperFit.Fill) == f };
+            if (segs.Children.Count == 0) b.Classes.Add("first");
+            b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) { Help(f); chosen(f); } };
+            segs.Children.Add(b);
+        }
+        Help(current is WallpaperFit.Fit or WallpaperFit.Stretch ? current : WallpaperFit.Fill);
+        return new Border { Classes = { "segs" }, Child = segs };
+    }
+
+    // ---- rename (31m4), remove (31m5, 31m11) --------------------------------------------------------------------
+
+    private void ShowRename(string id)
+    {
+        var mixes = MixesOrThrow;
+        if (mixes.Find(id) is not { } mix) return;
+        var box = new TextBox { Name = "RenameBox", Text = mix.Name, MaxLength = 60, MinHeight = 44 };
+        var err = new TextBlock { Name = "RenameError", FontSize = 12, LineHeight = 16, IsVisible = false, TextWrapping = TextWrapping.Wrap };
+        err[!TextBlock.ForegroundProperty] = err.GetResourceObservable("Danger").ToBinding();
+        var keep = new Button { Name = "RenameCancel", Content = T.Get("set.cancel") };
+        var ok = new Button { Name = "RenameOk", Content = T.Get("rename.ok"), Classes = { "primary" } };
+        string? Error()
+        {
+            var n = (box.Text ?? "").Trim();
+            if (n.Length == 0) return T.Get("new.errEmpty");
+            if (n.Length > Mix.MaxName) return T.Get("new.errLong");
+            if (mixes.All.Any(m => m.Id != id && string.Equals(MixUi.NameOf(m).Trim(), n, StringComparison.CurrentCultureIgnoreCase))) return T.Get("new.errDup");
+            return null;
+        }
+        void Refresh() { var e = Error(); err.Text = e; err.IsVisible = e is not null; box.Classes.Set("error", e is not null); ok.IsEnabled = e is null; }
+        box.TextChanged += (_, _) => Refresh();
+        Refresh();
+        void Close() { Shell.ModalBack = null; Shell.CloseModal(); }
+        keep.Click += (_, _) => Close();
+        ok.Click += (_, _) =>
+        {
+            if (mixes.Rename(id, box.Text ?? "") is var e and not MixError.None) { AppLog.Warn($"Mix not renamed ({e})."); return; }
+            Close();
+            Shell.RefreshBar();
+        };
+        var card = new Border { Name = "RenameCard", CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), MaxWidth = 400, Margin = new Thickness(16, 24),
+            VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(24),
+            Child = new StackPanel { Spacing = 12, Children = { new TextBlock { Text = T.Get("rename.title"), FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold }, box, err, TwoButtons(keep, ok) } } };
+        card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = card.GetResourceObservable("ModalBorder").ToBinding();
+        Shell.ModalBack = () => { Close(); return true; };
+        Shell.ShowModal(card);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { box.Focus(); box.SelectAll(); });
+    }
+
+    private void ShowDeleteMix(string id)
+    {
+        var mixes = MixesOrThrow;
+        var screens = ScreensOrThrow;
+        if (mixes.Find(id) is not { } mix) return;
+        var body = new List<string> { T.Get("mix.delBody") };
+        if (mix.Kind == MixKind.Mono) body.Add(T.Get("mix.delBuiltin"));
+        var (home, lockScreen) = screens.Using(id);
+        var homeOnly = home && screens.MixIdsOf(ScreenKind.Home).Count == 1;
+        var lockOnly = lockScreen && screens.PlanOf(ScreenKind.Lock).Mode == ScreenMode.Mixes && screens.MixIdsOf(ScreenKind.Lock).Count == 1;
+        if (homeOnly && lockOnly) body.Add(T.Get("mix.delOnBoth"));
+        else
+        {
+            if (homeOnly) body.Add(T.Get("mix.delOnHome"));
+            else if (home) body.Add(T.Get("mix.delShared", ("screen", T.Get("scr.homeS"))));
+            if (lockOnly) body.Add(T.Get("mix.delOnLock"));
+            else if (lockScreen && screens.PlanOf(ScreenKind.Lock).Mode == ScreenMode.Mixes) body.Add(T.Get("mix.delShared", ("screen", T.Get("scr.lockS"))));
+        }
+        ShowConfirm(T.Get("mix.delTitle", ("name", MixUi.NameOf(mix))), string.Join("\n\n", body), T.Get("set.cancel"), T.Get("mix.delOk"), danger: true, () =>
+        {
+            if (mixes.Remove(id) is var e and not MixError.None) { AppLog.Warn($"Mix not removed ({e})."); return; }
+            screens.MixRemoved(id, mix.Fit);
+            AppLog.Info("Mix removed.");
+            Shell.PopToRoot();
+        });
+    }
+
+    // ---- the colour sheet of a gallery (31t9) -------------------------------------------------------------------
+
+    private void ShowColorSheet(IReadOnlyCollection<ColorTag> current, Action<IEnumerable<ColorTag>> set)
+    {
+        var chips = new ColorChips(current, any: false, "SheetColors");
+        var reset = new Button { Name = "ColorReset", Content = T.Get("col.reset") };
+        var done = new Button { Name = "ColorDone", Content = T.Get("chg.done"), Classes = { "primary" } };
+        void Refresh() => reset.IsEnabled = chips.Chosen.Count > 0;
+        chips.Changed += () => { set(chips.Chosen); Refresh(); };
+        Refresh();
+        reset.Click += (_, _) => chips.Clear();
+        done.Click += (_, _) => CloseSheet();
+        var help = MixUi.Muted(T.Get("col.help"));
+        help.Margin = new Thickness(0, 0, 0, 12);
+        var sheet = Sheet("ColorSheet", T.Get("col.title"), new StackPanel { Children = { help, chips } }, TwoButtons(reset, done));
+        SheetForTests = sheet;
+        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ShowModal(sheet, CloseSheet);
+    }
+
+    // ---- the view of a mix (31n) --------------------------------------------------------------------------------
+
+    private string ViewHintMarker => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_app.Host.Paths.TourFile)!, "view-hint.done");
+
+    internal void ShowMixViewer(Mix mix, IReadOnlyList<ChannelImage> pictures, int index)
+    {
+        var view = new MixViewer(_app, mix, pictures, index) { HintShown = !File.Exists(ViewHintMarker) };
+        MixView = view;
+        view.SetRequested += image => ShowPut(image, view.Mix.Fit, T.Get("put.fitHelp", ("name", MixUi.NameOf(view.Mix))), view);
+        view.ToMixRequested += image => ShowToMix(image);
+        view.SaveRequested += image => _ = SaveOriginalAsync(image);
+        view.MoreRequested += image => ShowMore(view, image);
+        view.WholeScreenRequested += ShowViewer;
+        Shell.Push(new PhonePage
+        {
+            Content = view,
+            Title = () => MixUi.NameOf(mix),
+            BottomInset = view.SetBottomInset,
+            Closed = () => { if (MixView == view) MixView = null; },
+        });
+    }
+
+    /// <summary>From a screen card's picture: the view of the mix that gave it, at it (or the picture alone).</summary>
+    private void ShowScreenPreview(ScreenKind s)
+    {
+        var screens = ScreensOrThrow;
+        var from = screens.PlanOf(s).Mode == ScreenMode.LikeHome ? ScreenKind.Home : s;
+        var image = screens.CurrentOf(from);
+        if (image is null) return;
+        if (screens.CurrentMixOf(from) is { } id && MixesOrThrow.Find(id) is { } mix)
+        {
+            var pictures = screens.PicturesOf(mix);
+            var at = pictures.ToList().FindIndex(i => i.Key == image.Key);
+            if (at >= 0) { ShowMixViewer(mix, pictures, at); return; }
+        }
+        ShowViewer(image);
+    }
+
+    // ---- "Set…" (31o) and its warning (31o2, 31o3) --------------------------------------------------------------
+
+    /// <param name="view">The mix's view it came from ("Setting…" there); null from a channel's page.</param>
+    internal void ShowPut(ChannelImage image, WallpaperFit fit, string fitHelp, MixViewer? view)
+    {
+        var screens = ScreensOrThrow;
+        var help = MixUi.Muted("");
+        var segs = FitSegments(fit, "PutFit", f => fit = f, help);
+        help.Text = fitHelp;
+        var content = new StackPanel { Children = { new TextBlock { Text = T.Get("set.fitP"), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) }, segs, help } };
+        help.Margin = new Thickness(0, 6, 0, 12);
+        string Now(ScreenKind s)
+        {
+            var plan = screens.PlanOf(s);
+            return plan.Mode switch
+            {
+                ScreenMode.Mixes => $"{_screensView?.NamesOf(plan.MixIds) ?? ""} · {T.Every(plan.IntervalMinutes)}",
+                ScreenMode.Single => T.Get("src.one"),
+                ScreenMode.LikeHome => T.Get("src.same"),
+                ScreenMode.Off => T.Get("src.off"),
+                _ => T.Get("src.notSet"),
+            };
+        }
+        Button Row(string name, string icon, string title, string? sub, ScreenKind[] targets)
+        {
+            var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = title, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap } } };
+            if (sub is not null) col.Children.Add(MixUi.Muted(sub));
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
+            Grid.SetColumn(col, 1);
+            grid.Children.AddRange([MixUi.Icon(icon, 24, "Text"), col]);
+            var b = new Button { Name = name, Classes = { "free-content" }, MinHeight = 56, Padding = new Thickness(4, 6), HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, Content = grid };
+            b.Click += (_, _) => { CloseSheet(); Put(view, image, targets, fit); };
+            return b;
+        }
+        content.Children.Add(Row("PutHome", "Icon.phone", T.Get("put.home"), Now(ScreenKind.Home), [ScreenKind.Home]));
+        content.Children.Add(Row("PutLock", "Icon.lock", T.Get("put.lock"), Now(ScreenKind.Lock), [ScreenKind.Lock]));
+        content.Children.Add(Row("PutBoth", "Icon.layers", T.Get("put.both"), null, [ScreenKind.Home, ScreenKind.Lock]));
+        var cancel = new Button { Name = "PutCancel", Content = T.Get("set.cancel"), MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+        cancel.Click += (_, _) => CloseSheet();
+        var sheet = Sheet("PutSheet", T.Get("put.title"), content, cancel);
+        SheetForTests = sheet;
+        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ShowModal(sheet, CloseSheet);
+    }
+
+    /// <summary>The screens that would lose their mixes: a warning first (each time), then one picture on them.</summary>
+    private void Put(MixViewer? view, ChannelImage image, ScreenKind[] targets, WallpaperFit fit)
+    {
+        var screens = ScreensOrThrow;
+        // The lock screen "like home" follows the home screen: only the home screen is warned about.
+        var lose = targets.Where(s => screens.PlanOf(s).Mode == ScreenMode.Mixes).ToList();
+        if (lose.Count == 0) { _ = PutNowAsync(view, image, targets, fit); return; }
+        string Every(ScreenKind s) => T.Every(screens.PlanOf(s).IntervalMinutes);
+        string FirstName(ScreenKind s) => MixesOrThrow.Find(screens.MixIdsOf(s)[0]) is { } m ? MixUi.NameOf(m) : "";
+        int More(ScreenKind s) => screens.MixIdsOf(s).Count - 1;
+        string title, body;
+        if (lose.Count == 2)
+        {
+            title = T.Get("warn.titleBoth");
+            string Row(ScreenKind s, string one, string many) => More(s) > 0
+                ? T.Get(many, ("name", FirstName(s)), ("n", More(s)), ("every", Every(s)))
+                : T.Get(one, ("name", FirstName(s)), ("every", Every(s)));
+            body = $"{Row(ScreenKind.Home, "warn.rowHome", "warn.rowHomeN")}\n{Row(ScreenKind.Lock, "warn.rowLock", "warn.rowLockN")}\n\n{T.Get("warn.body")}";
+        }
+        else
+        {
+            var s = lose[0];
+            title = T.Get(s == ScreenKind.Home ? "warn.titleHome" : "warn.titleLock");
+            var now = More(s) > 0 ? T.Get("warn.nowN", ("name", FirstName(s)), ("n", More(s)), ("every", Every(s))) : T.Get("warn.now", ("name", FirstName(s)), ("every", Every(s)));
+            body = $"{now} {T.Get("warn.body")}";
+        }
+        ShowConfirm(title, body, T.Get("set.cancel"), T.Get("warn.ok"), danger: false, () => _ = PutNowAsync(view, image, targets, fit));
+    }
+
+    private async Task PutNowAsync(MixViewer? view, ChannelImage image, ScreenKind[] targets, WallpaperFit fit)
+    {
+        view?.Setting(true);
+        var ok = false;
+        try
+        {
+            // Not downloaded yet: the original first ("Setting…" meanwhile).
+            if (_app.Engine.PathOf(image) is null) await _app.Engine.GetOriginalAsync(image);
+            ok = _app.Engine.PathOf(image) is not null && await ScreensOrThrow.SetSingleAsync(targets, image, fit);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Picture not set from the view ({ex.GetType().Name})."); }
+        finally { view?.Setting(false); }
+        if (!ok) { Shell.ShowToast(T.Get("put.fail")); return; }
+        AppLog.Info($"Picture set from a mix's view ({string.Join(" + ", targets).ToLowerInvariant()}).");
+        Shell.ShowToast(T.Get(targets.Length == 2 ? "put.doneBoth" : targets[0] == ScreenKind.Home ? "put.doneHome" : "put.doneLock"));
+        if (!File.Exists(ViewHintMarker))
+        {
+            try { File.WriteAllBytes(ViewHintMarker, []); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Hint marker not written ({ex.GetType().Name})."); }
+            if (view is not null) view.HintShown = false;
+        }
+        _screensView?.Update();
+    }
+
+    // ---- "To mix" (31p) -----------------------------------------------------------------------------------------
+
+    internal void ShowToMix(ChannelImage image)
+    {
+        var mixes = MixesOrThrow;
+        var screens = ScreensOrThrow;
+        var rows = new StackPanel { Name = "ToMixRows" };
+        foreach (var mix in mixes.All)
+        {
+            var pictures = screens.PicturesOf(mix);
+            var count = new TextBlock { FontSize = 12, LineHeight = 16, Classes = { "muted" } };
+            var box = new CheckBox { Name = $"ToMix_{mix.Id}", MinWidth = 44, MinHeight = 44, VerticalAlignment = VerticalAlignment.Center };
+            var byRule = mix.Auto && MixSelector.Select(new Mix { Auto = true, Rule = mix.Rule }, _app.Engine.Settings.AllChannels, _app.Engine.KnownImages, _app.Engine.IsHiddenKey,
+                i => _app.Engine.ColorOf(i)?.Tag).Any(i => i.Key == image.Key);
+            void Paint()
+            {
+                var n = screens.PicturesOf(mixes.Find(mix.Id) ?? mix).Count;
+                count.Text = (n > 0 ? T.Plural("mix.count", n) : T.Get("mix.empty")) + (byRule ? " · " + T.Get("toMix.byRule") : "");
+                box.IsChecked = screens.PicturesOf(mixes.Find(mix.Id) ?? mix).Any(i => i.Key == image.Key);
+            }
+            Paint();
+            var painting = false;
+            box.IsCheckedChanged += (_, _) =>
+            {
+                if (painting) return;
+                var on = box.IsChecked == true;
+                var result = on ? mixes.Add(mix.Id, [image]) : mixes.Take(mix.Id, [image]);
+                if (result == MixError.ManualFull) Shell.ShowToast(T.Get("toMix.full", ("name", MixUi.NameOf(mix))));
+                painting = true;
+                Paint();
+                painting = false;
+            };
+            Avalonia.Automation.AutomationProperties.SetName(box, MixUi.NameOf(mix));
+            var name = new TextBlock { Text = MixUi.NameOf(mix), FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "may-trim" } };
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12, MinHeight = 56 };
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, count } };
+            var cover = MixUi.Cover(pictures, _app.Engine, 36, 8);
+            cover.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(text, 1);
+            Grid.SetColumn(box, 2);
+            grid.Children.AddRange([cover, text, box]);
+            rows.Children.Add(grid);
+        }
+        var add = new Button { Name = "ToMixNew", MinHeight = 56, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Background = Brushes.Transparent, BorderThickness = default, Padding = new Thickness(4, 0),
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { MixUi.Icon("Icon.plus", 24, "Accent"), new TextBlock { Text = T.Get("toMix.new"), VerticalAlignment = VerticalAlignment.Center } } } };
+        ((TextBlock)((StackPanel)add.Content).Children[1])[!TextBlock.ForegroundProperty] = add.GetResourceObservable("Accent").ToBinding();
+        add.IsEnabled = mixes.All.Count(m => m.Kind == MixKind.Custom) < Mix.MaxCustom;
+        add.Click += (_, _) => { CloseSheet(); ShowNewMix(image); };
+        rows.Children.Add(add);
+        var done = new Button { Name = "ToMixDone", Content = T.Get("chg.done"), Classes = { "primary" }, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center };
+        done.Click += (_, _) => CloseSheet();
+        var sheet = Sheet("ToMixSheet", T.Get("toMix.title"), rows, done);
+        SheetForTests = sheet;
+        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ShowModal(sheet, CloseSheet);
+    }
+
+    // ---- "More" (31q) -------------------------------------------------------------------------------------------
+
+    private void ShowMore(MixViewer view, ChannelImage image)
+    {
+        var mixes = MixesOrThrow;
+        var mix = view.Mix;
+        Button Row(string name, string icon, string title, string? sub, string brush, Action click)
+        {
+            var t = new TextBlock { Text = title, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap };
+            t[!TextBlock.ForegroundProperty] = t.GetResourceObservable(brush).ToBinding();
+            var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { t } };
+            if (sub is not null)
+            {
+                var subText = MixUi.Muted(sub);
+                if (brush == "Danger") subText[!TextBlock.ForegroundProperty] = subText.GetResourceObservable("Danger").ToBinding();
+                col.Children.Add(subText);
+            }
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
+            Grid.SetColumn(col, 1);
+            grid.Children.AddRange([MixUi.Icon(icon, 24, brush), col]);
+            var b = new Button { Name = name, Classes = { "free-content" }, MinHeight = 56, Padding = new Thickness(4, 6), HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, Content = grid };
+            b.Click += (_, _) => { CloseSheet(); click(); };
+            return b;
+        }
+        var content = new StackPanel
+        {
+            Children =
+            {
+                Row("MoreRemove", "Icon.minusCircle", T.Get("more.remove", ("name", MixUi.NameOf(mix))), mix.Auto ? T.Get("more.removeRule") : null, "Text", () =>
+                {
+                    var wasManual = mixes.Find(mix.Id)?.Manual.Any(i => i.Key == image.Key) == true;
+                    mixes.Take(mix.Id, [image]);
+                    view.Replace(ScreensOrThrow.PicturesOf(mixes.Find(mix.Id) ?? mix));
+                    Shell.ShowToast(T.Get("view.removed", ("name", MixUi.NameOf(mix))), T.Get("view.undo"), () =>
+                    {
+                        // Back as it was: added by hand again, or given by the rule again (not added by hand).
+                        if (wasManual) mixes.Add(mix.Id, [image]);
+                        else mixes.Unexclude(mix.Id, [image.Key]);
+                        view.Replace(ScreensOrThrow.PicturesOf(mixes.Find(mix.Id) ?? mix));
+                    });
+                }),
+                Row("MoreHide", "Icon.eyeOff", T.Get("player.hide"), T.Get("more.hideHelp"), "Danger", () =>
+                    ShowConfirm(T.Get("player.hideTitle"), T.Get("hide.body"), T.Get("set.cancel"), T.Get("player.hide"), danger: true, () => _ = HideAsync(view, image))),
+            },
+        };
+        var sheet = Sheet("MoreSheet", T.Get("view.more"), content, new Border());
+        SheetForTests = sheet;
+        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ShowModal(sheet, CloseSheet);
+    }
+
+    private async Task HideAsync(MixViewer view, ChannelImage image)
+    {
+        if (!await _app.Engine.HideAsync(image.Key)) { Shell.ShowToast(T.Get("put.fail")); return; }
+        await ScreensOrThrow.PictureHiddenAsync(image.Key);
+        AppLog.Info("Picture hidden from a mix's view.");
+        view.Replace(ScreensOrThrow.PicturesOf(MixesOrThrow.Find(view.Mix.Id) ?? view.Mix));
+    }
+
+    // ---- "Save" (В5) --------------------------------------------------------------------------------------------
+
+    private async Task SaveOriginalAsync(ChannelImage image)
+    {
+        if (_app.Host.SaveToGallery is not { } save) { Shell.ShowToast(T.Get("save.fail")); return; }
+        string? path = _app.Engine.PathOf(image);
+        try
+        {
+            if (path is null)
+            {
+                if (_app.Engine.Status.State == Twp.Core.Engine.EngineState.Offline) { Shell.ShowToast(T.Get("save.offline")); return; }
+                if (_app.Engine.Status.State == Twp.Core.Engine.EngineState.Login) { Shell.ShowToast(T.Get("save.login")); return; }
+                var total = Math.Max(1, image.Size);
+                string Mb(long b) => (b / 1048576.0).ToString("0.0", T.Culture);
+                Shell.ShowToast(T.Get("save.dl", ("done", Mb(0)), ("total", Mb(total))), null, null, 0);
+                var progress = new Progress<long>(b => Shell.SetToastProgress(T.Get("save.dl", ("done", Mb(b)), ("total", Mb(total))), Math.Min(0.99, (double)b / total)));
+                path = await _app.Engine.GetOriginalAsync(image, progress);
+                if (path is null) { Shell.ShowToast(T.Get("save.gone")); return; }
+            }
+            // A name of its own each time (never over an older copy); no paths, nothing personal.
+            var name = $"laterna-{image.Channel}-{image.MessageId}-{DateTime.Now:yyyyMMdd-HHmmss}{Twp.Core.MimeTypes.ToExtension(image.MimeType)}";
+            var ok = await save(path, name, image.MimeType);
+            Shell.ShowToast(T.Get(ok ? "save.done" : "save.fail"));
+            AppLog.Info(ok ? "Original saved to the pictures." : "Original not saved.");
+        }
+        catch (Twp.Core.Engine.GalleryUnavailableException) { Shell.ShowToast(T.Get(_app.Engine.Status.State == Twp.Core.Engine.EngineState.Login ? "save.login" : "save.offline")); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Original not saved ({ex.GetType().Name})."); Shell.ShowToast(T.Get("save.fail")); }
+    }
+}

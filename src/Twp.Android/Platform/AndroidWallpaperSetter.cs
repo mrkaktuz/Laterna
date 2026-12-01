@@ -39,6 +39,8 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
 
     public string? CurrentPath() => _ids.CurrentPath();
 
+    public bool? IsOurs(WallpaperScreen screen) => _ids.IsOurs(screen);
+
     private volatile int _fit = (int)Twp.Core.Settings.WallpaperFit.Fill;
 
     /// <summary>

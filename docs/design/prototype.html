@@ -832,6 +832,7 @@ p.group-note{margin:0 0 16px;color:var(--muted);max-width:760px}
 <main id="root"></main>
 
 <script src="strings.js"></script>
+<script src="rc14.js"></script>
 <script>
 let LANG = 'uk';
 const CH = 'vizualhub';
@@ -895,6 +896,23 @@ const P = {
   /* Власний знак «рамка з пейзажем» — не літачок і не синій */
   mark: '<rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M3 16.5 8.3 11.6a1.6 1.6 0 0 1 2.2 0L16 17"/><path d="m14 15 1.6-1.4a1.6 1.6 0 0 1 2.1 0L21 16.5"/><circle cx="15.5" cy="9" r="1.6"/>',
 };
+/* 0.3.0 (app): the bottom bar, the screen cards, the mixes (Lucide, ISC) — tools/icons_axaml.py takes these too */
+Object.assign(P, {
+  at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  wallpaper: '<circle cx="8" cy="9" r="2"/><path d="m9 17 6.1-6.1a2 2 0 0 1 2.81.01L22 15V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m2 12 8.58 3.91a2 2 0 0 0 1.66 0L21 12"/><path d="m2 17 8.58 3.91a2 2 0 0 0 1.66 0L21 17"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  chevDown: '<path d="m6 9 6 6 6-6"/>',
+  wand: '<path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  palette: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><path d="M13.5 6.5h.01"/><path d="M17.5 10.5h.01"/><path d="M6.5 12.5h.01"/><path d="M8.5 7.5h.01"/>',
+  pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+  minusCircle: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+  imageDown: '<path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21"/><path d="m14 19 3 3v-5.5"/><path d="m17 22 3-3"/><circle cx="9" cy="9" r="2"/>',
+  listPlus: '<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
+});
+
 const I = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const logo = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="var(--accent)"/><g transform="translate(8 8) scale(1.333)" fill="none" stroke="var(--on-accent)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P.mark}</g></svg>`;
 
@@ -2484,6 +2502,7 @@ function render() {
     ${cell('<b>28b-412</b> Телефон 412', aboutPage({ copy: true, wide: true }))}
     ${cell('<b>28b2</b> Телефон: є нова версія', aboutPage({ copy: true, upd: true }))}
   </div>
+  ${g31()}
   <h2 class="group">rc.9: історія (не верстати)</h2>
   <p class="group-note">Діалоги «Не зберігати зміни?» і «Зберегти» з rc.10 зникли (розд. 12, Д8д).</p>
   <div class="grid">

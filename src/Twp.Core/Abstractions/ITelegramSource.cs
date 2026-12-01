@@ -22,7 +22,14 @@ public sealed record ChannelRef(string Username, long Id, string Title, bool Con
 /// <param name="NewestId">Highest message id seen (0 if none).</param>
 /// <param name="OldestId">Lowest message id seen (0 if none).</param>
 /// <param name="ReachedStart">True when the scan reached the first message of the channel.</param>
-public sealed record HistoryScan(IReadOnlyList<ChannelImage> Images, int NewestId, int OldestId, bool ReachedStart);
+public sealed record HistoryScan(IReadOnlyList<ChannelImage> Images, int NewestId, int OldestId, bool ReachedStart)
+{
+    /// <summary>
+    /// 0.3.0: the tiny JPEG thumbnails that came inside the posts (no request of their own), by <see cref="ChannelImage.Key"/>
+    /// — the colour labels are decided from them before a picture is downloaded.
+    /// </summary>
+    public IReadOnlyDictionary<string, byte[]>? Inline { get; init; }
+}
 
 /// <summary>Read-only access to Telegram, abstracted so the MTProto library can be replaced.</summary>
 public interface ITelegramSource : IAsyncDisposable

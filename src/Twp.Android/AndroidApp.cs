@@ -32,8 +32,10 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         var engine = AppHost.Current.Engine;
         var host = AppHost.Current;
         engine.AutoSyncAllowedProbe = () => !host.NetworkMetered();
-        BackgroundJobs.Schedule(this, engine.Settings);
-        engine.SettingsApplied += s => BackgroundJobs.Schedule(this, s);
+        // 0.3.0: the rotation job runs at the shortest interval of the screens that follow mixes.
+        BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
+        engine.SettingsApplied += _ => BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
+        if (host.Screens is { } screens) screens.Changed += () => BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
 #if TWP_TEST_APK
         SelfChecks.Jobs(this, engine.Settings);
 #endif
@@ -67,7 +69,12 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         return new AppHost
         {
             Paths = paths,
-            AsksFirstWallpaper = true, // I7
+            AsksFirstWallpaper = true, // I7 (0.3.0: the screens' first choice replaces it)
+            UsesScreens = true,        // 0.3.0: mixes and two screens
+            CanInstallPackages = () => Platform.AndroidInstaller.CanInstall(context),
+            OpenInstallPermission = () => Platform.AndroidInstaller.OpenPermission(context),
+            InstallPackage = path => Platform.AndroidInstaller.Install(context, path),
+            SaveToGallery = (path, name, mime) => Task.Run(() => Platform.AndroidGallery.Save(context, path, name, mime)),
             AnimationScale = () => global::Android.Provider.Settings.Global.GetFloat(context.ContentResolver, global::Android.Provider.Settings.Global.AnimatorDurationScale, 1f),
             Protector = new KeystoreProtector(),
             Wallpaper = new AndroidWallpaperSetter(context, paths),

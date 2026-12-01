@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- 0.3.0 (in work, Android): a new start — three tabs at the bottom (**Channels · Wallpapers · Mixes**; each keeps its
+  page, "Back" from Channels or Mixes goes to Wallpapers). **Wallpapers** shows the home screen and the lock screen
+  side by side: what is on each now (with a hint of the icons or the clock over it), the mix and how often, the next
+  three pictures, Back / Pause / Next, and **Change** (one to five mixes taking turns, Random / Newest first, how
+  often; one picture; the lock screen like the home one; off). A new install waits for its first pictures and for two
+  black-and-white ones, then offers to start: «Нове з каналів» on the home screen, «Чорно-білі» on the lock screen,
+  every 3 hours; a short tour of the tabs follows. A picture's colour is known from the tiny preview that comes with
+  each post, so the black-and-white mix fills before the pictures are downloaded (no extra requests). **Mixes**: the
+  built-in ones and up to 20 own (by a rule — channels, newest N or by word, orientation, colours, per channel — or
+  filled by hand), each with its own way of placing; a mix's page filters by colour and orientation; its view only
+  looks (nothing changes on the screens) until **Set…**, which warns when a screen would stop changing; **To mix**,
+  **More** (remove from the mix with Undo, hide everywhere). **Channels**: each with "N pictures in M mixes"; a
+  channel's page has no ticks — a tap on a picture opens its menu (view, Set…, add to a mix, save, hide), a long press
+  chooses several to add to mixes at once (Undo). A card shows "Not from Laterna" when another app set that screen.
+  Editing mixes asks Telegram nothing (only downloads); the settings lost the wallpaper group (it is on the cards and
+  mixes now) and got "Show tips again". A new version can be installed from the banner (downloaded, checked, Android asks once for the permission).
 - rc.13, from a slower phone's log (a 3768×8192 PNG took 7.6–9.2 s per change; the same original was decoded up to
   four times — the wallpaper, the current picture, the side ones, the background): the player shows small copies made
   once per picture (in the background, one at a time), and on Android the next and the previous wallpaper are made

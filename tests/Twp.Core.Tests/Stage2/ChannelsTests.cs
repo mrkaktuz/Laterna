@@ -18,6 +18,8 @@ public sealed class MultiTelegram : ITelegramSource
     }
 
     public Dictionary<string, Chan> Channels { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>0.3.0: the inline thumbnails of posts, by image key (what a scan returns with them).</summary>
+    public Dictionary<string, byte[]> InlineThumbs { get; } = new(StringComparer.Ordinal);
     public List<string> Downloads { get; } = [];
     public Dictionary<string, int> Resolves { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> MaxPerScan { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -76,7 +78,8 @@ public sealed class MultiTelegram : ITelegramSource
         var ids = c.Messages.Reverse().Where(id => id > afterMessageId && (beforeMessageId == 0 || id < beforeMessageId)).Take(maxMessages).ToList();
         var images = ids.Where(c.Images.ContainsKey).Select(id => c.Images[id]).ToList();
         var reachedStart = ids.Count == 0 ? afterMessageId == 0 : ids.Min() == c.Messages.Min;
-        return Task.FromResult(new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart));
+        var inline = images.Where(i => InlineThumbs.ContainsKey(i.Key)).ToDictionary(i => i.Key, i => InlineThumbs[i.Key]);
+        return Task.FromResult(new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart) { Inline = inline });
     }
 
 

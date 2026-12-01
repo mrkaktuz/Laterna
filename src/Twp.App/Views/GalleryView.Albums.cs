@@ -81,12 +81,13 @@ public partial class GalleryView
     internal void ToggleAlbum(IReadOnlyList<ChannelImage> images)
     {
         // Hidden pictures are never ticked: "all" is all of the others (a second tap then takes the ticks off, I5.3).
-        var all = images.Where(i => !_app.Engine.IsHidden(i)).All(_app.Engine.IsPicked);
-        var (result, _, _) = all ? _app.Engine.SetPickedMany([], images) : _app.Engine.SetPickedMany([.. images.Where(i => !_app.Engine.IsHidden(i) && !_app.Engine.IsPicked(i))], []);
+        var all = images.Where(i => Local is not null || !_app.Engine.IsHidden(i)).All(IsPicked);
+        var (result, _, _) = all ? SetPickedMany([], images) : SetPickedMany([.. images.Where(i => (Local is not null || !_app.Engine.IsHidden(i)) && !IsPicked(i))], []);
         LimitText.Text = T.Get("gal.limit");
         LimitBanner.IsVisible = result == PickResult.Limit;
         UpdateCommon();
         RefreshMarks();
+        if (Local is not null) { AfterLocalChange(); return; }
         PicksChanged?.Invoke();
     }
 
@@ -176,8 +177,15 @@ public partial class GalleryView
         public void Refresh()
         {
             var images = _album.Images;
+            if (_owner.Local is { Active: false })
+            {
+                // 0.3.0: no ticks until choosing starts (the album opens on a tap as before).
+                _check.IsVisible = _frame.IsVisible = _pill.IsVisible = false;
+                return;
+            }
+            _check.IsVisible = true;
             var marks = _owner.TakenMarks;
-            var n = marks is { } taken ? images.Count(taken) : images.Count(_owner._app.Engine.IsPicked);
+            var n = marks is { } taken ? images.Count(taken) : images.Count(_owner.IsPicked);
             var all = n == images.Count;
             var part = n > 0 && !all;
             _frame.IsVisible = all;

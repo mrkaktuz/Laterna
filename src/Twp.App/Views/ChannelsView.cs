@@ -1,0 +1,202 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Twp.App.Controls;
+using Twp.Core;
+using Twp.Core.Engine;
+using Twp.Core.Mixes;
+using Screens = Twp.Core.Mixes.Screens;
+
+namespace Twp.App.Views;
+
+/// <summary>
+/// 0.3.0 (Д11б, К; 31s, 31s2): the "Channels" tab — the sync's state and "Update", the channels with "N pictures in M
+/// mixes" (or their problem), "Add channel".
+/// </summary>
+public sealed class ChannelsView : UserControl
+{
+    private readonly AppController _app;
+    private readonly Screens _screens;
+    private readonly MixStore _mixes;
+    private readonly StackPanel _rows = new() { Name = "ChannelRows" };
+    private readonly StackPanel _body;
+    private readonly ScrollViewer _scroll;
+    private readonly TextBlock _status = new() { Name = "ChannelsStatus", FontSize = 13, LineHeight = 18, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly LineIcon _spinner = new() { Size = 16, VerticalAlignment = VerticalAlignment.Center, Classes = { "spin" } };
+    private readonly Button _refresh = new() { Name = "RefreshButton", Classes = { "ghost" }, Width = double.NaN, MinHeight = 44, Padding = new Thickness(12, 0) };
+    private readonly Dictionary<string, Bitmap?> _avatars = new(StringComparer.OrdinalIgnoreCase);
+    private string _key = "";
+
+    public ChannelsView(AppController app, Screens screens, MixStore mixes)
+    {
+        _app = app;
+        _screens = screens;
+        _mixes = mixes;
+        Name = "ChannelsView";
+        _status[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        _spinner[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.loader").ToBinding();
+        _spinner[!LineIcon.ForegroundProperty] = this.GetResourceObservable("Accent").ToBinding();
+        var refreshText = new TextBlock { Text = T.Get("home.refresh"), VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.Medium };
+        _refresh.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { MixUi.Icon("Icon.refresh", 16, "Accent"), refreshText } };
+        refreshText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Accent").ToBinding();
+        Avalonia.Automation.AutomationProperties.SetName(_refresh, T.Get("home.refreshName"));
+        _refresh.Click += async (_, _) =>
+        {
+            try { await _app.Engine.SyncNowAsync(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Sync not started ({ex.GetType().Name})."); }
+        };
+        var statusRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 6, MinHeight = 48 };
+        Grid.SetColumn(_status, 1);
+        Grid.SetColumn(_refresh, 2);
+        statusRow.Children.AddRange([_spinner, _status, _refresh]);
+        var card = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), ClipToBounds = true, Child = _rows };
+        card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();
+        _body = new StackPanel { Margin = new Thickness(16, 0, 16, 16), Children = { statusRow, card } };
+        _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        Content = _scroll;
+        _mixes.Changed += OnChanged;
+        _screens.Changed += OnChanged;
+    }
+
+    public event Action<string>? ChannelRequested;
+    public event Action? AddRequested;
+
+    private void OnChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() => { _key = ""; Update(); });
+
+    private bool _closed;
+
+    public void OnClosed()
+    {
+        _closed = true;
+        _mixes.Changed -= OnChanged;
+        _screens.Changed -= OnChanged;
+        foreach (var b in _avatars.Values) b?.Dispose();
+        _avatars.Clear();
+    }
+
+    public void SetBottomInset(double inset) => _body.Margin = new Thickness(16, 0, 16, 16 + inset);
+
+    public void ScrollToTop() => _scroll.Offset = default;
+
+    internal bool? SyncForTests { get; set; }
+
+    /// <summary>"N pictures in M mixes" of a channel: its pictures in at least one mix (not downloaded ones too, no hidden ones) and the mixes that have one.</summary>
+    internal static (int Pictures, int Mixes) InMixes(Screens screens, MixStore mixes, string channel)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var m = 0;
+        foreach (var mix in mixes.All)
+        {
+            var mine = screens.PicturesOf(mix).Where(i => i.Channel.Equals(channel, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (mine.Count == 0) continue;
+            m++;
+            keys.UnionWith(mine.Select(i => i.Key));
+        }
+        return (keys.Count, m);
+    }
+
+    internal static string InMixesText(int n, int m) =>
+        n == 0 ? T.Get("ch.inMixes0") : T.Plural("ch.inMixes", n, ("mixes", T.Plural("ch.mixesLoc", m)));
+
+    public void Update()
+    {
+        if (_closed) return; // a change posted before the page went: nothing to show, no avatars to decode
+        var st = _app.Engine.Status;
+        var sync = SyncForTests ?? _app.Sync.Shown;
+        _spinner.IsVisible = sync;
+        _status.Text = sync ? T.Get("set.statusSync") : st.LastSync is { } ls ? T.Get("set.statusTime", ("time", T.Time(ls))) : "";
+        _refresh.IsEnabled = !sync && st.State is EngineState.Ok or EngineState.Empty or EngineState.Sync;
+        var channels = _app.Engine.Settings.AllChannels;
+        var counts = channels.ToDictionary(c => c, c => InMixes(_screens, _mixes, c), StringComparer.OrdinalIgnoreCase);
+        var key = string.Join("|", channels.Select(c => $"{c}:{counts[c]}:{_app.Engine.TitleOf(c)}:{(st.ChannelProblems.TryGetValue(c, out var p) ? p.ToString() : "-")}:{_app.Engine.StoredAvatar(c)}"));
+        if (key == _key) return;
+        _key = key;
+        _rows.Children.Clear();
+        foreach (var c in channels)
+        {
+            if (_rows.Children.Count > 0) _rows.Children.Add(Line());
+            _rows.Children.Add(Row(c, counts[c], st.ChannelProblems.TryGetValue(c, out var problem) ? problem : null));
+        }
+        if (_rows.Children.Count > 0) _rows.Children.Add(Line());
+        var full = channels.Count >= Twp.Core.Settings.TwpSettings.MaxChannels;
+        var text = new TextBlock { Text = T.Get("ch.add"), FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
+        text[!TextBlock.ForegroundProperty] = text.GetResourceObservable(full ? "Muted" : "Accent").ToBinding();
+        var plus = MixUi.Icon("Icon.plus", 24, full ? "Muted" : "Accent");
+        plus.HorizontalAlignment = HorizontalAlignment.Center;
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("40,*"), ColumnSpacing = 12 };
+        Grid.SetColumn(text, 1);
+        g.Children.AddRange([plus, text]);
+        var add = new Button { Name = "ChannelAdd", Classes = { "free-content" }, MinHeight = 56, Padding = new Thickness(14, 0), HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default, Content = g, IsEnabled = !full };
+        add.Click += (_, _) => AddRequested?.Invoke();
+        _rows.Children.Add(add);
+    }
+
+    private static Border Line()
+    {
+        var l = new Border { Height = 1 };
+        l[!Border.BackgroundProperty] = l.GetResourceObservable("Border").ToBinding();
+        return l;
+    }
+
+    private Button Row(string channel, (int Pictures, int Mixes) count, ChannelProblem? problem)
+    {
+        var title = _app.Engine.TitleOf(channel);
+        var avatar = Avatar(channel, title, problem is not null, 40);
+        var titled = problem is null && !string.IsNullOrWhiteSpace(title);
+        var name = new TextBlock { Text = titled ? title : "@" + channel, FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis,
+            Classes = { "may-trim" } };
+        var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name } };
+        if (titled) col.Children.Add(new TextBlock { Text = "@" + channel, FontSize = 12, LineHeight = 16, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "muted", "may-trim" } });
+        var (n, m) = count;
+        var counter = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
+        var counterText = new TextBlock { Name = "InMixes", Text = InMixesText(n, m), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "may-wrap" } };
+        counterText[!TextBlock.ForegroundProperty] = counterText.GetResourceObservable(n > 0 ? "Text" : "Muted").ToBinding();
+        Grid.SetColumn(counterText, 1);
+        counter.Children.AddRange([MixUi.Icon("Icon.layers", 16, n > 0 ? "Accent" : "Muted"), counterText]);
+        col.Children.Add(counter);
+        if (problem is { } p)
+        {
+            var pr = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
+            var prText = new TextBlock { Text = T.Get(p == ChannelProblem.Protected ? "ch.protected" : "ch.notFound"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "may-wrap" } };
+            prText[!TextBlock.ForegroundProperty] = prText.GetResourceObservable("Danger").ToBinding();
+            Grid.SetColumn(prText, 1);
+            pr.Children.AddRange([MixUi.Icon("Icon.alert", 16, "Danger"), prText]);
+            col.Children.Add(pr);
+        }
+        var chev = MixUi.Icon("Icon.right", 20, "Muted");
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+        Grid.SetColumn(col, 1);
+        Grid.SetColumn(chev, 2);
+        grid.Children.AddRange([avatar, col, chev]);
+        var row = new Button { Name = $"Channel_{channel}", Classes = { "free-content" }, MinHeight = 72, Padding = new Thickness(14, 10, 10, 10), HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default, Content = grid };
+        Avalonia.Automation.AutomationProperties.SetName(row, $"{(titled ? title + ", " : "")}@{channel}. {counterText.Text}");
+        row.Click += (_, _) => ChannelRequested?.Invoke(channel);
+        return row;
+    }
+
+    /// <summary>A channel's photo (from the cache) or its first letter; a broken channel — the alert sign.</summary>
+    internal Border Avatar(string channel, string? title, bool problem, double size)
+    {
+        var avatar = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+        avatar[!Border.BackgroundProperty] = avatar.GetResourceObservable(problem ? "DangerSoft" : "AccentSoft").ToBinding();
+        if (problem) { var a = MixUi.Icon("Icon.alert", 20, "Danger"); a.HorizontalAlignment = HorizontalAlignment.Center; avatar.Child = a; return avatar; }
+        avatar.Child = new TextBlock { Text = System.Globalization.StringInfo.GetNextTextElement(string.IsNullOrWhiteSpace(title) ? channel : title).ToUpperInvariant(), FontSize = size * 0.4,
+            FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        if (_app.Engine.StoredAvatar(channel) is { } file)
+        {
+            if (!_avatars.TryGetValue(file, out var bitmap))
+            {
+                try { using var fs = File.OpenRead(file); bitmap = Bitmap.DecodeToWidth(fs, (int)(size * 2)); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Avatar not shown ({ex.GetType().Name})."); bitmap = null; }
+                _avatars[file] = bitmap;
+            }
+            if (bitmap is not null) avatar.Child = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
+        }
+        return avatar;
+    }
+}

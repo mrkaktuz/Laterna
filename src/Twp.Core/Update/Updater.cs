@@ -55,6 +55,8 @@ public sealed class UpdateStateFile
     public string? AvailableVersion { get; set; }
     /// <summary>A phone: the version whose banner was hidden with × (until a newer one, HANDOFF 14j).</summary>
     public string? DismissedVersion { get; set; }
+    /// <summary>0.3.0: the channel of the install ("stable" / "beta" / "dev"): the first build's own, or chosen in Diagnostics.</summary>
+    public string? Channel { get; set; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -119,6 +121,17 @@ public sealed class Updater
         var state = ReadState();
         _lastCheck = state.LastCheck;
         _dismissed = state.DismissedVersion;
+        _channel = Enum.TryParse<ReleaseChannel>(state.Channel, ignoreCase: true, out var chosen) && Enum.IsDefined(chosen) ? chosen : null;
+        // The channel of the install is kept from its first start: a dev install updated by a stable build (no newer dev
+        // one) stays on dev; only Diagnostics changes it.
+        if (_channel is null && !testBuild && ReleaseChannels.Of(current) is { } own)
+        {
+            _channel = own;
+            state.Channel = own.ToString().ToLowerInvariant();
+            WriteState(state);
+        }
+        if (!testBuild) AppLog.Info($"Update channel: {(_channel ?? ReleaseChannels.Of(current))?.ToString().ToLowerInvariant() ?? "pre-0.3"}.");
+        if (!downloads) CleanInstalledPackages();
         _status = testBuild ? new(UpdateState.Test) : !enabled ? new(UpdateState.Off)
             : !downloads ? PhoneStatus(state)
             : Ready() is { } r ? new(UpdateState.Ready, r.Version.ToString())
@@ -210,7 +223,7 @@ public sealed class Updater
             // A phone keeps showing "available" while it checks again (the banner does not blink away every day).
             if (_downloads || Status.State != UpdateState.Available) Set(new(UpdateState.Checking));
             var releases = await _feed.GetReleasesAsync(run.Token).ConfigureAwait(false);
-            var pick = Pick(_current, releases, _platform);
+            var pick = Pick(_current, releases, _platform, Channel);
             if (!_downloads)
             {
                 // A phone: only say so (nothing is downloaded, I5.2).
@@ -280,6 +293,118 @@ public sealed class Updater
         }
     }
 
+    // ---- 0.3.0: a phone downloads the APK on request ------------------------------------------------------------------
+
+    /// <summary>The APK of a version in the update folder, if it is there (downloaded and checked).</summary>
+    /// <summary>
+    /// 0.3.0 (a phone, at start): a downloaded package of this version or an older one was installed already (or is of
+    /// no use any more) — it goes, as do parts left by a download that stopped. A newer one stays (it may still be
+    /// installed).
+    /// </summary>
+    private void CleanInstalledPackages()
+    {
+        try
+        {
+            if (!Directory.Exists(_dir)) return;
+            foreach (var f in new DirectoryInfo(_dir).EnumerateFiles("Laterna-*", SearchOption.TopDirectoryOnly))
+            {
+                if (IsLink(f)) continue;
+                var name = f.Name;
+                var part = name.EndsWith(".part", StringComparison.Ordinal);
+                const string suffix = "-android.apk";
+                var stale = part;
+                if (!part && name.EndsWith(suffix, StringComparison.Ordinal) && name.Length > "Laterna-".Length + suffix.Length
+                    && SemVer.TryParse(name["Laterna-".Length..^suffix.Length], out var v) && v.CompareTo(_current) <= 0) stale = true;
+                if (stale) TryDelete(f.FullName);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Old update packages not removed ({ex.GetType().Name})."); }
+    }
+
+    public string? PackagePath(string version) =>
+        SemVer.TryParse(version, out var v) && Path.Combine(_dir, AssetName(v, _platform)) is var p && File.Exists(p) ? p : null;
+
+    /// <summary>
+    /// 0.3.0 (a phone): the package of the version a check found, downloaded when the person taps "Update", its SHA-256
+    /// checked against the release's .sha256 (a mismatch is never kept); <paramref name="progress"/> 0–1. Its path, or
+    /// null (not available, failed — logged, the banner says so).
+    /// </summary>
+    public async Task<string?> DownloadPackageAsync(IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        if (_downloads || _testBuild || !Enabled || Status is not { State: UpdateState.Available or UpdateState.Ready or UpdateState.Error, Version: { } version }) return null;
+        if (PackagePath(version) is { } done) { Set(new(UpdateState.Ready, version)); return done; }
+        // A check (or another tap's download) running now: wait for it — "busy" is not a failure; the file may be there after.
+        if (!await _gate.WaitAsync(TimeSpan.FromMinutes(2), ct).ConfigureAwait(false)) return null; // a check that hangs: not forever
+        // The check meanwhile may have found a newer version (or none): what is there now.
+        if (Status is not { State: UpdateState.Available or UpdateState.Ready or UpdateState.Error, Version: { } now }) { _gate.Release(); return null; }
+        version = now;
+        if (PackagePath(version) is { } meanwhile) { _gate.Release(); Set(new(UpdateState.Ready, version)); return meanwhile; }
+        string? part = null;
+        try
+        {
+            Set(new(UpdateState.Downloading, version));
+            var releases = await _feed.GetReleasesAsync(ct).ConfigureAwait(false);
+            var release = releases.FirstOrDefault(r => r.Version.ToString() == version) ?? throw new UpdateFeedException($"Release {version} is gone.");
+            var name = AssetName(release.Version, _platform);
+            var apk = release.Assets.FirstOrDefault(a => a.Name == name) ?? throw new UpdateFeedException($"{name} is missing.");
+            var sha = release.Assets.FirstOrDefault(a => a.Name == name + ".sha256") ?? throw new UpdateFeedException($"{name}.sha256 is missing.");
+            using var shaBody = new MemoryStream();
+            await _feed.DownloadAsync(sha, shaBody, MaxShaBytes, ct).ConfigureAwait(false);
+            var expected = ParseSha256(System.Text.Encoding.ASCII.GetString(shaBody.ToArray()), name)
+                ?? throw new UpdateFeedException($"{sha.Name} has an unexpected format.");
+            Directory.CreateDirectory(_dir);
+            part = Path.Combine(_dir, $"{name}.{Guid.NewGuid():N}.part");
+            await using (var fs = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (var counting = new ProgressStream(fs, apk.Size, progress))
+                await _feed.DownloadAsync(apk, counting, MaxZipBytes, ct).ConfigureAwait(false);
+            var actual = await HashFileAsync(part, ct).ConfigureAwait(false);
+            if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actual), Convert.FromHexString(expected)))
+                throw new UpdateFeedException($"{name} does not match its SHA-256; not installed.");
+            var final = Path.Combine(_dir, name);
+            File.Move(part, final, overwrite: true);
+            part = null;
+            AppLog.Info($"Update {version} downloaded and verified.");
+            Set(new(UpdateState.Ready, version));
+            return final;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            Set(new(UpdateState.Available, version));
+            return null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Warn($"Update not downloaded ({ex.GetType().Name}: {ex.Message}).");
+            Set(new(UpdateState.Error, version));
+            return null;
+        }
+        finally
+        {
+            if (part is not null) try { File.Delete(part); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Counts the bytes written through it: the download's share for the banner's bar.</summary>
+    private sealed class ProgressStream(Stream inner, long total, IProgress<double>? progress) : Stream
+    {
+        private long _written;
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => _written;
+        public override long Position { get => _written; set => throw new NotSupportedException(); }
+        public override void Flush() => inner.Flush();
+        public override Task FlushAsync(CancellationToken ct) => inner.FlushAsync(ct);
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) { inner.Write(buffer, offset, count); Report(count); }
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default) { await inner.WriteAsync(buffer, ct).ConfigureAwait(false); Report(buffer.Length); }
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
+        private void Report(int n) { _written += n; if (total > 0) progress?.Report(Math.Clamp((double)_written / total, 0, 1)); }
+    }
+
     /// <summary>A phone's status from update.json: the version a check found if it is newer than this one.</summary>
     private UpdateStatus PhoneStatus(UpdateStateFile state) =>
         state.LastResult == "available" && SemVer.TryParse(state.AvailableVersion ?? "", out var seen) && seen > _current
@@ -293,6 +418,40 @@ public sealed class Updater
     /// A phone: the banner of this version was hidden (× on 14j): not shown again until a newer version. Kept in memory
     /// at once (a full disk does not bring it back) and in update.json for the next start.
     /// </summary>
+    private ReleaseChannel? _channel;
+
+    /// <summary>
+    /// 0.3.0: the channel this build updates on — the one chosen in Diagnostics, else its own (the version's suffix);
+    /// null for a build of the earlier scheme (0.2.0-rc.N).
+    /// </summary>
+    public ReleaseChannel? Channel
+    {
+        get { lock (_lock) return _channel ?? ReleaseChannels.Of(_current); }
+    }
+
+    /// <summary>The build's own channel (its suffix).</summary>
+    public ReleaseChannel? OwnChannel => ReleaseChannels.Of(_current);
+
+    /// <summary>
+    /// Diagnostics: updates from another channel (null — the build's own); saved; what was found on the previous one is
+    /// forgotten (the caller checks again).
+    /// </summary>
+    public void ChooseChannel(ReleaseChannel? channel)
+    {
+        var to = channel ?? OwnChannel;
+        lock (_lock) _channel = to;
+        lock (_stateGate)
+        {
+            var state = ReadState();
+            state.Channel = to?.ToString().ToLowerInvariant();
+            state.AvailableVersion = null;
+            state.LastResult = null;
+            WriteState(state);
+        }
+        AppLog.Info($"Update channel: {Channel?.ToString().ToLowerInvariant() ?? "none"}.");
+        Changed?.Invoke(Status);
+    }
+
     public void Dismiss(string version)
     {
         lock (_lock) _dismissed = version;
@@ -304,6 +463,9 @@ public sealed class Updater
         }
         Changed?.Invoke(Status);
     }
+
+    /// <summary>The person hid this version's banner (×).</summary>
+    public bool IsDismissed(string version) { lock (_lock) return _dismissed == version; }
 
     /// <summary>The banner is shown: a newer version is available and its banner was not hidden (no file read).</summary>
     public bool BannerWanted
@@ -372,10 +534,23 @@ public sealed class Updater
     /// The newest release above <paramref name="current"/> of the same kind (stable sees stable only) that has this
     /// platform's zip and its checksum (a release still uploading, or one for another platform, is skipped).
     /// </summary>
-    public static ReleaseInfo? Pick(SemVer current, IEnumerable<ReleaseInfo> releases, string platform) =>
-        releases.Where(r => r.Version > current && (current.IsPrerelease || !r.Prerelease && !r.Version.IsPrerelease))
-            .Where(r => r.Assets.Any(a => a.Name == AssetName(r.Version, platform)) && r.Assets.Any(a => a.Name == AssetName(r.Version, platform) + ".sha256"))
+    public static ReleaseInfo? Pick(SemVer current, IEnumerable<ReleaseInfo> releases, string platform, ReleaseChannel? channel = null)
+    {
+        var withFiles = releases.Where(r => r.Assets.Any(a => a.Name == AssetName(r.Version, platform)) && r.Assets.Any(a => a.Name == AssetName(r.Version, platform) + ".sha256"));
+        // 0.3.0: a build of a channel (its own suffix, or the one chosen in Diagnostics) takes its channel and the more
+        // stable ones, by X.Y.Z only (the same version on another channel is not an update). A release must say the
+        // same as its tag: a stable one is not a pre-release, a beta / dev one is.
+        if ((channel ?? ReleaseChannels.Of(current)) is { } mine)
+            return withFiles
+                .Where(r => ReleaseChannels.Of(r.Version) is { } theirs && ReleaseChannels.Takes(mine, theirs)
+                    && r.Prerelease == (theirs != ReleaseChannel.Stable)
+                    && ReleaseChannels.Core(r.Version) > ReleaseChannels.Core(current))
+                .OrderByDescending(r => ReleaseChannels.Core(r.Version)).ThenByDescending(r => ReleaseChannels.Of(r.Version)) // of one version: the own channel first
+                .FirstOrDefault();
+        // Before 0.3.0 (0.2.0-rc.N, test builds): a pre-release takes any newer one, a release only releases.
+        return withFiles.Where(r => r.Version > current && (current.IsPrerelease || !r.Prerelease && !r.Version.IsPrerelease))
             .OrderByDescending(r => r.Version).FirstOrDefault();
+    }
 
     public static string ZipName(SemVer version, string platform) => $"Laterna-{version}-{platform}.zip";
 

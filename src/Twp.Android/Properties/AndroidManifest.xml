@@ -7,4 +7,6 @@
   <uses-permission android:name="android.permission.SET_WALLPAPER" />
   <!-- The background jobs are kept over a reboot (JobInfo.setPersisted; a normal permission, no receiver of ours) -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- 0.3.0: self-update — the downloaded, checked APK goes to the system's installer ("Install unknown apps" for Laterna) -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

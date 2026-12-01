@@ -11,6 +11,10 @@ public sealed class WallpaperIdsFile
     public int? LockId { get; set; }
     /// <summary>The lock screen showed the home screen's wallpaper (no id of its own) when Laterna set both.</summary>
     public bool LockMirrorsHome { get; set; }
+    /// <summary>0.3.0: each screen's id as Laterna last left it there (the screens are set on their own).</summary>
+    public int? OwnHomeId { get; set; }
+    public int? OwnLockId { get; set; }
+    public bool OwnLockMirrorsHome { get; set; }
 }
 
 /// <summary>
@@ -30,15 +34,29 @@ public sealed class WallpaperIdTracker(string file, Func<WallpaperScreen, int?> 
     /// <summary>Called after the wallpaper was set on <paramref name="screen"/> (the ids are read now, after the set).</summary>
     public void Remember(string path, WallpaperScreen screen)
     {
+        var before = Load();
+        var home = screen is WallpaperScreen.Home or WallpaperScreen.Both;
+        var lockSet = screen is WallpaperScreen.Lock or WallpaperScreen.Both;
         var s = new WallpaperIdsFile
         {
             Path = path,
-            HomeId = screen is WallpaperScreen.Home or WallpaperScreen.Both ? currentId(WallpaperScreen.Home) : null,
-            LockId = screen is WallpaperScreen.Lock or WallpaperScreen.Both ? currentId(WallpaperScreen.Lock) : null,
+            HomeId = home ? currentId(WallpaperScreen.Home) : null,
+            LockId = lockSet ? currentId(WallpaperScreen.Lock) : null,
         };
         // Android 14+ with "both": the lock screen mirrors the home screen and has no id (−1). Another app setting the
         // lock screen alone then gives it an id of its own: that is what is watched for.
         s.LockMirrorsHome = screen == WallpaperScreen.Both && s.LockId is null && s.HomeId is not null;
+        // 0.3.0: per screen — the other screen's id stays as Laterna left it there.
+        s.OwnHomeId = home ? s.HomeId : before?.OwnHomeId;
+        s.OwnLockId = lockSet ? s.LockId : before?.OwnLockId;
+        s.OwnLockMirrorsHome = lockSet ? s.LockMirrorsHome : before?.OwnLockMirrorsHome == true;
+        // The home screen alone over a lock screen that mirrored it: the system gives the lock screen the old picture
+        // (Laterna's) as its own now.
+        if (screen == WallpaperScreen.Home && before?.OwnLockMirrorsHome == true)
+        {
+            s.OwnLockId = currentId(WallpaperScreen.Lock);
+            s.OwnLockMirrorsHome = false;
+        }
         lock (_gate) _state = s;
         try { JsonFile.WriteAtomic(file, JsonSerializer.SerializeToUtf8Bytes(s, CoreJsonContext.Default.WallpaperIdsFile)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Wallpaper ids not saved ({ex.GetType().Name})."); }
@@ -63,6 +81,24 @@ public sealed class WallpaperIdTracker(string file, Func<WallpaperScreen, int?> 
         }
         if (s.LockMirrorsHome && currentId(WallpaperScreen.Lock) is not null) return External; // the lock screen got its own
         return s.Path;
+    }
+
+    /// <summary>
+    /// 0.3.0: is the wallpaper on this screen the one Laterna set there? False when the screen's id changed since (another
+    /// app or the person set one) or Laterna has set nothing there; null when the system cannot tell.
+    /// </summary>
+    public bool? IsOurs(WallpaperScreen screen)
+    {
+        var s = Load();
+        if (s is null) return false;
+        if (screen == WallpaperScreen.Lock && s.OwnLockMirrorsHome)
+        {
+            if (currentId(WallpaperScreen.Lock) is not null) return false; // it got its own
+            screen = WallpaperScreen.Home;
+        }
+        var kept = screen == WallpaperScreen.Lock ? s.OwnLockId : s.OwnHomeId;
+        if (kept is null) return false;
+        return currentId(screen) is { } now ? now == kept : null;
     }
 
     private WallpaperIdsFile? Load()

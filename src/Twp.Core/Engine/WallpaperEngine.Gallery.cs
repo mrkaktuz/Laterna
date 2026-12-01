@@ -229,6 +229,7 @@ public sealed partial class WallpaperEngine
             for (var request = 0; request < GalleryRequestsPerPage; request++)
             {
                 var scan = await source.GetImagesAsync(reference, 0, GalleryPageMessages, before, ct).ConfigureAwait(false);
+                LearnInline(scan);
                 images.AddRange(scan.Images);
                 if (scan.ReachedStart || scan.OldestId <= 1) return new GalleryPage(Ordered(images), 0, End: true);
                 before = scan.OldestId;

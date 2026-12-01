@@ -436,7 +436,8 @@ jobs:
   # the environment is only a label: the repository secrets are used and there is no reviewer gate.
   build-release:
     name: Release build
-    if: github.event_name == 'push' && github.ref_type == 'tag' && contains(fromJSON('["mrkaktuz","YYdev-org"]'), github.repository_owner)
+    # 0.3.x is Android only (owner's decision): the Windows package is built for the earlier 0.2 tags only.
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v0.2.') && contains(fromJSON('["mrkaktuz","YYdev-org"]'), github.repository_owner)
     needs: [core, windows]
     runs-on: windows-2025
     environment: release
@@ -456,8 +457,10 @@ jobs:
         shell: pwsh
         run: |
           $v = $env:GITHUB_REF_NAME.TrimStart('v')
-          # Release tags: X.Y.Z or X.Y.Z-rc.N with N 1–98 (the same rule as the Android versionCode).
-          if ($v -notmatch '^\d+\.\d+\.\d+(-rc\.([1-9]|[1-8][0-9]|9[0-8]))?$') { throw "Bad tag: $env:GITHUB_REF_NAME" }
+          # Release tags (0.3.0): X.Y.Z (stable), X.Y.Z-beta, X.Y.Z-dev — the channel is the suffix; X.Y.Z-rc.N (1–98) of
+          # the earlier scheme only below 0.3.0. The same rule as the Android versionCode.
+          if ($v -notmatch '^\d+\.\d+\.\d+(-(beta|dev|rc\.([1-9]|[1-8][0-9]|9[0-8])))?$') { throw "Bad tag: $env:GITHUB_REF_NAME" }
+          if ($v -match '-rc\.' -and [version]($v -replace '-.*$','') -ge [version]'0.3.0') { throw "rc tags end at 0.3.0 (use -dev / -beta): $env:GITHUB_REF_NAME" }
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Publish with API keys
         shell: pwsh
@@ -493,13 +496,15 @@ jobs:
   build-release-android:
     name: Release build (Android)
     if: github.event_name == 'push' && github.ref_type == 'tag' && contains(fromJSON('["mrkaktuz","YYdev-org"]'), github.repository_owner)
-    needs: [core, windows, android]
+    # 0.3.x: the release waits for the core and Android only (Windows is out of 0.3.x).
+    needs: [core, android]
     runs-on: ubuntu-24.04
     environment: release
     permissions:
       contents: read
     outputs:
       sha256: ${{ steps.build.outputs.sha256 }}
+      version: ${{ steps.build.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -519,8 +524,9 @@ jobs:
         run: |
           set -euo pipefail
           v="${GITHUB_REF_NAME#v}"
-          # Release tags: X.Y.Z or X.Y.Z-rc.N with N 1–98 (versionCode ends with N; 99 is the release).
-          [[ "$v" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-(rc\.([1-9]|[1-8][0-9]|9[0-8])))?$ ]] || { echo "Bad tag: $GITHUB_REF_NAME"; exit 1; }
+          # Release tags: X.Y.Z, X.Y.Z-beta, X.Y.Z-dev (0.3.0 channels: versionCode ends with 99 for all three), or
+          # X.Y.Z-rc.N with N 1–98 of the earlier scheme (versionCode ends with N).
+          [[ "$v" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-(beta|dev|rc\.([1-9]|[1-8][0-9]|9[0-8])))?$ ]] || { echo "Bad tag: $GITHUB_REF_NAME"; exit 1; }
           prefix=${BASH_REMATCH[1]}; suffix=${BASH_REMATCH[3]}; rc=${BASH_REMATCH[4]}
           [ -n "$TWP_API_ID" ] && [ -n "$TWP_API_HASH" ] || { echo 'Release secrets (API keys) are missing'; exit 1; }
           dotnet build src/Twp.Android -c Release -o out/release "-p:AndroidSdkDirectory=$ANDROID_HOME" -p:TwpAndroidRelease=true \
@@ -533,6 +539,7 @@ jobs:
           grep -q "package: name='yydev.laterna' versionCode='$code' versionName='$v'" badging.txt || { echo "expected yydev.laterna $code $v"; exit 1; }
           mkdir -p out/unsigned && cp out/release/yydev.laterna.apk out/unsigned/
           echo "sha256=$(sha256sum out/unsigned/yydev.laterna.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-android-unsigned
@@ -600,7 +607,7 @@ jobs:
 
   publish-release:
     name: Draft GitHub Release
-    needs: [build-release, build-release-android, sign-android]
+    needs: [build-release-android, sign-android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -608,31 +615,29 @@ jobs:
       attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-win-x64
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.sign-android.outputs.built == 'true'
         with:
           name: release-android
       - name: Verify checksums
         run: |
-          sha256sum -c Laterna-*-win-x64.zip.sha256
-          if ls Laterna-*-android.apk >/dev/null 2>&1; then sha256sum -c Laterna-*-android.apk.sha256; fi
+          ls Laterna-*-android.apk >/dev/null 2>&1 || { echo "No signed APK: nothing to release"; exit 1; }
+          sha256sum -c Laterna-*-android.apk.sha256
       # Artifact attestations need a public repository (or GitHub Enterprise Cloud): skipped while it is private.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         if: ${{ !github.event.repository.private }}
         with:
           subject-path: |
-            Laterna-*-win-x64.zip
             Laterna-*-android.apk
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build-release.outputs.version }}
+          VERSION: ${{ needs.build-release-android.outputs.version }}
         run: |
-          pre=""
+          # 0.3.0 channels: -beta / -dev are pre-releases; a -dev build is published at once (owner's decision), beta and
+          # stable stay drafts until the owner publishes them.
+          pre=""; draft="--draft"
           case "$VERSION" in *-*) pre="--prerelease";; esac
-          files=(Laterna-*-win-x64.zip Laterna-*-win-x64.zip.sha256)
-          if ls Laterna-*-android.apk >/dev/null 2>&1; then files+=(Laterna-*-android.apk Laterna-*-android.apk.sha256); fi
+          case "$VERSION" in *-dev) draft="";; esac
+          files=(Laterna-*-android.apk Laterna-*-android.apk.sha256)
           gh release create "$GITHUB_REF_NAME" "${files[@]}" \
-            --repo "$GITHUB_REPOSITORY" --title "Laterna $GITHUB_REF_NAME" --generate-notes --draft $pre
+            --repo "$GITHUB_REPOSITORY" --title "Laterna $GITHUB_REF_NAME" --generate-notes $draft $pre

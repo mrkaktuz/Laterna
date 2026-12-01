@@ -1,0 +1,216 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Twp.App.Views;
+using Twp.Core;
+using Twp.Core.Mixes;
+using Twp.Core.Settings;
+using static Twp.App.UiTests.PhoneScreensTests;
+
+namespace Twp.App.UiTests;
+
+/// <summary>0.3.0 (В4, stage 2): the "Mixes" tab — the list, a new mix, the rule, a mix's page, the view, Set / To mix / More.</summary>
+public class PhoneMixesTests
+{
+    /// <summary>Both screens started (C1 "Set"), the "Mixes" tab open.</summary>
+    private static (AppController App, PhoneUi Ui, Avalonia.Controls.Window Win) Started(string dir, int width = 360, int height = 800)
+    {
+        var (app, ui, win) = Ready(dir, width: width, height: height);
+        FirstChoiceOpen(app, ui);
+        Click(Find<Button>(ui.SheetForTests!, "FirstGo"));
+        var screens = app.Host.Screens!;
+        Wait.Until(() => screens.CurrentOf(ScreenKind.Home) is not null && screens.CurrentOf(ScreenKind.Lock) is not null, 20);
+        Click(Find<Button>(ui.Shell, "NavMixes"));
+        Settle();
+        return (app, ui, win);
+    }
+
+    [Fact] // 31k → 31m → 31n: the list, a mix's page with its grid, the view at a picture
+    public void TheListOpensAMixAndItsView() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Started(dir);
+        var list = ui.MixesTab!;
+        Assert.NotNull(Find<Button>(list, "Mix_new"));
+        Assert.NotNull(Find<Button>(list, "Mix_favorites"));
+        Assert.NotNull(Find<Button>(list, "Mix_mono"));
+        Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("mix.onHome"));
+        Click(Find<Button>(list, "Mix_new"));
+        var page = ui.MixPage!;
+        Settle();
+        Assert.Equal(6, page.Shown.Count);                                  // the 6 portrait posts
+        Assert.Equal(2, ui.Shell.Depth);
+        Assert.True(ui.Shell.NavShown);
+        // Orientation "Landscape": none.
+        Click(Find<Button>(page, "Orient_Landscape"));
+        Assert.Empty(page.Shown);
+        Assert.True(Find<StackPanel>(page, "MixEmpty").IsVisible);
+        Click(Find<Button>(page, "Orient_All"));
+        var tile = page.GetVisualDescendants().OfType<Button>().First(b => b.Name?.StartsWith("Tile_") == true);
+        Click(tile);
+        var view = ui.MixView!;
+        Assert.Equal(0, view.Index);
+        Assert.Equal(T.Get("view.of", ("m", 1), ("n", 6)), Find<TextBlock>(view, "ViewerCount").Text);
+        view.Go(1);
+        Assert.Equal(1, view.Index);
+        Assert.Empty(app.Host.Screens!.PlanOf(ScreenKind.Home).Mode == ScreenMode.Single ? ["set"] : Array.Empty<string>()); // looking sets nothing
+        Stop(app, win);
+    });
+
+    [Fact] // 31o, 31o2: "Set…" on the home screen warns (it follows a mix), then one picture; "Bring back" on the card
+    public void SetFromTheViewWarnsAndPutsOnePicture() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Started(dir);
+        var screens = app.Host.Screens!;
+        ui.ShowMix("new");
+        Settle();
+        var page = ui.MixPage!;
+        Click(page.GetVisualDescendants().OfType<Button>().Last(b => b.Name?.StartsWith("Tile_") == true));
+        var view = ui.MixView!;
+        var image = view.Current!;
+        Click(Find<Button>(view, "ViewerSet"));
+        Assert.Equal("PutSheet", ui.SheetForTests!.Name);
+        Find<RadioButton>(ui.SheetForTests!, "PutFit_stretch").IsChecked = true;
+        Click(Find<Button>(ui.SheetForTests!, "PutHome"));
+        var question = Find<Border>(ui.Shell, "QuestionCard");
+        Assert.Contains(question.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("warn.titleHome"));
+        Click(Find<Button>(question, "QuestionOk"));
+        Wait.Until(() => screens.PlanOf(ScreenKind.Home).Mode == ScreenMode.Single, 10);
+        Assert.Equal(image.Key, screens.CurrentOf(ScreenKind.Home)!.Key);
+        Assert.Equal(WallpaperFit.Stretch, screens.PlanOf(ScreenKind.Home).SingleFit);
+        Assert.Equal(["new"], screens.MixesBefore(ScreenKind.Home));
+        Wait.Until(() => ui.Shell.ToastForTests == T.Get("put.doneHome"), 5);
+        Assert.False(view.HintShown);                                       // the hint goes after the first "Set"
+        // The lock screen: no warning when it follows nothing.
+        screens.SetMode(ScreenKind.Lock, ScreenMode.Off);
+        Click(Find<Button>(view, "ViewerSet"));
+        Click(Find<Button>(ui.SheetForTests!, "PutLock"));
+        Wait.Until(() => screens.PlanOf(ScreenKind.Lock).Mode == ScreenMode.Single, 10);
+        Stop(app, win);
+    });
+
+    [Fact] // 31k2 → 31m2 (empty, static), rename, remove; 31k2 → 31l → "Create" (automatic, chosen channels)
+    public void NewMixesAreMadeRenamedAndRemoved() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Started(dir);
+        var mixes = app.Host.Mixes!;
+        Click(Find<Button>(ui.MixesTab!, "MixAdd"));
+        var sheet = ui.SheetForTests!;
+        Assert.False(Find<Button>(sheet, "NewMixGo").IsEffectivelyEnabled); // no name
+        Find<TextBox>(sheet, "NewMixName").Text = T.Get("mix.fav");        // a built-in's name is taken too
+        Find<RadioButton>(sheet, "NewMixEmpty").IsChecked = true;
+        Settle();
+        Assert.Equal(T.Get("new.errDup"), Find<TextBlock>(sheet, "NewMixError").Text);
+        Assert.Equal(T.Get("new.create"), Find<Button>(sheet, "NewMixGo").Content);
+        Find<TextBox>(sheet, "NewMixName").Text = "Море";
+        Settle();
+        Click(Find<Button>(sheet, "NewMixGo"));
+        var sea = mixes.All.Single(m => m.Name == "Море");
+        Assert.False(sea.Auto);
+        Assert.True(Find<StackPanel>(ui.MixPage!, "MixEmpty").IsVisible);
+        // A duplicate name.
+        Click(Find<Button>(ui.Shell, "NavMixes"));                          // back to the list (tap on the active tab)
+        Click(Find<Button>(ui.MixesTab!, "MixAdd"));
+        Find<TextBox>(ui.SheetForTests!, "NewMixName").Text = "море";
+        Settle();
+        Assert.Equal(T.Get("new.errDup"), Find<TextBlock>(ui.SheetForTests!, "NewMixError").Text);
+        Find<TextBox>(ui.SheetForTests!, "NewMixName").Text = "Гори";
+        Settle();
+        Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));                 // "By rule": the rule's page
+        var rule = ui.RulePage!;
+        Assert.False(ui.Shell.NavShown);
+        Find<RadioButton>(rule, "RuleSome").IsChecked = true;
+        Settle();
+        Assert.False(Find<Button>(rule, "RuleCreate").IsEffectivelyEnabled); // no channel chosen
+        Click(Find<Button>(rule, "RuleChan_vizualhub"));
+        Click(Find<Button>(rule, "Color_Mono"));
+        Click(Find<Button>(rule, "RuleCreate"));
+        var hills = mixes.All.Single(m => m.Name == "Гори");
+        Assert.True(hills.Auto);
+        Assert.Equal(["vizualhub"], hills.Rule!.Channels);
+        Assert.Equal([ColorTag.Mono], hills.Rule.Colors);
+        Assert.Equal(2, app.Host.Screens!.PicturesOf(hills).Count);
+        // Rename and remove "Море" while the home screen takes turns with it.
+        app.Host.Screens!.FollowMixes(ScreenKind.Home, ["new", sea.Id], 60, QueueOrder.Random);
+        ui.Shell.SwitchTab(NavTab.Mixes);
+        ui.Shell.PopToRoot();
+        ui.ShowMix(sea.Id);
+        Settle();
+        Click(Find<Button>(ui.Shell, "MixMenu"));
+        Click(Find<Button>(ui.MixMenuForTests!, "MixRename"));
+        Find<TextBox>(ui.Shell, "RenameBox").Text = "Море і небо";
+        Settle();
+        Click(Find<Button>(ui.Shell, "RenameOk"));
+        Assert.Equal("Море і небо", mixes.Find(sea.Id)!.Name);
+        Click(Find<Button>(ui.Shell, "MixMenu"));
+        Click(Find<Button>(ui.MixMenuForTests!, "MixDelete"));
+        var question = Find<Border>(ui.Shell, "QuestionCard");
+        Assert.Contains(question.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains(T.Get("mix.delShared", ("screen", T.Get("scr.homeS")))) == true);
+        Click(Find<Button>(question, "QuestionOk"));
+        Assert.Null(mixes.Find(sea.Id));
+        Assert.Equal(["new"], app.Host.Screens.PlanOf(ScreenKind.Home).MixIds);
+        Assert.Equal(1, ui.Shell.Depth);
+        Stop(app, win);
+    });
+
+    [Fact] // 31p, 31q, 31r2: to "Favourites" and back; removed from an automatic mix and "Undo"; the colour filter
+    public void ToMixMoreAndTheColourFilter() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Started(dir);
+        var mixes = app.Host.Mixes!;
+        var screens = app.Host.Screens!;
+        ui.ShowMix("new");
+        Settle();
+        // The colour filter: black and white → the two.
+        Click(Find<Button>(ui.MixPage!, "ColorFilter"));
+        Click(Find<Button>(ui.SheetForTests!, "Color_Mono"));
+        Assert.Equal(2, ui.MixPage!.Shown.Count);
+        Click(Find<Button>(ui.SheetForTests!, "ColorReset"));
+        Assert.Equal(6, ui.MixPage!.Shown.Count);
+        Click(Find<Button>(ui.SheetForTests!, "ColorDone"));
+        Click(ui.MixPage!.GetVisualDescendants().OfType<Button>().First(b => b.Name?.StartsWith("Tile_") == true));
+        var view = ui.MixView!;
+        var image = view.Current!;
+        Click(Find<Button>(view, "ViewerToMix"));
+        Find<CheckBox>(ui.SheetForTests!, "ToMix_favorites").IsChecked = true;
+        Settle();
+        Assert.Contains(screens.PicturesOf(mixes.Find("favorites")!), i => i.Key == image.Key);
+        Find<CheckBox>(ui.SheetForTests!, "ToMix_favorites").IsChecked = false;
+        Settle();
+        Assert.Empty(screens.PicturesOf(mixes.Find("favorites")!));
+        Click(Find<Button>(ui.SheetForTests!, "ToMixDone"));
+        // "More" → remove from "New from channels" (its rule gave it): excluded; "Undo" brings it back by the rule.
+        Click(Find<Button>(view, "ViewerMore"));
+        Click(Find<Button>(ui.SheetForTests!, "MoreRemove"));
+        Assert.Contains(image.Key, mixes.Find("new")!.Excluded);
+        Assert.Equal(5, view.Pictures.Count);
+        Assert.Equal(T.Get("view.removed", ("name", T.Get("mix.new"))), ui.Shell.ToastForTests);
+        Click(ui.Shell.ToastActionForTests);
+        Assert.DoesNotContain(image.Key, mixes.Find("new")!.Excluded);
+        Assert.Empty(mixes.Find("new")!.Manual);
+        Assert.Equal(6, view.Pictures.Count);
+        Stop(app, win);
+    });
+
+    private static void OnPhone(Action<string> body)
+    {
+        var dir = Directory.CreateTempSubdirectory("laterna-030m");
+        try
+        {
+            HeadlessApp.OnUi(() =>
+            {
+                var (orient, min) = (TwpSettings.PlatformOrientation, TwpSettings.PlatformMinInterval);
+                TwpSettings.PlatformOrientation = ImageOrientation.Portrait;
+                TwpSettings.PlatformMinInterval = 15;
+                try { Localization.Apply(UiLanguage.En); body(dir.FullName); }
+                finally { TwpSettings.PlatformOrientation = orient; TwpSettings.PlatformMinInterval = min; }
+            });
+        }
+        finally
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                try { dir.Delete(true); break; }
+                catch (IOException) { Thread.Sleep(100); }
+            }
+        }
+    }
+}

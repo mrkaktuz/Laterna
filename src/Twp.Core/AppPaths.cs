@@ -10,6 +10,12 @@ public sealed class AppPaths(string root)
     public string SettingsFile => Path.Combine(Root, "settings.json");
     public string ApiKeysFile => Path.Combine(Root, "keys.dat");
     public string HiddenFile => Path.Combine(Root, "hidden.json");
+    /// <summary>0.3.0: the colour label of each downloaded picture (by its cache file name).</summary>
+    public string ColorsFile => Path.Combine(Root, "colors.json");
+    /// <summary>0.3.0: the mixes (built in and the person's own).</summary>
+    public string MixesFile => Path.Combine(Root, "mixes.json");
+    /// <summary>0.3.0: both screens' plans, queues and histories.</summary>
+    public string ScreensFile => Path.Combine(Root, "screens.json");
     public string IndexFile => Path.Combine(Root, "index.json");
     public string StateFile => Path.Combine(Root, "state.json");
     /// <summary>I7 (Android): present while a new installation waits for the person to choose the first wallpaper.</summary>

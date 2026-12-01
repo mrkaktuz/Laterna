@@ -47,9 +47,11 @@ public partial class SettingsView
         IntervalNote.IsVisible = true;
         IntervalNote.Text = T.Get("set.int.phoneNote");
         IntervalHelp.Text = T.Get("set.int.helpPhone");
-        AutoUpdateText.Text = T.Get("upd.autoPhone");
-        AutoUpdateHelp.Text = T.Get("upd.autoHelpPhone");
-        Avalonia.Automation.AutomationProperties.SetName(AutoUpdate, T.Get("upd.autoPhone"));
+        // 0.3.0: the app checks; the banner on "Wallpapers" downloads and installs an update when the person taps "Update".
+        var screens = _app.Host.UsesScreens;
+        AutoUpdateText.Text = T.Get("upd.autoPhone"); // it checks; installing is the person's tap
+        AutoUpdateHelp.Text = T.Get(screens ? "selfupd.autoHelp" : "upd.autoHelpPhone");
+        Avalonia.Automation.AutomationProperties.SetName(AutoUpdate, AutoUpdateText.Text);
 
         // "Where to set": three segments like the interval, the text of the chosen one under them.
         TargetLabel.Text = T.Get("set.target");
@@ -212,9 +214,12 @@ public partial class SettingsView
         // П6: "About" and "Sign out" as a card list (rows 52: icon 20, Medium text; About with a chevron, Sign out Danger).
         var aboutList = AboutCard();
         Scroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden; // no bar at rest
-        content.Children.Add(Group("gs.wall", first: true, interval, TargetSection, FitPSection)); // rc.12 (Д9е): after "Where to set"
-        content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
-        content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, aboutList));
+        // 0.3.0 (31u): no "Wallpapers" group — how often and where are a screen's "Change", the way of placing is a mix's.
+        var screens = _app.Host.UsesScreens;
+        if (!screens) content.Children.Add(Group("gs.wall", first: true, interval, TargetSection, FitPSection)); // rc.12 (Д9е): after "Where to set"
+        content.Children.Add(Group("gs.dl", first: screens, sync, NetworkSection, cache));
+        if (screens) content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, HintsCard(), aboutList));
+        else content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, aboutList));
         content.Children.Add(_diagnostics = DiagnosticsGroup());
     }
 
@@ -251,9 +256,54 @@ public partial class SettingsView
         card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
         var help = new TextBlock { Text = T.Get("set.logHelp"), FontSize = 13, LineHeight = 18, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, -12, 0, 0) };
         help[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
-        var group = Group("gs.diag", first: false, card, help);
+        var blocks = new List<Control>();
+        if (_app.Host.UsesScreens && _app.Host.Updater is { } updater) blocks.Add(UpdateChannelBlock(updater));
+        blocks.AddRange([card, help]);
+        var group = Group("gs.diag", first: false, [.. blocks]);
         group.IsVisible = false;
         return group;
+    }
+
+    private static DateTime _lastChannelCheck = DateTime.MinValue;
+
+    /// <summary>A short notice of the page (the shell shows it).</summary>
+    public event Action<string>? ToastRequested;
+
+    /// <summary>
+    /// 0.3.0 (31u3): the channel this install updates on — stable / beta / dev. A tap only chooses (nothing is downloaded
+    /// or installed); the build's own channel means "as built" (null); a check follows at once.
+    /// </summary>
+    private StackPanel UpdateChannelBlock(Twp.Core.Update.Updater updater)
+    {
+        var label = new TextBlock { Text = T.Get("set.updCh"), Classes = { "label" } };
+        var segs = new Twp.App.Controls.EvenGrid { Rows = 1, Name = "UpdateChannels" };
+        Avalonia.Automation.AutomationProperties.SetName(segs, T.Get("set.updCh"));
+        var group = "updch-" + Guid.NewGuid().ToString("N");
+        var current = updater.Channel;
+        foreach (var (channel, key) in new[] { (Twp.Core.Update.ReleaseChannel.Stable, "stable"), (Twp.Core.Update.ReleaseChannel.Beta, "beta"), (Twp.Core.Update.ReleaseChannel.Dev, "dev") })
+        {
+            var b = new RadioButton { Classes = { "seg" }, GroupName = group, Name = $"UpdCh_{key}", Content = T.Get($"set.updCh.{key}"), IsChecked = current == channel };
+            if (segs.Children.Count == 0) b.Classes.Add("first");
+            Avalonia.Automation.AutomationProperties.SetHelpText(b, T.Get("set.updChHelp"));
+            b.IsCheckedChanged += (_, _) =>
+            {
+                if (b.IsChecked != true || updater.Channel == channel) return;
+                updater.ChooseChannel(channel == updater.OwnChannel ? null : channel);
+                ToastRequested?.Invoke(T.Get("set.updChDone", ("channel", T.Get($"set.updCh.{key}"))));
+                // As a tap on the version: at most one check in 30 s (GitHub's limit for an address).
+                if (DateTime.UtcNow - _lastChannelCheck < TimeSpan.FromSeconds(30)) return;
+                _lastChannelCheck = DateTime.UtcNow;
+                _ = Task.Run(async () =>
+                {
+                    try { await updater.CheckNowAsync(); }
+                    catch (Exception ex) when (ex is not OutOfMemoryException) { Twp.Core.AppLog.Warn($"Update check after the channel change failed ({ex.GetType().Name})."); }
+                });
+            };
+            segs.Children.Add(b);
+        }
+        var help = new TextBlock { Text = T.Get("set.updChHelp"), FontSize = 13, LineHeight = 18, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        help[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        return new StackPanel { Name = "UpdateChannelSection", Children = { label, new Border { Classes = { "segs" }, Child = segs }, help } };
     }
 
     /// <summary>Shows the hidden group and scrolls to it (the page is made again when it is opened next time).</summary>
@@ -268,6 +318,30 @@ public partial class SettingsView
     internal void HideDiagnostics() { if (_diagnostics is not null) _diagnostics.IsVisible = false; }
 
     internal bool DiagnosticsShown => _diagnostics?.IsVisible == true;
+
+    /// <summary>0.3.0 (31u2): "Show tips again" — the tour, the view's hint and the choosing hint come back.</summary>
+    public event Action? HintsRequested;
+
+    private Border HintsCard()
+    {
+        var text = new TextBlock { Text = T.Get("gs.hints"), FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
+        text[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
+        var icon = new LineIcon { Size = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        icon[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.help").ToBinding();
+        icon[!LineIcon.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        Grid.SetColumn(text, 1);
+        grid.Children.AddRange([icon, text]);
+        var b = new Button { Name = "ShowHints", Content = grid, MinHeight = 52, Padding = new Thickness(16, 0), Background = Avalonia.Media.Brushes.Transparent,
+            BorderThickness = default, CornerRadius = default, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(b, T.Get("gs.hints"));
+        b.Click += (_, _) => HintsRequested?.Invoke();
+        var card = new Border { Name = "HintsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true, Child = b };
+        card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        return card;
+    }
 
     private Border AboutCard()
     {

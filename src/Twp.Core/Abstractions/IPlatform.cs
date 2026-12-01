@@ -25,6 +25,9 @@ public interface IWallpaperSetter
     /// <summary>Path of the current desktop wallpaper if the platform can tell (null otherwise).</summary>
     string? CurrentPath() => null;
 
+    /// <summary>0.3.0: whether the wallpaper on this screen is the one Laterna set there; null when the platform cannot tell.</summary>
+    bool? IsOurs(WallpaperScreen screen) => null;
+
     /// <summary>Position used by the next <see cref="SetAsync"/> (Windows; other platforms place images their own way).</summary>
     Settings.WallpaperFit Fit { get => Settings.WallpaperFit.Fill; set { } }
 

@@ -58,6 +58,17 @@ public sealed class AppHost
 
     /// <summary>Stage 2 self-update (null where the platform updates the app itself, and in tests).</summary>
     public Twp.Core.Update.Updater? Updater { get; init; }
+    /// <summary>0.3.0 (a phone): whether the app may install packages ("Install unknown apps"); null — no self-install here.</summary>
+    public Func<bool>? CanInstallPackages { get; init; }
+    /// <summary>0.3.0 (a phone): the system's page with that switch.</summary>
+    public Action OpenInstallPermission { get; init; } = () => { };
+    /// <summary>0.3.0 (a phone): hands a downloaded, checked package to the system's installer.</summary>
+    public Action<string> InstallPackage { get; init; } = _ => { };
+    /// <summary>
+    /// 0.3.0 (В5, a phone): copies an original to the system's pictures (Pictures/Laterna) under a new name — never over
+    /// an older copy. The file, the name to give it and its type; false when it could not be written. Null: no such place.
+    /// </summary>
+    public Func<string, string, string, Task<bool>>? SaveToGallery { get; init; }
     /// <summary>Puts the downloaded version in place and starts it (true: the app should quit now).</summary>
     public Func<bool> InstallUpdateNow { get; init; } = () => false;
     /// <summary>Called once, after the first tick that went fine (the head removes what an update left behind).</summary>
@@ -77,12 +88,34 @@ public sealed class AppHost
         get
         {
             lock (_engineGate)
-                return _engine ??= new Twp.Core.Engine.WallpaperEngine(Paths, Wallpaper)
+            {
+                if (_engine is not null) return _engine;
+                _engine = new Twp.Core.Engine.WallpaperEngine(Paths, Wallpaper)
                 {
-                    FirstChoiceFile = AsksFirstWallpaper ? Paths.FirstChoiceFile : null,
+                    FirstChoiceFile = AsksFirstWallpaper && !UsesScreens ? Paths.FirstChoiceFile : null,
                 };
+                // 0.3.0 (a phone): the two screens take over before the engine syncs (it never sets by itself then).
+                if (UsesScreens)
+                {
+                    _mixes = new Twp.Core.Mixes.MixStore(Paths.MixesFile);
+                    _screens = new Twp.Core.Mixes.Screens(_engine, _mixes, Wallpaper, Paths.ScreensFile);
+                }
+                return _engine;
+            }
         }
     }
+
+    private Twp.Core.Mixes.MixStore? _mixes;
+    private Twp.Core.Mixes.Screens? _screens;
+
+    /// <summary>0.3.0: a phone has mixes and two screens (Windows keeps one rotation of the settings).</summary>
+    public bool UsesScreens { get; init; }
+
+    /// <summary>0.3.0: the mixes (a phone); null on Windows.</summary>
+    public Twp.Core.Mixes.MixStore? Mixes { get { _ = Engine; return _mixes; } }
+
+    /// <summary>0.3.0: the home and lock screens (a phone); null on Windows.</summary>
+    public Twp.Core.Mixes.Screens? Screens { get { _ = Engine; return _screens; } }
 
     /// <summary>Stage 4 (П11): the system's animation scale (Android ANIMATOR_DURATION_SCALE; 0 = no motion).</summary>
     public Func<double> AnimationScale { get; init; } = () => 1;

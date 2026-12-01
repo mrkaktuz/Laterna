@@ -173,6 +173,11 @@ public sealed class EngineFixture : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Engine.DisposeAsync();
-        Dir.Delete(true);
+        // A log line written just after the engine stopped can race the delete (CI, rc.13): try a few times.
+        for (var attempt = 1; ; attempt++)
+        {
+            try { Dir.Delete(true); return; }
+            catch (IOException) when (attempt < 5) { await Task.Delay(50 * attempt); }
+        }
     }
 }

@@ -130,10 +130,12 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   browser) to *install unknown apps* once; Play Protect may warn about an app it does not know — that is expected for apps outside Google
   Play. If you want, check the file against the `.sha256` next to it. An update is the newer APK installed over the
   old one (your settings and sign-in stay); Android installs it only if it is signed with the same key as the installed
-  app. Every 3 hours Laterna asks GitHub whether there is a new version and says so
-  on the home page ("Version X is available" → **Open** shows the release page; × hides it until the next version) and
-  in About (only in release builds and once the repository is public; test builds ask nothing); it downloads nothing
-  itself. Turn it off in **Settings → Check for updates**.
+  app. Every 3 hours Laterna asks GitHub whether there is a new version (only in release builds and once the repository
+  is public; test builds ask nothing). From 0.3.0, when one is available, **Update** on the Wallpapers tab downloads the
+  APK from the release, checks its SHA-256 (a check against a damaged download, not a signature) and opens Android's
+  installer. The first time Android asks you to allow Laterna to *install unknown apps* (you can turn it off later in
+  Android settings); Android installs only an update signed with the same key. Updates come from your channel: stable,
+  beta or dev (Diagnostics). Turn checking off in **Settings → Check for updates**.
 - **Before uninstalling**, use **Settings → Sign out of Telegram**: uninstalling (or clearing the app's
   storage) does not end the session in Telegram; otherwise end it in Telegram → Settings → Devices ("Laterna on Android").
 
@@ -160,6 +162,10 @@ Laterna does not host, provide or re-upload any images. It downloads files from 
 device, the same way you could save them in Telegram yourself. Images belong to their authors. Use them only as
 personal, non-commercial wallpapers and respect the authors' and channel's terms. You are responsible for the channels
 you choose. Channels and posts protected from saving are skipped.
+
+**Save** puts a copy of the original into your phone's Photos (Pictures/Laterna). It is your personal copy: the image
+still belongs to its author — do not publish or share it without the author's permission. The copy stays after Laterna
+is uninstalled.
 
 The default channels of a new installation — [@vizualhub](https://t.me/vizualhub), [@asichakdesign](https://t.me/asichakdesign), [@interfacexforge](https://t.me/interfacexforge), [@wallpapers](https://t.me/wallpapers), [@androidwalls](https://t.me/androidwalls) — are third-party channels not affiliated with Laterna; Laterna only suggests them as a start, and you can remove any of them.
 

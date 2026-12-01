@@ -487,6 +487,57 @@ Rotation: random order without repeats until every image was shown once; a new r
   files ahead), scrolls to the end, checks ≤ 36 pictures held at once, the process PSS ≤ `GalleryPssLimitMb` (450 MB,
   the I4.3 bound) and Back (view → grid → page before): "Gallery self-check ok (…)".
 
+### Screens and tabs on Android (0.3.0)
+
+- `AppHost.UsesScreens` (Android) makes `MixStore` (`mixes.json`) and `Screens` (`screens.json`) with the engine. The
+  engine then never changes the wallpaper itself: `Screens` sets the hook `WallpaperEngine.Wanted` (what to download
+  and keep), and the home and lock screens change on their own (`ScreenPlan`: `None` = not set up yet, `Mixes`,
+  `Single`, `LikeHome` (lock only), `Off`). Before the first choice (both screens `None`) the wanted pictures are those
+  C1 offers: «Нове з каналів» (`Screens.FirstHomeMix`) and «Чорно-білі» (`FirstLockMix`).
+- "Up next" = `Screens.Upcoming(screen, 3)`: forward in the history after "Back", then the queue on a copy of its state
+  (nothing moves; a small mix goes round, so the picture on screen can come again).
+- Colours (RC14 1.3а): a colour rule takes only posts whose colour is known. A label is decided (1) from the post's
+  tiny "stripped" thumbnail that comes inside it with the sync — no request of its own (`StrippedThumb` puts Telegram's
+  fixed JPEG header back — 623 bytes up to the scan's start; the end marker only after the scan data, `HistoryScan.Inline`, `WallpaperEngine.ClassifyInline` → `SmallCopies.ClassifyBytes`); only
+  posts without a label get one this way; (2) from the small copy once it is made — it is the better picture and
+  decides again. A colour rule scans further back (count × 8, `Screens.NeedsOlder`). After each sync the labels of posts
+  no longer in the index go (`ColorStore.Keep`), so colors.json stays small.
+- "Not from Laterna" per screen: `IWallpaperSetter.IsOurs(screen)` — on Android `WallpaperIdTracker` keeps each screen's
+  id as Laterna last left it there (`OwnHomeId` / `OwnLockId`); another app's wallpaper changes it.
+- UI: `PhoneShell` has the bottom bar (`NavTab` Channels / Wallpapers / Mixes, `ResetToTabs`, `SwitchTab`; each tab
+  keeps its stack; a tap on the active tab → its root and `PhonePage.Reselected`; "Back" on the root of Channels or
+  Mixes → Wallpapers, on the root of Wallpapers → the system). Pages with `PhonePage.NoNav` (the settings, About) and
+  whole-screen ones (`NoBar`, `BarHidden`) hide it; while it is shown the page gets 0 as its bottom inset.
+  `ScreensView` (the "Wallpapers" tab: banners, the start card, `ScreenCard` × 2), `PhoneUi.Screens.cs` (the "Change"
+  sheet 31g with the picker 31g2, the first choice C1 31b, the self-update banner's flow and the permission sheet 31i),
+  `IntervalChooser`, `MiniPicture` (a small copy decoded at 2× its width; a post not downloaded yet shows Telegram's
+  thumbnail, as the gallery does). C1 opens by itself once (`ScreensFile.FirstOffered`, marked only when it really
+  opens over the "Wallpapers" tab), when "New from channels" has a downloaded picture and «Чорно-білі» two — or, once
+  the sync is over, without the lock screen's row.
+- "Mixes" tab (`PhoneUi.Mixes.cs`): `MixesView` (31k), a new mix (31k2; by rule → `RuleView` 31l, creating with
+  "Create", editing applies each change at once; empty → static), `MixPageView` (31m: rule / way of placing, the
+  count and the screen chip, the colour and orientation filters, a virtualized grid of rows of three; not downloaded —
+  Telegram's thumbnail and a pill), `MixViewer` (31n: never sets by itself; "Set…" 31o with the warning 31o2 when a
+  screen loses its mixes, "To mix" 31p, "Save" → `AppHost.SaveToGallery`, "More" 31q: remove from the mix with
+  "Undo" (an automatic mix's picture is excluded, undo un-excludes it), hide everywhere → `Screens.PictureHiddenAsync`).
+  The way of placing of a mix is applied to the picture a screen took from it at once (`Screens.FitChangedAsync`).
+- "Channels" tab (`PhoneUi.Channels.cs`): `ChannelsView` (31s: the sync's state, "Update", rows with "N pictures in M
+  mixes" — `ChannelsView.InMixes`), `ChannelMixPageView` (31t) around `GalleryView(onlyChannel)` with a
+  `GalleryView.LocalSelection`: no ticks of the engine's "Selected" — a tap opens the picture's menu (`TileTapped`:
+  view, Set…, to a mix, save, hide), a long press or ⋮ starts choosing several (the page's own bar, the tabs give way
+  to "Add to mix… (n)" → sheet 31t3 → `MixStore.AddUpTo`, "Undo" → `MixStore.Unadd`); a pill marks pictures that are in
+  a mix (`GalleryView.InMix`); the colour filter is `GalleryView.ExtraFilter`. "Add from channels" of a static mix opens
+  a channel's page choosing, with that mix ticked.
+- Editing mixes and screens does not sync: `WallpaperEngine.WantedChanged` (raised by `MixStore.PicturesChanged`, not
+  by a new name or way of placing) starts a **light run** — the downloads of what is wanted now, and the history of a
+  channel only when a rule wants older posts than its index has (and its start is not reached); the schedule's last
+  sync stays. A sync running meanwhile does the light run after itself. Labels of hand-kept pictures stay
+  (`WallpaperEngine.KeptPictures`).
+- Settings with screens (31u): no "Wallpapers" group; "Show tips again" (the tabs' tour, the view's and the choosing
+  hints); the hidden Diagnostics has the update channel (31u3: stable / beta / dev, `Updater.ChooseChannel`, a check
+  right after). The tour of the tabs (31h, 3 steps) follows C1 once
+  (marker `tour-tabs.shown`).
+
 ### Updates on Android (stage 3, I5)
 
 - The same `Updater` and `GitHubReleaseFeed` as on Windows, platform `"android"`, **`downloads: false`**: `Pick` takes the
@@ -501,6 +552,25 @@ Rotation: random order without repeats until every image was shown once; a new r
   `https://github.com/mrkaktuz/Laterna/releases/tag/v<v>` in the browser.
 
 ## Self-update (stage 2, `Twp.Core/Update`, `Twp.Desktop/Platform/ExeSwap.cs`)
+
+- **0.3.x (Android only)**: a release has the APK and its `.sha256` only (the Windows package is built for 0.2 tags
+  only; Windows jobs do not hold a release back). A `-dev` tag is published at once; `-beta` and stable stay drafts.
+  A phone downloads the found version's APK when "Update" is tapped (`Updater.DownloadPackageAsync`: progress, SHA-256
+  against the release's `.sha256`, `update/Laterna-<version>-android.apk`) and hands it to `PackageInstaller`
+  (`AndroidInstaller`; `REQUEST_INSTALL_PACKAGES`; "Install unknown apps" asked the first time; no confirmation on
+  Android 12+ once Laterna installed itself — `USER_ACTION_NOT_REQUIRED`; `InstallStatusReceiver` shows the system's
+  confirmation otherwise).
+
+- **Channels (0.3.0)**: the version's suffix is the channel (`ReleaseChannels.Of`): `X.Y.Z` — stable (a GitHub release),
+  `X.Y.Z-beta` — testers, `X.Y.Z-dev` — the developers (both GitHub pre-releases; a draft with a suffix is created as a
+  pre-release). One version may be published on several channels (separate builds of one commit). A build takes its
+  channel and the more stable ones (`ReleaseChannels.Takes`: stable ← stable; beta ← beta, stable; dev ← dev, beta,
+  stable), newer by X.Y.Z only (the same version on another channel is no update), and only releases whose GitHub
+  pre-release flag says what the tag says; of one newer version on several channels the own one is taken. The
+  install keeps its channel from its first start (a dev install updated by a stable build stays on dev). Diagnostics
+  can choose another channel (`Updater.ChooseChannel`, kept in
+  `update.json` as `channel`; the log says "Update channel: …" at start). Builds of the earlier scheme (0.2.0-rc.N)
+  keep their rule: a pre-release takes any newer release or pre-release (they reach 0.3.0 on any channel).
 
 - **When**: the controller's tick (also after a failed engine tick) asks `Updater.CheckIfDueAsync` — online only, at
   most once in 3 h after a check that got an answer, and an hour after a failed one (the time is kept in memory and
@@ -562,8 +632,11 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   - release: `-p:TwpAndroidRelease=true` → `yydev.laterna`, left unsigned (signed by the separate step below).
   - Both have arm64 and x64 (phones, emulators): one set of RIDs keeps one restore graph and one lock file.
   - `versionName` = the version, `versionCode` = MAJOR·1000000 + MINOR·10000 + PATCH·100 + (rc number 1–98 | 99 for a
-    release | 0 for a test build) (`AndroidVersion.targets`): 0.2.0-rc.4 = 20004 < 0.2.0 = 20099 < 0.2.1-rc.1 = 20101.
-    A release tag is `vX.Y.Z` or `vX.Y.Z-rc.N` with N 1–98 (CI refuses any other; the build fails on rc.0 / rc.99+).
+    release and its `-beta` / `-dev` builds | 0 for a test build) (`AndroidVersion.targets`): 0.2.0-rc.4 = 20004 <
+    0.2.0 = 20099 < 0.2.1-rc.1 = 20101; 0.3.5-dev = 0.3.5-beta = 0.3.5 = 30599 (one version on several channels is one
+    code: a stable build installs over the beta of the same X.Y.Z).
+    A release tag (0.3.0) is `vX.Y.Z` (stable), `vX.Y.Z-beta` or `vX.Y.Z-dev`; `vX.Y.Z-rc.N` (N 1–98) only below
+    0.3.0 (CI refuses any other; the build fails on rc.0 / rc.99+).
 - Signing is never part of the build: the packages' build code (MSBuild tasks of Avalonia, SkiaSharp, AndroidX…) must
   not see the release key, and build processes outlive their step. In CI the release APK is built unsigned in one job
   and signed in the next (`sign-android`): a fresh VM where no dotnet and no package code runs, the only job with the

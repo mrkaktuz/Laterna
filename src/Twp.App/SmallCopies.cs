@@ -34,6 +34,52 @@ public static class SmallCopies
     /// </summary>
     public static Func<string, int, (byte[] Data, bool Png)?>? PlatformEncode { get; set; }
 
+    /// <summary>0.3.0: a picture's colour label, decided from its small copy (the engine keeps it).</summary>
+    public static Action<string, ColorInfo>? Classified { get; set; }
+
+    /// <summary>0.3.0: whether a picture still needs its label (a copy made before labels existed).</summary>
+    public static Func<string, bool>? NeedsColor { get; set; }
+
+    /// <summary>The label from the small copy: decoded 48 wide (a few thousand pixels), never from the original.</summary>
+    internal static ColorInfo ClassifyFile(string smallCopy)
+    {
+        using var fs = File.OpenRead(smallCopy);
+        return Classify(fs);
+    }
+
+    /// <summary>The label from a post's inline thumbnail (a tiny JPEG); null when it cannot be decoded.</summary>
+    public static ColorInfo? ClassifyBytes(byte[] jpeg)
+    {
+        try
+        {
+            using var ms = new MemoryStream(jpeg, writable: false);
+            return Classify(ms);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Inline thumbnail not decoded ({ex.GetType().Name})."); return null; }
+    }
+
+    private static ColorInfo Classify(Stream fs)
+    {
+        using var bitmap = Bitmap.DecodeToWidth(fs, 48, BitmapInterpolationMode.LowQuality);
+        var w = bitmap.PixelSize.Width;
+        var h = bitmap.PixelSize.Height;
+        var px = new uint[w * h];
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(px, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try { bitmap.CopyPixels(new Avalonia.PixelRect(0, 0, w, h), handle.AddrOfPinnedObject(), px.Length * 4, w * 4); }
+        finally { handle.Free(); }
+        // Bgra8888 read as little-endian words is 0xAARRGGBB; an Rgba one has red and blue the other way round.
+        if (bitmap.Format is { } f && f == Avalonia.Platform.PixelFormat.Rgba8888)
+            for (var i = 0; i < px.Length; i++) { var p = px[i]; px[i] = (p & 0xFF00FF00) | (p & 0xFF) << 16 | (p >> 16) & 0xFF; }
+        return ColorClassifier.Classify(px);
+    }
+
+    private static void Label(string original, string smallCopy)
+    {
+        if (Classified is not { } classified) return;
+        try { classified(original, ClassifyFile(smallCopy)); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Colour not decided ({ex.GetType().Name})."); }
+    }
+
     /// <summary>The small copy of an original, if it is made already.</summary>
     public static string? Ready(string original)
     {
@@ -95,6 +141,8 @@ public static class SmallCopies
             await File.WriteAllBytesAsync(tmp, data).ConfigureAwait(false);
             File.Move(tmp, target, overwrite: true);
             tmp = null;
+            // 0.3.0: the colour label with it: the small copy is the better picture, it decides over the inline thumbnail's.
+            Label(original, target);
             return target;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -143,7 +191,12 @@ public static class SmallCopies
         foreach (var o in originals)
         {
             if (ct.IsCancellationRequested || !AppForeground.IsOn) return;
-            if (Ready(o) is not null || Failed.ContainsKey(o)) continue;
+            if (Failed.ContainsKey(o)) continue;
+            if (Ready(o) is { } made)
+            {
+                if (NeedsColor?.Invoke(o) == true) { await Task.Run(() => Label(o, made)).ConfigureAwait(false); }
+                continue;
+            }
             while (Volatile.Read(ref _urgent) > 0) // the player's own pictures first
                 try { await Task.Delay(50, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
             await EnsureAsync(o).ConfigureAwait(false);

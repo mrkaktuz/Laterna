@@ -226,6 +226,7 @@ public sealed partial class WTelegramSource : ITelegramSource
         var channel = await GetChannelAsync(channelRef.Username, ct);
         if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(channelRef.Username);
         var result = new List<ChannelImage>();
+        var inline = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var offsetId = beforeMessageId;
         int seen = 0, newest = 0, oldest = 0;
         var reachedStart = false;
@@ -240,7 +241,11 @@ public sealed partial class WTelegramSource : ITelegramSource
                 seen++;
                 newest = Math.Max(newest, mb.ID);
                 oldest = oldest == 0 ? mb.ID : Math.Min(oldest, mb.ID);
-                if (mb is Message m && ToImage(channelRef.Username, m) is { } img) result.Add(img);
+                if (mb is Message m && ToImage(channelRef.Username, m) is { } img)
+                {
+                    result.Add(img);
+                    if (m.media is MessageMediaDocument { document: Document doc } && StrippedThumb.Of(doc) is { } jpeg) inline[img.Key] = jpeg;
+                }
             }
             offsetId = page.Messages.Min(m => m.ID);
             if (offsetId <= 1) { reachedStart = true; break; }
@@ -248,7 +253,7 @@ public sealed partial class WTelegramSource : ITelegramSource
             // A short page is not proof of the channel start (only id 1 or an empty page is).
         }
         // An album may be cut at the page border; the engine spreads captions again over its whole index.
-        return new HistoryScan(AlbumCaptions.Spread(result).OrderByDescending(i => i.MessageId).ToList(), newest, oldest, reachedStart);
+        return new HistoryScan(AlbumCaptions.Spread(result).OrderByDescending(i => i.MessageId).ToList(), newest, oldest, reachedStart) { Inline = inline };
     }
 
     // Note: cancellation only stops waiting (WaitAsync); the library transfer may finish in the background.

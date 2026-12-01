@@ -293,6 +293,7 @@ public class PhoneI3PlayerTests
             ui.ShowHome(); ui.Home!.Update();
             var shown = app.Engine.MixPaths();
             Wait.Until(() => shown.All(p => SmallCopies.Ready(p) is not null), 30);        // the sweep makes all of them
+            Wait.Until(() => shown.All(app.Engine.HasColor), 10);                           // 0.3.0: each with its colour label
             Assert.Equal(shown.Count, SmallCopies.OriginalDecodes);                          // once each, not per picture
             Assert.Equal(1, SmallCopies.MostAtOnce);                                         // one at a time
             var before = SmallCopies.OriginalDecodes;

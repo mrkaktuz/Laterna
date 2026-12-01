@@ -36,6 +36,12 @@ public sealed class AppController : IAsyncDisposable
         _host = host;
         _shutdown = shutdown;
         Engine = host.Engine; // one per process (a phone's background work uses it too)
+        // 0.3.0: a picture's colour label comes with its small copy.
+        var engine = Engine;
+        SmallCopies.Classified = (original, info) => engine.SetColor(original, info);
+        SmallCopies.NeedsColor = original => !engine.HasColor(original);
+        // 0.3.0: a post's colour label from the tiny thumbnail that comes inside it with the sync (no request of its own).
+        engine.ClassifyInline = SmallCopies.ClassifyBytes;
         Keys = new ApiKeyStore(host.Paths.ApiKeysFile, host.Protector);
         if (host.OwnKeysEnabled)
         {

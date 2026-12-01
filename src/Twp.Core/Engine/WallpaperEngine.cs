@@ -34,6 +34,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     private readonly IClock _clock;
     private readonly SettingsStore _settingsStore;
     private readonly Blacklist _blacklist;
+    private readonly ColorStore _colors;
     private readonly ImageIndex _index;
     private readonly EngineStateStore _stateStore;
     private readonly ImageCache _cache;
@@ -56,6 +57,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     private readonly Dictionary<string, (ChannelProblem Problem, DateTimeOffset RetryAt, int Failures)> _channelProblems = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase); // checked this session
     private bool _forceAllChannels;
+    /// <summary>
+    /// 0.3.0 (review): a run for what the mixes want now — no scan of the channels' history (only a channel whose rule
+    /// wants older posts than its index has), the downloads; not a sync (the schedule's "last sync" stays).
+    /// </summary>
+    private bool _lightSync;
+    private bool _wantedAfterSync;
     private bool _nothingFound;
     private bool _disposed;
     private DateTimeOffset? _floodUntil;
@@ -82,6 +89,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         _clock = clock ?? SystemClock.Instance;
         _settingsStore = new SettingsStore(paths.SettingsFile);
         _blacklist = Blacklist.Load(paths.HiddenFile);
+        _colors = new ColorStore(paths.ColorsFile);
         _index = ImageIndex.Load(paths.IndexFile);
         _stateStore = new EngineStateStore(paths.StateFile);
         _cache = new ImageCache(paths.CacheDir);
@@ -463,6 +471,82 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         });
     }
 
+    /// <summary>
+    /// 0.3.0 (a phone): the pictures to download and keep — the screens' mixes and single pictures. Set, it turns this
+    /// engine's own rotation off: it never changes the wallpaper itself (the screens do), it syncs and downloads.
+    /// </summary>
+    public Func<IReadOnlyList<ChannelImage>>? Wanted { get; set; }
+
+    /// <summary>0.3.0: pictures kept outside the index (added to mixes by hand, on the screens) — their labels stay.</summary>
+    public Func<IEnumerable<ChannelImage>>? KeptPictures { get; set; }
+
+    /// <summary>0.3.0: whether a channel's scan should go further back (what its mixes' rules need).</summary>
+    public Func<string, IReadOnlyList<ChannelImage>, bool>? NeedsOlderPosts { get; set; }
+
+    /// <summary>0.3.0: the posts known of a channel (its index), newest first.</summary>
+    public IReadOnlyList<ChannelImage> KnownImages(string channel) => _index.Images(channel);
+
+    /// <summary>0.3.0: hidden everywhere ("Don't show again").</summary>
+    public bool IsHiddenKey(string key) => _blacklist.Contains(key);
+
+    /// <summary>
+    /// 0.3.0: what is wanted changed (a mix, a screen): worked out again, and downloaded with the next sync — now, unless
+    /// the network rules hold it back (then it is due).
+    /// </summary>
+    public void WantedChanged()
+    {
+        RebuildRotation();
+        Raise();
+        // Review 0.3.0: no full sync for every edit of a mix (that is a request per channel each time) — the downloads
+        // only, under the network rule; a sync running now does it again after itself.
+        lock (_gate) { if (_syncing) { _wantedAfterSync = true; return; } }
+        if (AutoSyncAllowed()) _ = StartSync(force: false, light: true);
+        else lock (_gate) _wantedAfterSync = true;
+    }
+
+    /// <summary>0.3.0: the colour label of a picture (known once its small copy is made), or null.</summary>
+    public ColorInfo? ColorOf(ChannelImage image) => _colors.Of(image.CacheFileName);
+
+    /// <summary>0.3.0: whether the picture of this cache file has its colour label already.</summary>
+    public bool HasColor(string cachePath) => _colors.Of(Path.GetFileName(cachePath)) is not null;
+
+    /// <summary>0.3.0: a label decided from the picture's small copy (by the cache file it was made from).</summary>
+    public void SetColor(string cachePath, ColorInfo info)
+    {
+        var name = Path.GetFileName(cachePath);
+        if (ImageCache.DerivedFor(cachePath, "small.jpg") is null) return; // not a cache picture
+        _colors.Set(name, info);
+    }
+
+    /// <summary>0.3.0 (tests): a picture's label set directly.</summary>
+    public void SetColor(ChannelImage image, ColorInfo info) => _colors.Set(image.CacheFileName, info);
+
+    /// <summary>
+    /// 0.3.0: decides a label from a post's tiny inline thumbnail (the platform decodes it; null — cannot). Only posts
+    /// without a label get one this way; the small copy made later decides again (it is the better picture).
+    /// </summary>
+    public Func<byte[], ColorInfo?>? ClassifyInline { get; set; }
+
+    /// <summary>Tests: runs for the mixes' downloads only (no scan).</summary>
+    internal int LightRuns;
+
+    /// <summary>Tests: labels learned from inline thumbnails.</summary>
+    internal int InlineLabels;
+
+    private void LearnInline(HistoryScan scan)
+    {
+        if (ClassifyInline is not { } classify || scan.Inline is not { Count: > 0 } inline) return;
+        foreach (var image in scan.Images)
+        {
+            if (!inline.TryGetValue(image.Key, out var jpeg) || _colors.Of(image.CacheFileName) is not null) continue;
+            try
+            {
+                if (classify(jpeg) is { } info) { _colors.Set(image.CacheFileName, info); Interlocked.Increment(ref InlineLabels); }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Colour not decided from the inline thumbnail ({ex.GetType().Name})."); }
+        }
+    }
+
     /// <summary>rc.13 (review): the app is back on screen — the next PrepareAround checks (and makes) everything again.</summary>
     public void ForgetPrepared()
     {
@@ -632,7 +716,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// <summary>A source change waits for a network the automatic sync may use (rc.10).</summary>
     private bool _sourceSyncDue;
 
-    private Task StartSync(bool force)
+    private Task StartSync(bool force, bool light = false)
     {
         lock (_gate)
         {
@@ -642,7 +726,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             {
                 // The previous sync is past its finally block but its task has not completed yet: start right after it.
                 var previous = _syncTask;
-                return previous.ContinueWith(_ => StartSync(force), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+                return previous.ContinueWith(_ => StartSync(force, light), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
             }
             _restartPending = false;
             var now = _clock.UtcNow;
@@ -650,9 +734,16 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (_floodUntil is { } f && f > now) return Task.CompletedTask;
             if (!force && _retryAt is { } r && now < r) return Task.CompletedTask;
             _syncing = true;
-            _sourceSyncDue = false; // only once a sync really starts (not under a FLOOD wait, offline…)
+            // A light run only while no real sync is due (a due one does everything anyway) — decided before the flags go.
+            _lightSync = light && !_sourceSyncDue && !_interruptedByOffline && _state.LastSync is { } ls && ls <= now && now - ls < SyncInterval;
             _forceAllChannels = force;
-            _interruptedByOffline = false;
+            _wantedAfterSync = false;
+            if (!_lightSync)
+            {
+                // Only a real sync clears what it does (a light run leaves a due sync due).
+                _sourceSyncDue = false; // only once a sync really starts (not under a FLOOD wait, offline…)
+                _interruptedByOffline = false;
+            }
             _syncCts?.Dispose();
             _syncCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
             var token = _syncCts.Token;
@@ -672,8 +763,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         {
             // Stage 2: every channel in turn. A channel that is not found or restricts saving is noted (with its own
             // backoff) and the others go on; flood, sign-out and network errors stop the whole sync (one account).
-            bool force;
-            lock (_gate) force = _forceAllChannels;
+            bool force, light;
+            lock (_gate) { force = _forceAllChannels; light = _lightSync; }
             var problems = 0;
             // rc.12: a channel turned off ("None") is not synced, neither in the background nor by "Refresh".
             var active = s.AllChannels.Where(c => !s.RuleOf(c).Off).ToList();
@@ -687,6 +778,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 ct.ThrowIfCancellationRequested();
                 lock (_gate)
                     if (!force && _channelProblems.TryGetValue(name, out var p) && _clock.UtcNow < p.RetryAt) { problems++; continue; }
+                // A light run: only a channel whose rule wants older posts than its index has is asked.
+                if (light && _index.For(name) is var known && (known.NewestScannedId == 0 ? false : known.ReachedStart || known.OldestScannedId <= 1 || !NeedsOlder(valid, known))) continue;
                 SetProgress(name, new ChannelSync(SyncStep.Checking));
                 try
                 {
@@ -724,7 +817,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 _protected = all && kinds.Count > 0 && kinds.All(k => k == ChannelProblem.Protected);
                 _notFound = all && kinds.Count > 0 && kinds.All(k => k == ChannelProblem.NotFound);
             }
-            if (active.Count > 0 && problems == active.Count)
+            if (active.Count > 0 && problems == active.Count && !light)
             {
                 Backoff(ErrorBackoff); // nothing to sync now: wait like stage 1 did for its one channel
                 return;
@@ -732,6 +825,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             RebuildRotation();
             lock (_gate) _nothingFound = _selection.Count == 0;
             if (!await DownloadAsync(source, ct)) return; // interrupted (offline / signed out): not a completed sync
+            if (light) { LightRuns++; return; } // the schedule's sync is still what it was
             lock (_gate)
             {
                 _state.LastSync = _clock.UtcNow;
@@ -740,6 +834,10 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 _failuresInRow = 0;
             }
             SaveState();
+            // 0.3.0: the labels of posts no longer known (a channel removed, the index trimmed) go: colors.json stays small.
+            // Pictures kept by hand (a static mix, a screen's one picture) keep their labels too, also of a channel removed.
+            _colors.Keep(valid.Settings.AllChannels.SelectMany(_index.Images).Concat(KeptPictures?.Invoke() ?? [])
+                .Select(i => i.CacheFileName).ToHashSet(StringComparer.Ordinal));
         }
         catch (FloodWaitException ex)
         {
@@ -770,7 +868,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         {
             try { _index.Save(); }
             catch (Exception ex) { AppLog.Warn($"Index not saved ({ex.GetType().Name})."); }
-            bool restart;
+            bool restart, wantedAgain;
             lock (_gate)
             {
                 _syncing = false;
@@ -779,6 +877,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 restart = _restartSync && !_disposed;
                 _restartSync = false;
                 if (restart) _restartPending = true;
+                wantedAgain = !restart && _wantedAfterSync && !_disposed;
+                _wantedAfterSync = false;
             }
             Raise();
             // A restart for new settings follows the network rule too (rc.10: changes come as they are made).
@@ -787,6 +887,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 if (AutoSyncAllowed()) _ = Task.Run(() => StartSync(force: true));
                 else lock (_gate) { _sourceSyncDue = true; _restartPending = false; } // due, not pending (WhenIdleAsync returns)
             }
+            else if (wantedAgain && AutoSyncAllowed()) _ = Task.Run(() => StartSync(force: false, light: true));
         }
     }
 
@@ -843,6 +944,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         if (idx.NewestScannedId == 0)
         {
             var first = await source.GetImagesAsync(channel, 0, Math.Min(FirstScanMessages, budget), 0, ct);
+            LearnInline(first);
             budget -= FirstScanMessages;
             _index.Merge(channel.Username, first.Images);
             idx.NewestScannedId = first.NewestId;
@@ -857,6 +959,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             {
                 var resuming = idx.GapNewestId > 0;
                 var page = await source.GetImagesAsync(channel, idx.NewestScannedId, Math.Min(ScanPage, budget), resuming ? idx.GapBeforeId : 0, ct);
+                LearnInline(page);
                 budget -= ScanPage;
                 _index.Merge(channel.Username, page.Images);
                 if (page.NewestId == 0 || page.OldestId <= idx.NewestScannedId + 1)
@@ -876,6 +979,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         while (budget > 0 && !idx.ReachedStart && idx.OldestScannedId > 1 && NeedsOlder(valid, idx))
         {
             var page = await source.GetImagesAsync(channel, 0, Math.Min(ScanPage, budget), idx.OldestScannedId, ct);
+            LearnInline(page);
             budget -= ScanPage;
             _index.Merge(channel.Username, page.Images);
             if (page.OldestId > 0) idx.OldestScannedId = page.OldestId;
@@ -883,7 +987,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         }
     }
 
-    private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => valid.RuleOf(idx.Channel).Rule is var rule ? rule.Mode switch
+    private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => Wanted is not null && NeedsOlderPosts is { } needs ? needs(idx.Channel, idx.Images)
+        : valid.RuleOf(idx.Channel).Rule is var rule ? rule.Mode switch
     {
         SourceMode.Latest => ImageSelector.Select(idx.Images, valid, _blacklist).Count < rule.LatestCount,
         SourceMode.Keywords => idx.NewestScannedId - idx.OldestScannedId < KeywordScanLimit,
@@ -1027,7 +1132,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     {
         ValidSettings valid;
         lock (_gate) valid = _settings;
-        var selection = ImageSelector.Select(valid.Settings.AllChannels.SelectMany(_index.Images), valid, _blacklist, _picked.Snapshot());
+        // 0.3.0 (a phone): what the screens' mixes and their pictures want, instead of the settings' one rotation.
+        var selection = Wanted is { } wanted ? wanted() : ImageSelector.Select(valid.Settings.AllChannels.SelectMany(_index.Images), valid, _blacklist, _picked.Snapshot());
         var available = selection.Where(_cache.Has).ToDictionary(i => i.Key, StringComparer.Ordinal);
         // rc.10 (Д8е): every channel gives nothing by its own settings ("Selected" with no tick, "By word" with no words) —
         // the mix is empty and nothing changes; not the case below of "nothing found / not downloaded yet".
@@ -1080,6 +1186,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// </summary>
     private async Task ReapplyCurrentAsync()
     {
+        if (Wanted is not null) return; // 0.3.0: the screens set their own
         await _changeLock.WaitAsync();
         try
         {
@@ -1146,6 +1253,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     private async Task<bool> ChangeAsync(bool onlyIfDue, string reason, TimeSpan early = default, string? chosenKey = null, bool chosen = false,
         Step step = Step.Forward)
     {
+        if (Wanted is not null) return false; // 0.3.0: the screens change the wallpapers, not this rotation
         await _changeLock.WaitAsync();
         var shown = false;
         try
@@ -1569,6 +1677,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         try { await _authCheck; } catch (Exception) { }
         lock (_gate) _authCts?.Dispose();
         lock (_gate) _syncCts?.Dispose();
+        _colors.Flush();
         _cts.Dispose();
         // _thumbGate is not disposed: a gallery call still waiting on it ends with ObjectDisposedException from the source.
     }

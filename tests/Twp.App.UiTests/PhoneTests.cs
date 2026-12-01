@@ -34,7 +34,7 @@ public class PhoneStateTests
     internal static (AppController App, PhoneUi Ui, Window Win) Phone(string dir, int width, int height, bool ownKeys = false, AppController? controller = null)
     {
         var app = controller ?? Fakes.Controller(dir, ownKeys);
-        var ui = new PhoneUi(app) { ChannelTourEnabled = false, HomeTourOnShow = false }; // a test that looks at them turns them on
+        var ui = new PhoneUi(app) { ChannelTourEnabled = false, HomeTourOnShow = false, TabsTourAfterFirst = false }; // a test that looks at them turns them on
         app.Phone = ui;
         var win = new Window { Width = width, Height = height, Content = ui.Shell };
         win.Show();

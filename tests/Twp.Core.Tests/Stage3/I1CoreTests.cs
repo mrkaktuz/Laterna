@@ -152,6 +152,18 @@ public class I1WallpaperIdTests
             Assert.Equal("/cache/b.png", t.CurrentPath());
             ids.Home = null;                                                        // the system cannot tell
             Assert.Null(t.CurrentPath());
+            Assert.Null(t.IsOurs(WallpaperScreen.Home));
+            // 0.3.0: per screen — the lock screen's own id (21) is not the one now (another app set 22, then 23).
+            Assert.False(t.IsOurs(WallpaperScreen.Lock));
+            ids.Home = 12;
+            Assert.True(t.IsOurs(WallpaperScreen.Home));
+            ids.Lock = 30;
+            t.Remember("/cache/c.png", WallpaperScreen.Lock);                       // Laterna sets the lock screen alone
+            Assert.True(t.IsOurs(WallpaperScreen.Lock));
+            Assert.True(t.IsOurs(WallpaperScreen.Home));                            // the home screen's id is kept
+            ids.Home = 13;
+            Assert.False(t.IsOurs(WallpaperScreen.Home));
+            Assert.True(new WallpaperIdTracker(file, ids.Get).IsOurs(WallpaperScreen.Lock)); // kept in the file
         }
         finally { dir.Delete(recursive: true); }
     }

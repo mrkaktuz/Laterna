@@ -46,6 +46,18 @@ public sealed class PhonePage
     public Action? TitleTapped { get; init; }
     /// <summary>The page is dark right now (the gallery's view, 17h): a dark bar behind the system's, light icons.</summary>
     public Func<bool>? Dark { get; init; }
+    /// <summary>0.3.0: no bottom bar over this page (the settings, "About", the sign-in).</summary>
+    public bool NoNav { get; init; }
+    /// <summary>0.3.0: a tap on the tab that is already active, with this root page on top (back to its top).</summary>
+    public Action? Reselected { get; init; }
+}
+
+/// <summary>0.3.0 (Д11б, Н): the bottom bar's tabs, in their order.</summary>
+public enum NavTab
+{
+    Channels,
+    Wallpapers,
+    Mixes,
 }
 
 /// <summary>
@@ -106,16 +118,32 @@ public sealed class PhoneShell : UserControl
         _toastText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 14, LineHeight = 20 };
         _toastText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         // The width of the page with 16 at the sides, radius 12, 12/16 in, the tour card's shadow (26q, 26r).
+        _toastAction = new Button { Name = "ToastAction", Classes = { "ghost" }, Width = double.NaN, MinHeight = 44, Padding = new Thickness(12, 0),
+            FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+        _toastAction.Click += (_, _) => { var a = _toastDo; HideToast(); a?.Invoke(); };
+        _toastBar = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left };
+        _toastTrack = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 8, 0, 0), ClipToBounds = true, Child = _toastBar, IsVisible = false,
+            Background = new SolidColorBrush(Color.FromArgb(60, 0x80, 0x80, 0x80)) };
+        var toastGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
+        Grid.SetColumn(_toastAction, 1);
+        Grid.SetRow(_toastTrack, 1);
+        Grid.SetColumnSpan(_toastTrack, 2);
+        _toastText.VerticalAlignment = VerticalAlignment.Center;
+        toastGrid.Children.AddRange([_toastText, _toastAction, _toastTrack]);
+        // The width of the page with 16 at the sides, radius 12, 12/16 in, the tour card's shadow (26q, 26r).
         _toast = new Border { Name = "Toast", Classes = { "on-top" }, CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12),
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Bottom, IsVisible = false,
-            IsHitTestVisible = false, Child = _toastText, BoxShadow = BoxShadows.Parse("0 8 24 0 #33000000") };
+            IsHitTestVisible = false, Child = toastGrid, BoxShadow = BoxShadows.Parse("0 8 24 0 #33000000") };
         _toast[!Border.BackgroundProperty] = this.GetResourceObservable("Text").ToBinding();
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        _nav = BuildNav();
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         Grid.SetRow(_host, 1);
-        Grid.SetRowSpan(_modal, 2);
-        Grid.SetRowSpan(_toast, 2);
+        Grid.SetRow(_nav, 2);
+        Grid.SetRowSpan(_modal, 3);
+        Grid.SetRowSpan(_toast, 3);
         root.Children.Add(_bar);
         root.Children.Add(_host);
+        root.Children.Add(_nav);
         root.Children.Add(_modal);
         root.Children.Add(_toast);
         Content = root;
@@ -124,17 +152,68 @@ public sealed class PhoneShell : UserControl
 
     private readonly Border _toast;
     private readonly TextBlock _toastText;
+    private readonly Button _toastAction;
+    private readonly Border _toastBar;
+    private readonly Border _toastTrack;
+    private Action? _toastDo;
     private int _toastGen;
+
+    /// <summary>
+    /// 0.3.0: a notice with an action ("Undo", 4 s) or with a bar that stays until <see cref="SetToastProgress"/> ends it
+    /// (<paramref name="progress"/> 0–1, null: no bar). The action's colour is the other theme's Accent.
+    /// </summary>
+    public void ShowToast(string text, string? action, Action? onAction, double? progress = null)
+    {
+        ShowToast(text);
+        _toastGen++; // its own time below (4 s with an action; with a bar until the work ends)
+        _toastDo = onAction;
+        _toastAction.IsVisible = action is not null;
+        _toastAction.Content = action;
+        _toastAction.Foreground = new SolidColorBrush(Color.Parse(ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? "#A8431A" : "#F2915F"));
+        _toast.IsHitTestVisible = action is not null;
+        _toastTrack.IsVisible = progress is not null;
+        _toastBar.Background = _toastAction.Foreground;
+        if (progress is { } p) SetToastProgress(text, p);
+        var gen = _toastGen;
+        if (action is not null) DispatcherTimer.RunOnce(() => { if (gen == _toastGen) HideToast(); }, TimeSpan.FromSeconds(4));
+    }
+
+    /// <summary>The bar of a notice shown with progress (it stays while the work goes on); 1 or more ends it after 2.5 s.</summary>
+    public void SetToastProgress(string text, double progress)
+    {
+        _toastText.Text = text;
+        _toastTrack.IsVisible = true;
+        _toastGen++;
+        var gen = _toastGen;
+        _toast.IsVisible = true;
+        void Size() => _toastBar.Width = Math.Max(0, _toastTrack.Bounds.Width) * Math.Clamp(progress, 0, 1);
+        Size();
+        if (_toastTrack.Bounds.Width <= 0) Dispatcher.UIThread.Post(Size, DispatcherPriority.Loaded);
+        if (progress >= 1) DispatcherTimer.RunOnce(() => { if (gen == _toastGen) HideToast(); }, TimeSpan.FromSeconds(2.5));
+    }
+
+    private void HideToast()
+    {
+        _toastGen++;
+        _toast.IsVisible = false;
+        _toastDo = null;
+    }
+
+    /// <summary>The notice's action now (tests).</summary>
+    internal Button ToastActionForTests => _toastAction;
 
     /// <summary>A short notice over the bottom of the page for 3 s (no action, not focusable, read out by TalkBack).</summary>
     public void ShowToast(string text)
     {
         _toastText.Text = text;
-        _toast.Margin = new Thickness(16, 0, 16, 16 + BottomInset);
+        _toastAction.IsVisible = _toastTrack.IsVisible = false;
+        _toast.IsHitTestVisible = false;
+        _toastDo = null;
+        _toast.Margin = new Thickness(16, 0, 16, _nav.IsVisible ? 12 + NavHeight + _safe.Bottom : 16 + BottomInset);
         _toast.IsVisible = true;
         Avalonia.Automation.AutomationProperties.SetLiveSetting(_toastText, Avalonia.Automation.AutomationLiveSetting.Polite);
         var gen = ++_toastGen;
-        DispatcherTimer.RunOnce(() => { if (gen == _toastGen) _toast.IsVisible = false; }, TimeSpan.FromSeconds(3));
+        DispatcherTimer.RunOnce(() => { if (gen == _toastGen) _toast.IsVisible = false; }, TimeSpan.FromSeconds(_nav.IsVisible ? 2.5 : 3));
     }
 
     /// <summary>The notice now shown (tests).</summary>
@@ -155,10 +234,156 @@ public sealed class PhoneShell : UserControl
     /// <summary>Replaces the whole stack (the root after sign-in, or the sign-in after a sign-out).</summary>
     public void ResetTo(PhonePage page)
     {
+        CloseAll();
+        _tabRoot = null;
+        Push(page);
+    }
+
+    private void CloseAll()
+    {
         CloseModal();
         foreach (var p in _stack.AsEnumerable().Reverse()) p.Closed?.Invoke();
         _stack.Clear();
-        Push(page);
+        foreach (var stack in _tabStacks.Values)
+            foreach (var p in stack.AsEnumerable().Reverse()) p.Closed?.Invoke();
+        _tabStacks.Clear();
+    }
+
+    // ---- 0.3.0: the bottom bar (Д11б, Н) --------------------------------------------------------------------------
+
+    public const double NavHeight = 64;
+    private readonly Border _nav;
+    private readonly Dictionary<NavTab, List<PhonePage>> _tabStacks = [];
+    private Func<NavTab, PhonePage>? _tabRoot;
+    private readonly Button[] _tabButtons = new Button[3];
+    private readonly Border[] _pills = new Border[3];
+    private readonly LineIcon[] _tabIcons = new LineIcon[3];
+    private readonly TextBlock[] _tabLabels = new TextBlock[3];
+    private readonly Border _badge = new() { Name = "NavBadge", Width = 12, Height = 12, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(2),
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0), IsVisible = false, IsHitTestVisible = false };
+    private bool _badgeOn;
+
+    /// <summary>The tab shown now (with the bottom bar on).</summary>
+    public NavTab Tab { get; private set; } = NavTab.Wallpapers;
+
+    /// <summary>The pages are the three tabs (after sign-in on a phone with 0.3.0).</summary>
+    public bool TabsOn => _tabRoot is not null;
+
+    /// <summary>The bottom bar is shown now (tests).</summary>
+    internal bool NavShown => _nav.IsVisible;
+
+    public event Action<NavTab>? TabChanged;
+
+    /// <summary>The three tabs, each with its own stack; <paramref name="root"/> makes a tab's root page when it is first opened.</summary>
+    public void ResetToTabs(Func<NavTab, PhonePage> root, NavTab start = NavTab.Wallpapers)
+    {
+        CloseAll();
+        _tabRoot = root;
+        Tab = start;
+        Push(root(start));
+        TabChanged?.Invoke(start);
+    }
+
+    /// <summary>
+    /// Another tab: its stack as it was left (or its root). The active one again: back to its root and its top.
+    /// </summary>
+    public void SwitchTab(NavTab tab)
+    {
+        if (_tabRoot is null) return;
+        if (tab == Tab)
+        {
+            PopToRoot();
+            Top?.Reselected?.Invoke();
+            return;
+        }
+        CloseModal();
+        ModalBack = null;
+        _tabStacks[Tab] = [.. _stack];
+        _stack.Clear();
+        if (_tabStacks.Remove(tab, out var saved) && saved.Count > 0) _stack.AddRange(saved);
+        else _stack.Add(_tabRoot(tab));
+        Tab = tab;
+        Show(_stack[^1]);
+        TabChanged?.Invoke(tab);
+    }
+
+    /// <summary>The dot on "Channels": a channel is broken (not found / protected).</summary>
+    public void SetChannelsBadge(bool on)
+    {
+        _badgeOn = on;
+        _badge.IsVisible = on;
+        Avalonia.Automation.AutomationProperties.SetName(_tabButtons[0], T.Get(on ? "nav.chansIssue" : "nav.chans"));
+    }
+
+    internal bool ChannelsBadgeForTests => _badgeOn;
+
+    /// <summary>A tab's button (the tour points at it).</summary>
+    public Control NavButton(NavTab tab) => _tabButtons[(int)tab];
+
+    /// <summary>A new UI language: the tabs' labels again.</summary>
+    public void ApplyLanguage()
+    {
+        string[] keys = ["nav.chans", "nav.wall", "nav.mixes"];
+        for (var i = 0; i < 3; i++)
+        {
+            _tabLabels[i].Text = T.Get(keys[i]);
+            Avalonia.Automation.AutomationProperties.SetName(_tabButtons[i], T.Get(keys[i]));
+        }
+        SetChannelsBadge(_badgeOn);
+    }
+
+    private Border BuildNav()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Height = NavHeight };
+        string[] icons = ["Icon.at", "Icon.wallpaper", "Icon.layers"];
+        string[] keys = ["nav.chans", "nav.wall", "nav.mixes"];
+        string[] names = ["NavChannels", "NavWallpapers", "NavMixes"];
+        for (var i = 0; i < 3; i++)
+        {
+            var tab = (NavTab)i;
+            var icon = _tabIcons[i] = new LineIcon { Size = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            icon[!LineIcon.DataProperty] = this.GetResourceObservable(icons[i]).ToBinding();
+            var pillPanel = new Panel { Children = { icon } };
+            var pill = _pills[i] = new Border { Width = 56, Height = 30, CornerRadius = new CornerRadius(15), Child = pillPanel, HorizontalAlignment = HorizontalAlignment.Center };
+            if (i == 0)
+            {
+                _badge[!Border.BackgroundProperty] = this.GetResourceObservable("Danger").ToBinding();
+                _badge[!Border.BorderBrushProperty] = this.GetResourceObservable("Surface").ToBinding();
+                pillPanel.Children.Add(_badge);
+            }
+            var label = _tabLabels[i] = new TextBlock { Text = T.Get(keys[i]), FontSize = 12, LineHeight = 16, FontWeight = FontWeight.Medium,
+                HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "may-trim" } };
+            var button = _tabButtons[i] = new Button { Name = names[i], Classes = { "ghost", "free-content" }, Height = NavHeight, Width = double.NaN, Padding = default, CornerRadius = default,
+                HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
+                Content = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { pill, label } } };
+            Avalonia.Automation.AutomationProperties.SetName(button, T.Get(keys[i]));
+            button.Click += (_, _) => SwitchTab(tab);
+            Grid.SetColumn(button, i);
+            grid.Children.Add(button);
+        }
+        var nav = new Border { Name = "BottomNav", BorderThickness = new Thickness(0, 1, 0, 0), Child = grid, IsVisible = false };
+        nav[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        nav[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        return nav;
+    }
+
+    /// <summary>The bar over the tabs' pages (not over the settings, "About", a whole-screen view, the keyboard).</summary>
+    private void UpdateNav()
+    {
+        var p = Top;
+        _nav.IsVisible = _tabRoot is not null && p is not null && !p.NoNav && !p.NoBar && p.BarHidden?.Invoke() != true && _keyboard <= 0;
+        if (!_nav.IsVisible) return;
+        for (var i = 0; i < 3; i++)
+        {
+            var on = (int)Tab == i;
+            if (on) _pills[i][!Border.BackgroundProperty] = this.GetResourceObservable("AccentSoft").ToBinding();
+            else _pills[i].Background = Brushes.Transparent;
+            _tabIcons[i][!LineIcon.ForegroundProperty] = this.GetResourceObservable(on ? "Accent" : "Muted").ToBinding();
+            _tabLabels[i][!TextBlock.ForegroundProperty] = this.GetResourceObservable(on ? "Text" : "Muted").ToBinding();
+            _tabLabels[i].FontWeight = on ? FontWeight.SemiBold : FontWeight.Medium;
+            _tabButtons[i].Classes.Set("current", on);
+        }
     }
 
     /// <summary>Closes the top page (if it is not the root).</summary>
@@ -239,6 +464,9 @@ public sealed class PhoneShell : UserControl
         _actions.Content = p.Actions;
         _actions.IsVisible = p.Actions is not null;
         SetDark(p.Dark?.Invoke() == true);
+        var navWas = _nav.IsVisible;
+        UpdateNav();
+        if (navWas != _nav.IsVisible) ApplyInsets(); // the page takes the bottom room itself again (or the bar does)
     }
 
     private static readonly Avalonia.Media.Color DarkColor = Avalonia.Media.Color.Parse("#0F0E0D");
@@ -275,7 +503,12 @@ public sealed class PhoneShell : UserControl
         }
         if (Top is not { } top) return false;
         if (top.Back is { } back && back()) return true;
-        if (_stack.Count <= 1) return false;
+        if (_stack.Count <= 1)
+        {
+            // 0.3.0: the root of "Channels" or "Mixes" goes to "Wallpapers"; the root of "Wallpapers" leaves the app.
+            if (_tabRoot is not null && Tab != NavTab.Wallpapers) { SwitchTab(NavTab.Wallpapers); return true; }
+            return false;
+        }
         Pop();
         return true;
     }
@@ -374,7 +607,9 @@ public sealed class PhoneShell : UserControl
         LogInsets();
         _bar.Padding = new Thickness(4 + _safe.Left, _safe.Top, 4 + _safe.Right, 0);
         _host.Margin = new Thickness(_safe.Left, 0, _safe.Right, 0);
-        Top?.BottomInset?.Invoke(BottomInset);
+        UpdateNav();
+        _nav.Padding = new Thickness(_safe.Left, 0, _safe.Right, _safe.Bottom);
+        Top?.BottomInset?.Invoke(_nav.IsVisible ? 0 : BottomInset);
         if (Top is { EdgeToEdge: true } edge) edge.TopInset?.Invoke(_safe.Top);
         if (_modal.Children.FirstOrDefault() is Border scrim)
         {

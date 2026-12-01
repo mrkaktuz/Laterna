@@ -47,7 +47,7 @@ internal static class Fakes
 
     public static AppController Controller(string dir, bool ownKeys = false, ISecretProtector? protector = null,
         Func<Twp.Core.Settings.CustomApiKeys, Twp.Telegram.TelegramOptions?>? telegram = null, Action<bool>? secure = null,
-        Action<Uri>? openUrl = null, Twp.Core.Update.Updater? updater = null)
+        Action<Uri>? openUrl = null, Twp.Core.Update.Updater? updater = null, bool screens = false)
     {
         var paths = new AppPaths(dir);
         paths.EnsureCreated();
@@ -58,6 +58,7 @@ internal static class Fakes
             ThirdPartyNotices = () => NoticesText, CountryIso = () => "UA", SecureScreen = secure ?? (_ => { }),
             OpenUrl = openUrl ?? (_ => { }),
             Updater = updater,
+            UsesScreens = screens,
         };
         return new AppController(host, () => { });
     }

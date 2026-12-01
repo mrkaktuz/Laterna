@@ -91,6 +91,7 @@ internal sealed partial class PhoneUi
         _homeView = null;
         _settings = null;
         _settingsView = null;
+        _tabsShown = false;
         _login = LoginPage(banner);
         Shell.ResetTo(_login);
     }
@@ -98,6 +99,7 @@ internal sealed partial class PhoneUi
     /// <summary>The home page as the root (after sign-in, or with a saved session at start): stage 4, the player.</summary>
     public void ShowHome()
     {
+        if (_app.Host.UsesScreens) { ShowTabs(); return; } // 0.3.0: the three tabs
         if (_home is not null && Shell.Depth > 0 && Shell.Top == _home) { _homeView?.Update(); return; }
         _login = null;
         var view = new PlayerHomeView(_app);
@@ -224,6 +226,7 @@ internal sealed partial class PhoneUi
     /// <summary>П4: a channel's page — what to take from it and its gallery; Save keeps the page open.</summary>
     public void ShowChannel(string channel)
     {
+        if (_app.Host.UsesScreens) { ShowChannelMix(channel); return; } // 0.3.0: the channel's gallery for mixes
         var view = new ChannelPageView(_app, channel);
         Channel = view;
         PhonePage? page = null;
@@ -279,8 +282,8 @@ internal sealed partial class PhoneUi
     internal ChannelPageView? Channel { get; private set; }
 
     /// <summary>20f: "Remove @x?" — the channel leaves the list and the mix at once.</summary>
-    private void ConfirmRemove(string channel, Action? removed) =>
-        ShowConfirm(T.Get("ch.delTitle", ("channel", channel)), T.Get("ch.delBody"), T.Get("set.cancel"), T.Get("ch.delOk"), danger: true, async () =>
+    private void ConfirmRemove(string channel, Action? removed, string? body = null) =>
+        ShowConfirm(T.Get("ch.delTitle", ("channel", channel)), body ?? T.Get("ch.delBody"), T.Get("set.cancel"), T.Get("ch.delOk"), danger: true, async () =>
         {
             // One change of the list at a time: each one starts from the settings the previous one saved. A channel page's
             // apply still running ends first (it reads the settings before it writes them — review rc.12).
@@ -297,6 +300,7 @@ internal sealed partial class PhoneUi
             finally { _listGate.Release(); }
             removed?.Invoke();
             _homeView?.Update();
+            if (_tabsShown) UpdateTabs();
         });
 
     private readonly SemaphoreSlim _listGate = new(1, 1);
@@ -469,12 +473,15 @@ internal sealed partial class PhoneUi
         var taps = 0;
         var lastTap = DateTime.MinValue;
         view.SaveLogRequested += () => _ = SaveLogAsync();
+        view.HintsRequested += ShowHintsAgain;
+        view.ToastRequested += Shell.ShowToast;
         page = new PhonePage
         {
             Content = view,
             Title = () => view.PageTitle,
             Back = view.HandleBack,
             BottomInset = view.SetBottomInset,
+            NoNav = true,
             TitleTapped = () =>
             {
                 var now = DateTime.UtcNow;
@@ -561,6 +568,7 @@ internal sealed partial class PhoneUi
             Content = view,
             Title = () => view.PageTitle,
             Back = view.HandleBack,
+            NoNav = true,
             Closed = () => { view.OnClosed(); if (_about == page) _about = null; },
         };
         view.PageTitleChanged += Shell.RefreshBar;
@@ -600,6 +608,7 @@ internal sealed partial class PhoneUi
     {
         _first?.Update();
         _homeView?.Update();
+        if (_tabsShown) UpdateTabs();
         _settingsView?.UpdateStatus();
     }
 
@@ -610,6 +619,10 @@ internal sealed partial class PhoneUi
         // rc.10: the language is chosen on the general settings page; it stays open (made again, at the same block).
         var settingsOpen = _settings is not null && Shell.Top == _settings;
         _home = null;
+        _tabsShown = false;
+        _settings = null;
+        _settingsView = null;
+        Shell.ApplyLanguage();
         ShowHome();
         if (settingsOpen) ShowSettings(SettingsBlock.Language);
     }

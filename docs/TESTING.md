@@ -303,6 +303,55 @@ Storage → Clear data):
    themselves. Back to "Wi-Fi only": the note comes back as in step 12.
 
 
+## 0.3.0-dev — run (Android, a clean install)
+
+Uninstall the previous Laterna first (0.3.0 starts clean). Use a test account with 2–3 wallpaper channels, one of them
+with black-and-white pictures.
+
+1. Sign in. The **Wallpapers** tab opens: the start card ("Laterna sets wallpapers from Telegram channels") with **Start**
+   greyed out, "Downloading the first pictures… m of n" and a bar; both screen cards say "Not set up yet".
+2. After the first pictures: "Looking for black-and-white pictures for the lock screen… m of 2". When two are there,
+   the sheet **Let's start with two mixes** opens by itself (once): the home screen — «Нове з каналів», the lock screen —
+   «Чорно-білі», each with four small pictures and a switch; "How often" 3 h. Without black-and-white pictures in the
+   channels the sheet has the home screen only.
+3. **Not now** → the card stays, **Start** opens the sheet again (it does not open by itself any more, also after a
+   restart). **Set** → both screens get a picture within a few seconds; a 3-step tour (the home screen's card, Mixes,
+   Channels) follows once.
+4. Each card: the picture with the icons (home) or the time and date (lock), the mix, "every 3 h · random · next at
+   HH:MM", "Up next:" with three small pictures, Back / Pause / Next. **Next** sets what the first small picture showed;
+   **Back** returns; **Pause** → "Paused" and a play button; the time does not change while paused.
+5. **Change** on the home screen: "Mixes" field → the picker (1–5; the last tick cannot go, a sixth is greyed out);
+   two mixes → the card says "Нове з каналів and 1 more", "Mixes take turns." under the order. "One picture" → the
+   picture stays, **Bring back mix «…»** returns the mixes. On the lock screen: "Like home" (the home screen's picture
+   at once and with every change), "Off" (a grey placeholder; Laterna does not touch it).
+6. Tabs: Channels / Mixes / Wallpapers keep their pages when switched; "Back" on the root of Channels or Mixes goes to
+   Wallpapers, on Wallpapers it leaves the app (wallpapers keep changing). The gear opens the settings without the
+   bottom bar. A channel that is not found puts a red dot on **Channels** and a banner on Wallpapers that opens it.
+7. A newer 0.3.x-dev release: the banner **Update**; the bar while downloading; the first time Android's permission
+   sheet ("Allow Laterna to update", both buttons fully readable → the system's setting) and, back in the app with it,
+   the system's install dialog. "Not now" there, or cancelling the system's dialog: the banner still offers **Update**
+   (no new download).
+8. Set a wallpaper on the lock screen from another app (Gallery → Set as wallpaper): the lock card says "Not from
+   Laterna" with a placeholder; **Next** on it puts Laterna's back and the note goes.
+9. **Mixes**: the three built-in ones with counts and "On home" / "On lock"; **New mix** → name (empty / taken / too
+   long say so) → "By rule" → the rule (some channels, black and white, "Under the rule now: N") → **Create**; "Empty"
+   → an empty page with its hint. ⋮ → Rename / Delete (the question names the screens that lose it). A mix's page:
+   **Colour** → black and white only; Landscape → none ("Reset"); **Way of placing** → Fit: the screen that shows a
+   picture of this mix changes its placing at once.
+10. A tile → the view: swipe / tap the sides; holding the picture opens it on the whole screen; nothing changes on the
+    phone. **Set…** → Home: the warning names the mix; **Set** → one picture, a toast, the hint under the view is gone
+    from now on; the home card offers "Bring back mix «…»". **To mix** → tick "Favourites" (and untick). **More** →
+    Remove → "Undo" in the toast brings it back; **Don't show again** asks first, then it is gone from every mix and
+    screen.
+11. **Channels**: each row says "N pictures in M mixes" (or "Not in mixes yet"); a broken channel says why and has a
+    red dot on the tab. A channel's page: the hint "Hold a picture to choose several" (until the first time); a tap on
+    a picture → its menu (View / Set… / Add to mix… / Save / Don't show again); pictures in a mix have a small pill.
+    Hold a picture → "Chosen: 1", tick more, ⋮ → all / none / invert; **Add to mix… (n)** → tick two mixes → **Add**
+    → "Added to mixes: 2" with Undo. **Delete** says how many pictures leave how many mixes (the only channel: off).
+12. Editing mixes (ticks, rules, names) many times in a row: no "Looking for new posts" each time, no FLOOD.
+13. Settings (gear): no "Wallpapers" group; **Show tips again** → the tour and the hints come back. Five taps on the
+    title → Diagnostics: **Update channel** stable / beta / dev (a toast; the next version of that channel is offered).
+
 ## Stage 4 — run
 
 On the phone with the rc APK (uninstall or "Clear data" first: settings are not carried over), and briefly on Windows.

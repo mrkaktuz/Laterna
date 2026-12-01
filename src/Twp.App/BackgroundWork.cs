@@ -18,10 +18,27 @@ public static class BackgroundWork
     /// <summary>How early a periodic run may come and still change the wallpaper (the scheduler's flex window).</summary>
     public static TimeSpan Early(TwpSettings s) => TimeSpan.FromMinutes(Math.Min(5, s.IntervalMinutes / 3.0));
 
+    /// <summary>
+    /// 0.3.0: the settings the background work is planned by — on a phone the rotation job runs at the shortest interval
+    /// of the screens that follow mixes (each screen still changes only when its own interval passed).
+    /// </summary>
+    public static TwpSettings SchedulingSettings(AppHost host)
+    {
+        var s = host.Engine.Settings;
+        return host.Screens?.ShortestInterval is { } m ? s with { IntervalMinutes = m } : s;
+    }
+
     /// <summary>The rotation job: one change if due, from the cache only.</summary>
     public static async Task<bool> RotateAsync(AppHost host, TimeSpan? early = null)
     {
         var engine = host.Engine;
+        if (host.Screens is { } screens)
+        {
+            // 0.3.0: each screen whose interval passed changes once.
+            var due = await screens.ChangeIfDueAsync(early ?? Early(SchedulingSettings(host)));
+            AppLog.Info($"Background rotation: {(due ? "changed" : "not due")}.");
+            return due;
+        }
         var changed = await engine.RotateIfDueAsync(early ?? Early(engine.Settings));
         AppLog.Info($"Background rotation: {(changed ? "changed" : engine.IsPaused ? "paused" : "not due")}.");
         return changed;

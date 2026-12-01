@@ -2,8 +2,8 @@
   <!--
     Android needs a growing whole number (versionCode) next to the version text. From the build's Version (CI passes the
     tag's version split into VersionPrefix / VersionSuffix; -p:Version=… works too):
-    MAJOR·1000000 + MINOR·10000 + PATCH·100 + (rc number 1–98 | 99 for a release | 0 for any other build).
-    So 0.2.0-rc.4 = 20004 < 0.2.0 = 20099 < 0.2.1-rc.1 = 20101. A build without a suffix is a release only with
+    MAJOR·1000000 + MINOR·10000 + PATCH·100 + (rc number 1–98 | 99 for a release and its -beta / -dev builds | 0 for any
+    other build). So 0.2.0-rc.4 = 20004 < 0.2.0 = 20099 < 0.2.1-rc.1 = 20101; 0.3.5-dev = 0.3.5-beta = 0.3.5 = 30599. A build without a suffix is a release only with
     TwpAndroidRelease=true; otherwise (a local test build) it gets 0, so a CI test APK (also 0) installs over it.
   -->
   <PropertyGroup>
@@ -19,6 +19,9 @@
     <_TwpPre>0</_TwpPre>
     <_TwpPre Condition="'$(_TwpSuffix)' == '' and '$(TwpAndroidRelease)' == 'true'">99</_TwpPre>
     <_TwpPre Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_TwpSuffix)', '^rc\.([1-9]|[1-8][0-9]|9[0-8])$'))">$([System.Text.RegularExpressions.Regex]::Match('$(_TwpSuffix)', '\d+').Value)</_TwpPre>
+    <!-- 0.3.0: a channel (-beta / -dev) is the same code as the release of its version: the same versionCode, so a stable
+         build installs over a beta one of the same X.Y.Z. -->
+    <_TwpPre Condition="'$(_TwpSuffix)' == 'beta' or '$(_TwpSuffix)' == 'dev'">99</_TwpPre>
     <ApplicationDisplayVersion>$(_TwpV)</ApplicationDisplayVersion>
     <ApplicationVersion Condition="'$(_TwpMajor)' != ''">$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($(_TwpMajor), 1000000)), $([MSBuild]::Multiply($(_TwpMinor), 10000)))), $([MSBuild]::Add($([MSBuild]::Multiply($(_TwpPatch), 100)), $(_TwpPre)))))</ApplicationVersion>
   </PropertyGroup>

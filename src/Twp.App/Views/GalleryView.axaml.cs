@@ -596,10 +596,11 @@ public partial class GalleryView : UserControl
     private List<ChannelImage> Shown()
     {
         if (_tab is not { } tab) return [];
-        if (_album is { } album) return _filter.IsActive ? [.. album.Where(_filter.Passes)] : [.. album];
+        if (_album is { } album) return [.. album.Where(i => (!_filter.IsActive || _filter.Passes(i)) && ExtraFilter?.Invoke(i) != false)];
         var all = OnlyPicked.IsChecked != true ? tab.Images
             : [.. _app.Engine.Picked.Where(i => i.Channel.Equals(tab.Channel, StringComparison.OrdinalIgnoreCase))
                 .DistinctBy(i => i.Key).OrderByDescending(i => i.MessageId)];
+        if (ExtraFilter is { } extra) all = [.. all.Where(extra)];
         return _filter.IsActive ? [.. all.Where(_filter.Passes)] : all;
     }
 
@@ -617,7 +618,7 @@ public partial class GalleryView : UserControl
     }
 
     /// <summary>Rows of the active tab (in the window's column count), its state and the line under the grid.</summary>
-    private void Rebuild()
+    internal void Rebuild()
     {
         foreach (var t in _live.ToList()) t.Release();
         _live.Clear();
@@ -760,6 +761,7 @@ public partial class GalleryView : UserControl
         {
             if (Image is null || _owner.TakenMarks is not null) return; // variant B: nothing to tick
             _held = true;
+            if (_owner.Local is { Active: false }) { _owner.StartSelecting(Image); return; } // 0.3.0: a long press starts choosing
             _owner.Toggle(Image);
         }
         public Button Check => _check;
@@ -795,7 +797,13 @@ public partial class GalleryView : UserControl
                 return;
             }
             AutomationProperties.SetName(_tile, NextPreview.Caption(image));
-            _tile.Click += (_, _) => { if (_held) { _held = false; return; } owner.OpenViewer(image); };
+            _tile.Click += (_, _) =>
+            {
+                if (_held) { _held = false; return; }
+                // 0.3.0: while choosing a tap ticks; otherwise the picture's menu (a channel's page).
+                if (owner.Local is { } local) { if (local.Active) owner.Toggle(image); else owner.TileTapped?.Invoke(image, _tile); return; }
+                owner.OpenViewer(image);
+            };
             if (owner._phone)
             {
                 // 17a: a long press selects, as usual on Android (the release after it does not open the view).
@@ -815,7 +823,8 @@ public partial class GalleryView : UserControl
             {
                 if (e.Key == Key.Space && owner.TakenMarks is null) { e.Handled = true; owner.Toggle(image); }
             };
-            _portraitLabel.IsVisible = image.Target == ImageTarget.Phone; // the rotation's rule (Ф7): only Phone
+            // The rotation's rule (Ф7): only Phone. 0.3.0: no such rule (the mixes have their own) — the "in a mix" pill is there.
+            _portraitLabel.IsVisible = image.Target == ImageTarget.Phone && owner.Local is null;
             Refresh();
         }
 
@@ -826,6 +835,28 @@ public partial class GalleryView : UserControl
             IsHitTestVisible = false,
             Child = new TextBlock { Text = text, FontSize = 11, LineHeight = 14, FontWeight = FontWeight.Normal, Foreground = Brushes.White },
         };
+
+        private Border? _inMix;
+
+        /// <summary>0.3.0: "in a mix" — a 24 pill bottom right (decoration; where exactly is in the "To mix" sheet).</summary>
+        private void UpdateInMix(ChannelImage image)
+        {
+            var on = _owner.InMix?.Invoke(image) == true;
+            if (!on) { if (_inMix is not null) _inMix.IsVisible = false; return; }
+            if (_inMix is null)
+            {
+                var icon = new LineIcon { Size = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                icon[!LineIcon.DataProperty] = icon.GetResourceObservable("Icon.layers").ToBinding();
+                _inMix = new Border { Name = "InMixPill", Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Margin = new Thickness(6),
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false,
+                    Background = new SolidColorBrush(Color.FromArgb(184, 0x14, 0x12, 0x10)), Child = icon };
+                AutomationProperties.SetAccessibilityView(_inMix, Avalonia.Automation.AccessibilityView.Raw);
+                _inner.Children.Add(_inMix);
+            }
+            _inMix.IsVisible = true;
+        }
+
+        internal bool InMixShown => _inMix?.IsVisible == true;
 
         /// <summary>The download pill of this picture, if its original is the one downloading now.</summary>
         private void UpdateDownload(ChannelImage image)
@@ -900,6 +931,18 @@ public partial class GalleryView : UserControl
         {
             if (Image is not { } image) return;
             UpdateDownload(image);
+            UpdateInMix(image);
+            if (_owner.Local is { Active: false })
+            {
+                // 0.3.0: no ticks until choosing starts.
+                _check.IsVisible = false;
+                _frame.IsVisible = false;
+                _tile.Opacity = 1;
+                _hiddenLabel.IsVisible = false;
+                _hidden = false;
+                ShowPicture();
+                return;
+            }
             if (_owner.Plain && _owner.TakenMarks is not null)
             {
                 _check.IsVisible = false;
@@ -937,7 +980,7 @@ public partial class GalleryView : UserControl
             _check.RenderTransform = null;
             _check.VerticalAlignment = VerticalAlignment.Top;
             _tile.Opacity = 1;
-            var picked = _owner._app.Engine.IsPicked(image);
+            var picked = _owner.IsPicked(image);
             var hidden = !picked && _owner._app.Engine.IsHidden(image);
             _hiddenLabel.IsVisible = hidden;
             _portraitLabel.Margin = new Thickness(6, 6, 6, hidden ? 28 : 6);
@@ -1083,10 +1126,109 @@ public partial class GalleryView : UserControl
         }
     }
 
+    // ---- 0.3.0: a selection of the page's own (a channel's page: pictures to add to mixes) ---------------------------
+
+    /// <summary>
+    /// 0.3.0 (31t–31t12, Android): instead of the engine's ticks — no ticks until the person starts choosing (a long press
+    /// or ⋮ → "Select several"); a tap opens the picture's menu (<see cref="TileTapped"/>). The chosen ones live here only.
+    /// </summary>
+    internal sealed class LocalSelection
+    {
+        private readonly Dictionary<string, ChannelImage> _chosen = new(StringComparer.Ordinal);
+        public bool Active { get; set; }
+        public bool Contains(ChannelImage i) => _chosen.ContainsKey(i.Key);
+        public IReadOnlyList<ChannelImage> Chosen => [.. _chosen.Values.OrderByDescending(i => i.MessageId)];
+        public int Count => _chosen.Count;
+        public void Set(ChannelImage i, bool on) { if (on) _chosen[i.Key] = i; else _chosen.Remove(i.Key); }
+        public void Clear() => _chosen.Clear();
+    }
+
+    internal LocalSelection? Local
+    {
+        get => _local;
+        set
+        {
+            _local = value;
+            // Under the page's own filter strip (a channel's page): less room above the grid.
+            if (value is not null && _phone) Rows.Padding = new Thickness(Rows.Padding.Left, 6, Rows.Padding.Right, Rows.Padding.Bottom);
+        }
+    }
+
+    private LocalSelection? _local;
+
+    /// <summary>0.3.0: a tap on a picture while not choosing (its menu, anchored to the tile).</summary>
+    internal event Action<ChannelImage, Control>? TileTapped;
+
+    /// <summary>0.3.0: choosing started (a long press) or ended (the last tick went).</summary>
+    internal event Action<bool>? SelectionModeChanged;
+
+    /// <summary>0.3.0: the small "in a mix" pill bottom right of a tile.</summary>
+    internal Func<ChannelImage, bool>? InMix { get; set; }
+
+    /// <summary>0.3.0: a filter of its own over the others (the colour).</summary>
+    internal Func<ChannelImage, bool>? ExtraFilter { get; set; }
+
+    /// <summary>0.3.0: when choosing ends by itself (the last tick taken off) — not when it was started from "Add from channels".</summary>
+    internal bool KeepSelecting { get; set; }
+
+    /// <summary>0.3.0: the orientation from the page's own strip (a channel's page).</summary>
+    internal void SetOrientation(ImageOrientation orientation) => SetFilter(_filter with { Orientation = orientation });
+
+    internal void SelectAllForPhone() => SelectAll();
+    internal void ClearAllForPhone() => ClearAll();
+    internal void InvertForPhone() => Invert();
+
+    internal bool IsPicked(ChannelImage i) => Local is { } l ? l.Contains(i) : _app.Engine.IsPicked(i);
+
+    private (PickResult Result, int Added, int Removed) SetPickedMany(IReadOnlyList<ChannelImage> add, IReadOnlyCollection<ChannelImage> remove)
+    {
+        if (Local is not { } l) return _app.Engine.SetPickedMany(add, remove);
+        foreach (var i in remove) l.Set(i, false);
+        foreach (var i in add) l.Set(i, true);
+        return (PickResult.Ok, add.Count, remove.Count);
+    }
+
+    /// <summary>Choosing starts: the held picture is the first chosen one.</summary>
+    internal void StartSelecting(ChannelImage? first)
+    {
+        if (Local is not { } l) return;
+        l.Active = true;
+        if (first is not null) l.Set(first, true);
+        RefreshMarks();
+        SelectionModeChanged?.Invoke(true);
+        PicksChanged?.Invoke();
+    }
+
+    internal void StopSelecting()
+    {
+        if (Local is not { Active: true } l) return;
+        l.Active = false;
+        l.Clear();
+        KeepSelecting = false;
+        RefreshMarks();
+        SelectionModeChanged?.Invoke(false);
+        PicksChanged?.Invoke();
+    }
+
+    private void AfterLocalChange()
+    {
+        if (Local is { Active: true, Count: 0 } && !KeepSelecting) { StopSelecting(); return; }
+        PicksChanged?.Invoke();
+    }
+
     // ---- ticks -----------------------------------------------------------------------------------------------------
 
     internal void Toggle(ChannelImage image)
     {
+        if (Local is { } local)
+        {
+            local.Set(image, !local.Contains(image));
+            foreach (var t in _live) if (t.Image?.Key == image.Key) t.Refresh();
+            foreach (var a in _liveAlbums) a.Refresh();
+            UpdateSelection();
+            AfterLocalChange();
+            return;
+        }
         var pick = !_app.Engine.IsPicked(image);
         var result = _app.Engine.SetPicked(image, pick);
         LimitText.Text = T.Get("gal.limit");
@@ -1221,19 +1363,19 @@ public partial class GalleryView : UserControl
     private void UpdateSelection()
     {
         var targets = ActionTargets();
-        var picked = targets.Count(_app.Engine.IsPicked);
+        var picked = targets.Count(IsPicked);
         var onlyPicked = OnlyPicked.IsChecked == true;
-        var full = _app.Engine.PickedCount >= PickedImages.Max;
+        var full = Local is null && _app.Engine.PickedCount >= PickedImages.Max;
         SelAll.IsEnabled = SelAllItem.IsEnabled = targets.Count > picked && !full && !onlyPicked;
         ToolTip.SetTip(SelAll, full ? T.Get("gal.limit") : T.Get("gal.selTip"));
-        SelNone.IsEnabled = SelNoneItem.IsEnabled = _onlyChannel is { } ch ? _app.Engine.PickedCountIn(ch) > 0 : picked > 0;
+        SelNone.IsEnabled = SelNoneItem.IsEnabled = Local is { } l ? l.Count > 0 : _onlyChannel is { } ch ? _app.Engine.PickedCountIn(ch) > 0 : picked > 0;
         SelInvert.IsEnabled = SelInvertItem.IsEnabled = targets.Count > 0 && !onlyPicked;
         SelMenu.IsEnabled = SelAll.IsEnabled || SelNone.IsEnabled || SelInvert.IsEnabled;
     }
 
     private void SelectAll()
     {
-        var add = ActionTargets().Where(i => !_app.Engine.IsPicked(i)).ToList(); // newest first, as shown
+        var add = ActionTargets().Where(i => !IsPicked(i)).ToList(); // newest first, as shown
         Apply(add, []);
     }
 
@@ -1241,9 +1383,11 @@ public partial class GalleryView : UserControl
     {
         // rc.10 (Д8е): a channel's page clears every tick of the channel — not loaded or filtered out ones too — so that 0
         // can be reached (it is a state of its own there); the gallery of all channels keeps "the loaded ones".
-        var remove = _onlyChannel is { } channel
+        var remove = Local is { } local ? [.. local.Chosen]
+            : _onlyChannel is { } channel
             ? [.. _app.Engine.Picked.Where(i => i.Channel.Equals(channel, StringComparison.OrdinalIgnoreCase)).DistinctBy(i => i.Key)]
-            : ActionTargets().Where(_app.Engine.IsPicked).ToList();
+            : ActionTargets().Where(IsPicked).ToList();
+        if (Local is not null) { Apply([], remove); return; } // only what was chosen here: nothing to ask
         var title = _onlyChannel is { } c ? T.Get("chp.clearTitle", ("channel", c)) : T.Get("gal.confirmNone");
         if (remove.Count >= 10)
             AskConfirm(title, T.Get("gal.confirmNoneBody", ("n", remove.Count)), T.Get("gal.confirmNoneOk"), () => Apply([], remove));
@@ -1253,8 +1397,8 @@ public partial class GalleryView : UserControl
     private void Invert()
     {
         var targets = ActionTargets();
-        var remove = targets.Where(_app.Engine.IsPicked).ToList();
-        var add = targets.Where(i => !_app.Engine.IsPicked(i)).ToList();
+        var remove = targets.Where(IsPicked).ToList();
+        var add = targets.Where(i => !IsPicked(i)).ToList();
         if (remove.Count >= 10)
             AskConfirm(T.Get("gal.confirmInvert"), T.Get("gal.confirmInvertBody", ("n", remove.Count), ("m", add.Count)), T.Get("gal.selInvert"), () => Apply(add, remove));
         else Apply(add, remove);
@@ -1264,7 +1408,7 @@ public partial class GalleryView : UserControl
     private void Apply(IReadOnlyList<ChannelImage> add, IReadOnlyCollection<ChannelImage> remove)
     {
         if (add.Count == 0 && remove.Count == 0) return;
-        var (result, added, _) = _app.Engine.SetPickedMany(add, remove);
+        var (result, added, _) = SetPickedMany(add, remove);
         LimitText.Text = T.Get("gal.limitPartial", ("n", added));
         LimitBanner.IsVisible = result == PickResult.Limit;
         if (result == PickResult.Failed) { ErrBanner.IsVisible = true; RetryButton.IsVisible = false; }
@@ -1272,6 +1416,7 @@ public partial class GalleryView : UserControl
         RefreshMarks(); // rc.12 (RC11 п.3): the album tiles too, not only the single pictures
         if (ViewerOpen) UpdateViewPick();
         if (OnlyPicked.IsChecked == true) Rebuild();
+        if (Local is not null) { AfterLocalChange(); return; }
         PicksChanged?.Invoke();
     }
 
@@ -1494,7 +1639,7 @@ public partial class GalleryView : UserControl
     {
         if (CurrentViewed is not { } image) return;
         ViewPick.IsVisible = TakenMarks is null; // variant B ("Newest" / "By word"): the view has no "Select"
-        var picked = _app.Engine.IsPicked(image);
+        var picked = IsPicked(image);
         ViewPick.Classes.Set("on", picked);
         ViewPickIcon.IsVisible = picked;
         ViewPickText.Text = T.Get(picked ? "gal.selected" : "gal.select");

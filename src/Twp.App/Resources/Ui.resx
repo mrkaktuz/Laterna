@@ -39,13 +39,40 @@
   <data name="app_noKeys" xml:space="preserve"><value>This build has no Telegram API keys. Please use an official {app} build.</value></data>
   <data name="app_tagline" xml:space="preserve"><value>unofficial app: wallpapers from Telegram channels</value></data>
   <data name="app_unofficial" xml:space="preserve"><value>Unofficial app, not affiliated with Telegram. Works via the Telegram API.</value></data>
+  <data name="c1_both" xml:space="preserve"><value>Both</value></data>
+  <data name="c1_go" xml:space="preserve"><value>Start</value></data>
+  <data name="c1_later" xml:space="preserve"><value>Not now</value></data>
+  <data name="c1_lead" xml:space="preserve"><value>Each screen gets its own mix. You can change it anytime.</value></data>
+  <data name="c1_note" xml:space="preserve"><value>You can browse mixes on the “Mixes” tab — that won’t change your screen.</value></data>
+  <data name="c1_often" xml:space="preserve"><value>How often</value></data>
+  <data name="c1_title" xml:space="preserve"><value>Use “{name}”</value></data>
+  <data name="c1_titleN" xml:space="preserve"><value>Let’s start with two mixes</value></data>
+  <data name="c1_where" xml:space="preserve"><value>Where</value></data>
   <data name="ch_add" xml:space="preserve"><value>Add channel</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>A public channel. I start with its 10 latest portrait pictures — you can change that later.</value></data>
   <data name="ch_configure" xml:space="preserve"><value>Set up @{channel}</value></data>
   <data name="ch_count" xml:space="preserve"><value>{n} in the mix</value></data>
   <data name="ch_delBody" xml:space="preserve"><value>Its pictures leave the mix right away. You can add the channel again.</value></data>
+  <data name="ch_delBody0" xml:space="preserve"><value>None of its pictures are in your mixes. You can add the channel again.</value></data>
+  <data name="ch_delBodyN_one" xml:space="preserve"><value>{n} picture will leave {mixes}. You can add the channel again — it’ll come back.</value></data>
+  <data name="ch_delBodyN_few" xml:space="preserve"><value>{n} pictures will leave {mixes}. You can add the channel again — they’ll come back.</value></data>
+  <data name="ch_delBodyN_many" xml:space="preserve"><value>{n} pictures will leave {mixes}. You can add the channel again — they’ll come back.</value></data>
+  <data name="ch_delBodyN_other" xml:space="preserve"><value>{n} pictures will leave {mixes}. You can add the channel again — they’ll come back.</value></data>
   <data name="ch_delOk" xml:space="preserve"><value>Remove</value></data>
   <data name="ch_delTitle" xml:space="preserve"><value>Remove @{channel}?</value></data>
+  <data name="ch_inMixes_one" xml:space="preserve"><value>{n} picture in {mixes}</value></data>
+  <data name="ch_inMixes_few" xml:space="preserve"><value>{n} pictures in {mixes}</value></data>
+  <data name="ch_inMixes_many" xml:space="preserve"><value>{n} pictures in {mixes}</value></data>
+  <data name="ch_inMixes_other" xml:space="preserve"><value>{n} pictures in {mixes}</value></data>
+  <data name="ch_inMixes0" xml:space="preserve"><value>Not in any mix yet</value></data>
+  <data name="ch_mixesGen_one" xml:space="preserve"><value>{n} mix</value></data>
+  <data name="ch_mixesGen_few" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="ch_mixesGen_many" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="ch_mixesGen_other" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="ch_mixesLoc_one" xml:space="preserve"><value>{n} mix</value></data>
+  <data name="ch_mixesLoc_few" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="ch_mixesLoc_many" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="ch_mixesLoc_other" xml:space="preserve"><value>{n} mixes</value></data>
   <data name="ch_notFound" xml:space="preserve"><value>Channel not found</value></data>
   <data name="ch_orient_all" xml:space="preserve"><value>any orientation</value></data>
   <data name="ch_orient_land" xml:space="preserve"><value>landscape</value></data>
@@ -62,6 +89,16 @@
   <data name="ch_syncCheck" xml:space="preserve"><value>Looking for new posts…</value></data>
   <data name="ch_syncLoad" xml:space="preserve"><value>Downloading {m} of {n}</value></data>
   <data name="ch_syncSoon" xml:space="preserve"><value>Checking soon</value></data>
+  <data name="chg_done" xml:space="preserve"><value>Done</value></data>
+  <data name="chg_mix" xml:space="preserve"><value>Mixes</value></data>
+  <data name="chg_mixesName" xml:space="preserve"><value>Mixes: {names}. Change</value></data>
+  <data name="chg_often" xml:space="preserve"><value>How often</value></data>
+  <data name="chg_order" xml:space="preserve"><value>Order</value></data>
+  <data name="chg_pick" xml:space="preserve"><value>Choose mixes</value></data>
+  <data name="chg_pickHelp" xml:space="preserve"><value>From 1 to 5. Several mixes take turns: one from each.</value></data>
+  <data name="chg_total" xml:space="preserve"><value>In total: {count}</value></data>
+  <data name="chg_what" xml:space="preserve"><value>What to show</value></data>
+  <data name="chl_title" xml:space="preserve"><value>Add from</value></data>
   <data name="chp_clearTitle" xml:space="preserve"><value>Clear all ticks in @{channel}?</value></data>
   <data name="chp_delete" xml:space="preserve"><value>Remove</value></data>
   <data name="chp_deleteLast" xml:space="preserve"><value>This is the only channel. Add another one before removing it.</value></data>
@@ -81,6 +118,7 @@
   <data name="chp_pickedPending" xml:space="preserve"><value>{m} selected, {n} not downloaded yet</value></data>
   <data name="chp_pickedZero" xml:space="preserve"><value>Nothing selected — I take nothing from this channel.</value></data>
   <data name="chp_protectedBody" xml:space="preserve"><value>This channel doesn’t allow saving pictures, so I don’t take them.</value></data>
+  <data name="chp_selHint" xml:space="preserve"><value>Touch and hold a picture to select several</value></data>
   <data name="chp_suggestAdd" xml:space="preserve"><value>Add word {word}</value></data>
   <data name="chp_suggestList" xml:space="preserve"><value>Words from this channel</value></data>
   <data name="chp_taken" xml:space="preserve"><value>Marked what I’ll take: {n}</value></data>
@@ -105,6 +143,28 @@
   <data name="code_resendSms" xml:space="preserve"><value>Send by SMS</value></data>
   <data name="code_title" xml:space="preserve"><value>Enter the code</value></data>
   <data name="code_wrong" xml:space="preserve"><value>Wrong code. Check it and try again.</value></data>
+  <data name="col_any" xml:space="preserve"><value>Any</value></data>
+  <data name="col_blue" xml:space="preserve"><value>Blue</value></data>
+  <data name="col_brown" xml:space="preserve"><value>Brown</value></data>
+  <data name="col_bw" xml:space="preserve"><value>Black &amp; white</value></data>
+  <data name="col_green" xml:space="preserve"><value>Green</value></data>
+  <data name="col_help" xml:space="preserve"><value>Pick several — any of them matches.</value></data>
+  <data name="col_multi" xml:space="preserve"><value>Multicoloured</value></data>
+  <data name="col_name" xml:space="preserve"><value>Colour: {list}. Change</value></data>
+  <data name="col_nameAny" xml:space="preserve"><value>Colour: any. Change</value></data>
+  <data name="col_none" xml:space="preserve"><value>No pictures in these colours</value></data>
+  <data name="col_orange" xml:space="preserve"><value>Orange</value></data>
+  <data name="col_pending" xml:space="preserve"><value>Still working out the colour of {n} — not shown yet.</value></data>
+  <data name="col_pink" xml:space="preserve"><value>Pink</value></data>
+  <data name="col_purple" xml:space="preserve"><value>Purple</value></data>
+  <data name="col_red" xml:space="preserve"><value>Red</value></data>
+  <data name="col_reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="col_teal" xml:space="preserve"><value>Teal</value></data>
+  <data name="col_title" xml:space="preserve"><value>Colour</value></data>
+  <data name="col_yellow" xml:space="preserve"><value>Yellow</value></data>
+  <data name="ctx_name" xml:space="preserve"><value>Picture actions</value></data>
+  <data name="ctx_toMix" xml:space="preserve"><value>Add to mix…</value></data>
+  <data name="ctx_view" xml:space="preserve"><value>View</value></data>
   <data name="every_1" xml:space="preserve"><value>every minute</value></data>
   <data name="every_1440" xml:space="preserve"><value>daily</value></data>
   <data name="every_15" xml:space="preserve"><value>every 15 min</value></data>
@@ -136,6 +196,7 @@
   <data name="first_settings" xml:space="preserve"><value>Settings</value></data>
   <data name="first_title" xml:space="preserve"><value>Done! Setting your first wallpaper</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>First wallpaper</value></data>
+  <data name="fit_note" xml:space="preserve"><value>For pictures a screen takes from this mix. The current one is reset right away.</value></data>
   <data name="gal_confirmInvert" xml:space="preserve"><value>Invert the selection?</value></data>
   <data name="gal_confirmInvertBody" xml:space="preserve"><value>This clears {n} and ticks {m}. You can only undo it one by one.</value></data>
   <data name="gal_confirmNone" xml:space="preserve"><value>Clear the ticks in this tab?</value></data>
@@ -202,8 +263,11 @@
   <data name="gs_app" xml:space="preserve"><value>App</value></data>
   <data name="gs_diag" xml:space="preserve"><value>Diagnostics</value></data>
   <data name="gs_dl" xml:space="preserve"><value>Downloads</value></data>
+  <data name="gs_hints" xml:space="preserve"><value>Show tips again</value></data>
+  <data name="gs_hintsDone" xml:space="preserve"><value>Tips will show again</value></data>
   <data name="gs_title" xml:space="preserve"><value>Settings</value></data>
   <data name="gs_wall" xml:space="preserve"><value>Wallpapers</value></data>
+  <data name="hide_body" xml:space="preserve"><value>It will leave all your mixes and won’t be set on your screens again. To bring it back, add it to a mix from the channel gallery.</value></data>
   <data name="home_chMore" xml:space="preserve"><value>@{channel} and {n} more</value></data>
   <data name="home_external" xml:space="preserve"><value>The current wallpaper isn’t from Laterna</value></data>
   <data name="home_hide" xml:space="preserve"><value>Hide</value></data>
@@ -218,6 +282,10 @@
   <data name="home_target_home" xml:space="preserve"><value>Home screen</value></data>
   <data name="home_target_lock" xml:space="preserve"><value>Lock screen</value></data>
   <data name="home_waitWifi" xml:space="preserve"><value>Waiting for Wi-Fi to update the channels</value></data>
+  <data name="intro_body" xml:space="preserve"><value>Separately for the home and lock screens: pictures from mixes, on a schedule.</value></data>
+  <data name="intro_start" xml:space="preserve"><value>Get started</value></data>
+  <data name="intro_title" xml:space="preserve"><value>Laterna sets wallpapers from Telegram channels</value></data>
+  <data name="intro_waitBw" xml:space="preserve"><value>Finding black &amp; white ones for the lock screen… {m} of {n}</value></data>
   <data name="login_emailBody" xml:space="preserve"><value>Add a login email in the Telegram app, then come back here.</value></data>
   <data name="login_emailTitle" xml:space="preserve"><value>Telegram asks for a login email</value></data>
   <data name="login_errBody" xml:space="preserve"><value>Telegram didn’t respond properly. Try again in a minute.</value></data>
@@ -271,9 +339,81 @@
   <data name="logout_localOnlyPhone" xml:space="preserve"><value>The session was deleted on this phone, but Telegram is unreachable. End it in Telegram → Settings → Devices → “{device}”.</value></data>
   <data name="logout_ok" xml:space="preserve"><value>Sign out</value></data>
   <data name="logout_title" xml:space="preserve"><value>Sign out of Telegram?</value></data>
+  <data name="mix_add" xml:space="preserve"><value>New mix</value></data>
+  <data name="mix_addFrom" xml:space="preserve"><value>Add from channels</value></data>
+  <data name="mix_andMore" xml:space="preserve"><value>{name} and {n} more</value></data>
+  <data name="mix_auto" xml:space="preserve"><value>Updates itself</value></data>
+  <data name="mix_bw" xml:space="preserve"><value>Black &amp; white</value></data>
+  <data name="mix_bwEmptyB" xml:space="preserve"><value>They’ll appear after the channels update, once I’ve worked out the colour of new pictures.</value></data>
+  <data name="mix_bwEmptyT" xml:space="preserve"><value>No black &amp; white pictures yet</value></data>
+  <data name="mix_count_one" xml:space="preserve"><value>{n} picture</value></data>
+  <data name="mix_count_few" xml:space="preserve"><value>{n} pictures</value></data>
+  <data name="mix_count_many" xml:space="preserve"><value>{n} pictures</value></data>
+  <data name="mix_count_other" xml:space="preserve"><value>{n} pictures</value></data>
+  <data name="mix_delBody" xml:space="preserve"><value>The pictures stay in the channels and in other mixes.</value></data>
+  <data name="mix_delBuiltin" xml:space="preserve"><value>This is a built-in mix: it won’t come back by itself, but you can make the same one with a rule.</value></data>
+  <data name="mix_delOk" xml:space="preserve"><value>Delete</value></data>
+  <data name="mix_delOnBoth" xml:space="preserve"><value>It’s on both screens now — the current pictures will stay there.</value></data>
+  <data name="mix_delOnHome" xml:space="preserve"><value>It’s on the home screen now — the current picture will stay there.</value></data>
+  <data name="mix_delOnLock" xml:space="preserve"><value>It’s on the lock screen now — the current picture will stay there.</value></data>
+  <data name="mix_delShared" xml:space="preserve"><value>It’s one of the mixes on the “{screen}” screen — the others will carry on there.</value></data>
+  <data name="mix_delTitle" xml:space="preserve"><value>Delete “{name}”?</value></data>
+  <data name="mix_delete" xml:space="preserve"><value>Delete mix</value></data>
+  <data name="mix_editRule" xml:space="preserve"><value>Change rule</value></data>
+  <data name="mix_empty" xml:space="preserve"><value>Empty</value></data>
+  <data name="mix_emptyB" xml:space="preserve"><value>Add pictures from channel galleries or with “Add to mix” while browsing.</value></data>
+  <data name="mix_emptyT" xml:space="preserve"><value>Nothing here yet</value></data>
+  <data name="mix_fav" xml:space="preserve"><value>Favourites</value></data>
+  <data name="mix_fitName" xml:space="preserve"><value>How to fit: {value}. Change</value></data>
+  <data name="mix_max" xml:space="preserve"><value>You can have up to 20 mixes of your own</value></data>
+  <data name="mix_menu" xml:space="preserve"><value>Mix actions</value></data>
+  <data name="mix_new" xml:space="preserve"><value>New from channels</value></data>
+  <data name="mix_notDl" xml:space="preserve"><value>{n} not downloaded yet</value></data>
+  <data name="mix_onBoth" xml:space="preserve"><value>On both screens</value></data>
+  <data name="mix_onHome" xml:space="preserve"><value>On home</value></data>
+  <data name="mix_onLock" xml:space="preserve"><value>On lock</value></data>
+  <data name="mix_rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="mix_rule" xml:space="preserve"><value>Rule</value></data>
+  <data name="mix_ruleEmptyB" xml:space="preserve"><value>Change the rule or wait for new posts in the channels.</value></data>
+  <data name="mix_ruleEmptyT" xml:space="preserve"><value>Nothing matches the rule right now</value></data>
+  <data name="mix_ruleSnap" xml:space="preserve"><value>Snapshot of a rule: doesn’t update</value></data>
+  <data name="mix_static" xml:space="preserve"><value>Hand-picked</value></data>
+  <data name="more_hideHelp" xml:space="preserve"><value>Removed from all mixes</value></data>
+  <data name="more_remove" xml:space="preserve"><value>Remove from “{name}”</value></data>
+  <data name="more_removeRule" xml:space="preserve"><value>The rule won’t add it again</value></data>
+  <data name="nav_chans" xml:space="preserve"><value>Channels</value></data>
+  <data name="nav_chansIssue" xml:space="preserve"><value>Channels, needs attention</value></data>
+  <data name="nav_mixes" xml:space="preserve"><value>Mixes</value></data>
+  <data name="nav_wall" xml:space="preserve"><value>Wallpaper</value></data>
+  <data name="new_auto" xml:space="preserve"><value>Keep updating</value></data>
+  <data name="new_autoHelp" xml:space="preserve"><value>New pictures from channels are added automatically. Off — a snapshot of what’s there now.</value></data>
+  <data name="new_create" xml:space="preserve"><value>Create</value></data>
+  <data name="new_discardB" xml:space="preserve"><value>The name and rule won’t be saved.</value></data>
+  <data name="new_discardKeep" xml:space="preserve"><value>Keep editing</value></data>
+  <data name="new_discardOk" xml:space="preserve"><value>Discard</value></data>
+  <data name="new_discardT" xml:space="preserve"><value>Discard the new mix?</value></data>
+  <data name="new_empty" xml:space="preserve"><value>Empty</value></data>
+  <data name="new_emptyHelp" xml:space="preserve"><value>You add pictures yourself: from channel galleries or while browsing</value></data>
+  <data name="new_errDup" xml:space="preserve"><value>A mix with this name already exists</value></data>
+  <data name="new_errEmpty" xml:space="preserve"><value>Enter a name</value></data>
+  <data name="new_errLong" xml:space="preserve"><value>40 characters at most</value></data>
+  <data name="new_how" xml:space="preserve"><value>How to fill it</value></data>
+  <data name="new_name" xml:space="preserve"><value>Name</value></data>
+  <data name="new_namePh" xml:space="preserve"><value>For example, Sea</value></data>
+  <data name="new_next" xml:space="preserve"><value>Next</value></data>
+  <data name="new_rule" xml:space="preserve"><value>By rule</value></data>
+  <data name="new_ruleHelp" xml:space="preserve"><value>Takes pictures from channels by a rule</value></data>
+  <data name="new_title" xml:space="preserve"><value>New mix</value></data>
   <data name="offline_body" xml:space="preserve"><value>Check your internet. I’ll retry by myself in {s} s.</value></data>
   <data name="offline_retry" xml:space="preserve"><value>Try now</value></data>
   <data name="offline_title" xml:space="preserve"><value>No connection</value></data>
+  <data name="ord_new" xml:space="preserve"><value>Newest first</value></data>
+  <data name="ord_newHelp" xml:space="preserve"><value>From the newest posts to older ones; a new picture comes next.</value></data>
+  <data name="ord_newS" xml:space="preserve"><value>newest first</value></data>
+  <data name="ord_random" xml:space="preserve"><value>Shuffle</value></data>
+  <data name="ord_randomHelp" xml:space="preserve"><value>Each picture once per round, in mixed order.</value></data>
+  <data name="ord_randomS" xml:space="preserve"><value>shuffled</value></data>
+  <data name="ord_turns" xml:space="preserve"><value>The mixes take turns.</value></data>
   <data name="player_empty" xml:space="preserve"><value>Nothing to choose from yet. Check the channels below.</value></data>
   <data name="player_emptyNone" xml:space="preserve"><value>Your channels give nothing right now. Choose what to take in a channel below.</value></data>
   <data name="player_emptyOff" xml:space="preserve"><value>All channels are turned off. Turn at least one on below.</value></data>
@@ -302,6 +442,16 @@
   <data name="player_total" xml:space="preserve"><value>In the mix: {n}</value></data>
   <data name="player_viewClose" xml:space="preserve"><value>Tap to close</value></data>
   <data name="player_viewFrom" xml:space="preserve"><value>@{channel} · post {post}</value></data>
+  <data name="put_both" xml:space="preserve"><value>On both screens</value></data>
+  <data name="put_doneBoth" xml:space="preserve"><value>Set on both screens</value></data>
+  <data name="put_doneHome" xml:space="preserve"><value>Set on the home screen</value></data>
+  <data name="put_doneLock" xml:space="preserve"><value>Set on the lock screen</value></data>
+  <data name="put_fail" xml:space="preserve"><value>Couldn’t set the wallpaper. Try again.</value></data>
+  <data name="put_fitHelp" xml:space="preserve"><value>As in the “{name}” mix. Kept with the picture.</value></data>
+  <data name="put_fitHelpCh" xml:space="preserve"><value>Kept with the picture.</value></data>
+  <data name="put_home" xml:space="preserve"><value>On the home screen</value></data>
+  <data name="put_lock" xml:space="preserve"><value>On the lock screen</value></data>
+  <data name="put_title" xml:space="preserve"><value>Set as wallpaper</value></data>
   <data name="pwd_back" xml:space="preserve"><value>Back to QR code</value></data>
   <data name="pwd_backPhone" xml:space="preserve"><value>Use another number</value></data>
   <data name="pwd_checking" xml:space="preserve"><value>Checking…</value></data>
@@ -314,6 +464,64 @@
   <data name="pwd_submit" xml:space="preserve"><value>Sign in</value></data>
   <data name="pwd_title" xml:space="preserve"><value>Cloud password</value></data>
   <data name="pwd_wrong" xml:space="preserve"><value>Wrong password. Please try again.</value></data>
+  <data name="rename_ok" xml:space="preserve"><value>Save</value></data>
+  <data name="rename_title" xml:space="preserve"><value>Rename mix</value></data>
+  <data name="rule_all" xml:space="preserve"><value>All channels, including new ones</value></data>
+  <data name="rule_chans" xml:space="preserve"><value>Channels</value></data>
+  <data name="rule_count" xml:space="preserve"><value>How many from each channel</value></data>
+  <data name="rule_found" xml:space="preserve"><value>Matches now: {n}</value></data>
+  <data name="rule_newest" xml:space="preserve"><value>Newest</value></data>
+  <data name="rule_noChans" xml:space="preserve"><value>Choose at least one channel</value></data>
+  <data name="rule_per" xml:space="preserve"><value>Per channel</value></data>
+  <data name="rule_perOff" xml:space="preserve"><value>skip</value></data>
+  <data name="rule_perSame" xml:space="preserve"><value>as the rest</value></data>
+  <data name="rule_some" xml:space="preserve"><value>Only selected</value></data>
+  <data name="rule_sum" xml:space="preserve"><value>{chans} · {take} · {orient}</value></data>
+  <data name="rule_sumAll" xml:space="preserve"><value>All channels</value></data>
+  <data name="rule_sumColN" xml:space="preserve"><value>colours: {n}</value></data>
+  <data name="rule_sumNew" xml:space="preserve"><value>newest {n}</value></data>
+  <data name="rule_sumSome" xml:space="preserve"><value>Channels: {n}</value></data>
+  <data name="rule_take" xml:space="preserve"><value>What to take</value></data>
+  <data name="rule_title" xml:space="preserve"><value>“{name}” rule</value></data>
+  <data name="rule_word" xml:space="preserve"><value>By word</value></data>
+  <data name="save_dl" xml:space="preserve"><value>Downloading the original… {done} of {total} MB</value></data>
+  <data name="save_done" xml:space="preserve"><value>Saved to Photos → Laterna</value></data>
+  <data name="save_fail" xml:space="preserve"><value>Couldn’t save. Try again.</value></data>
+  <data name="save_gone" xml:space="preserve"><value>The post was deleted in the channel — the original isn’t available.</value></data>
+  <data name="save_login" xml:space="preserve"><value>Sign in to Telegram to download the original.</value></data>
+  <data name="save_offline" xml:space="preserve"><value>No connection — can’t download the original. Nothing was saved.</value></data>
+  <data name="scr_change" xml:space="preserve"><value>Change</value></data>
+  <data name="scr_changeName" xml:space="preserve"><value>Change: {screen}</value></data>
+  <data name="scr_home" xml:space="preserve"><value>Home screen</value></data>
+  <data name="scr_homeS" xml:space="preserve"><value>Home</value></data>
+  <data name="scr_lock" xml:space="preserve"><value>Lock screen</value></data>
+  <data name="scr_lockS" xml:space="preserve"><value>Lock</value></data>
+  <data name="scr_nextAt" xml:space="preserve"><value>next at {time}</value></data>
+  <data name="scr_nextName" xml:space="preserve"><value>Next: {screen}</value></data>
+  <data name="scr_pauseName" xml:space="preserve"><value>Pause: {screen}</value></data>
+  <data name="scr_playName" xml:space="preserve"><value>Resume: {screen}</value></data>
+  <data name="scr_prevName" xml:space="preserve"><value>Previous: {screen}</value></data>
+  <data name="scr_previewName" xml:space="preserve"><value>{screen}: current wallpaper. Open</value></data>
+  <data name="scr_setup" xml:space="preserve"><value>Set up</value></data>
+  <data name="scr_upNext" xml:space="preserve"><value>Up next:</value></data>
+  <data name="sel_add" xml:space="preserve"><value>Add</value></data>
+  <data name="sel_addTo" xml:space="preserve"><value>Add to mix… ({n})</value></data>
+  <data name="sel_added" xml:space="preserve"><value>Added to “{name}”</value></data>
+  <data name="sel_addedN" xml:space="preserve"><value>Added to mixes: {n}</value></data>
+  <data name="sel_alreadyN" xml:space="preserve"><value>already here: {n}</value></data>
+  <data name="sel_count" xml:space="preserve"><value>Selected: {n}</value></data>
+  <data name="sel_exit" xml:space="preserve"><value>Cancel selection</value></data>
+  <data name="sel_full" xml:space="preserve"><value>{n} didn’t fit in “{name}” — the limit is 1,000 pictures</value></data>
+  <data name="sel_menuNote" xml:space="preserve"><value>“Select all” and “Invert” work on downloaded pictures that pass the filters.</value></data>
+  <data name="sel_pickT" xml:space="preserve"><value>Add {n} selected to</value></data>
+  <data name="sel_start" xml:space="preserve"><value>Select several</value></data>
+  <data name="selfupd_autoHelp" xml:space="preserve"><value>Every 3 hours I check GitHub and show when there’s a new version. I download and install it only when you tap “Update”. Off — I don’t contact GitHub.</value></data>
+  <data name="selfupd_dl" xml:space="preserve"><value>Downloading version {version}… {pct} %</value></data>
+  <data name="selfupd_fail" xml:space="preserve"><value>Couldn’t update. I’ll offer it again after the next check.</value></data>
+  <data name="selfupd_install" xml:space="preserve"><value>Update</value></data>
+  <data name="selfupd_permB" xml:space="preserve"><value>Android asks once whether Laterna may install its own updates. I download them only from the official GitHub releases page and check the file before installing.</value></data>
+  <data name="selfupd_permGo" xml:space="preserve"><value>Open settings</value></data>
+  <data name="selfupd_permT" xml:space="preserve"><value>Let Laterna update itself</value></data>
   <data name="set_about" xml:space="preserve"><value>About {app}</value></data>
   <data name="set_apiHash" xml:space="preserve"><value>api_hash</value></data>
   <data name="set_apiId" xml:space="preserve"><value>api_id</value></data>
@@ -417,7 +625,7 @@
   <data name="set_net_any" xml:space="preserve"><value>Any network</value></data>
   <data name="set_net_anyHelp" xml:space="preserve"><value>I also download over mobile data. One picture can be up to 35 MB — noticeable on a limited plan.</value></data>
   <data name="set_net_wifi" xml:space="preserve"><value>Wi-Fi only</value></data>
-  <data name="set_net_wifiHelp" xml:space="preserve"><value>I download automatically only over Wi-Fi. Refresh on the home page works on any network.</value></data>
+  <data name="set_net_wifiHelp" xml:space="preserve"><value>I download automatically only over Wi-Fi. Refresh on the Channels tab works on any network.</value></data>
   <data name="set_next" xml:space="preserve"><value>Next</value></data>
   <data name="set_nextTip" xml:space="preserve"><value>Next: {name}</value></data>
   <data name="set_nextTipLoading" xml:space="preserve"><value>Preparing a preview…</value></data>
@@ -476,6 +684,32 @@
   <data name="set_theme_light" xml:space="preserve"><value>Light</value></data>
   <data name="set_theme_system" xml:space="preserve"><value>System</value></data>
   <data name="set_title" xml:space="preserve"><value>What to show</value></data>
+  <data name="set_updCh" xml:space="preserve"><value>Update channel</value></data>
+  <data name="set_updCh_beta" xml:space="preserve"><value>Beta</value></data>
+  <data name="set_updCh_dev" xml:space="preserve"><value>Dev</value></data>
+  <data name="set_updCh_stable" xml:space="preserve"><value>Stable</value></data>
+  <data name="set_updChDone" xml:space="preserve"><value>Update channel: {channel}</value></data>
+  <data name="set_updChHelp" xml:space="preserve"><value>Stable — only versions for everyone. Beta — test builds too. Dev — work-in-progress builds too; they can have bugs. Changing the channel reinstalls nothing: I’ll offer a version from the chosen channel at the next check if it’s newer than this one.</value></data>
+  <data name="src_coll" xml:space="preserve"><value>Mix on a schedule</value></data>
+  <data name="src_collHelp" xml:space="preserve"><value>Changes pictures from a mix</value></data>
+  <data name="src_empty" xml:space="preserve"><value>The mix is empty — keeping the current one</value></data>
+  <data name="src_emptyN" xml:space="preserve"><value>The mixes are empty — keeping the current one</value></data>
+  <data name="src_external" xml:space="preserve"><value>The wallpaper now isn’t from Laterna</value></data>
+  <data name="src_notSet" xml:space="preserve"><value>Not set up yet</value></data>
+  <data name="src_notSetHelp" xml:space="preserve"><value>Laterna doesn’t touch it yet</value></data>
+  <data name="src_off" xml:space="preserve"><value>Off</value></data>
+  <data name="src_offHelp" xml:space="preserve"><value>Laterna leaves this screen alone</value></data>
+  <data name="src_one" xml:space="preserve"><value>Single picture</value></data>
+  <data name="src_oneHelp" xml:space="preserve"><value>Stays until you change it</value></data>
+  <data name="src_oneNone" xml:space="preserve"><value>Set a picture from a mix first</value></data>
+  <data name="src_restore" xml:space="preserve"><value>Back to the “{name}” mix</value></data>
+  <data name="src_restoreN" xml:space="preserve"><value>Back to “{name}” and {n} more</value></data>
+  <data name="src_same" xml:space="preserve"><value>Same as home</value></data>
+  <data name="src_sameHelp" xml:space="preserve"><value>The same picture as on the home screen</value></data>
+  <data name="toMix_byRule" xml:space="preserve"><value>by rule</value></data>
+  <data name="toMix_full" xml:space="preserve"><value>“{name}” already has 1,000 pictures — that’s the limit</value></data>
+  <data name="toMix_new" xml:space="preserve"><value>New mix…</value></data>
+  <data name="toMix_title" xml:space="preserve"><value>Add to mix</value></data>
   <data name="tour_1b" xml:space="preserve"><value>Swipe left for the next one, right for the previous one. Or tap a side picture: left goes back, right goes forward. The middle one pauses.</value></data>
   <data name="tour_1t" xml:space="preserve"><value>Player</value></data>
   <data name="tour_2b" xml:space="preserve"><value>Hold it to see it full screen. The crossed-out eye stops showing this picture.</value></data>
@@ -494,6 +728,12 @@
   <data name="tour_c4t" xml:space="preserve"><value>Channel pictures</value></data>
   <data name="tour_done" xml:space="preserve"><value>Got it</value></data>
   <data name="tour_next" xml:space="preserve"><value>Next</value></data>
+  <data name="tour_r1b" xml:space="preserve"><value>See what’s on each screen now and what comes next. “Change” sets where pictures come from and how often.</value></data>
+  <data name="tour_r1t" xml:space="preserve"><value>Two screens</value></data>
+  <data name="tour_r2b" xml:space="preserve"><value>Sets of pictures. Browse as much as you like — your screen won’t change until you tap “Set”.</value></data>
+  <data name="tour_r2t" xml:space="preserve"><value>Mixes</value></data>
+  <data name="tour_r3b" xml:space="preserve"><value>This is where pictures come from. Touch and hold a picture in a channel gallery to select several and add them to a mix.</value></data>
+  <data name="tour_r3t" xml:space="preserve"><value>Channels</value></data>
   <data name="tour_skip" xml:space="preserve"><value>Skip</value></data>
   <data name="tour_step" xml:space="preserve"><value>{n} of {total}</value></data>
   <data name="tray_about" xml:space="preserve"><value>About {app}…</value></data>
@@ -546,4 +786,27 @@
   <data name="upd_ready" xml:space="preserve"><value>Version {version} will be installed on the next start.</value></data>
   <data name="upd_releasePage" xml:space="preserve"><value>Release page</value></data>
   <data name="upd_test" xml:space="preserve"><value>Test build — I don’t check for updates.</value></data>
+  <data name="view_hint" xml:space="preserve"><value>Just browsing: your screen won’t change until you tap “Set”</value></data>
+  <data name="view_more" xml:space="preserve"><value>More</value></data>
+  <data name="view_nextName" xml:space="preserve"><value>Next picture</value></data>
+  <data name="view_of" xml:space="preserve"><value>{m} of {n}</value></data>
+  <data name="view_ofName" xml:space="preserve"><value>Picture {m} of {n}</value></data>
+  <data name="view_prevName" xml:space="preserve"><value>Previous picture</value></data>
+  <data name="view_removed" xml:space="preserve"><value>Removed from “{name}”</value></data>
+  <data name="view_save" xml:space="preserve"><value>Save</value></data>
+  <data name="view_saveName" xml:space="preserve"><value>Save the original to Photos</value></data>
+  <data name="view_set" xml:space="preserve"><value>Set…</value></data>
+  <data name="view_toMix" xml:space="preserve"><value>Add to mix</value></data>
+  <data name="view_undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="warn_body" xml:space="preserve"><value>This picture will stay until you change it. You can bring the mix back on the “Wallpaper” tab.</value></data>
+  <data name="warn_now" xml:space="preserve"><value>It’s showing the “{name}” mix now, {every}.</value></data>
+  <data name="warn_nowN" xml:space="preserve"><value>It’s showing the “{name}” mix and {n} more now, {every}.</value></data>
+  <data name="warn_ok" xml:space="preserve"><value>Set</value></data>
+  <data name="warn_rowHome" xml:space="preserve"><value>Home: “{name}”, {every}</value></data>
+  <data name="warn_rowHomeN" xml:space="preserve"><value>Home: “{name}” and {n} more, {every}</value></data>
+  <data name="warn_rowLock" xml:space="preserve"><value>Lock: “{name}”, {every}</value></data>
+  <data name="warn_rowLockN" xml:space="preserve"><value>Lock: “{name}” and {n} more, {every}</value></data>
+  <data name="warn_titleBoth" xml:space="preserve"><value>Both screens will stop changing</value></data>
+  <data name="warn_titleHome" xml:space="preserve"><value>The home screen will stop changing</value></data>
+  <data name="warn_titleLock" xml:space="preserve"><value>The lock screen will stop changing</value></data>
 </root>

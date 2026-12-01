@@ -35,6 +35,12 @@ internal sealed class GalleryTelegram : ITelegramSource
     public TaskCompletionSource? HoldPages;
     public Exception? OriginalError;
     private static byte[]? _png;
+    private static byte[]? _grey;
+
+    /// <summary>0.3.0: posts (by channel and id) whose picture is black and white — the original and its inline thumbnail.</summary>
+    public readonly HashSet<(string Channel, int Id)> Mono = [];
+
+    private bool IsMono(ChannelImage i) => Mono.Contains((i.Channel.ToLowerInvariant(), i.MessageId));
 
     /// <summary>A 320×200 PNG; call once on the session's thread before use.</summary>
     public static void MakeImage()
@@ -57,6 +63,22 @@ internal sealed class GalleryTelegram : ITelegramSource
         bmp.Save(ms);
 #pragma warning restore CS0618
         _png = ms.ToArray();
+        using var grey = new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(320, 200), new Avalonia.Vector(96, 96),
+            Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using (var fb = grey.Lock())
+        {
+            var row = new int[320];
+            for (var y = 0; y < 200; y++)
+            {
+                for (var x = 0; x < 320; x++) { var v = (uint)(x * 255 / 320); row[x] = unchecked((int)(0xFF000000 | v << 16 | v << 8 | v)); }
+                System.Runtime.InteropServices.Marshal.Copy(row, 0, fb.Address + y * fb.RowBytes, 320);
+            }
+        }
+        using var gs = new MemoryStream();
+#pragma warning disable CS0618 // fine for a test image
+        grey.Save(gs);
+#pragma warning restore CS0618
+        _grey = gs.ToArray();
     }
 
     public static ChannelImage Img(string channel, int id) =>
@@ -90,7 +112,9 @@ internal sealed class GalleryTelegram : ITelegramSource
         var images = ids.Select(i => Img(channel.Username, i)).Select(i => c.AllLandscape && i.Height > i.Width ? i with { Width = 1920, Height = 1080 } : i)
             .Select(i => c.NoCaptions ? i with { Caption = "" } : i).ToList();
         var reachedStart = ids.Count == 0 || ids.Min() == 1;
-        return new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart);
+        // 0.3.0: every post has its inline thumbnail (the test image itself stands for it).
+        var inline = images.ToDictionary(i => i.Key, i => IsMono(i) ? _grey! : _png!);
+        return new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart) { Inline = inline };
     }
 
     public async Task DownloadAsync(ChannelImage image, Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
@@ -98,7 +122,7 @@ internal sealed class GalleryTelegram : ITelegramSource
         progress?.Report(image.Size / 3); // a third arrived (10p shows the bar)
         if (HoldOriginals is { } h) await h.Task.WaitAsync(ct);
         if (OriginalError is { } e) throw e;
-        await destination.WriteAsync(_png!, ct);
+        await destination.WriteAsync(IsMono(image) ? _grey! : _png!, ct);
         progress?.Report(_png!.Length);
     }
 
