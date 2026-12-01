@@ -300,9 +300,11 @@ jobs:
           python3 -I tools/check_apk.py align out/test/yydev.laterna.test-Signed.apk
           tools/apk-cert.sh out/test/yydev.laterna.test-Signed.apk   # the release check's digest reader works here too
           # Permissions are exactly these (no storage, I1.5; a new one is a deliberate change here), no backups of app data.
+          # 0.3.0: REQUEST_INSTALL_PACKAGES — self-update hands the downloaded, checked APK to the system's installer.
           "$bt/aapt2" dump permissions out/test/yydev.laterna.test-Signed.apk | sed -n "s/^uses-permission: name='\(.*\)'/\1/p" | sort > perms.txt
           printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET android.permission.SET_WALLPAPER \
-            android.permission.RECEIVE_BOOT_COMPLETED yydev.laterna.test.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | sort | diff - perms.txt
+            android.permission.RECEIVE_BOOT_COMPLETED android.permission.REQUEST_INSTALL_PACKAGES \
+            yydev.laterna.test.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | sort | diff - perms.txt
           "$bt/aapt2" dump xmltree --file AndroidManifest.xml out/test/yydev.laterna.test-Signed.apk > manifest.txt
           grep -q 'android:allowBackup(0x01010280)=false' manifest.txt
           grep -q 'android:dataExtractionRules(0x0101063e)=@' manifest.txt
