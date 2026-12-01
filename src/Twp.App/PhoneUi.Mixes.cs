@@ -54,7 +54,8 @@ internal sealed partial class PhoneUi
         view.RuleRequested += m => ShowRule(m, null);
         view.FitRequested += ShowFitSheet;
         view.AddFromRequested += AddFromChannels;
-        view.ColorSheetRequested += v => ShowColorSheet(v.Colors, v.SetColors);
+        view.Strip.ColorsRequested += () => ShowColorSheet(view.Strip.Colors, view.Strip.SetColors);
+        view.Strip.OrientationMenuRequested += anchor => ShowOrientationMenu(view.Strip, anchor);
         view.ViewRequested += (m, pictures, index) => ShowMixViewer(m, pictures, index);
         Control? actions = null;
         if (mix.Removable || mix.Renamable)
@@ -102,6 +103,15 @@ internal sealed partial class PhoneUi
 
     // ---- new mix (31k2, 31k3) -----------------------------------------------------------------------------------
 
+    /// <summary>0.3.1: the tour's preset of the "New mix" sheet (its name, and "Pick" or "Newest").</summary>
+    internal (string Name, bool Pick)? TourNewMix { get; set; }
+
+    /// <summary>0.3.1: the tour's check of «Далі» (true: go on); the argument — "Pick" chosen.</summary>
+    internal Func<bool, bool>? TourNewMixCheck { get; set; }
+
+    /// <summary>0.3.1: the tour's check of «Створити» on a new mix's rule (false: nothing is made).</summary>
+    internal Func<MixRule, bool>? TourRuleCheck { get; set; }
+
     /// <param name="with">A picture the new mix starts with ("To mix" → "New mix…").</param>
     /// <param name="many">Several chosen on a channel's page ("Add to mix…" → "New mix…").</param>
     internal void ShowNewMix(ChannelImage? with, IReadOnlyList<ChannelImage>? many = null)
@@ -116,8 +126,11 @@ internal sealed partial class PhoneUi
         errRow.Children.AddRange([MixUi.Icon("Icon.alert", 16, "Danger"), err]);
         var auto = new ToggleSwitch { Name = "NewMixAuto", IsChecked = true, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
         var group = "newmix-" + Guid.NewGuid().ToString("N");
-        var byRule = new RadioButton { Name = "NewMixRule", GroupName = group, IsChecked = true, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6, 0, 6) };
+        // 0.3.1 (32k): what to take — the newest / by word (a rule, then the rule's page) / pick (static, the "Pick" page).
+        var takeNew = new RadioButton { Name = "NewMixRule", GroupName = group, IsChecked = true, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6, 0, 6) };
+        var takeWord = new RadioButton { Name = "NewMixWord", GroupName = group, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6, 0, 6) };
         var empty = new RadioButton { Name = "NewMixEmpty", GroupName = group, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6, 0, 6) };
+        var byRule = takeNew;
         Control Choice(RadioButton r, string title, string help, Control? extra)
         {
             var helpText = MixUi.Muted(help);
@@ -137,16 +150,18 @@ internal sealed partial class PhoneUi
             Paint();
             return card;
         }
-        var autoRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(36, 6, 0, 0) };
+        var autoRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         var autoText = new StackPanel { Children = { new TextBlock { Text = T.Get("new.auto"), FontSize = 13, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap }, MixUi.Muted(T.Get("new.autoHelp")) } };
         Grid.SetColumn(auto, 1);
         autoRow.Children.AddRange([autoText, auto]);
         Avalonia.Automation.AutomationProperties.SetName(auto, T.Get("new.auto"));
         var how = new StackPanel { Spacing = 8, Children =
         {
-            new TextBlock { Text = T.Get("new.how"), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 0) },
-            Choice(byRule, T.Get("new.rule"), T.Get("new.ruleHelp"), autoRow),
-            Choice(empty, T.Get("new.empty"), T.Get("new.emptyHelp"), null),
+            new TextBlock { Text = T.Get("rule.take"), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 0) },
+            Choice(takeNew, T.Get("new.takeNew"), T.Get("new.takeNewHelp"), null),
+            Choice(takeWord, T.Get("new.takeWord"), T.Get("new.takeWordHelp"), null),
+            Choice(empty, T.Get("new.takePick"), T.Get("new.takePickHelp"), null),
+            autoRow, // «Оновлювати автоматично» — only for the newest / by word
         } };
         var content = new StackPanel { Children = { new TextBlock { Text = T.Get("new.name"), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) }, box, errRow, how } };
         var cancel = new Button { Name = "NewMixCancel", Content = T.Get("set.cancel") };
@@ -163,7 +178,8 @@ internal sealed partial class PhoneUi
         var typed = false;
         void Refresh()
         {
-            go.Content = T.Get(byRule.IsChecked == true ? "new.next" : "new.create");
+            go.Content = T.Get(empty.IsChecked == true ? "new.pickGo" : "new.next");
+            autoRow.IsVisible = empty.IsChecked != true;
             var e = Error();
             err.Text = e;
             errRow.IsVisible = e is not null && typed;
@@ -171,21 +187,34 @@ internal sealed partial class PhoneUi
             go.IsEnabled = e is null;
         }
         box.TextChanged += (_, _) => { typed = true; Refresh(); };
-        byRule.IsCheckedChanged += (_, _) => Refresh();
+        foreach (var r in new[] { takeNew, takeWord, empty }) r.IsCheckedChanged += (_, _) => Refresh();
+        // 0.3.1: the tour fills the name in and picks the way (it can still be changed; the tour checks it on «Далі»).
+        if (TourNewMix is { } preset)
+        {
+            box.Text = preset.Name;
+            (preset.Pick ? empty : takeNew).IsChecked = true;
+        }
         Refresh();
         cancel.Click += (_, _) => CloseSheet();
         go.Click += (_, _) =>
         {
             if (Error() is not null) return;
+            if (TourNewMixCheck?.Invoke(empty.IsChecked == true) == false) return;
             var name = (box.Text ?? "").Trim();
             CloseSheet();
-            if (byRule.IsChecked == true) { ShowRule(null, (name, auto.IsChecked == true, start)); return; }
-            var (error, created) = mixes.Create(name, null, auto: false, start);
-            if (created is null) { AppLog.Warn($"Mix not created ({error})."); return; }
-            AppLog.Info("Mix created (static).");
-            ShowMix(created.Id);
+            if (empty.IsChecked != true)
+            {
+                ShowRule(null, (name, auto.IsChecked == true, start), takeWord.IsChecked == true ? MixTake.Keywords : MixTake.Latest);
+                return;
+            }
+            ShowPick(name, start); // «Вибрати»: pictures ticked in the channels' galleries; «Готово» with none — an empty static mix
         };
-        var sheet = Sheet("NewMixSheet", T.Get("new.title"), content, TwoButtons(cancel, go));
+        // Review: the buttons are laid out for the longest label «Далі» can become («Вибрати картинки»).
+        var label = go.Content;
+        go.Content = T.Get("new.pickGo");
+        var foot = TwoButtons(cancel, go);
+        go.Content = label;
+        var sheet = Sheet("NewMixSheet", T.Get("new.title"), content, foot);
         SheetForTests = sheet;
         // The keyboard covers the half of the screen: the choices go while it is open (31k3).
         if (TopLevel.GetTopLevel(Shell)?.InputPane is { } pane)
@@ -199,19 +228,67 @@ internal sealed partial class PhoneUi
         Avalonia.Threading.Dispatcher.UIThread.Post(() => box.Focus());
     }
 
+    // ---- «Вибрати» (32m, 0.3.1) ---------------------------------------------------------------------------------
+
+    /// <summary>The "Pick" page open now (tests, the tour).</summary>
+    internal PickView? PickPage { get; private set; }
+
+    /// <summary>
+    /// A new static mix of pictures ticked in the channels' galleries; «Готово» with none makes an empty one. Leaving
+    /// with ticks asks first (32m4).
+    /// </summary>
+    internal void ShowPick(string name, IReadOnlyList<ChannelImage>? start)
+    {
+        var mixes = MixesOrThrow;
+        var view = new PickView(_app, start);
+        PickPage = view;
+        PhonePage? page = null;
+        view.Strip.ColorsRequested += () => ShowColorSheet(view.Strip.Colors, view.Strip.SetColors);
+        view.Strip.OrientationMenuRequested += anchor => ShowOrientationMenu(view.Strip, anchor);
+        view.DoneRequested += pictures =>
+        {
+            if (PickDone is { } check && !check(view)) return; // the tour checks before anything is made
+            var (error, created) = mixes.Create(name, null, auto: false, pictures);
+            if (created is null) { AppLog.Warn($"Mix not created ({error})."); return; }
+            AppLog.Info($"Mix created (picked, {pictures.Count}).");
+            if (page is not null) Shell.Close(page);
+            ShowMix(created.Id);
+        };
+        page = new PhonePage
+        {
+            Content = view,
+            Title = () => T.Get("rule.title", ("name", name)),
+            NoNav = true,
+            BottomInset = view.SetBottomInset,
+            Back = () =>
+            {
+                if (view.Gallery?.HandleBack() == true) return true;
+                if (!view.Dirty) return false;
+                ShowConfirm(T.Get("new.discardT"), T.Get("pick.discardB"), T.Get("new.discardKeep"), T.Get("new.discardOk"), danger: true, () => { if (page is not null) Shell.Close(page); });
+                return true;
+            },
+            Closed = () => { view.OnClosed(); if (PickPage == view) PickPage = null; },
+        };
+        Shell.Push(page);
+    }
+
+    /// <summary>The tour's check of «Готово» on the "Pick" page (false: nothing is made).</summary>
+    internal Func<PickView, bool>? PickDone { get; set; }
+
     // ---- the rule (31l) -----------------------------------------------------------------------------------------
 
     /// <param name="mix">The mix whose rule is edited (changes apply at once); null with <paramref name="creating"/>.</param>
-    private void ShowRule(Mix? mix, (string Name, bool Auto, IReadOnlyList<ChannelImage>? With)? creating)
+    private void ShowRule(Mix? mix, (string Name, bool Auto, IReadOnlyList<ChannelImage>? With)? creating, MixTake take = MixTake.Latest)
     {
         var mixes = MixesOrThrow;
-        var rule = mix?.Rule ?? new MixRule();
+        var rule = mix?.Rule ?? new MixRule { Take = take };
         var view = new RuleView(_app, ScreensOrThrow, rule, creating is not null);
         RulePage = view;
         PhonePage? page = null;
         view.Changed += r => { if (mix is not null) mixes.SetRule(mix.Id, r); };
         view.CreateRequested += r =>
         {
+            if (TourRuleCheck?.Invoke(r) == false) return;
             var c = creating!.Value;
             var snapshot = c.Auto ? null : ScreensOrThrow.PicturesOf(new Mix { Auto = true, Rule = r }).Take(Mix.MaxManual).ToList();
             IReadOnlyList<ChannelImage>? pictures = snapshot is null ? c.With : [.. snapshot.Concat(c.With ?? []).DistinctBy(i => i.Key).Take(Mix.MaxManual)];
@@ -240,6 +317,9 @@ internal sealed partial class PhoneUi
         Shell.Push(page);
     }
 
+    /// <summary>The word hints of the "Per channel" sheet open now (tests).</summary>
+    internal WordHintsRow? PerHintsForTests { get; private set; }
+
     /// <summary>What to take from one channel of a rule: as all / the newest N / by word / not this one.</summary>
     private void ShowPerChannel(RuleView view, string channel, ChannelSource? own, MixRule rule)
     {
@@ -251,10 +331,13 @@ internal sealed partial class PhoneUi
         var count = new NumericUpDown { Name = "PerCount", Minimum = 1, Maximum = 100, Value = own?.LatestCount ?? rule.Count, FormatString = "0", MinHeight = 44, Width = 140,
             Margin = new Thickness(32, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
         var text = new TextBox { Name = "PerWordsText", Text = own?.Keywords ?? "", MinHeight = 44, Margin = new Thickness(32, 0, 0, 8) };
-        void Refresh() { count.IsVisible = newest.IsChecked == true; text.IsVisible = words.IsChecked == true; }
+        // 0.3.1 (32l4): this channel's words under the field.
+        var hints = new WordHintsRow(_app, text, () => [channel], T.Get("chp.suggestList"), "chp.noCaptions") { Name = "PerHints", Margin = new Thickness(32, 0, 0, 8) };
+        PerHintsForTests = hints;
+        void Refresh() { count.IsVisible = newest.IsChecked == true; text.IsVisible = hints.IsVisible = words.IsChecked == true; }
         foreach (var r in new[] { same, newest, words, off }) r.IsCheckedChanged += (_, _) => Refresh();
         Refresh();
-        var content = new StackPanel { Children = { same, newest, count, words, text, off } };
+        var content = new StackPanel { Children = { same, newest, count, words, text, hints, off } };
         var cancel = new Button { Name = "PerCancel", Content = T.Get("set.cancel") };
         var done = new Button { Name = "PerDone", Content = T.Get("chg.done"), Classes = { "primary" } };
         cancel.Click += (_, _) => CloseSheet();
@@ -361,7 +444,6 @@ internal sealed partial class PhoneUi
         var screens = ScreensOrThrow;
         if (mixes.Find(id) is not { } mix) return;
         var body = new List<string> { T.Get("mix.delBody") };
-        if (mix.Kind == MixKind.Mono) body.Add(T.Get("mix.delBuiltin"));
         var (home, lockScreen) = screens.Using(id);
         var homeOnly = home && screens.MixIdsOf(ScreenKind.Home).Count == 1;
         var lockOnly = lockScreen && screens.PlanOf(ScreenKind.Lock).Mode == ScreenMode.Mixes && screens.MixIdsOf(ScreenKind.Lock).Count == 1;
@@ -406,19 +488,20 @@ internal sealed partial class PhoneUi
 
     private string ViewHintMarker => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_app.Host.Paths.TourFile)!, "view-hint.done");
 
-    internal void ShowMixViewer(Mix mix, IReadOnlyList<ChannelImage> pictures, int index)
+    internal void ShowMixViewer(Mix? mix, IReadOnlyList<ChannelImage> pictures, int index, string? title = null)
     {
         var view = new MixViewer(_app, mix, pictures, index) { HintShown = !File.Exists(ViewHintMarker) };
         MixView = view;
-        view.SetRequested += image => ShowPut(image, view.Mix.Fit, T.Get("put.fitHelp", ("name", MixUi.NameOf(view.Mix))), view);
+        view.SetRequested += image => ShowPut(image, view.Mix?.Fit ?? WallpaperFit.Fill,
+            view.Mix is { } m ? T.Get("put.fitHelp", ("name", MixUi.NameOf(m))) : T.Get("put.fitHelpCh"), view);
         view.ToMixRequested += image => ShowToMix(image);
         view.SaveRequested += image => _ = SaveOriginalAsync(image);
         view.MoreRequested += image => ShowMore(view, image);
-        view.WholeScreenRequested += ShowViewer;
+        view.WholeScreenRequested += image => _ = ShowWholeScreenAsync(image);
         Shell.Push(new PhonePage
         {
             Content = view,
-            Title = () => MixUi.NameOf(mix),
+            Title = () => title ?? (mix is null ? "" : MixUi.NameOf(mix)),
             BottomInset = view.SetBottomInset,
             Closed = () => { if (MixView == view) MixView = null; },
         });
@@ -623,27 +706,24 @@ internal sealed partial class PhoneUi
             b.Click += (_, _) => { CloseSheet(); click(); };
             return b;
         }
-        var content = new StackPanel
-        {
-            Children =
+        var content = new StackPanel();
+        // A mix's view: "Remove from «X»"; a channel's view has no mix to remove it from.
+        if (mix is not null)
+            content.Children.Add(Row("MoreRemove", "Icon.minusCircle", T.Get("more.remove", ("name", MixUi.NameOf(mix))), mix.Auto ? T.Get("more.removeRule") : null, "Text", () =>
             {
-                Row("MoreRemove", "Icon.minusCircle", T.Get("more.remove", ("name", MixUi.NameOf(mix))), mix.Auto ? T.Get("more.removeRule") : null, "Text", () =>
+                var wasManual = mixes.Find(mix.Id)?.Manual.Any(i => i.Key == image.Key) == true;
+                mixes.Take(mix.Id, [image]);
+                view.Replace(ScreensOrThrow.PicturesOf(mixes.Find(mix.Id) ?? mix));
+                Shell.ShowToast(T.Get("view.removed", ("name", MixUi.NameOf(mix))), T.Get("view.undo"), () =>
                 {
-                    var wasManual = mixes.Find(mix.Id)?.Manual.Any(i => i.Key == image.Key) == true;
-                    mixes.Take(mix.Id, [image]);
+                    // Back as it was: added by hand again, or given by the rule again (not added by hand).
+                    if (wasManual) mixes.Add(mix.Id, [image]);
+                    else mixes.Unexclude(mix.Id, [image.Key]);
                     view.Replace(ScreensOrThrow.PicturesOf(mixes.Find(mix.Id) ?? mix));
-                    Shell.ShowToast(T.Get("view.removed", ("name", MixUi.NameOf(mix))), T.Get("view.undo"), () =>
-                    {
-                        // Back as it was: added by hand again, or given by the rule again (not added by hand).
-                        if (wasManual) mixes.Add(mix.Id, [image]);
-                        else mixes.Unexclude(mix.Id, [image.Key]);
-                        view.Replace(ScreensOrThrow.PicturesOf(mixes.Find(mix.Id) ?? mix));
-                    });
-                }),
-                Row("MoreHide", "Icon.eyeOff", T.Get("player.hide"), T.Get("more.hideHelp"), "Danger", () =>
-                    ShowConfirm(T.Get("player.hideTitle"), T.Get("hide.body"), T.Get("set.cancel"), T.Get("player.hide"), danger: true, () => _ = HideAsync(view, image))),
-            },
-        };
+                });
+            }));
+        content.Children.Add(Row("MoreHide", "Icon.eyeOff", T.Get("player.hide"), T.Get("more.hideHelp"), "Danger", () =>
+            ShowConfirm(T.Get("player.hideTitle"), T.Get("hide.body"), T.Get("set.cancel"), T.Get("player.hide"), danger: true, () => _ = HideAsync(view, image))));
         var sheet = Sheet("MoreSheet", T.Get("view.more"), content, new Border());
         SheetForTests = sheet;
         Shell.ModalBack = () => { CloseSheet(); return true; };
@@ -654,8 +734,20 @@ internal sealed partial class PhoneUi
     {
         if (!await _app.Engine.HideAsync(image.Key)) { Shell.ShowToast(T.Get("put.fail")); return; }
         await ScreensOrThrow.PictureHiddenAsync(image.Key);
-        AppLog.Info("Picture hidden from a mix's view.");
-        view.Replace(ScreensOrThrow.PicturesOf(MixesOrThrow.Find(view.Mix.Id) ?? view.Mix));
+        AppLog.Info("Picture hidden from a view.");
+        view.Replace(view.Mix is { } m ? ScreensOrThrow.PicturesOf(MixesOrThrow.Find(m.Id) ?? m) : [.. view.Pictures.Where(i => i.Key != image.Key)]);
+    }
+
+    /// <summary>The whole screen (20a) — from the view's middle picture; not downloaded yet: the original first.</summary>
+    private async Task ShowWholeScreenAsync(ChannelImage image)
+    {
+        if (_app.Engine.PathOf(image) is null)
+        {
+            try { await _app.Engine.GetOriginalAsync(image); }
+            catch (Twp.Core.Engine.GalleryUnavailableException) { Shell.ShowToast(T.Get("save.offline")); return; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Original not loaded for the view ({ex.GetType().Name})."); Shell.ShowToast(T.Get("save.fail")); return; }
+        }
+        ShowViewer(image);
     }
 
     // ---- "Save" (В5) --------------------------------------------------------------------------------------------
@@ -663,27 +755,29 @@ internal sealed partial class PhoneUi
     private async Task SaveOriginalAsync(ChannelImage image)
     {
         if (_app.Host.SaveToGallery is not { } save) { Shell.ShowToast(T.Get("save.fail")); return; }
-        string? path = _app.Engine.PathOf(image);
+        // A name of its own each time (never over an older copy); no paths, nothing personal.
+        var name = $"laterna-{image.Channel}-{image.MessageId}-{DateTime.Now:yyyyMMdd-HHmmss}{Twp.Core.MimeTypes.ToExtension(image.MimeType)}";
         try
         {
-            if (path is null)
+            // 0.3.1 (В7): a master copy in the cache is not what Telegram has — the original is downloaded again for it.
+            var here = _app.Engine.PathOf(image) is not null && !_app.Engine.IsMaster(image);
+            IProgress<long>? progress = null;
+            if (!here)
             {
                 if (_app.Engine.Status.State == Twp.Core.Engine.EngineState.Offline) { Shell.ShowToast(T.Get("save.offline")); return; }
                 if (_app.Engine.Status.State == Twp.Core.Engine.EngineState.Login) { Shell.ShowToast(T.Get("save.login")); return; }
                 var total = Math.Max(1, image.Size);
                 string Mb(long b) => (b / 1048576.0).ToString("0.0", T.Culture);
                 Shell.ShowToast(T.Get("save.dl", ("done", Mb(0)), ("total", Mb(total))), null, null, 0);
-                var progress = new Progress<long>(b => Shell.SetToastProgress(T.Get("save.dl", ("done", Mb(b)), ("total", Mb(total))), Math.Min(0.99, (double)b / total)));
-                path = await _app.Engine.GetOriginalAsync(image, progress);
-                if (path is null) { Shell.ShowToast(T.Get("save.gone")); return; }
+                progress = new Progress<long>(b => Shell.SetToastProgress(T.Get("save.dl", ("done", Mb(b)), ("total", Mb(total))), Math.Min(0.99, (double)b / total)));
             }
-            // A name of its own each time (never over an older copy); no paths, nothing personal.
-            var name = $"laterna-{image.Channel}-{image.MessageId}-{DateTime.Now:yyyyMMdd-HHmmss}{Twp.Core.MimeTypes.ToExtension(image.MimeType)}";
-            var ok = await save(path, name, image.MimeType);
-            Shell.ShowToast(T.Get(ok ? "save.done" : "save.fail"));
-            AppLog.Info(ok ? "Original saved to the pictures." : "Original not saved.");
+            var ok = await _app.Engine.SaveOriginalAsync(image, path => save(path, name, image.MimeType), progress);
+            if (ok is null) { Shell.ShowToast(T.Get("save.gone")); return; }
+            Shell.ShowToast(T.Get(ok == true ? "save.done" : "save.fail"));
+            AppLog.Info(ok == true ? "Original saved to the pictures." : "Original not saved.");
         }
         catch (Twp.Core.Engine.GalleryUnavailableException) { Shell.ShowToast(T.Get(_app.Engine.Status.State == Twp.Core.Engine.EngineState.Login ? "save.login" : "save.offline")); }
+        catch (ContentProtectedException) { Shell.ShowToast(T.Get("save.protected", ("channel", image.Channel))); } // review 0.3.1: the reason, not "try again"
         catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Original not saved ({ex.GetType().Name})."); Shell.ShowToast(T.Get("save.fail")); }
     }
 }

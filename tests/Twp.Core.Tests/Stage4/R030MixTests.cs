@@ -23,7 +23,7 @@ public class R030MixTests
     [Fact]
     public void NewFromChannelsTakesTheNewestOfEach()
     {
-        var mix = Mix.Defaults().Single(m => m.Kind == MixKind.New);
+        var mix = OldBuiltIns.New();
         var got = Of(mix);
         Assert.Equal(10 + 4, got.Count);
         Assert.Equal(Enumerable.Range(3, 10).Reverse(), got.Where(i => i.Channel == "a_pics").Select(i => i.MessageId));
@@ -32,7 +32,7 @@ public class R030MixTests
     [Fact]
     public void BlackAndWhiteTakesTheNewestFiveLabelledOfEach()
     {
-        var mix = Mix.Defaults().Single(m => m.Kind == MixKind.Mono);
+        var mix = OldBuiltIns.Mono();
         ColorTag? Color(ChannelImage i) => i.Channel == "a_pics" ? (i.MessageId % 3 == 0 ? ColorTag.Mono : ColorTag.Blue) : i.MessageId == 2 ? ColorTag.Mono : null;
         var got = Of(mix, color: Color);
         Assert.Equal([12, 9, 6, 3], got.Where(i => i.Channel == "a_pics").Select(i => i.MessageId));   // only 4 are black and white
@@ -54,7 +54,7 @@ public class R030MixTests
     [Fact]
     public void HandAddedExcludedHiddenAndChannelsOutOfTheList()
     {
-        var mix = Mix.Defaults().Single(m => m.Kind == MixKind.New);
+        var mix = OldBuiltIns.New();
         mix.Manual = [P("a_pics", 1), P("c_pics", 7)];
         mix.Excluded = [P("a_pics", 12).Key];
         var got = Of(mix, hidden: new HashSet<string> { P("a_pics", 11).Key });
@@ -73,41 +73,85 @@ public class R030MixTests
         Assert.Equal([P("b_pics", 3).Key], Of(mix).Select(i => i.Key));
     }
 
-    [Fact]
+    [Fact] // 0.3.1 (Е4.1): no built-in mixes; any can be renamed and removed; 20 in all
     public void TheStoreChecksAndKeeps()
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory("laterna-mixes").FullName, "mixes.json");
         var store = new MixStore(path);
-        Assert.Equal([MixKind.New, MixKind.Favorites, MixKind.Mono], store.All.Select(m => m.Kind));
+        Assert.Empty(store.All);
+        Assert.Empty(Mix.Defaults());
         var (e, night) = store.Create("Ніч", new MixRule { Colors = [ColorTag.Blue] }, auto: true);
         Assert.Equal(MixError.None, e);
+        var (_, fav) = store.Create("Вибране", null, auto: false);
         Assert.Equal(MixError.NameTaken, store.Create(" ніч ", null, auto: false).Error);
         Assert.Equal(MixError.NameEmpty, store.Create("  ", null, auto: false).Error);
         Assert.Equal(MixError.NameTooLong, store.Create(new string('x', 41), null, auto: false).Error);
-        Assert.Equal(MixError.BuiltIn, store.Remove("new"));
-        Assert.Equal(MixError.BuiltIn, store.Rename("favorites", "x"));
-        Assert.Equal(MixError.None, store.Remove("mono"));                                             // the demo one can go
         Assert.Equal(MixError.None, store.SetFit(night!.Id, WallpaperFit.Fit));
-        Assert.Equal(MixError.None, store.Add("favorites", [P("a_pics", 5), P("a_pics", 5)]));
+        Assert.Equal(MixError.None, store.Add(fav!.Id, [P("a_pics", 5), P("a_pics", 5)]));
         Assert.Equal(MixError.None, store.Take(night.Id, [P("a_pics", 6)]));
         var again = new MixStore(path);
-        Assert.Equal([MixKind.New, MixKind.Favorites, MixKind.Custom], again.All.Select(m => m.Kind)); // removed stays removed
+        Assert.Equal(2, again.All.Count);                                                               // nothing added by itself
+        Assert.False(again.Migrated);
         Assert.Equal(WallpaperFit.Fit, again.Find(night.Id)!.Fit);
-        Assert.Single(again.Find("favorites")!.Manual);
+        Assert.Single(again.Find(fav.Id)!.Manual);
         Assert.Equal([P("a_pics", 6).Key], again.Find(night.Id)!.Excluded);
         Assert.Equal([ColorTag.Blue], again.Find(night.Id)!.Rule!.Colors);
-        for (var i = 0; i < Mix.MaxCustom - 1; i++) Assert.Equal(MixError.None, again.Create($"m{i}", null, auto: false).Error);
-        Assert.Equal(MixError.TooMany, again.Create("one more", null, auto: false).Error);
+        Assert.Equal(MixError.None, again.Rename(fav.Id, "Улюблене"));
+        Assert.Equal(MixError.None, again.Remove(fav.Id));
+        for (var i = again.All.Count; i < Mix.MaxCustom; i++) Assert.Equal(MixError.None, again.Create($"m{i}", null, auto: false).Error);
+        Assert.True(again.Full);
+        Assert.Equal(MixError.TooMany, again.Create("one more", null, auto: false).Error);              // the 21st
     }
 
     [Fact]
-    public void ADamagedFileGivesTheBuiltInOnes()
+    public void ADamagedFileGivesNoMixes()
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory("laterna-mixes").FullName, "mixes.json");
         File.WriteAllText(path, "{oops");
-        Assert.Equal(3, new MixStore(path).All.Count);
+        Assert.Empty(new MixStore(path).All);
         File.WriteAllText(path, """{"mixes":[{"id":"x","kind":"Custom","name":"Mine","fit":"Fill"}]}""");
-        var s = new MixStore(path);
-        Assert.Equal([MixKind.New, MixKind.Favorites, MixKind.Custom], s.All.Select(m => m.Kind));
+        Assert.Equal(["x"], new MixStore(path).All.Select(m => m.Id));
+    }
+
+    [Fact] // 0.3.1 (Е4.2): the built-in ones of 0.3.0-dev become own ones — same ids, content, rules; named in the app's language
+    public void TheBuiltInOnesOfTheDevBuildBecomeOwnOnes()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("laterna-mixes").FullName, "mixes.json");
+        var mono = OldBuiltIns.Mono();
+        mono.Rule!.Count = 7;
+        mono.Fit = WallpaperFit.Fit;
+        var fav = OldBuiltIns.Favorites();
+        fav.Manual = [P("a_pics", 3)];
+        OldBuiltIns.Write(path, own: [new Mix { Id = "o1", Name = "Вибране" }, new Mix { Id = "o2", Name = "Море", Auto = true, Rule = new MixRule { Keywords = "море", Take = MixTake.Keywords } }],
+            builtIns: [OldBuiltIns.New(), fav, mono]);
+        string Name(MixKind k) => k switch { MixKind.New => "Нове з каналів", MixKind.Favorites => "Вибране", _ => "Чорно-білі" };
+        var store = new MixStore(path, Name);
+        Assert.True(store.Migrated);
+        Assert.All(store.All, m => Assert.Equal(MixKind.Custom, m.Kind));
+        Assert.Equal(["new", "favorites", "mono", "o1", "o2"], store.All.Select(m => m.Id));
+        Assert.Equal(["Нове з каналів", "Вибране 2", "Чорно-білі", "Вибране", "Море"], store.All.Select(m => m.Name)); // a taken name gets " 2"
+        Assert.Equal(7, store.Find("mono")!.Rule!.Count);
+        Assert.Equal([ColorTag.Mono], store.Find("mono")!.Rule!.Colors);
+        Assert.Equal(WallpaperFit.Fit, store.Find("mono")!.Fit);
+        Assert.Equal([P("a_pics", 3).Key], store.Find("favorites")!.Manual.Select(i => i.Key));
+        Assert.True(store.Find("new")!.Auto);
+        // Saved as own ones: the next start has nothing to move.
+        var again = new MixStore(path, Name);
+        Assert.False(again.Migrated);
+        Assert.Equal(store.All.Select(m => m.Name), again.All.Select(m => m.Name));
+        Assert.Equal(MixError.None, again.Remove("new"));
+    }
+
+    [Fact] // 0.3.1 (Е4.2): 3 built-in + 20 own → 23, nothing removed, no new one
+    public void MoreThanTheLimitStayButNoNewOne()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("laterna-mixes").FullName, "mixes.json");
+        OldBuiltIns.Write(path, own: Enumerable.Range(1, 20).Select(i => new Mix { Id = $"o{i}", Name = $"Моя {i}" }));
+        var store = new MixStore(path);
+        Assert.Equal(23, store.All.Count);
+        Assert.True(store.Full);
+        Assert.Equal(MixError.TooMany, store.Create("ще одна", null, auto: false).Error);
+        for (var i = 1; i <= 4; i++) Assert.Equal(MixError.None, store.Remove($"o{i}"));
+        Assert.Equal(MixError.None, store.Create("ще одна", null, auto: false).Error);                  // 19 → the 20th
     }
 }

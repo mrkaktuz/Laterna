@@ -19,6 +19,15 @@ OUT = ROOT / "src/Twp.App/Resources"
 
 # Strings that need number agreement: key -> {uk: (one, few, many), en: (one, other)}
 PLURALS = {
+    # 0.3.1 (Д12): "+12 new in 3 channels" — {chans} is nt.chans with the channel count (or "@channel"), then {n}.
+    "nt.newBody": {
+        "uk": ("+{n} нова в {chans}", "+{n} нові в {chans}", "+{n} нових у {chans}"),
+        "en": ("+{n} new in {chans}", "+{n} new in {chans}"),
+    },
+    "nt.chans": {
+        "uk": ("{n} каналі", "{n} каналах", "{n} каналах"),
+        "en": ("{n} channel", "{n} channels"),
+    },
     # 0.3.0 (Д11б): pictures in a mix; pictures that leave the mixes with a removed channel.
     "mix.count": {
         "uk": ("{n} картинка", "{n} картинки", "{n} картинок"),

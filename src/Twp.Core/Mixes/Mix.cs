@@ -51,7 +51,7 @@ public sealed class Mix
 {
     public const int MaxName = 40;
     public const int MaxManual = 1000;
-    /// <summary>The person's own mixes, besides the three built in.</summary>
+    /// <summary>0.3.1: the mixes in all (no built-in ones any more).</summary>
     public const int MaxCustom = 20;
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -66,7 +66,8 @@ public sealed class Mix
     /// <summary>How its pictures are placed on a screen (owner's decision: per mix, not one for all).</summary>
     public WallpaperFit Fit { get; set; } = WallpaperFit.Fill;
 
-    public bool Removable => Kind is MixKind.Custom or MixKind.Mono;
+    /// <summary>0.3.1: every mix (the built-in kinds are only read from a 0.3.0-dev file and made own at once).</summary>
+    public bool Removable => true;
 
     /// <summary>A copy for readers outside the store (the sync's thread, the pages): its lists are its own.</summary>
     public Mix Copy() => new()
@@ -78,13 +79,8 @@ public sealed class Mix
             PerChannel = r.PerChannel is null ? null : new Dictionary<string, ChannelSource>(r.PerChannel, StringComparer.OrdinalIgnoreCase), Colors = [.. r.Colors],
         } : null,
     };
-    public bool Renamable => Kind == MixKind.Custom;
+    public bool Renamable => true;
 
-    /// <summary>The three every install starts with.</summary>
-    public static List<Mix> Defaults() =>
-    [
-        new() { Id = "new", Kind = MixKind.New, Auto = true, Rule = new MixRule { Count = 10 } },
-        new() { Id = "favorites", Kind = MixKind.Favorites },
-        new() { Id = "mono", Kind = MixKind.Mono, Auto = true, Rule = new MixRule { Count = 5, Colors = [ColorTag.Mono] } },
-    ];
+    /// <summary>0.3.1 (RC031 1.2): a new install has no mixes; the person makes them (the tour leads).</summary>
+    public static List<Mix> Defaults() => [];
 }

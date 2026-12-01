@@ -77,36 +77,12 @@ internal sealed partial class PhoneUi
     internal void ShowHintsAgain()
     {
         var dir = System.IO.Path.GetDirectoryName(_app.Host.Paths.TourFile)!;
-        foreach (var name in new[] { "tour-tabs.shown", "view-hint.done", "select-hint.done" })
+        foreach (var name in new[] { "view-hint.done", "select-hint.done" }) // 0.3.1: the tabs' tour is the whole tour now (Settings → «Пройти тур знову»)
         {
             try { File.Delete(System.IO.Path.Combine(dir, name)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Twp.Core.AppLog.Warn($"Hint marker not removed ({ex.GetType().Name})."); }
         }
-        _tabsTourPending = true;
         Shell.ShowToast(T.Get("gs.hintsDone"));
-    }
-
-    private bool _tabsTourPending;
-
-    /// <summary>0.3.0 (31h): the tour of the tabs — the home screen's card, "Mixes", "Channels" — once, after the first choice.</summary>
-    internal void ShowTabsTourIfNew()
-    {
-        if (_screensView is null || Shell.Tab != NavTab.Wallpapers || Shell.Depth != 1 || Shell.ModalOpen) return;
-        if (!TakeMarker(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_app.Host.Paths.TourFile)!, "tour-tabs.shown"))) return;
-        ShowTabsTour(0);
-    }
-
-    internal const int TabsTourSteps = 3;
-
-    internal void ShowTabsTour(int step)
-    {
-        if (_screensView is not { } view) return;
-        TourStep = step;
-        Control target = step switch { 0 => view.HomeCard, 1 => Shell.NavButton(NavTab.Mixes), _ => Shell.NavButton(NavTab.Channels) };
-        if (step == 0) view.ScrollToTop();
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => Place($"tour.r{step + 1}", step, TabsTourSteps, target, round: false,
-            above: step > 0, next: step + 1 < TabsTourSteps ? () => ShowTabsTour(step + 1) : null, close: () => TourStep = null),
-            Avalonia.Threading.DispatcherPriority.Background);
     }
 
     private void Place(string key, int step, int total, Control target, bool round, bool above, Action? next, Action close)

@@ -131,6 +131,22 @@ public sealed class ImageIndex
         }
     }
 
+    /// <summary>The channel's index if it has one (not created: a look from the gallery or the UI leaves no entry).</summary>
+    public ChannelIndex? Existing(string channel)
+    {
+        lock (_lock) return Find(channel);
+    }
+
+    /// <summary>
+    /// 0.3.1 (Н3): forgets the channels no longer in the settings — their captions and labels go with them. Returns how
+    /// many were forgotten.
+    /// </summary>
+    public int Keep(IEnumerable<string> channels)
+    {
+        var keep = channels.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        lock (_lock) return _file.Channels.RemoveAll(c => !keep.Contains(c.Channel));
+    }
+
     /// <summary>Adds scanned images (replacing same message ids) and re-spreads album captions.</summary>
     public void Merge(string channel, IEnumerable<ChannelImage> images)
     {
@@ -140,10 +156,18 @@ public sealed class ImageIndex
             var c = For(channel);
             var byId = new Dictionary<(int, long), ChannelImage>();
             foreach (var i in c.Images) byId[(i.MessageId, i.DocumentId)] = i;
-            foreach (var i in incoming) byId[(i.MessageId, i.DocumentId)] = i with { Channel = c.Channel };
+            foreach (var i in incoming) byId[(i.MessageId, i.DocumentId)] = i with { Channel = c.Channel, Caption = Short(i.Caption) };
             c.Images = AlbumCaptions.Spread(byId.Values).OrderByDescending(i => i.MessageId).ToList();
         }
     }
+
+    /// <summary>
+    /// 0.3.1 (review Е2): a caption is kept up to this many characters — 10 channels × 1000 posts of long captions
+    /// (premium ones reach 4096) must stay under <see cref="MaxBytes"/>, or the whole index is set aside at the next start.
+    /// </summary>
+    public const int MaxCaption = 1024;
+
+    private static string Short(string caption) => caption.Length <= MaxCaption ? caption : caption[..MaxCaption];
 
     /// <summary>Forgets everything known about a channel (its username now belongs to another channel).</summary>
     public void Reset(string channel, long channelId)
@@ -185,10 +209,26 @@ public sealed class ImageIndex
         lock (_lock) return Find(channel)?.Images.ToList() ?? [];
     }
 
+    /// <summary>
+    /// 0.3.1 (Е2): the deep index keeps ~1000 posts a channel — written without indentation and with letters as they are
+    /// (not \uXXXX), about a third of the size. A local file only (never HTML), so the relaxed escaping is fine.
+    /// </summary>
+    private static readonly CoreJsonContext Compact = new(new System.Text.Json.JsonSerializerOptions(CoreJsonContext.Default.Options)
+    {
+        WriteIndented = false,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    });
+
+    /// <summary>0.3.1 (E9): the index file's size on disk (0 when not written yet).</summary>
+    public long FileBytes { get { try { var f = new FileInfo(_path); return f.Exists ? f.Length : 0; } catch (IOException) { return 0; } } }
+
+    /// <summary>0.3.1 (E9): the pictures the index knows, all channels.</summary>
+    public int Count { get { lock (_lock) return _file.Channels.Sum(c => c.Images.Count); } }
+
     public void Save()
     {
         byte[] bytes;
-        lock (_lock) bytes = JsonSerializer.SerializeToUtf8Bytes(_file, CoreJsonContext.Default.IndexFile);
+        lock (_lock) bytes = JsonSerializer.SerializeToUtf8Bytes(_file, Compact.IndexFile);
         JsonFile.WriteAtomic(_path, bytes);
     }
 

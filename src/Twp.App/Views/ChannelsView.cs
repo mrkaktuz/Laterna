@@ -71,6 +71,7 @@ public sealed class ChannelsView : UserControl
     public void OnClosed()
     {
         _closed = true;
+        _avatarsCts.Cancel();
         _mixes.Changed -= OnChanged;
         _screens.Changed -= OnChanged;
         foreach (var b in _avatars.Values) b?.Dispose();
@@ -101,17 +102,61 @@ public sealed class ChannelsView : UserControl
     internal static string InMixesText(int n, int m) =>
         n == 0 ? T.Get("ch.inMixes0") : T.Plural("ch.inMixes", n, ("mixes", T.Plural("ch.mixesLoc", m)));
 
+    private bool _fetchingAvatars;
+    private DateTimeOffset? _avatarsFor;
+    private readonly CancellationTokenSource _avatarsCts = new();
+
+    /// <summary>
+    /// The channels' photos: downloaded once (and again after a sync that may have learned a new version) — the list
+    /// shows them without the channel's page being opened first (owner's note 0.3.0-dev, п. 2).
+    /// </summary>
+    private async Task FetchAvatarsAsync()
+    {
+        if (_fetchingAvatars) return;
+        _fetchingAvatars = true;
+        var changed = false;
+        try
+        {
+            foreach (var channel in _app.Engine.Settings.AllChannels.ToList())
+            {
+                if (_closed || _avatarsCts.IsCancellationRequested) return;
+                try
+                {
+                    var before = _app.Engine.StoredAvatar(channel);
+                    var path = await _app.Engine.GetAvatarAsync(channel, _avatarsCts.Token);
+                    if (path is not null && path != before) changed = true;
+                }
+                catch (OperationCanceledException) { return; }
+                catch (FloodWaitException) { return; }
+                catch (Twp.Core.Engine.GalleryUnavailableException) { return; }
+                catch (Exception ex) when (ex is IOException or TimeoutException) { AppLog.Warn($"Channel avatars not loaded ({ex.GetType().Name})."); return; }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Channel avatar not loaded ({ex.GetType().Name})."); }
+            }
+        }
+        finally
+        {
+            _fetchingAvatars = false;
+            if (changed && !_closed) { _key = ""; Update(); }
+        }
+    }
+
     public void Update()
     {
         if (_closed) return; // a change posted before the page went: nothing to show, no avatars to decode
         var st = _app.Engine.Status;
+        var avatarsKey = st.LastSync ?? DateTimeOffset.MinValue;
+        if (SyncForTests is null && avatarsKey != _avatarsFor && !_fetchingAvatars)
+        {
+            _avatarsFor = avatarsKey;
+            _ = FetchAvatarsAsync();
+        }
         var sync = SyncForTests ?? _app.Sync.Shown;
         _spinner.IsVisible = sync;
         _status.Text = sync ? T.Get("set.statusSync") : st.LastSync is { } ls ? T.Get("set.statusTime", ("time", T.Time(ls))) : "";
         _refresh.IsEnabled = !sync && st.State is EngineState.Ok or EngineState.Empty or EngineState.Sync;
         var channels = _app.Engine.Settings.AllChannels;
         var counts = channels.ToDictionary(c => c, c => InMixes(_screens, _mixes, c), StringComparer.OrdinalIgnoreCase);
-        var key = string.Join("|", channels.Select(c => $"{c}:{counts[c]}:{_app.Engine.TitleOf(c)}:{(st.ChannelProblems.TryGetValue(c, out var p) ? p.ToString() : "-")}:{_app.Engine.StoredAvatar(c)}"));
+        var key = string.Join("|", channels.Select(c => $"{c}:{counts[c]}:{_app.Engine.TitleOf(c)}:{(st.ChannelProblems.TryGetValue(c, out var p) ? p.ToString() : "-")}:{_app.Engine.StoredAvatar(c)}:{MixUi.IndexKey(_app.Engine, c)}"));
         if (key == _key) return;
         _key = key;
         _rows.Children.Clear();
@@ -158,6 +203,7 @@ public sealed class ChannelsView : UserControl
         Grid.SetColumn(counterText, 1);
         counter.Children.AddRange([MixUi.Icon("Icon.layers", 16, n > 0 ? "Accent" : "Muted"), counterText]);
         col.Children.Add(counter);
+        if (problem is null && MixUi.IndexLine(_app.Engine, channel) is { } indexing) col.Children.Add(indexing);
         if (problem is { } p)
         {
             var pr = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };

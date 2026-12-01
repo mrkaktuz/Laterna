@@ -37,8 +37,7 @@ public class PhoneMixesRenderTests
                         Ui.Save(win, prefix + id);
                         issues.AddRange(LayoutChecks.Run(win).Concat(PhoneStateTests.UnderSystemBars(win, PhoneStateTests.Bars)).Select(i => $"[{prefix}{id}] {i}"));
                     }
-                    FirstChoiceOpen(app, ui);
-                    Click(Find<Button>(ui.SheetForTests!, "FirstGo"));
+                    StartScreens(app, ui);
                     var screens = app.Host.Screens!;
                     Wait.Until(() => screens.CurrentOf(ScreenKind.Home) is not null, 20);
                     app.Host.Mixes!.Create(lang == "uk" ? "Море й гори на заході сонця" : "Sea and hills at sunset", null, auto: false);

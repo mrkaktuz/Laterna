@@ -10,6 +10,7 @@ namespace Twp.Core.Settings;
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(Twp.Core.Engine.IndexFile))]
 [JsonSerializable(typeof(List<ChannelImage>))]
+[JsonSerializable(typeof(Dictionary<string, Twp.Core.Engine.MasterInfo>))]
 [JsonSerializable(typeof(Twp.Core.Engine.EngineStateFile))]
 [JsonSerializable(typeof(Twp.Core.Engine.WallpaperIdsFile))]
 [JsonSerializable(typeof(Twp.Core.Mixes.MixesFile))]

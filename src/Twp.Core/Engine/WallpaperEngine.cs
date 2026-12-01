@@ -38,6 +38,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     private readonly ImageIndex _index;
     private readonly EngineStateStore _stateStore;
     private readonly ImageCache _cache;
+    private readonly string _mastersFile;
+    private readonly Dictionary<string, int> _newThisSync = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 0.3.1 (В10): after a completed sync, the posts with pictures newer than the previous sync, by channel — never
+    /// from a channel's first scan or the deep index (the phone's «Нові шпалери»).
+    /// </summary>
+    public event Action<IReadOnlyDictionary<string, int>>? NewPictures;
     private readonly RotationQueue _rotation;
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _changeLock = new(1, 1);
@@ -98,6 +106,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         _avatars = new ImageCache(paths.AvatarsDir);
         _rotation = new RotationQueue(random);
         _pausedFile = paths.PausedFile;
+        _mastersFile = paths.MastersFile;
 
         var loaded = _settingsStore.Load();
         // "Selected" saved with ticks only stays valid even if the ticks are gone now (nothing found keeps the rotation).
@@ -240,6 +249,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             _lastAuthCheck = _clock.UtcNow; // just signed in: no check needed right now
             _authCts?.Cancel();             // a running check belongs to the previous source
             _syncCts?.Cancel(); // a running sync belongs to the previous source
+            _deepCts?.Cancel(); // so does a deep run
             if (source is not null && _syncing) _restartSync = true;
         }
         if (source is not null && syncNow) _ = StartSync(force: true); // signed in (again): sync right away
@@ -260,6 +270,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 _interruptedByOffline = true;
                 _syncCts?.Cancel(); // no Telegram calls while offline, not even from a running sync
             }
+            if (!available) _deepCts?.Cancel();
             // Keep a flood pause; otherwise retry right away when the network is back (at most once per debounce).
             if (_floodUntil is null || _floodUntil <= now) _retryAt = null;
             sync = available && (_interruptedByOffline || _lastNetworkSync is null || now - _lastNetworkSync >= NetworkSyncDebounce || _lastNetworkSync > now);
@@ -304,7 +315,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         await ChangeAsync(onlyIfDue: true, "schedule");
 
         var now = _clock.UtcNow;
-        if (IsSyncDue(now) && AutoSyncAllowed()) _ = StartSync(force: false);
+        if (IsSyncDue(now)) { if (AutoSyncAllowed()) _ = StartSync(force: false); }
+        else if (AutoSyncAllowed()) StartDeep(afterSync: false); // E2: an unfinished deep index (after a restart) goes on
         StartAuthCheckIfDue(now);
         Raise();
     }
@@ -744,11 +756,19 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 _sourceSyncDue = false; // only once a sync really starts (not under a FLOOD wait, offline…)
                 _interruptedByOffline = false;
             }
+            _newThisSync.Clear();
             _syncCts?.Dispose();
             _syncCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
             var token = _syncCts.Token;
             var source = _source;
-            _syncTask = Task.Run(() => RunSyncAsync(source, token));
+            // E2: a sync goes first; the deep run stops and is started again after it (from where it stopped).
+            _deepCts?.Cancel();
+            var deep = _deepTask;
+            _syncTask = Task.Run(async () =>
+            {
+                try { await deep; } catch (Exception) { } // it catches its own errors; nothing to do with them here
+                await RunSyncAsync(source, token);
+            });
             return _syncTask;
         }
     }
@@ -759,6 +779,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         ValidSettings valid;
         lock (_gate) valid = _settings;
         var s = valid.Settings;
+        var completed = false;
         try
         {
             // Stage 2: every channel in turn. A channel that is not found or restricts saving is noted (with its own
@@ -825,7 +846,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             RebuildRotation();
             lock (_gate) _nothingFound = _selection.Count == 0;
             if (!await DownloadAsync(source, ct)) return; // interrupted (offline / signed out): not a completed sync
-            if (light) { LightRuns++; return; } // the schedule's sync is still what it was
+            if (light) { LightRuns++; completed = true; return; } // the schedule's sync is still what it was
             lock (_gate)
             {
                 _state.LastSync = _clock.UtcNow;
@@ -838,6 +859,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             // Pictures kept by hand (a static mix, a screen's one picture) keep their labels too, also of a channel removed.
             _colors.Keep(valid.Settings.AllChannels.SelectMany(_index.Images).Concat(KeptPictures?.Invoke() ?? [])
                 .Select(i => i.CacheFileName).ToHashSet(StringComparer.Ordinal));
+            // 0.3.1 (Н3): the index of a channel removed from the list goes too (its captions are not kept for nothing).
+            if (_index.Keep(valid.Settings.AllChannels) > 0) _index.Save();
+            completed = true;
+            Dictionary<string, int> fresh;
+            lock (_gate) fresh = new(_newThisSync, StringComparer.OrdinalIgnoreCase);
+            if (fresh.Count > 0)
+                try { NewPictures?.Invoke(fresh); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"New pictures not announced ({ex.GetType().Name})."); }
         }
         catch (FloodWaitException ex)
         {
@@ -888,6 +917,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 else lock (_gate) { _sourceSyncDue = true; _restartPending = false; } // due, not pending (WhenIdleAsync returns)
             }
             else if (wantedAgain && AutoSyncAllowed()) _ = Task.Run(() => StartSync(force: false, light: true));
+            else if (completed) StartDeep(); // E2: new posts first, then the depth (by the rule this sync ran under)
         }
     }
 
@@ -960,6 +990,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 var resuming = idx.GapNewestId > 0;
                 var page = await source.GetImagesAsync(channel, idx.NewestScannedId, Math.Min(ScanPage, budget), resuming ? idx.GapBeforeId : 0, ct);
                 LearnInline(page);
+                // 0.3.1 (В10): posts newer than the last sync — what «Нові шпалери» counts (not a first scan, not the deep index).
+                var fresh = page.Images.Count(i => i.MessageId > idx.NewestScannedId);
+                if (fresh > 0) lock (_gate) _newThisSync[channel.Username] = _newThisSync.GetValueOrDefault(channel.Username) + fresh;
                 budget -= ScanPage;
                 _index.Merge(channel.Username, page.Images);
                 if (page.NewestId == 0 || page.OldestId <= idx.NewestScannedId + 1)
@@ -1010,8 +1043,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         {
             if (i.IsTooLarge) continue;
             if (current is not null && i.Key == current.Key) { result.Add(i); continue; }
-            if (used + i.Size > limit) break;
-            used += i.Size;
+            // 0.3.1: a file already here counts as it is (a master copy is smaller than the original Telegram has).
+            var size = i.Size;
+            try { if (_cache.Has(i)) size = new FileInfo(_cache.PathOf(i)).Length; } // review: a file removed meanwhile counts as not here
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (used + size > limit) break;
+            used += size;
             result.Add(i);
         }
         return result;
@@ -1039,7 +1076,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         }
         var keep = fitting.Select(i => i.CacheFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // П11: how many files each channel still has to download in this sync (0: it is done at once).
-        var todo = fitting.Where(i => !_cache.Has(i)).GroupBy(i => i.Channel, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+        var todo = fitting.Where(i => !_cache.Has(i) || NeedsOriginal(i)).GroupBy(i => i.Channel, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
         var doneBy = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         lock (_gate)
             foreach (var c in _progress.Keys.ToList())
@@ -1055,7 +1092,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             ct.ThrowIfCancellationRequested();
             lock (_gate)
                 if (!_network || _source != source || !_authorized) return false; // offline / signed out meanwhile
-            if (_cache.Has(image)) continue;
+            if (_cache.Has(image) && !NeedsOriginal(image)) continue; // 0.3.1: a master for a smaller screen gets its original again
 
             // Make room by removing files that are no longer wanted (never the ones that fit, never the one on screen).
             if (total + image.Size > limit)
@@ -1074,6 +1111,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 await using (fs)
                     await source.DownloadAsync(image, fs, progress, ct);
                 _cache.Commit(part, image);
+                MasterLater(image.CacheFileName); // 0.3.1: the original becomes a master copy soon
             }
             catch (Exception ex) when (ex is ImageGoneException or ImageTooLargeException)
             {
@@ -1220,6 +1258,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     {
         if (IsSyncDue(_clock.UtcNow)) await StartSync(force: false);
         await WhenIdleAsync();
+        try { await DeepTask; } catch (Exception) { } // E2: the system's job covers the deep run too (CancelSync stops it)
     }
 
     /// <summary>
@@ -1230,6 +1269,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     {
         lock (_gate)
         {
+            _deepCts?.Cancel(); // the deep run too: it goes on after the next sync
             if (!_syncing) return;
             _interruptedByOffline = true;
             _syncCts?.Cancel();
@@ -1674,9 +1714,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         await _cts.CancelAsync();
         try { await _reapplyTask.WaitAsync(TimeSpan.FromSeconds(5)); } catch (Exception) { } // no wallpaper call after shutdown
         try { await SyncTask; } catch (OperationCanceledException) { }
+        try { await DeepTask; } catch (Exception) { }
+        try { await MasterTask; } catch (Exception) { }
         try { await _authCheck; } catch (Exception) { }
         lock (_gate) _authCts?.Dispose();
         lock (_gate) _syncCts?.Dispose();
+        lock (_gate) _deepCts?.Dispose();
         _colors.Flush();
         _cts.Dispose();
         // _thumbGate is not disposed: a gallery call still waiting on it ends with ObjectDisposedException from the source.

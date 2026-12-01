@@ -19,7 +19,7 @@ public sealed class MixViewer : UserControl
     private readonly AppController _app;
     private IReadOnlyList<ChannelImage> _pictures;
     private int _index;
-    private readonly Mix _mix;
+    private readonly Mix? _mix;
     private readonly Grid _stage = new() { Name = "ViewerStage", HorizontalAlignment = HorizontalAlignment.Center };
     private MiniPicture _prev = new(64, 114, 10);
     private MiniPicture _current = new(184, 327, 16);
@@ -41,7 +41,8 @@ public sealed class MixViewer : UserControl
     private DateTime _pressAt;
     private Avalonia.Threading.DispatcherTimer? _hold;
 
-    public MixViewer(AppController app, Mix mix, IReadOnlyList<ChannelImage> pictures, int index)
+    /// <param name="mix">The mix it goes through; null — a channel's pictures (owner's note 0.3.0-dev п. 13: one view for both).</param>
+    public MixViewer(AppController app, Mix? mix, IReadOnlyList<ChannelImage> pictures, int index)
     {
         _app = app;
         _mix = mix;
@@ -90,7 +91,7 @@ public sealed class MixViewer : UserControl
 
     public ChannelImage? Current => _index >= 0 && _index < _pictures.Count ? _pictures[_index] : null;
     internal int Index => _index;
-    internal Mix Mix => _mix;
+    internal Mix? Mix => _mix;
     internal IReadOnlyList<ChannelImage> Pictures => _pictures;
 
     public event Action<ChannelImage>? SetRequested;
@@ -249,6 +250,7 @@ public sealed class MixViewer : UserControl
             if (Math.Abs(dx) >= 48) { Go(dx < 0 ? 1 : -1); return; }   // a swipe
             if (_prev.IsPointerOver) Go(-1);
             else if (_next.IsPointerOver) Go(1);
+            else if (_current.IsPointerOver && Current is { } c) WholeScreenRequested?.Invoke(c); // a tap: the whole screen
         };
         _stage.PointerMoved += (_, e) =>
         {

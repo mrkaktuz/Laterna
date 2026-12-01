@@ -72,6 +72,7 @@ public sealed class MultiTelegram : ITelegramSource
     public Task<HistoryScan> GetImagesAsync(ChannelRef channel, int afterMessageId, int maxMessages, int beforeMessageId = 0, CancellationToken ct = default)
     {
         if (FailHistoryOf is { } e && channel.Username.Equals(FailChannel, StringComparison.OrdinalIgnoreCase)) throw e;
+        OnHistory?.Invoke(channel.Username, afterMessageId, beforeMessageId);
         lock (HistoryCalls) HistoryCalls.Add((channel.Username, beforeMessageId));
         lock (MaxPerScan) MaxPerScan[channel.Username] = Math.Max(MaxPerScan.GetValueOrDefault(channel.Username), maxMessages);
         var c = Channels[channel.Username];
@@ -101,6 +102,8 @@ public sealed class MultiTelegram : ITelegramSource
 
     // ---- stage 2 gallery ----
     public List<(string Channel, int Before)> HistoryCalls { get; } = [];
+    /// <summary>0.3.1: runs before each history request (channel, after, before); may throw (a FLOOD_WAIT).</summary>
+    public Action<string, int, int>? OnHistory { get; set; }
     public List<string> Thumbs { get; } = [];
     public int ThumbBytes { get; set; } = 2000;
     public Exception? ThumbError { get; set; }

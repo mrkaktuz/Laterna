@@ -217,7 +217,9 @@ public partial class SettingsView
         // 0.3.0 (31u): no "Wallpapers" group — how often and where are a screen's "Change", the way of placing is a mix's.
         var screens = _app.Host.UsesScreens;
         if (!screens) content.Children.Add(Group("gs.wall", first: true, interval, TargetSection, FitPSection)); // rc.12 (Д9е): after "Where to set"
-        content.Children.Add(Group("gs.dl", first: screens, sync, NetworkSection, cache));
+        if (screens) content.Children.Add(Group("gs.dl", first: true, sync, NetworkSection, cache, StorageLabel(), StorageCard()));
+        else content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
+        if (screens && _app.Host.AskNotifications is not null) content.Children.Add(Group("gs.nt", first: false, NotificationsCard()));
         if (screens) content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, HintsCard(), aboutList));
         else content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, aboutList));
         content.Children.Add(_diagnostics = DiagnosticsGroup());
@@ -251,7 +253,12 @@ public partial class SettingsView
             HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
         Avalonia.Automation.AutomationProperties.SetName(save, T.Get("set.logSave"));
         save.Click += (_, _) => SaveLogRequested?.Invoke();
-        var card = new Border { Name = "DiagnosticsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true, Child = save };
+        // 0.3.1 (32s3): «Почати з нуля» — the last row, Danger.
+        var dline = new Border { Height = 1 };
+        dline[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+        var cardRows = new StackPanel { Children = { save } };
+        if (_app.Host.UsesScreens) cardRows.Children.AddRange([dline, Row("StartOver", "Icon.rotCcw", T.Get("gs.reset"), "Danger", T.Get("gs.resetHelp"), () => StartOverRequested?.Invoke())]);
+        var card = new Border { Name = "DiagnosticsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true, Child = cardRows };
         card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
         var help = new TextBlock { Text = T.Get("set.logHelp"), FontSize = 13, LineHeight = 18, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, -12, 0, 0) };
@@ -322,6 +329,148 @@ public partial class SettingsView
     /// <summary>0.3.0 (31u2): "Show tips again" — the tour, the view's hint and the choosing hint come back.</summary>
     public event Action? HintsRequested;
 
+    // ---- 0.3.1 (В10, 32s1, 32t2): «Сповіщення» — two switches; off in Android → off here with a way to its settings ----
+
+    private static readonly SemaphoreSlim NotifyGate = new(1, 1);
+
+    private StackPanel NotificationsCard()
+    {
+        var host = _app.Host;
+        var refused = host.NotificationsRefused?.Invoke() == true;
+        var allowed = host.NotificationsAllowed?.Invoke() == true;
+        // Review: the saved values (not asked yet — as saved; the first one turned on asks); refused in Android — off.
+        ToggleSwitch Switch(string name, bool on) => new() { Name = name, IsChecked = on && !refused, OnContent = "", OffContent = "", IsEnabled = !refused, VerticalAlignment = VerticalAlignment.Center };
+        var s = _app.Engine.Settings;
+        var news = Switch("NotifyNew", s.NotifyNew);
+        var upd = Switch("NotifyUpdates", s.NotifyUpdates);
+        Grid Row(ToggleSwitch sw, string title, string help)
+        {
+            var t = new TextBlock { Text = title, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            var h = new TextBlock { Text = refused ? T.Get("nt.sysOff") : help, FontSize = 12, LineHeight = 16, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            h[!TextBlock.ForegroundProperty] = this.GetResourceObservable(refused ? "Warn" : "Muted").ToBinding();
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { t, h } };
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, MinHeight = 56, Margin = new Thickness(16, 6), Opacity = refused ? 0.4 : 1 };
+            Grid.SetColumn(sw, 1);
+            g.Children.AddRange([texts, sw]);
+            Avalonia.Automation.AutomationProperties.SetName(sw, title);
+            return g;
+        }
+        void Changed(ToggleSwitch sw)
+        {
+            var on = sw.IsChecked == true;
+            // Turning one on without the permission asks for it (only here and on the offer card).
+            if (on && host.NotificationsAllowed?.Invoke() != true) host.AskNotifications?.Invoke();
+            // Review: only this switch's value, on the settings as they are when it is applied (one after another).
+            var isNew = sw == news;
+            _ = Task.Run(async () =>
+            {
+                await NotifyGate.WaitAsync();
+                try { var now = _app.Engine.Settings; _app.Engine.ApplySettings(isNew ? now with { NotifyNew = on } : now with { NotifyUpdates = on }); }
+                finally { NotifyGate.Release(); }
+            });
+        }
+        news.IsCheckedChanged += (_, _) => Changed(news);
+        upd.IsCheckedChanged += (_, _) => Changed(upd);
+        var line = new Border { Height = 1 };
+        line[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+        var card = new Border { Name = "NotificationsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true,
+            Child = new StackPanel { Children = { Row(news, T.Get("nt.new"), T.Get("nt.newHelp")), line, Row(upd, T.Get("nt.upd"), T.Get("nt.updHelp")) } } };
+        card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        var panel = new StackPanel { Children = { card } };
+        if (refused)
+        {
+            var open = new Button { Name = "NotifyOpenSystem", MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Left, Classes = { "outline" }, Margin = new Thickness(0, 8, 0, 0),
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = T.Get("nt.sysOpen"), VerticalAlignment = VerticalAlignment.Center }, MixUi.Icon("Icon.ext", 16, "Text") } } };
+            open.Click += (_, _) => host.OpenNotificationSettings?.Invoke();
+            panel.Children.Add(open);
+        }
+        return panel;
+    }
+
+    // ---- 0.3.1 (E9, 32s): «Місце на телефоні» — the pictures (with a bar against the limit), the index, «Очистити кеш» ----
+
+    /// <summary>«Очистити кеш» (the page asks first with what would be freed, 32s5).</summary>
+    public event Action? ClearCacheRequested;
+
+    private TextBlock StorageLabel() => new() { Text = T.Get("gs.store"), FontSize = 13, FontWeight = Avalonia.Media.FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 6) };
+
+    private StackPanel StorageCard()
+    {
+        static string Size(long b)
+        {
+            var uk = T.Culture.TwoLetterISOLanguageName == "uk";
+            return b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.0", T.Culture) + "\u00a0" + (uk ? "ГБ" : "GB")
+                : (b / 1048576.0).ToString("0.0", T.Culture) + "\u00a0" + (uk ? "МБ" : "MB");
+        }
+        var used = _app.Engine.PicturesBytes();
+        var limit = _app.Engine.Settings.CacheLimitGb;
+        var (idxBytes, idxPics) = _app.Engine.IndexSize;
+        Grid Line(string name, string title, string value)
+        {
+            var t = new TextBlock { Text = title, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
+            var v = new TextBlock { Name = name, Text = value, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, TextAlignment = Avalonia.Media.TextAlignment.Right };
+            v[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12, MinHeight = 44, Margin = new Thickness(16, 0) };
+            Grid.SetColumn(v, 1);
+            g.Children.AddRange([t, v]);
+            return g;
+        }
+        var pics = Line("StorePics", T.Get("gs.storePics"), T.Get("set.cacheUsed", ("used", (used / (double)(1L << 30)).ToString("0.0", T.Culture)), ("limit", limit)));
+        var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(16, 0, 16, 10), ClipToBounds = true };
+        track[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+        var share = limit <= 0 ? 0 : Math.Clamp(used / (limit * (double)(1L << 30)), 0, 1);
+        var bar = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left };
+        bar[!Border.BackgroundProperty] = this.GetResourceObservable("Accent").ToBinding();
+        track.Child = bar;
+        track.SizeChanged += (_, e) => bar.Width = e.NewSize.Width * share;
+        var line = new Border { Height = 1 };
+        line[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+        var idx = Line("StoreIdx", T.Get("gs.storeIdx"), T.Get("gs.storeIdxV", ("size", Size(idxBytes)), ("n", idxPics)));
+        var card = new Border { Name = "StorageCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true,
+            Child = new StackPanel { Children = { pics, track, line, idx } } };
+        card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        var help = new TextBlock { Text = T.Get("gs.storeHelp"), FontSize = 12, LineHeight = 16, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8) };
+        help[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        var clear = new Button { Name = "ClearCache", MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Left, Classes = { "outline" },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { MixUi.Icon("Icon.trash", 16, "Text"), new TextBlock { Text = T.Get("gs.clear"), VerticalAlignment = VerticalAlignment.Center } } } };
+        clear.Click += (_, _) => ClearCacheRequested?.Invoke();
+        return new StackPanel { Children = { card, help, clear } };
+    }
+
+    /// <summary>0.3.1: «Пройти тур знову» (the page asks first, 32s2).</summary>
+    public event Action? TourRequested;
+
+    /// <summary>0.3.1: «Почати з нуля» in the hidden "Diagnostics" (the page asks first, 32s4).</summary>
+    public event Action? StartOverRequested;
+
+    /// <summary>A row of a settings card: an icon 20, the text (and a second line), the whole row taps.</summary>
+    private Button Row(string name, string iconKey, string text, string brush, string? sub, Action click)
+    {
+        var icon = new LineIcon { Size = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        icon[!LineIcon.DataProperty] = this.GetResourceObservable(iconKey).ToBinding();
+        icon[!LineIcon.ForegroundProperty] = this.GetResourceObservable(brush).ToBinding();
+        var title = new TextBlock { Text = text, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        title[!TextBlock.ForegroundProperty] = this.GetResourceObservable(brush).ToBinding();
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title } };
+        if (sub is not null)
+        {
+            var st = new TextBlock { Text = sub, FontSize = 12, LineHeight = 16, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            st[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+            texts.Children.Add(st);
+        }
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        Grid.SetColumn(texts, 1);
+        grid.Children.AddRange([icon, texts]);
+        var b = new Button { Name = name, Content = grid, MinHeight = 52, Padding = new Thickness(16, 8), Background = Avalonia.Media.Brushes.Transparent,
+            BorderThickness = default, CornerRadius = default, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(b, text);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
     private Border HintsCard()
     {
         var text = new TextBlock { Text = T.Get("gs.hints"), FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
@@ -337,7 +486,16 @@ public partial class SettingsView
             HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
         Avalonia.Automation.AutomationProperties.SetName(b, T.Get("gs.hints"));
         b.Click += (_, _) => HintsRequested?.Invoke();
-        var card = new Border { Name = "HintsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true, Child = b };
+        // 0.3.1 (32s1): «Пройти тур знову» first; off with 19+ mixes (the tour makes two).
+        var count = _app.Host.Mixes?.All.Count ?? 0;
+        var full = count >= Twp.Core.Mixes.Mix.MaxCustom - 1;
+        var tour = Row("TourAgain", "Icon.route", T.Get("gs.tour"), "Text", full ? T.Get("gs.tourFull", ("n", count)) : null, () => TourRequested?.Invoke());
+        tour.IsEnabled = !full;
+        if (full) tour.Opacity = 0.5;
+        var line = new Border { Height = 1 };
+        line[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+        var card = new Border { Name = "HintsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true,
+            Child = new StackPanel { Children = { tour, line, b } } };
         card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
         return card;

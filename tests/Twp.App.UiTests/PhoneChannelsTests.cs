@@ -14,8 +14,7 @@ public class PhoneChannelsTests
     private static (AppController App, PhoneUi Ui, Window Win) Started(string dir)
     {
         var (app, ui, win) = Ready(dir);
-        FirstChoiceOpen(app, ui);
-        Click(Find<Button>(ui.SheetForTests!, "FirstGo"));
+        StartScreens(app, ui);
         Wait.Until(() => app.Host.Screens!.CurrentOf(ScreenKind.Home) is not null, 20);
         Click(Find<Button>(ui.Shell, "NavChannels"));
         Settle();
@@ -39,13 +38,22 @@ public class PhoneChannelsTests
         var page = ui.ChannelMix!;
         Settle();
         Assert.True(page.HintShown);
-        Assert.False(Find<Button>(page, "ChannelDelete").IsEffectivelyEnabled);  // the only channel
+        Click(Find<Button>(ui.Shell, "ChannelMenu"));                          // п. 6: "Delete" in ⋮, off for the only channel
+        Assert.False(Find<Button>(ui.MixMenuForTests!, "ChannelDeleteItem").IsEffectivelyEnabled);
+        Assert.True(ui.Shell.GoBack());
         Assert.Equal(ChannelsView.InMixesText(6, 2), Find<TextBlock>(page, "ChannelInMixes").Text);
         var tile = Tiles(page)[0];
         Click(tile);
         Assert.Equal("PictureMenu", ui.PictureMenuForTests?.Name);
         Click(Find<Button>(ui.PictureMenuForTests!, "CtxToMix"));
         Assert.Equal("ToMixSheet", ui.SheetForTests!.Name);
+        Assert.True(ui.Shell.GoBack());
+        // п. 13: "View" opens the same carousel as a mix's, through the channel's pictures.
+        Click(Tiles(page)[0]);
+        Click(Find<Button>(ui.PictureMenuForTests!, "CtxView"));
+        Assert.NotNull(ui.MixView);
+        Assert.Null(ui.MixView!.Mix);
+        Assert.True(ui.MixView.Pictures.Count > 1);
         Stop(app, win);
     });
 
@@ -67,7 +75,8 @@ public class PhoneChannelsTests
         Assert.False(page.HintShown);
         gallery.Toggle(GalleryTelegram.Img("vizualhub", 29));
         Settle();
-        Assert.Equal(T.Get("sel.count", ("n", 2)), Find<TextBlock>(page, "SelectionCount").Text);
+        var count = Find<TextBlock>(page, "SelectionCount");                // 32p: the number in its own run (Accent)
+        Assert.Equal(T.Get("sel.count", ("n", 2)), count.Text ?? string.Concat(count.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text)));
         Click(Find<Button>(page, "SelectionAdd"));
         Assert.Equal("AddChosenSheet", ui.SheetForTests!.Name);
         Assert.False(Find<Button>(ui.SheetForTests!, "AddChosenGo").IsEffectivelyEnabled);
@@ -78,7 +87,7 @@ public class PhoneChannelsTests
         Assert.Equal(2, fav.Manual.Count);
         Assert.False(page.Selecting);                                       // "Add" ends choosing
         Assert.True(ui.Shell.NavShown, $"modal {ui.Shell.ModalOpen} top {ui.Shell.Top?.Content?.GetType().Name} depth {ui.Shell.Depth}");
-        Assert.Equal(T.Get("sel.added", ("name", T.Get("mix.fav"))), ui.Shell.ToastForTests);
+        Assert.Equal(T.Get("sel.added", ("name", T.Get("mig.fav"))), ui.Shell.ToastForTests);
         Click(ui.Shell.ToastActionForTests);
         Assert.Empty(app.Host.Mixes!.Find("favorites")!.Manual);
         // Choosing ends by itself when the last tick goes; "Back" ends it too.

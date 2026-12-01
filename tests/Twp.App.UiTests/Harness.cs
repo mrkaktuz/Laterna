@@ -51,6 +51,15 @@ internal static class Fakes
     {
         var paths = new AppPaths(dir);
         paths.EnsureCreated();
+        // 0.3.1: no built-in mixes — the tests of 0.3.0 start from its three («Нове з каналів», «Вибране», «Чорно-білі»)
+        // as a 0.3.0-dev mixes.json, which the store makes own ones with the same ids.
+        if (screens && !File.Exists(paths.MixesFile))
+            File.WriteAllText(paths.MixesFile, """
+                {"version":1,"mixes":[
+                  {"id":"new","kind":"New","auto":true,"rule":{"allChannels":true,"take":"Latest","count":10,"orientation":"Portrait"},"fit":"Fill"},
+                  {"id":"favorites","kind":"Favorites","fit":"Fill"},
+                  {"id":"mono","kind":"Mono","auto":true,"rule":{"allChannels":true,"take":"Latest","count":5,"orientation":"Portrait","colors":["Mono"]},"fit":"Fill"}]}
+                """);
         var host = new AppHost
         {
             Paths = paths, Protector = protector ?? new Plain(), Wallpaper = new NoWallpaper(), AutoStart = new NoAutoStart(),

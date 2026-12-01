@@ -71,6 +71,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         ApplySecure(); // a recreated activity (multi-window, a configuration change) gets the protection too
         lock (typeof(MainActivity)) _created = true;
         RunStart();
+        OpenFrom(Intent);
 #if TWP_TEST_APK
         // I3: adb shell am start -n yydev.laterna/yydev.laterna.MainActivity --es laterna.selftest wallpaper (tools/android-smoke.sh)
         var selfTest = savedInstanceState is null ? Intent?.GetStringExtra("laterna.selftest") : null;
@@ -79,6 +80,29 @@ public sealed class MainActivity : AvaloniaMainActivity
         if (selfTest == "jobs") _ = Task.Run(() => Platform.SelfChecks.JobsReplace(this));
         if (selfTest == "gallery") _ = Task.Run(Platform.SelfChecks.GalleryAsync);
 #endif
+    }
+
+    /// <summary>0.3.1 (В10): a tapped notification brings the activity back with the page to open.</summary>
+    protected override void OnNewIntent(global::Android.Content.Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        OpenFrom(intent);
+    }
+
+    private static void OpenFrom(global::Android.Content.Intent? intent)
+    {
+        var open = intent?.GetStringExtra("laterna.open");
+        if (open is not ("wallpapers" or "update")) return;
+        intent!.RemoveExtra("laterna.open");
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Twp.App.AppHost.Current.OpenRequested?.Invoke(open));
+    }
+
+    /// <summary>0.3.1 (В10): the answer to POST_NOTIFICATIONS.</summary>
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
+    {
+        base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == Platform.AndroidNotifications.PermissionRequest)
+            Platform.AndroidNotifications.OnAnswer(grantResults.Length > 0 && grantResults[0] == Permission.Granted);
     }
 
     internal void ApplySecure()

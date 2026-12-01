@@ -15,8 +15,7 @@ public class PhoneMixesTests
     private static (AppController App, PhoneUi Ui, Avalonia.Controls.Window Win) Started(string dir, int width = 360, int height = 800)
     {
         var (app, ui, win) = Ready(dir, width: width, height: height);
-        FirstChoiceOpen(app, ui);
-        Click(Find<Button>(ui.SheetForTests!, "FirstGo"));
+        StartScreens(app, ui);
         var screens = app.Host.Screens!;
         Wait.Until(() => screens.CurrentOf(ScreenKind.Home) is not null && screens.CurrentOf(ScreenKind.Lock) is not null, 20);
         Click(Find<Button>(ui.Shell, "NavMixes"));
@@ -40,10 +39,12 @@ public class PhoneMixesTests
         Assert.Equal(2, ui.Shell.Depth);
         Assert.True(ui.Shell.NavShown);
         // Orientation "Landscape": none.
-        Click(Find<Button>(page, "Orient_Landscape"));
+        page.Strip.SetOrientation(ImageOrientation.Landscape);           // 32n2: «Орієнтація ▾» → «Горизонтальні»
+        Settle();
         Assert.Empty(page.Shown);
         Assert.True(Find<StackPanel>(page, "MixEmpty").IsVisible);
-        Click(Find<Button>(page, "Orient_All"));
+        page.Strip.SetOrientation(ImageOrientation.All);
+        Settle();
         var tile = page.GetVisualDescendants().OfType<Button>().First(b => b.Name?.StartsWith("Tile_") == true);
         Click(tile);
         var view = ui.MixView!;
@@ -95,14 +96,16 @@ public class PhoneMixesTests
         Click(Find<Button>(ui.MixesTab!, "MixAdd"));
         var sheet = ui.SheetForTests!;
         Assert.False(Find<Button>(sheet, "NewMixGo").IsEffectivelyEnabled); // no name
-        Find<TextBox>(sheet, "NewMixName").Text = T.Get("mix.fav");        // a built-in's name is taken too
-        Find<RadioButton>(sheet, "NewMixEmpty").IsChecked = true;
+        Find<TextBox>(sheet, "NewMixName").Text = T.Get("mig.fav");        // a 0.3.0-dev built-in's name (an own mix now) is taken
+        Find<RadioButton>(sheet, "NewMixEmpty").IsChecked = true;          // 0.3.1: «Вибрати»
         Settle();
         Assert.Equal(T.Get("new.errDup"), Find<TextBlock>(sheet, "NewMixError").Text);
-        Assert.Equal(T.Get("new.create"), Find<Button>(sheet, "NewMixGo").Content);
+        Assert.Equal(T.Get("new.pickGo"), Find<Button>(sheet, "NewMixGo").Content);
         Find<TextBox>(sheet, "NewMixName").Text = "Море";
         Settle();
         Click(Find<Button>(sheet, "NewMixGo"));
+        Assert.NotNull(ui.PickPage);                                        // the "Pick" page; «Готово» with none — an empty static mix
+        Click(Find<Button>(ui.PickPage!, "PickDone"));
         var sea = mixes.All.Single(m => m.Name == "Море");
         Assert.False(sea.Auto);
         Assert.True(Find<StackPanel>(ui.MixPage!, "MixEmpty").IsVisible);
@@ -113,8 +116,9 @@ public class PhoneMixesTests
         Settle();
         Assert.Equal(T.Get("new.errDup"), Find<TextBlock>(ui.SheetForTests!, "NewMixError").Text);
         Find<TextBox>(ui.SheetForTests!, "NewMixName").Text = "Гори";
+        Find<RadioButton>(ui.SheetForTests!, "NewMixRule").IsChecked = true;   // «Нові»
         Settle();
-        Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));                 // "By rule": the rule's page
+        Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));                 // the rule's page
         var rule = ui.RulePage!;
         Assert.False(ui.Shell.NavShown);
         Find<RadioButton>(rule, "RuleSome").IsChecked = true;
@@ -182,7 +186,7 @@ public class PhoneMixesTests
         Click(Find<Button>(ui.SheetForTests!, "MoreRemove"));
         Assert.Contains(image.Key, mixes.Find("new")!.Excluded);
         Assert.Equal(5, view.Pictures.Count);
-        Assert.Equal(T.Get("view.removed", ("name", T.Get("mix.new"))), ui.Shell.ToastForTests);
+        Assert.Equal(T.Get("view.removed", ("name", T.Get("mig.new"))), ui.Shell.ToastForTests);
         Click(ui.Shell.ToastActionForTests);
         Assert.DoesNotContain(image.Key, mixes.Find("new")!.Excluded);
         Assert.Empty(mixes.Find("new")!.Manual);

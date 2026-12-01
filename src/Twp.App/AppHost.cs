@@ -69,6 +69,27 @@ public sealed class AppHost
     /// an older copy. The file, the name to give it and its type; false when it could not be written. Null: no such place.
     /// </summary>
     public Func<string, string, string, Task<bool>>? SaveToGallery { get; init; }
+
+    /// <summary>0.3.1 (В10): the system lets notifications through (Android: the permission and the app's switch).</summary>
+    public Func<bool>? NotificationsAllowed { get; init; }
+
+    /// <summary>0.3.1 (В10): asked once and refused — Android will not ask again; the switches send to its settings.</summary>
+    public Func<bool>? NotificationsRefused { get; init; }
+
+    /// <summary>0.3.1 (В10): asks the system for the permission; the answer comes to <see cref="NotificationsAnswered"/>.</summary>
+    public Action? AskNotifications { get; init; }
+
+    /// <summary>0.3.1 (В10): the system's answer to <see cref="AskNotifications"/> (the platform raises it).</summary>
+    public Action<bool>? NotificationsAnswered { get; set; }
+
+    /// <summary>0.3.1 (В10): a notification was tapped — the page it opens ("wallpapers", "update"); set by the pages.</summary>
+    public Action<string>? OpenRequested { get; set; }
+
+    /// <summary>0.3.1 (В10): Android's page of this app's notifications.</summary>
+    public Action? OpenNotificationSettings { get; init; }
+
+    /// <summary>0.3.1: the tour is running (the old cache's master copies wait; set by the phone's pages).</summary>
+    public Func<bool>? TourRunning { get; set; }
     /// <summary>Puts the downloaded version in place and starts it (true: the app should quit now).</summary>
     public Func<bool> InstallUpdateNow { get; init; } = () => false;
     /// <summary>Called once, after the first tick that went fine (the head removes what an update left behind).</summary>
@@ -97,7 +118,12 @@ public sealed class AppHost
                 // 0.3.0 (a phone): the two screens take over before the engine syncs (it never sets by itself then).
                 if (UsesScreens)
                 {
-                    _mixes = new Twp.Core.Mixes.MixStore(Paths.MixesFile);
+                    _mixes = new Twp.Core.Mixes.MixStore(Paths.MixesFile, kind => T.Get(kind switch
+                    {
+                        Twp.Core.Mixes.MixKind.New => "mig.new",
+                        Twp.Core.Mixes.MixKind.Favorites => "mig.fav",
+                        _ => "mig.bw",
+                    }));
                     _screens = new Twp.Core.Mixes.Screens(_engine, _mixes, Wallpaper, Paths.ScreensFile);
                 }
                 return _engine;

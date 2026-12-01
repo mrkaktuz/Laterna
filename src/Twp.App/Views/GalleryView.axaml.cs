@@ -125,6 +125,7 @@ public partial class GalleryView : UserControl
         {
             TileRow r => Inset(BuildRow(r)),
             FooterRow f => Inset(BuildFooter(f)),
+            IndexEndRow => Inset(BuildIndexEnd()),
             HeaderRow => Hold(_header!, default),
             CenterRow => Inset(Hold(CenterState, new Thickness(0, 8, 0, 16))),
             _ => new Panel(),
@@ -473,7 +474,7 @@ public partial class GalleryView : UserControl
     /// </summary>
     private bool Append(TabState tab, int had)
     {
-        if (had == 0 || _gridHidden || OnlyPicked.IsChecked == true || _filter.IsActive || tab.Problem is not null || !GridShown || Albums || _album is not null) return false;
+        if (had == 0 || IndexEnd is not null || _gridHidden || OnlyPicked.IsChecked == true || _filter.IsActive || ExtraFilter is not null || tab.Problem is not null || !GridShown || Albums || _album is not null) return false;
         if (_rows.Count > 0 && _rows[^1] is FooterRow) _rows.RemoveAt(_rows.Count - 1);
         var full = had / _cols + Head;              // complete rows already shown (after the header)
         while (_rows.Count > full) _rows.RemoveAt(_rows.Count - 1);
@@ -498,6 +499,8 @@ public partial class GalleryView : UserControl
     private enum FooterKind { More, End }
     private sealed record FooterRow(FooterKind Kind, int Count, string Channel);
     private sealed record HeaderRow;
+    /// <summary>0.3.1 (32q2): the line between the channel's index and the older pages from the network.</summary>
+    private sealed record IndexEndRow;
     private sealed record CenterRow;
     private static readonly HeaderRow TheHeader = new();
     private static readonly CenterRow TheCenter = new();
@@ -646,7 +649,7 @@ public partial class GalleryView : UserControl
             return;
         }
         // 10w: images are loaded but none passes the filters: first up to 3 pages more on its own, then ask.
-        if (shown.Count == 0 && (_filter.IsActive || OnlyPicked.IsChecked == true) && tab.Images.Count > 0)
+        if (shown.Count == 0 && (_filter.IsActive || ExtraFilter is not null || OnlyPicked.IsChecked == true) && tab.Images.Count > 0)
         {
             var canLoad = OnlyPicked.IsChecked != true && !tab.End && tab.Problem is null && !tab.Error && !_offline;
             if (canLoad && (tab.Loading || _filterPages < FilterPages))
@@ -671,8 +674,16 @@ public partial class GalleryView : UserControl
         // The first page: 12 grey tiles (10b). Stage 4: albums as one tile (not in an open album).
         List<object?> tiles = shown.Count == 0 && tab.Loading ? [.. Enumerable.Repeat<object?>(null, 12)]
             : Albums && _album is null ? Grouped(shown, tab.End) : [.. shown];
-        for (var i = 0; i < tiles.Count; i += _cols)
-            _rows.Add(new TileRow([.. tiles.Skip(i).Take(_cols)], i / _cols));
+        // 0.3.1 (32q2): the index's pictures, a line, then the older ones from the network (each part in its own rows).
+        var split = IndexEnd is { } edge && _album is null ? tiles.FindIndex(t => FirstId(t) is { } id && id < edge) : -1;
+        var parts = split > 0 ? new[] { tiles[..split], tiles[split..] } : [tiles];
+        var rowIndex = 0;
+        foreach (var part in parts)
+        {
+            if (part != parts[0]) _rows.Add(new IndexEndRow());
+            for (var i = 0; i < part.Count; i += _cols)
+                _rows.Add(new TileRow([.. part.Skip(i).Take(_cols)], rowIndex++));
+        }
         if (OnlyPicked.IsChecked != true && shown.Count > 0 && _album is null) // 22b: no channel line under an album
         {
             if (tab.End) _rows.Add(new FooterRow(FooterKind.End, tab.Images.Count, tab.Channel));
@@ -697,6 +708,53 @@ public partial class GalleryView : UserControl
         foreach (var item in row.Tiles)
             panel.Children.Add(item is AlbumItem album ? new AlbumView(this, album, _tileWidth, TileHeight) : new TileView(this, item as ChannelImage, _tileWidth, TileHeight));
         return panel;
+    }
+
+    /// <summary>The post of a tile (an album: its first picture's).</summary>
+    private static int? FirstId(object? tile) => tile switch
+    {
+        ChannelImage i => i.MessageId,
+        AlbumItem a => a.Images.Count > 0 ? a.Images.Max(i => i.MessageId) : null,
+        _ => null,
+    };
+
+    /// <summary>
+    /// 0.3.1 (Е2): the oldest post of the channel's index while older pages come from the network (a line in the grid
+    /// at that place); null: no line.
+    /// </summary>
+    internal int? IndexEnd
+    {
+        get => _indexEnd;
+        set
+        {
+            if (_indexEnd == value) return;
+            var (old, now) = (_indexEnd ?? 0, value ?? 0);
+            _indexEnd = value;
+            // The deep index grows under an open page: the grid changes only when a loaded picture changes sides.
+            int lo = Math.Min(old, now), hi = Math.Max(old, now);
+            if (_tab is { } tab && tab.Images.Any(i => i.MessageId >= lo && i.MessageId < hi)) Rebuild();
+        }
+    }
+    private int? _indexEnd;
+
+    /// <summary>32q2: lines of BorderStrong on both sides of «Далі — старіші дописи з Telegram», 40 high.</summary>
+    private Control BuildIndexEnd()
+    {
+        var grid = new Grid { Name = "IndexEnd", ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 8, Height = 40 };
+        Line(0);
+        var text = new TextBlock { Text = T.Get("idx.end"), FontSize = 12, LineHeight = 16, Foreground = Res("Muted"), VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+        Line(2);
+        Avalonia.Automation.AutomationProperties.SetName(grid, text.Text);
+        return grid;
+
+        void Line(int column)
+        {
+            var l = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Center, Background = Res("BorderStrong") };
+            Grid.SetColumn(l, column);
+            grid.Children.Add(l);
+        }
     }
 
     private Control BuildFooter(FooterRow f)
@@ -1173,6 +1231,9 @@ public partial class GalleryView : UserControl
 
     /// <summary>0.3.0: the orientation from the page's own strip (a channel's page).</summary>
     internal void SetOrientation(ImageOrientation orientation) => SetFilter(_filter with { Orientation = orientation });
+
+    /// <summary>0.3.0: the pictures shown now (with the filters), for the view that goes through them.</summary>
+    internal IReadOnlyList<ChannelImage> ShownImages => Shown();
 
     internal void SelectAllForPhone() => SelectAll();
     internal void ClearAllForPhone() => ClearAll();

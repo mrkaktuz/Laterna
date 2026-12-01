@@ -86,7 +86,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
         int id;
         // Review: no prepare decodes alongside a set that decodes a heavy picture itself (a light JPEG decodes nothing here).
         var gated = Heavy(imagePath, Placement());
-        if (gated) await _decodeGate.WaitAsync().ConfigureAwait(false);
+        if (gated) await DecodeGate.WaitAsync().ConfigureAwait(false);
         try
         {
             var (sample, width, height) = Probe(imagePath);
@@ -110,7 +110,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
         }
         // Java errors too (OutOfMemoryError from the decoder or the system): an IOException, as any refused image.
         catch (Java.Lang.Throwable ex) { throw new IOException($"WallpaperManager refused the image ({ex.GetType().Name}).", ex); }
-        finally { bitmap?.Recycle(); bitmap?.Dispose(); if (gated) _decodeGate.Release(); }
+        finally { bitmap?.Recycle(); bitmap?.Dispose(); if (gated) DecodeGate.Release(); }
         // 0 = refused without an exception (a work profile or device policy forbids it): not ours, do not remember.
         if (id == 0) throw new IOException("WallpaperManager did not set the image (not allowed on this device).");
         _ids.Remember(imagePath, screen);
@@ -119,7 +119,8 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     // ---- rc.13: wallpapers ready for the screen ---------------------------------------------------------------------
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<string?>>> _preparing = new(StringComparer.Ordinal);
-    private readonly SemaphoreSlim _decodeGate = new(1, 1);
+    /// <summary>One big decode at a time in the process (memory): the player's ready files, a heavy set, a master copy (0.3.1).</summary>
+    internal static readonly SemaphoreSlim DecodeGate = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _failed = new(StringComparer.Ordinal);
     private volatile string[] _around = [];
     private volatile string? _lastUsed;
@@ -176,7 +177,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
 
     private async Task<string?> MakeReadyAsync(string imagePath, Twp.Core.Settings.WallpaperFit fit, string ready)
     {
-        await _decodeGate.WaitAsync().ConfigureAwait(false); // one big decode at a time (memory)
+        await DecodeGate.WaitAsync().ConfigureAwait(false); // one big decode at a time (memory)
         var tmp = $"{ready}.{Guid.NewGuid():N}.tmp";
         global::Android.Graphics.Bitmap? bitmap = null;
         try
@@ -204,7 +205,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             if (bitmap is not null && !bitmap.IsRecycled) bitmap.Recycle();
             bitmap?.Dispose();
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            _decodeGate.Release();
+            DecodeGate.Release();
         }
     }
 
@@ -311,7 +312,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// The display in pixels, portrait (the app is portrait-only; a background change while another app is in landscape
     /// must not lay a portrait wallpaper out for a landscape screen — review rc.12).
     /// </summary>
-    private static (int W, int H) DisplaySize()
+    internal static (int W, int H) DisplaySize()
     {
         var m = global::Android.App.Application.Context.Resources!.DisplayMetrics!;
         return (Math.Min(m.WidthPixels, m.HeightPixels), Math.Max(m.WidthPixels, m.HeightPixels));

@@ -24,9 +24,11 @@ public enum MixError
 }
 
 /// <summary>
-/// 0.3.0: the mixes, kept in mixes.json (a missing or damaged file — the three built in; a damaged file is set aside).
-/// Every change is checked here and written at once. The built-in ones always exist except "Black and white" when the
-/// person removed it (it does not come back by itself).
+/// 0.3.0: the mixes, kept in mixes.json (a damaged file is set aside). Every change is checked here and written at once.
+/// 0.3.1 (RC031 1.2): no built-in mixes — a new install has none, every mix can be renamed and removed, at most
+/// <see cref="Mix.MaxCustom"/> in all. The built-in ones of 0.3.0-dev become own ones on load (same id, so the screens
+/// keep them; named in the app's language; content, rule and way of placing kept); more than the limit stay, only no
+/// new one can be made then.
 /// </summary>
 public sealed class MixStore
 {
@@ -35,17 +37,44 @@ public sealed class MixStore
     private readonly Lock _gate = new();
     private List<Mix> _mixes;
 
-    public MixStore(string path)
+    /// <param name="builtInName">The name a 0.3.0-dev built-in mix gets (the app's language: mig.new / mig.fav / mig.bw).</param>
+    public MixStore(string path, Func<MixKind, string>? builtInName = null)
     {
         _path = path;
         JsonFile.CleanStaleTemps(path);
-        _mixes = Load(path) ?? Mix.Defaults();
-        // The two that cannot be removed are always there (a hand-edited file without them gets them back).
-        _mixes.InsertRange(0, Mix.Defaults().Where(d => d.Kind is MixKind.New or MixKind.Favorites && _mixes.All(m => m.Kind != d.Kind)));
+        _mixes = Load(path, out _unreadable) ?? [];
+        if (_mixes.Any(m => m.Kind != MixKind.Custom))
+        {
+            foreach (var m in _mixes.Where(m => m.Kind != MixKind.Custom))
+            {
+                var name = (builtInName?.Invoke(m.Kind) ?? m.Kind switch { MixKind.New => "New from channels", MixKind.Favorites => "Favourites", _ => "Black & white" }).Trim();
+                if (name.Length > Mix.MaxName) name = name[..Mix.MaxName];
+                // A name of one's own already taken: "Name 2", "Name 3"…
+                var unique = name;
+                for (var n = 2; _mixes.Any(o => o != m && string.Equals(o.Name.Trim(), unique, StringComparison.CurrentCultureIgnoreCase)); n++)
+                {
+                    var suffix = $" {n}";
+                    unique = name[..Math.Min(name.Length, Mix.MaxName - suffix.Length)].TrimEnd() + suffix; // stays within MaxName
+                }
+                m.Name = unique;
+                m.Kind = MixKind.Custom;
+            }
+            Migrated = true;
+            try { Save(pictures: false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Mixes not saved after the move to 0.3.1 ({ex.GetType().Name})."); }
+            AppLog.Info("Built-in mixes of 0.3.0-dev became own ones.");
+        }
     }
 
-    private static List<Mix>? Load(string path)
+    /// <summary>The built-in mixes of 0.3.0-dev were made own ones at this start.</summary>
+    public bool Migrated { get; }
+
+    /// <summary>No more mixes can be made (<see cref="Mix.MaxCustom"/> in all).</summary>
+    public bool Full { get { lock (_gate) return _mixes.Count >= Mix.MaxCustom; } }
+
+    private static List<Mix>? Load(string path, out bool unreadable)
     {
+        unreadable = false;
         try
         {
             var bytes = JsonFile.ReadLimited(path, MaxBytes, "Mixes");
@@ -72,7 +101,9 @@ public sealed class MixStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AppLog.Warn($"Mixes not read ({ex.GetType().Name}); the built-in ones are used.");
+            // Review: the file is there but cannot be read now — it must not be written over with an empty list.
+            AppLog.Warn($"Mixes not read ({ex.GetType().Name}); nothing is written over them in this run.");
+            unreadable = true;
             return null;
         }
     }
@@ -91,8 +122,17 @@ public sealed class MixStore
     /// <summary>What the mixes give changed (not a new name or way of placing): the engine works out what to download.</summary>
     public event Action? PicturesChanged;
 
+    /// <summary>The file could not be read (I/O): this run keeps its changes in memory and writes nothing over it.</summary>
+    private readonly bool _unreadable;
+
     private MixError Save(bool pictures = true)
     {
+        if (_unreadable)
+        {
+            Changed?.Invoke();
+            if (pictures) PicturesChanged?.Invoke();
+            return MixError.None;
+        }
         byte[] bytes;
         lock (_gate) bytes = JsonSerializer.SerializeToUtf8Bytes(new MixesFile { Mixes = _mixes }, CoreJsonContext.Default.MixesFile);
         lock (JsonFile.LockFor(_path)) JsonFile.WriteAtomic(_path, bytes);
@@ -107,7 +147,7 @@ public sealed class MixStore
         if (n.Length == 0) return MixError.NameEmpty;
         if (n.Length > Mix.MaxName) return MixError.NameTooLong;
         lock (_gate)
-            if (_mixes.Any(m => m.Id != except && m.Kind == MixKind.Custom && string.Equals(m.Name.Trim(), n, StringComparison.CurrentCultureIgnoreCase)))
+            if (_mixes.Any(m => m.Id != except && string.Equals(m.Name.Trim(), n, StringComparison.CurrentCultureIgnoreCase)))
                 return MixError.NameTaken;
         return MixError.None;
     }
@@ -119,7 +159,7 @@ public sealed class MixStore
         var mix = new Mix { Name = name.Trim(), Auto = auto && rule is not null, Rule = rule, Manual = [.. (pictures ?? []).Take(Mix.MaxManual)], Fit = fit };
         lock (_gate)
         {
-            if (_mixes.Count(m => m.Kind == MixKind.Custom) >= Mix.MaxCustom) return (MixError.TooMany, null);
+            if (_mixes.Count >= Mix.MaxCustom) return (MixError.TooMany, null);
             _mixes.Add(mix);
         }
         return (Save(), mix);

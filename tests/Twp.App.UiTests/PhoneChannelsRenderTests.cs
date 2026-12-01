@@ -37,8 +37,7 @@ public class PhoneChannelsRenderTests
                         Ui.Save(win, prefix + id);
                         issues.AddRange(LayoutChecks.Run(win).Concat(PhoneStateTests.UnderSystemBars(win, PhoneStateTests.Bars)).Select(i => $"[{prefix}{id}] {i}"));
                     }
-                    FirstChoiceOpen(app, ui);
-                    Click(Find<Button>(ui.SheetForTests!, "FirstGo"));
+                    StartScreens(app, ui);
                     Wait.Until(() => app.Host.Screens!.CurrentOf(ScreenKind.Home) is not null, 20);
                     Click(Find<Button>(ui.Shell, "NavChannels"));
                     Check("31s");

@@ -34,7 +34,6 @@ public class PhoneScreensRenderTests
                     T.DeviceKey = "app.deviceAndroid";
                     var (app, ui, win) = Ready(dir.FullName, width: width, height: height);
                     var view = ui.ScreensTab!;
-                    app.Host.Screens!.MarkFirstOffered(); // C1 is opened by hand below (the first sync may be over before 31a)
                     var prefix = $"phone030-{lang}-{theme}-{width}-";
                     void Check(string id)
                     {
@@ -43,32 +42,13 @@ public class PhoneScreensRenderTests
                         issues.AddRange(LayoutChecks.Run(win).Concat(PhoneStateTests.UnderSystemBars(win, PhoneStateTests.Bars)).Select(i => $"[{prefix}{id}] {i}"));
                     }
 
-                    // 31a: the first sync; 31a2: waiting for black and white.
-                    view.FirstForTests = (0, 0, false);
-                    view.SyncForTests = true;
-                    view.Update();
-                    Check("31a");
-                    view.FirstForTests = (6, 1, false);
-                    view.Update();
-                    Check("31a2");
-                    view.FirstForTests = null;
-                    view.SyncForTests = null;
-                    // 31b: C1 once the pictures are there.
-                    Wait.Until(() => { view.Update(); return view.FirstReady && view.FirstWithLock; }, 40);
-                    ui.ShowFirstChoice();
-                    Check("31b");
-                    Click(Find<Button>(ui.SheetForTests!, "FirstGo"));
+                    // 0.3.1: C1 is gone (the tour sets the screens up) — both screens started as 0.3.0's C1 did.
+                    StartScreens(app, ui);
                     var screens = app.Host.Screens!;
                     Wait.Until(() => screens.CurrentOf(ScreenKind.Home) is not null && screens.CurrentOf(ScreenKind.Lock) is not null, 20);
                     view.Update();
                     // 31c: both screens with mixes; 31f3 + a status banner over them.
                     Check("31c");
-                    // 31h: the tour's steps over the tab.
-                    ui.ShowTabsTour(0);
-                    Check("31h");
-                    ui.ShowTabsTour(2);
-                    Check("31h3");
-                    Click(Find<Button>(ui.Shell, "TourNext"));
                     // 31i: Android's permission to install.
                     ui.ShowInstallPermissionForTests();
                     Check("31i");

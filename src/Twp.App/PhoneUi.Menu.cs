@@ -59,4 +59,31 @@ internal sealed partial class PhoneUi
         Shell.ModalBack = null;
         Shell.CloseModal();
     }
+
+    /// <summary>0.3.1 (32n2): the orientation menu under its chip — all / portrait / landscape, the chosen one Accent with a check.</summary>
+    internal void ShowOrientationMenu(Views.FilterStrip strip, Control anchor)
+    {
+        var items = new StackPanel { Name = "OrientMenu", Width = 220 };
+        foreach (var (o, key, icon) in new[] { (Twp.Core.ImageOrientation.All, "gal.f.all", "Icon.ratio"), (Twp.Core.ImageOrientation.Portrait, "gal.f.port", "Icon.rectV"),
+                     (Twp.Core.ImageOrientation.Landscape, "gal.f.land", "Icon.rectH") })
+        {
+            var on = strip.Orientation == o;
+            var brush = on ? "Accent" : "Text";
+            var label = new TextBlock { Text = T.Get(key), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal };
+            label[!TextBlock.ForegroundProperty] = label.GetResourceObservable(brush).ToBinding();
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+            var check = Views.MixUi.Icon("Icon.check", 16, "Accent");
+            check.IsVisible = on;
+            Grid.SetColumn(label, 1);
+            Grid.SetColumn(check, 2);
+            row.Children.AddRange([Views.MixUi.Icon(icon, 16, brush), label, check]);
+            var b = new Button { Name = $"Orient_{o}", MinHeight = 48, Padding = new Thickness(16, 0), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default, Content = row };
+            Avalonia.Automation.AutomationProperties.SetName(b, T.Get(key));
+            var chosen = o;
+            b.Click += (_, _) => { CloseMenu(); strip.SetOrientation(chosen); };
+            items.Children.Add(b);
+        }
+        ShowMenu(anchor, items, 220, highlight: false, "OrientMenuCard");
+    }
 }

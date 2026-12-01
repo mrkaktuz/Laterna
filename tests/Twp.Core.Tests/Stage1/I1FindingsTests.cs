@@ -60,7 +60,8 @@ public class I1FindingsTests
         var loaded = new SettingsStore(t.File("settings.json")).Load();
         var ex = Record.Exception(() => SettingsValidator.Validate(loaded));
         Assert.Null(ex);
-        Assert.Equal("vizualhub", loaded.Channel);
+        // A file of its own (not a new install): a missing channel is the 0.1.0 default, not the new install's list.
+        Assert.Equal(json.Contains("channel") ? TwpSettings.DefaultChannel : TwpSettings.DefaultChannels[0], loaded.Channel);
         Assert.True(Enum.IsDefined(loaded.Mode));
         Assert.True(Enum.IsDefined(loaded.Language));
     }

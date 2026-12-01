@@ -17,6 +17,9 @@ namespace Twp.App;
 /// </summary>
 internal sealed partial class PhoneUi
 {
+    /// <summary>The channel page opened last (its index line is updated with the tabs).</summary>
+    private ChannelMixPageView? _channelPage;
+
     private ChannelsView? _channelsView;
 
     internal ChannelsView? ChannelsTab => _channelsView;
@@ -61,6 +64,7 @@ internal sealed partial class PhoneUi
         var screens = ScreensOrThrow;
         var mixes = MixesOrThrow;
         var view = new ChannelMixPageView(_app, screens, mixes, channel, hint: !File.Exists(SelectHintMarker));
+        _channelPage = view; // 0.3.1: its «Індексую…» line follows the engine
         ChannelMix = view;
         var gallery = view.Gallery;
         gallery.ModalRequested += sheet =>
@@ -83,7 +87,8 @@ internal sealed partial class PhoneUi
             }
         };
         view.SelectionMenuRequested += anchor => ShowSelectionMenu(view, anchor);
-        view.ColorSheetRequested += v => ShowColorSheet(v.Colors, v.SetColors);
+        view.Strip.ColorsRequested += () => ShowColorSheet(view.Strip.Colors, view.Strip.SetColors);
+        view.Strip.OrientationMenuRequested += anchor => ShowOrientationMenu(view.Strip, anchor);
         view.AddRequested += chosen => ShowAddChosen(view, chosen);
         view.DeleteRequested += c =>
         {
@@ -99,6 +104,15 @@ internal sealed partial class PhoneUi
         {
             var items = new StackPanel { Width = 240 };
             items.Children.Add(MenuItem("ChannelSelect", "Icon.check", T.Get("sel.start"), "Text", () => { CloseMenu(); gallery.StartSelecting(null); }));
+            var delete = MenuItem("ChannelDeleteItem", "Icon.trash", T.Get("ch.removeName", ("channel", channel)), "Danger", () => { CloseMenu(); view.RequestDelete(); });
+            delete.IsEnabled = view.CanDelete;
+            items.Children.Add(delete);
+            if (!view.CanDelete)
+            {
+                var why = MixUi.Muted(T.Get("chp.deleteLast"));
+                why.Margin = new Thickness(16, 0, 16, 12);
+                items.Children.Add(why);
+            }
             ShowMenu(dots, items, 240, highlight: false, "ChannelMenuCard");
             MixMenuForTests = items;
         };
@@ -154,7 +168,13 @@ internal sealed partial class PhoneUi
         Avalonia.Automation.AutomationProperties.SetName(items, T.Get("ctx.name"));
         void Add(string name, string icon, string text, string brush, Action click) =>
             items.Children.Add(MenuItem(name, icon, text, brush, () => { CloseMenu(); click(); }));
-        Add("CtxView", "Icon.image", T.Get("ctx.view"), "Text", () => view.Gallery.OpenViewer(image));
+        // The same view as a mix's (п. 13): through the channel's pictures as shown (filters included).
+        Add("CtxView", "Icon.image", T.Get("ctx.view"), "Text", () =>
+        {
+            var shown = view.Gallery.ShownImages;
+            var at = shown.ToList().FindIndex(i => i.Key == image.Key);
+            ShowMixViewer(null, at >= 0 ? shown : [image], Math.Max(0, at), _app.Engine.TitleOf(view.Channel) is { Length: > 0 } t ? t : "@" + view.Channel);
+        });
         Add("CtxSet", "Icon.wallpaper", T.Get("view.set"), "Text", () => ShowPut(image, WallpaperFit.Fill, T.Get("put.fitHelpCh"), null));
         Add("CtxToMix", "Icon.listPlus", T.Get("ctx.toMix"), "Text", () => ShowToMix(image));
         Add("CtxSave", "Icon.imageDown", T.Get("view.saveName"), "Text", () => _ = SaveOriginalAsync(image));

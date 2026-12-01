@@ -1,0 +1,73 @@
+{
+  "warp": {
+    "d": 122,
+    "k": 0.374,
+    "ribbonScale": 0.626,
+    "landscapeScale": 0.85,
+    "shift": 88.3,
+    "widthBefore": 1050,
+    "widthAfter": 928,
+    "barBefore": 612,
+    "barAfter": 490,
+    "barPct": 20,
+    "centroidBefore": 665.3,
+    "bboxCentreAfter": 821,
+    "centroidAfter": 716
+  },
+  "tile": {
+    "x": [
+      229,
+      1819
+    ],
+    "y": [
+      213,
+      1844
+    ],
+    "w": 1590,
+    "h": 1631
+  },
+  "crop": {
+    "x": 229,
+    "y": 233,
+    "size": 1590,
+    "cutTop": 20
+  },
+  "bgFit": {
+    "samples": 13794,
+    "maxRes": 4.67,
+    "meanRes": 0.57
+  },
+  "bgMean": "#151420",
+  "bgTop": "#201F2B",
+  "bgBottom": "#0A0A17",
+  "bgCentre": "#171521",
+  "bgTL": "#171623",
+  "bgTR": "#22202D",
+  "bgBL": "#080815",
+  "bgBR": "#0D0C18",
+  "recompose": {
+    "max": 29.99,
+    "mean": 0.517
+  },
+  "edgePx": 4438,
+  "shadowPx": 4438,
+  "L": {
+    "bbox": [
+      357,
+      186,
+      1284,
+      1388
+    ],
+    "wPct": 58.4,
+    "hPct": 75.7,
+    "rmaxDp": 30.99
+  },
+  "fgFull": [
+    355,
+    183,
+    1287,
+    1389
+  ],
+  "shrink": 1,
+  "cornerDiagPx": 97
+}

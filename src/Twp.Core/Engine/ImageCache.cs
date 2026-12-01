@@ -131,6 +131,25 @@ public sealed partial class ImageCache
         }
     }
 
+    /// <summary>The cache folder.</summary>
+    public string Dir => _dir;
+
+    /// <summary>An own top-level image name (channel_message_document.ext).</summary>
+    public bool IsOwnName(string name) => OwnFile().IsMatch(name);
+
+    /// <summary>0.3.1: a master copy (a part file) moved over its original, as a download is (never through a link).</summary>
+    public void CommitFile(string partPath, string name)
+    {
+        if (!OwnFile().IsMatch(name)) throw new InvalidOperationException("Unexpected cache file name.");
+        var target = Path.Combine(_dir, name);
+        if (File.Exists(target) && IsLink(new FileInfo(target))) File.Delete(target);
+        for (var attempt = 1; ; attempt++)
+        {
+            try { File.Move(partPath, target, overwrite: true); return; }
+            catch (Exception ex) when (attempt < 3 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(100 * attempt); }
+        }
+    }
+
     /// <summary>Removes leftovers of interrupted downloads (only own temp files, never links).</summary>
     public void CleanPartials()
     {

@@ -376,6 +376,37 @@ Rotation: random order without repeats until every image was shown once; a new r
   (the Telegram source also remembers "not found" for 10 min); changing the settings or "Update now" retries at once.
 - The index stores the channel id; if the username now points to another channel, its index is reset.
   A sync cancelled by a short offline is finished when the network is back.
+- **Deep index** (0.3.1, `WallpaperEngine.Deep.cs`): after a completed sync (new posts first) a separate run reads the
+  channels' older history in pages of 100 (`getHistory` only, no files), channels in turn, until a channel's index holds
+  1000 pictures, its start, or 3000 posts (`DeepIndexImages`/`DeepIndexPosts`). At most one deep request per 1.5 s for
+  the account (`DeepPace`, ≤ 40/min). FLOOD_WAIT pauses the account (sync + gallery) and the sync after the wait starts
+  the deep run again — also one seen by the gallery (`NoteFlood` cancels it; the pacing checks the wait before every
+  request). A channel failing in the run is skipped for that run (the others go on); a network error or timeout (the
+  library may be waiting out a short FLOOD itself) waits 5 min before the tick tries again, an unknown error 30 min. A
+  sync, going offline, sign-out, the system job's stop (`CancelSync`) or shutdown stop it. The index
+  is its bookmark (`OldestScannedId`), written every 5 pages and at the end: it goes on from there after a restart (the
+  tick starts it when no sync is due, by the network rule of the automatic sync). `IndexingImages` /
+  `DeepRunning` give «Індексую… знайдено N» / «Індекс у черзі» (channel row and page). The gallery serves what the index
+  holds (one request for posts newer than the index on the first page), then older pages from the network; a line
+  marks the boundary (`GalleryView.IndexEnd`, `Engine.IndexedOldest`). Word hints come from the whole index (several
+  channels: counts added up). `index.json` is written compact (no indentation, letters unescaped). A channel removed
+  from the list loses its index after the next sync; the gallery or a look at a channel not in the list creates no entry.
+- **Master copies** (0.3.1, `WallpaperEngine.Masters.cs`, Android `Platform/AndroidMasterCopy.cs`): after a download
+  (sync or the zoomed view) the original is replaced by a copy scaled down to cover the display (portrait) in "Fill" —
+  same format (JPEG 100, PNG with transparency, WebP 100), the EXIF turn applied; not bigger than needed, a BMP, a
+  format that cannot be written the same way, or out of memory → the original stays. The copy is written as a
+  `.part` and moved over the original (`ImageCache.CommitFile`), so an interruption leaves one or the other; leftovers
+  go at start. One at a time in the background. `masters.json` (`AppPaths.MastersFile`) keeps per file: master or
+  original, and the screen it was made for; a file is recorded as the original (and written) before its master is
+  made, so a process killed while decoding leaves an original, and one killed after the move is told by the file's
+  length (≠ the size Telegram gave). Masters are made for the largest screen seen so far. `ProcessOldCache` (when the
+  tabs show; not while `AppHost.TourRunning`) does the older cache; masters made for a smaller screen are not removed —
+  the downloads fetch the wanted ones' originals and write them over (a post gone keeps its master). A copy not smaller
+  than the original is not kept. Android decodes with `ImageDecoder` straight to the copy's size, under the process's
+  one big-decode gate (`AndroidWallpaperSetter.DecodeGate`); the format follows the content (a WebP lossless stays
+  lossless, an animated one and a name not matching the content stay originals). "Save" (`Engine.SaveOriginalAsync`) gives the system the cache file when it is the original,
+  else downloads the original into a temp `.part` that is removed afterwards. Colour labels and small copies are keyed
+  by the file name and stay. The cache limit counts files as they are on disk (`Fitting`). Windows has no masters.
 
 ### Engine on Android (stage 3, I3)
 
@@ -492,8 +523,8 @@ Rotation: random order without repeats until every image was shown once; a new r
 - `AppHost.UsesScreens` (Android) makes `MixStore` (`mixes.json`) and `Screens` (`screens.json`) with the engine. The
   engine then never changes the wallpaper itself: `Screens` sets the hook `WallpaperEngine.Wanted` (what to download
   and keep), and the home and lock screens change on their own (`ScreenPlan`: `None` = not set up yet, `Mixes`,
-  `Single`, `LikeHome` (lock only), `Off`). Before the first choice (both screens `None`) the wanted pictures are those
-  C1 offers: «Нове з каналів» (`Screens.FirstHomeMix`) and «Чорно-білі» (`FirstLockMix`).
+  `Single`, `LikeHome` (lock only), `Off`). 0.3.1: no built-in mixes (`Mix.Defaults()` is empty, 20 mixes in all); a
+  0.3.0-dev mixes.json's built-in ones become own ones on load (`MixStore.Migrated`, names from `mig.*`).
 - "Up next" = `Screens.Upcoming(screen, 3)`: forward in the history after "Back", then the queue on a copy of its state
   (nothing moves; a small mix goes round, so the picture on screen can come again).
 - Colours (RC14 1.3а): a colour rule takes only posts whose colour is known. A label is decided (1) from the post's
@@ -508,14 +539,25 @@ Rotation: random order without repeats until every image was shown once; a new r
   keeps its stack; a tap on the active tab → its root and `PhonePage.Reselected`; "Back" on the root of Channels or
   Mixes → Wallpapers, on the root of Wallpapers → the system). Pages with `PhonePage.NoNav` (the settings, About) and
   whole-screen ones (`NoBar`, `BarHidden`) hide it; while it is shown the page gets 0 as its bottom inset.
-  `ScreensView` (the "Wallpapers" tab: banners, the start card, `ScreenCard` × 2), `PhoneUi.Screens.cs` (the "Change"
-  sheet 31g with the picker 31g2, the first choice C1 31b, the self-update banner's flow and the permission sheet 31i),
+  `ScreensView` (the "Wallpapers" tab: banners, the "no mixes yet" card 32r2, `ScreenCard` × 2), `PhoneUi.Screens.cs`
+  (the "Change" sheet 31g with the picker 31g2, the self-update banner's flow and the permission sheet 31i),
   `IntervalChooser`, `MiniPicture` (a small copy decoded at 2× its width; a post not downloaded yet shows Telegram's
-  thumbnail, as the gallery does). C1 opens by itself once (`ScreensFile.FirstOffered`, marked only when it really
-  opens over the "Wallpapers" tab), when "New from channels" has a downloaded picture and «Чорно-білі» two — or, once
-  the sync is over, without the lock screen's row.
-- "Mixes" tab (`PhoneUi.Mixes.cs`): `MixesView` (31k), a new mix (31k2; by rule → `RuleView` 31l, creating with
-  "Create", editing applies each change at once; empty → static), `MixPageView` (31m: rule / way of placing, the
+  thumbnail, as the gallery does).
+- **First load and tour** (0.3.1, `PhoneUi.Tour31.cs`, HANDOFF 16.1–16.2): a new install (I7's marker
+  `first-choice.pending`) gets `tour-031.json` (`{"step":0}`); step 0 is the first load (32a: no bottom bar —
+  `PhoneShell.NavSuppressed` —, no gear, the channels being read, «Спробувати знову» / «Вийти з Telegram» on an error)
+  until one channel is read (`Engine.Scanned`), then the start dialog. Steps 1–6 are worked out every 300 ms from what
+  is on screen and in the data (a sheet closed leads back), drawn in `PhoneShell`'s own top layer (`SetTour`): one
+  target — a dimming with a hole and an Accent ring (taps elsewhere do nothing); a form (the rule, «Вибрати», «Змінити»,
+  the add-channel sheet) — a pinned card over its action, no dimming, with the live checklist; the action is checked
+  through hooks (`TourAddCheck`, `TourNewMix` / `TourNewMixCheck`, `TourRuleCheck`, `PickDone`, `TourChangeCheck`):
+  nothing is saved while an item is wrong, the card names it. "Back" closes only a sheet (`PhoneShell.BackGuard`).
+  The step is saved; a restart goes on from it. «Пропустити тур» asks (32b2) and says where to take it again (32b3).
+  The old cache's masters wait for the tour (`AppHost.TourRunning`) and start at its end. Headless tests that do not
+  look at the tour set `PhoneUi.Tour31OffForTests`.
+- "Mixes" tab (`PhoneUi.Mixes.cs`): `MixesView` (31k), a new mix (32k: the newest / by word → `RuleView` 31l with
+  the word hints `WordHintsRow`, creating with "Create", editing applies each change at once; «Вибрати» → `PickView`
+  32m: the channels' galleries with one `LocalSelection`, «Готово» makes a static mix, none → an empty one), `MixPageView` (31m: rule / way of placing, the
   count and the screen chip, the colour and orientation filters, a virtualized grid of rows of three; not downloaded —
   Telegram's thumbnail and a pill), `MixViewer` (31n: never sets by itself; "Set…" 31o with the warning 31o2 when a
   screen loses its mixes, "To mix" 31p, "Save" → `AppHost.SaveToGallery`, "More" 31q: remove from the mix with
@@ -533,10 +575,21 @@ Rotation: random order without repeats until every image was shown once; a new r
   channel only when a rule wants older posts than its index has (and its start is not reached); the schedule's last
   sync stays. A sync running meanwhile does the light run after itself. Labels of hand-kept pictures stay
   (`WallpaperEngine.KeptPictures`).
-- Settings with screens (31u): no "Wallpapers" group; "Show tips again" (the tabs' tour, the view's and the choosing
-  hints); the hidden Diagnostics has the update channel (31u3: stable / beta / dev, `Updater.ChooseChannel`, a check
-  right after). The tour of the tabs (31h, 3 steps) follows C1 once
-  (marker `tour-tabs.shown`).
+- Settings with screens (31u): no "Wallpapers" group; "Show tips again" (the view's and the choosing hints); the
+  hidden Diagnostics has the update channel (31u3: stable / beta / dev, `Updater.ChooseChannel`, a check right after).
+- Notifications (0.3.1, `Platform/AndroidNotifications.cs`): channels `laterna.new` / `laterna.updates`, private on the
+  lock screen with a public version "Laterna", immutable PendingIntents to `MainActivity` (extra `laterna.open`), small
+  icon `ic_stat_laterna`. `WallpaperEngine.NewPictures` (posts newer than the last sync, by channel; never a first scan
+  or the deep index) → «Нові шпалери» unless the app is on screen, the switch `TwpSettings.NotifyNew` is off, or it is
+  the first sync after an install/update (`notify-version`). `Updater.Changed` → `Available` → «Нова версія» once per
+  version (`notify-update-<v>`). POST_NOTIFICATIONS is asked only from the offer card 32t (`notify-offer.done`) or a
+  switch (`AppHost.AskNotifications`; refused → `notify-asked`, the switches off with «Відкрити налаштування Android»).
+- Settings 0.3.1: «Місце на телефоні» (`Engine.CacheBytes()`, `Engine.IndexSize`), «Очистити кеш»
+  (`Engine.ClearCache(keep)` keeps the pictures on the screens and the next three of each queue), «Пройти тур знову»
+  (off with 19+ mixes), «Почати з нуля» in Diagnostics (`PhoneUi.StartOverAsync`: no mixes, screens `None`, nothing
+  hidden, the cache emptied, the four default channels; the session, the index, the language and the theme stay).
+- The filter strip (`FilterStrip`, 32n): «Колір ▾» (the colour sheet), «Орієнтація ▾» (`PhoneUi.ShowOrientationMenu`)
+  and, on a channel's page and «Вибрати», «Альбоми / Кожна»; a mix's page has the first two only.
 
 ### Updates on Android (stage 3, I5)
 

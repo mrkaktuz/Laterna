@@ -8,13 +8,14 @@ namespace Twp.Core.Tests.Stage2;
 /// <summary>Stage 2 / I8: findings of the manual run on rc.2.</summary>
 public class RunFixesTests
 {
-    [Fact] // Ф3: a new installation gets the five default channels, valid as they are
+    [Fact] // Ф3, 0.3.1 (Е4.4): a new installation gets the four default channels (no @vizualhub: the tour adds it)
     public void ANewInstallationGetsTheDefaultChannels()
     {
         var (valid, problems) = SettingsValidator.Validate(TwpSettings.ForNewInstall());
         Assert.Empty(problems);
-        Assert.Equal(["vizualhub", "asichakdesign", "interfacexforge", "wallpapers", "androidwalls"], valid!.Settings.AllChannels);
-        Assert.Equal("vizualhub", valid.Settings.Channel);
+        Assert.Equal(["asichakdesign", "interfacexforge", "wallpapers", "androidwalls"], valid!.Settings.AllChannels);
+        Assert.Equal("asichakdesign", valid.Settings.Channel);
+        Assert.DoesNotContain(TwpSettings.TourChannel, valid.Settings.AllChannels);
     }
 
     [Theory] // Ф3 (I8а.4): no file, or a damaged one set aside: the defaults of a new installation are written
@@ -26,7 +27,7 @@ public class RunFixesTests
         if (content is not null) File.WriteAllText(t.File("settings.json"), content);
         var s = new SettingsStore(t.File("settings.json")).LoadOrCreate();
         Assert.Equal(TwpSettings.DefaultChannels, s.AllChannels);
-        Assert.Equal("vizualhub", s.Channel);
+        Assert.Equal(TwpSettings.DefaultChannels[0], s.Channel);
         Assert.Equal(TwpSettings.DefaultChannels, new SettingsStore(t.File("settings.json")).Load().AllChannels); // saved
     }
 

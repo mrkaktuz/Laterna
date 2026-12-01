@@ -30,10 +30,11 @@ public sealed class MixPageView : UserControl
     private readonly StackPanel _empty = new() { Name = "MixEmpty", Spacing = 8, Margin = new Thickness(32, 40, 32, 0), HorizontalAlignment = HorizontalAlignment.Center, IsVisible = false };
     private readonly TextBlock _pending = new() { Name = "ColorPending", FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid _pendingRow = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(16, 8, 16, 0), IsVisible = false };
-    private readonly Button _colorButton = new() { Name = "ColorFilter", Height = 36, MinWidth = 44, CornerRadius = new CornerRadius(18), Padding = new Thickness(10, 0, 8, 0), BorderThickness = new Thickness(1) };
     private readonly Grid _root = new() { RowDefinitions = new RowDefinitions("Auto,*") };
-    private ImageOrientation _orientation = ImageOrientation.All;
-    private readonly HashSet<ColorTag> _colors = [];
+    /// <summary>0.3.1 (32n4): «Колір ▾ | Орієнтація ▾» (no albums in a mix).</summary>
+    internal FilterStrip Strip { get; } = new(albums: false) { Margin = default };
+    private ImageOrientation _orientation => Strip.Orientation;
+    private IReadOnlyCollection<ColorTag> _colors => Strip.Colors;
     private IReadOnlyList<ChannelImage> _shown = [];
     private double _bottom;
 
@@ -49,9 +50,7 @@ public sealed class MixPageView : UserControl
         spin.Classes.Add("spin");
         Grid.SetColumn(_pending, 1);
         _pendingRow.Children.AddRange([spin, _pending]);
-        _colorButton[!Button.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
-        _colorButton[!Button.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
-        _colorButton.Click += (_, _) => ColorSheetRequested?.Invoke(this);
+        Strip.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(Update);
         _grid.ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel());
         // The tiles are sized from the grid's width: a new width lays them out again.
         _grid.SizeChanged += (_, e) =>
@@ -77,7 +76,6 @@ public sealed class MixPageView : UserControl
     public event Action<Mix>? RuleRequested;
     public event Action<Mix>? FitRequested;
     public event Action<Mix>? AddFromRequested;
-    public event Action<MixPageView>? ColorSheetRequested;
     /// <summary>A tile: the view of the mix (the pictures as filtered now) at that picture.</summary>
     public event Action<Mix, IReadOnlyList<ChannelImage>, int>? ViewRequested;
 
@@ -95,12 +93,7 @@ public sealed class MixPageView : UserControl
         _grid.Margin = new Thickness(16, 12, 16, 16 + inset);
     }
 
-    public void SetColors(IEnumerable<ColorTag> colors)
-    {
-        _colors.Clear();
-        _colors.UnionWith(colors);
-        Update();
-    }
+    public void SetColors(IEnumerable<ColorTag> colors) => Strip.SetColors(colors);
 
     public void Update()
     {
@@ -149,7 +142,6 @@ public sealed class MixPageView : UserControl
         var countRow = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), ItemSpacing = 8, LineSpacing = 4, Children = { countText } };
         if (MixUi.ScreenChip(_screens, mix.Id) is { } chip) countRow.Children.Add(chip);
         _top.Children.Add(countRow);
-        RefreshColorButton();
         if (_filters is null)
         {
             _filters = BuildFilters();
@@ -158,46 +150,8 @@ public sealed class MixPageView : UserControl
         }
     }
 
-    /// <summary>"Colour", a line, the orientations (made once: they live as long as the page).</summary>
-    private Grid BuildFilters()
-    {
-        var line = new Border { Width = 1, Height = 24, VerticalAlignment = VerticalAlignment.Center };
-        line[!Border.BackgroundProperty] = line.GetResourceObservable("Border").ToBinding();
-        var segs = MixUi.OrientationPills(_orientation, o => { if (_orientation == o) return; _orientation = o; Avalonia.Threading.Dispatcher.UIThread.Post(Update); });
-        // Sized by their text (as the gallery's filters, Ф7); the strip scrolls sideways when it does not fit.
-        var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _colorButton, line, segs } };
-        var filters = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-        filters.Children.Add(new ScrollViewer { Content = strip, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
-        return filters;
-    }
-
-    private void RefreshColorButton()
-    {
-        var on = _colors.Count > 0;
-        _colorButton[!Button.BackgroundProperty] = this.GetResourceObservable(on ? "AccentSoft" : "Surface").ToBinding();
-        _colorButton[!Button.BorderBrushProperty] = this.GetResourceObservable(on ? "Accent" : "Border").ToBinding();
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (!on) row.Children.Add(MixUi.Icon("Icon.palette", 16, "Text"));
-        else
-        {
-            var chosen = ColorSwatch.Order.Where(_colors.Contains).ToList();
-            var stack = new Canvas { Width = 14 + 10 * (Math.Min(3, chosen.Count) - 1), Height = 14, VerticalAlignment = VerticalAlignment.Center };
-            for (var i = 0; i < Math.Min(3, chosen.Count); i++)
-            {
-                var sw = new ColorSwatch(chosen[i], 14);
-                Canvas.SetLeft(sw, i * 10);
-                stack.Children.Add(sw);
-            }
-            row.Children.Add(stack);
-        }
-        row.Children.Add(new TextBlock { Text = T.Get("col.title") + (_colors.Count > 3 ? $" +{_colors.Count - 3}" : ""), FontSize = 13, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(MixUi.Icon("Icon.chevDown", 16, "Text"));
-        _colorButton.Content = row;
-        Avalonia.Automation.AutomationProperties.SetName(_colorButton, on
-            ? T.Get("col.name", ("list", string.Join(", ", ColorSwatch.Order.Where(_colors.Contains).Select(ColorSwatch.NameOf))))
-            : T.Get("col.nameAny"));
-    }
+    /// <summary>The filter strip (made once: it lives as long as the page).</summary>
+    private Grid BuildFilters() => new() { Margin = new Thickness(0, 12, 0, 0), Children = { Strip } };
 
     private void BuildEmpty(Mix mix, int total, int shown)
     {
@@ -213,13 +167,11 @@ public sealed class MixPageView : UserControl
             action = new Button { Name = "FiltersReset", Content = T.Get("col.reset"), MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Center };
             action.Click += (_, _) =>
             {
-                _colors.Clear();
-                _orientation = ImageOrientation.All;
-                if (_filters?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "Orient_All") is { } all) all.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Strip.SetColors([]);
+                Strip.SetOrientation(ImageOrientation.All);
                 Update();
             };
         }
-        else if (mix.Kind == MixKind.Mono) (icon, title, body) = ("Icon.palette", T.Get("mix.bwEmptyT"), T.Get("mix.bwEmptyB"));
         else if (mix.Auto)
         {
             (icon, title, body) = ("Icon.wand", T.Get("mix.ruleEmptyT"), T.Get("mix.ruleEmptyB"));

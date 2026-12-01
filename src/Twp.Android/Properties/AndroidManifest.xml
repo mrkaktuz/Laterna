@@ -9,4 +9,6 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <!-- 0.3.0: self-update — the downloaded, checked APK goes to the system's installer ("Install unknown apps" for Laterna) -->
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- 0.3.1: local notifications (new version / new wallpapers), asked only in context (the offer card or a switch). -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

@@ -968,6 +968,8 @@ public partial class SettingsView : UserControl
             LatestOrientation = _latestOrient,
             KeywordOrientation = _wordOrient,
             AutoUpdate = AutoUpdate.IsChecked != false,
+            NotifyNew = _initial.NotifyNew,
+            NotifyUpdates = _initial.NotifyUpdates,
             IntervalMinutes = SelectedInterval() ?? _initial.IntervalMinutes,
             CacheLimitGb = (int)(CacheGb.Value ?? _initial.CacheLimitGb),
             Language = SelectedLanguage(),

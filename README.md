@@ -86,39 +86,32 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   decides; it may not send SMS to apps other than its own). Enter the code, then your cloud password if you have one.
   Laterna does not register Telegram accounts: create one in the Telegram app first. The number is sent only to Telegram and
   is not stored. Telegram may ask on one of your other devices whether this sign-in was you — confirm it, or Telegram
-  ends Laterna's session. Then Laterna downloads the first picture and asks whether to set it and where (home screen,
-  lock screen or both) — nothing on the phone changes before you press **Set**. **Not now** goes to the home page,
-  which says "No wallpaper set yet" and has **Set wallpaper** to ask again; until then nothing is changed in the
-  background either. (The question is only on a new installation; an update or a new sign-in keeps what was chosen.)
-- **The home page is a wallpaper player:** the picture on screen in the middle, the previous one on the left and the next
-  one on the right (exactly what **Back** / **Next** will set; a tap on them or a swipe over the pictures changes), a tap
-  on the middle one pauses or plays the automatic changes (paused, nothing changes by itself, also in the background,
-  until you play again; Play counts the interval from that moment), and the crossed eye on it is **Don't show again**
-  (it asks first; such a picture comes back only if you tick it in a channel's "Selected"). Hold any of the three to see
-  it on the whole screen; a touch closes it. Above: how many pictures are in the mix and **Next at HH:MM**. **Back** goes
-  through the last 20 pictures shown. Below: your channels (only the list scrolls, the player stays), when they were
-  last checked and **Update**. The gear at the top opens the settings (interval, where to set, how often to check the
-  channels, network, cache, theme, language, updates, About, sign out); every setting applies at once, there is no
-  Save.
-- **Channels on a phone:** under the player, every channel with how many of its pictures are in the mix; a tap on its
-  row opens its page: how many are in the mix and hidden, **Remove** (after a question; not the only channel), **Take
-  from this channel** (off: it gives nothing and is not checked, what to take is kept), what to take from it (the newest N with an orientation, the pictures you tick, or words in the caption)
-  and its gallery, where in "Newest" and "By word" the pictures it will take are marked as you change the settings. The
-  gallery shows albums (several pictures of one post) as one tile: its tick takes the whole album, "2/5" means part of
-  it; a tap opens it; "Albums / Each" switches. A change applies at once (a typed number or word a second after the last
-  key); there is no Save. A channel in "Selected" with no tick, or "By word" with no words, gives nothing to the mix
-  (⋮ → **Clear all** clears every tick of the channel). In "By word" the channel's most frequent words and #tags are
-  offered under the field (a tap adds one); a channel whose posts have no captions says so. **Add channel** at the end
-  of the list adds one (10 newest at first).
-- **How it works on a phone:** Laterna sets the picture on the home screen, the lock screen or both (**Settings →
-  Where to set**) and places it as **Settings → How to fit** says: **Fill** (the middle of it, cropped to the screen),
-  **Fit** (all of it over a blurred copy of itself) or **Stretch**; the current picture in the player shows it so.
-  Large pictures are scaled down to about the screen's size first. The interval is 15 minutes to 24 hours: Android runs the change in the background even with Laterna closed,
-  but a few minutes early or, while the phone sleeps, later, and after a long sleep there is one change, not all the
-  missed ones.
+  ends Laterna's session. From 0.3.1 Laterna then looks through the channels, and a short tour leads you through the
+  app with your own taps: add a channel, make two mixes, put one on the home screen and the other on the lock screen.
+  Nothing on the phone changes before you set a screen up. The tour can be skipped and taken again from the settings.
+- **Three tabs** at the bottom (0.3.x): **Wallpapers**, **Mixes**, **Channels**; each keeps its own pages.
+- **Wallpapers:** the home screen and the lock screen side by side — what is on each now, the mix and how often, the
+  next three pictures, **Back** / **Pause** / **Next**, and **Set up** / **Change**: one to five mixes taking turns
+  (random or newest first) every 15 minutes to 24 hours, one picture, the lock screen like the home one, or off. A card
+  says "Not from Laterna" when another app set that screen. Android changes the wallpaper in the background even with
+  Laterna closed (a few minutes early or, while the phone sleeps, later; after a long sleep one change, not all the
+  missed ones).
+- **Mixes:** up to 20 of your own; a new install has none — you make them in the tour or with **New mix**: **Newest**
+  (N from each channel, with an orientation and colours, per channel "skip" or own values), **By word** (words or
+  #tags in the captions; the most frequent ones of the channels are offered under the field) or **Pick** (pictures you
+  tick in the channels' galleries). Each mix has its own way of placing (**Fill** — the middle, cropped; **Fit** — all of
+  it over a blurred copy; **Stretch**). A mix's page filters by colour and orientation; tapping a picture opens a view
+  that looks only (nothing changes on the screens) until **Set…**; **To mix**, **Save**, **More** (remove from the mix,
+  don't show again).
+- **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to about its 1000 newest
+  pictures (no files, at most one request every 1.5 s; "Indexing… N found" meanwhile), so a channel's page filters the
+  whole channel by **Colour**, **Orientation** and **Albums / Each**; older pages come from Telegram below a line. A tap
+  on a picture opens its menu (view, Set…, to a mix, save, hide); a long press chooses several to add to mixes at once.
+  **Add channel** at the end of the list; **Delete** is in a channel's ⋮ (not the only channel).
+- **How it works on a phone:** large pictures are scaled down to about the screen's size first.
   The channels are checked every 3 hours by default (**Settings → Check channels**: 1, 3, 6 or 12 hours). New pictures
   are fetched automatically only on Wi-Fi that Android does not mark as metered (a phone's hotspot counts
-  as mobile data) — the home page says "Waiting for Wi-Fi" when that has held them back for longer than that; **Update**
+  as mobile data) — the Wallpapers tab says "Waiting for Wi-Fi" when that has held them back for longer than that; **Update**
   works on any network. **Settings → Download new pictures → Any network** lets the automatic updates use mobile
   data too (one picture can be up to 35 MB). After **Sign out of Telegram** the wallpaper keeps changing from the pictures already there. The changes continue after a restart
   of the phone. **Force stop** in Android's app settings stops them until you open Laterna again. Some phone makers save
@@ -136,6 +129,14 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   installer. The first time Android asks you to allow Laterna to *install unknown apps* (you can turn it off later in
   Android settings); Android installs only an update signed with the same key. Updates come from your channel: stable,
   beta or dev (Diagnostics). Turn checking off in **Settings → Check for updates**.
+- **Notifications** (0.3.1): «New wallpapers» after the channels bring new posts and «New versions» — local, with no
+  server. Laterna asks for the permission only from its card or a switch in the settings; turn them off there or in
+  Android's settings.
+- **Pictures on the phone** (0.3.1): a big picture is kept as a copy scaled to your screen (nothing your screen can show is
+  lost), so the cache holds more; **Save** downloads the original again (up to about 35 MB over your current network).
+  **Settings → Storage** shows the pictures and the index and has **Clear cache** (the pictures on the screens and the
+  next ones stay). **Settings → Take the tour again**; the hidden Diagnostics has **Start from scratch** (like a new
+  install, you stay signed in).
 - **Before uninstalling**, use **Settings → Sign out of Telegram**: uninstalling (or clearing the app's
   storage) does not end the session in Telegram; otherwise end it in Telegram → Settings → Devices ("Laterna on Android").
 
@@ -159,7 +160,8 @@ account. Use at your own risk.
 ## Content and copyright
 
 Laterna does not host, provide or re-upload any images. It downloads files from a Telegram channel you choose, to your own
-device, the same way you could save them in Telegram yourself. Images belong to their authors. Use them only as
+device, the same way you could save them in Telegram yourself; on Android it only scales them down to your screen and
+does not alter them otherwise. Images belong to their authors. Use them only as
 personal, non-commercial wallpapers and respect the authors' and channel's terms. You are responsible for the channels
 you choose. Channels and posts protected from saving are skipped.
 
@@ -167,7 +169,7 @@ you choose. Channels and posts protected from saving are skipped.
 still belongs to its author — do not publish or share it without the author's permission. The copy stays after Laterna
 is uninstalled.
 
-The default channels of a new installation — [@vizualhub](https://t.me/vizualhub), [@asichakdesign](https://t.me/asichakdesign), [@interfacexforge](https://t.me/interfacexforge), [@wallpapers](https://t.me/wallpapers), [@androidwalls](https://t.me/androidwalls) — are third-party channels not affiliated with Laterna; Laterna only suggests them as a start, and you can remove any of them.
+The default channels of a new installation — [@asichakdesign](https://t.me/asichakdesign), [@interfacexforge](https://t.me/interfacexforge), [@wallpapers](https://t.me/wallpapers), [@androidwalls](https://t.me/androidwalls), and on Android [@vizualhub](https://t.me/vizualhub), which the first-run tour has you add — are third-party channels not affiliated with Laterna; Laterna only suggests them as a start, and you can remove any of them.
 
 ## Privacy
 

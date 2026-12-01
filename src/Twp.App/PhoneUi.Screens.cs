@@ -34,6 +34,9 @@ internal sealed partial class PhoneUi
         if (_tabsShown && Shell.TabsOn) { UpdateTabs(); return; }
         _tabsShown = true;
         _login = null;
+        StartTour31(); // 0.3.1: the first load and the tour of a new install (before the old cache: it waits for the tour)
+        // 0.3.1 (В7): the old cache becomes master copies while the app is open (not during the tour).
+        _ = Task.Run(() => { try { _app.Engine.ProcessOldCache(); } catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Old cache not checked ({ex.GetType().Name})."); } });
         Shell.ResetToTabs(tab => tab switch
         {
             NavTab.Channels => ChannelsTabPage(),
@@ -46,8 +49,48 @@ internal sealed partial class PhoneUi
     private void UpdateTabs()
     {
         _screensView?.Update();
+        _screensView?.SetOffer(NotifyOfferWanted() ? _notifyOffer ??= NotifyOffer() : null);
         _channelsView?.Update();
+        _channelPage?.UpdateIndex();
         Shell.SetChannelsBadge(_app.Engine.Status.ChannelProblems.Count > 0);
+    }
+
+    // ---- 0.3.1 (В10, 32t): «Сповіщати про нове?» — once, after the tour (or its skip) and the first sync ------------
+
+    private Border? _notifyOffer;
+    private string NotifyOfferMarker => System.IO.Path.Combine(_app.Host.Paths.Root, "notify-offer.done");
+
+    private bool NotifyOfferWanted() =>
+        _app.Host.AskNotifications is not null && !Tour31Running && _app.Engine.Status.LastSync is not null
+        && !File.Exists(NotifyOfferMarker) && _app.Host.NotificationsAllowed?.Invoke() != true;
+
+    private Border NotifyOffer()
+    {
+        void Done()
+        {
+            try { File.WriteAllBytes(NotifyOfferMarker, []); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            _screensView?.SetOffer(null);
+        }
+        var title = new TextBlock { Text = T.Get("nt.offerT"), FontSize = 16, LineHeight = 22, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
+        Grid.SetColumn(title, 1);
+        head.Children.AddRange([MixUi.Icon("Icon.bell", 24, "Accent"), title]);
+        var body = new TextBlock { Text = T.Get("nt.offerB"), FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12), Classes = { "muted" } };
+        var no = new Button { Name = "NotifyNo", Content = T.Get("nt.offerNo"), MinHeight = 44, Classes = { "outline" } };
+        var yes = new Button { Name = "NotifyYes", Content = T.Get("nt.offerYes"), MinHeight = 44, Classes = { "primary" } };
+        no.Click += (_, _) => Done();
+        yes.Click += (_, _) =>
+        {
+            Done();
+            _app.Host.NotificationsAnswered = granted => Avalonia.Threading.Dispatcher.UIThread.Post(() => AppLog.Info($"Notifications {(granted ? "allowed" : "refused")}."));
+            _app.Host.AskNotifications?.Invoke();
+        };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, yes } };
+        var card = new Border { Name = "NotifyOffer", CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Padding = new Thickness(16, 12, 16, 16), Margin = new Thickness(0, 0, 0, 12),
+            Child = new StackPanel { Children = { head, body, buttons } } };
+        card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();
+        return card;
     }
 
     private Button Gear()
@@ -60,6 +103,8 @@ internal sealed partial class PhoneUi
         gear.Content = gearIcon;
         Avalonia.Automation.AutomationProperties.SetName(gear, T.Get("gs.title"));
         gear.Click += (_, _) => ShowSettings();
+        gear.IsVisible = !Tour31Running; // 0.3.1: no gear before the tour's end
+        _gears.Add(gear);
         return gear;
     }
 
@@ -72,13 +117,7 @@ internal sealed partial class PhoneUi
         _screensView = view;
         view.ChangeRequested += ShowChangeSheet;
         view.PreviewRequested += ShowScreenPreview;
-        view.FirstChoiceRequested += auto =>
-        {
-            // By itself only over the tab's own page (not over the settings, a sheet, another tab).
-            if (auto && (Shell.ModalOpen || Shell.Tab != NavTab.Wallpapers || Shell.Depth != 1)) return;
-            if (auto) ScreensOrThrow.MarkFirstOffered(); // by itself once — only when it really opened
-            ShowFirstChoice();
-        };
+        view.AddMixRequested += () => { Shell.SwitchTab(NavTab.Mixes); ShowNewMix(null); };
         view.SignIn += () => ShowLogin(_app.Engine.SessionRevoked ? LoginBanner.Revoked : LoginBanner.None);
         view.ChannelsRequested += () => Shell.SwitchTab(NavTab.Channels);
         view.InstallRequested += () => _ = InstallUpdateAsync();
@@ -94,12 +133,6 @@ internal sealed partial class PhoneUi
             Shown = () =>
             {
                 view.Update();
-                // "Show tips again": the tour when "Wallpapers" is on screen next.
-                if (_tabsTourPending && !ScreensOrThrow.NothingSetUp)
-                {
-                    _tabsTourPending = false;
-                    Avalonia.Threading.Dispatcher.UIThread.Post(ShowTabsTourIfNew, Avalonia.Threading.DispatcherPriority.Background);
-                }
             },
             Reselected = view.ScrollToTop,
             Closed = () => { view.OnClosed(); if (_screensView == view) _screensView = null; },
@@ -165,7 +198,18 @@ internal sealed partial class PhoneUi
 
     // ---- "Change" (31g, 31g4, 31g3) and the mixes' picker (31g2) -------------------------------------------------
 
-    private sealed class ChangeDraft
+    /// <summary>0.3.1: the "Change" sheet open now and its draft (the tour's checklist); null when none.</summary>
+    internal (ScreenKind Screen, ChangeDraft Draft)? ChangeOpen
+    {
+        get => SheetForTests?.Name == "ChangeSheet" && Shell.ModalOpen ? _changeOpen : null;
+        set => _changeOpen = value;
+    }
+    private (ScreenKind Screen, ChangeDraft Draft)? _changeOpen;
+
+    /// <summary>0.3.1: the tour's check of «Готово» in "Change" (false: nothing is saved).</summary>
+    internal Func<ScreenKind, ScreenMode, IReadOnlyList<string>, QueueOrder, int, bool>? TourChangeCheck { get; set; }
+
+    internal sealed class ChangeDraft
     {
         public ScreenMode Mode;
         public List<string> Mixes = [];
@@ -178,6 +222,10 @@ internal sealed partial class PhoneUi
 
     internal void ShowChangeSheet(ScreenKind s) => ShowChangeSheet(s, null);
 
+    /// <summary>Tests: "Change" opened with a draft as if chosen by hand (the sheet is made from it).</summary>
+    internal void ShowChangeSheetForTests(ScreenKind s, ScreenMode mode, IReadOnlyList<string> mixes, QueueOrder order, int interval) =>
+        ShowChangeSheet(s, new ChangeDraft { Mode = mode, Mixes = [.. mixes], Order = order, Interval = interval });
+
     private void ShowChangeSheet(ScreenKind s, ChangeDraft? draft)
     {
         var screens = ScreensOrThrow;
@@ -185,11 +233,13 @@ internal sealed partial class PhoneUi
         draft ??= new ChangeDraft
         {
             Mode = plan.Mode is ScreenMode.None ? ScreenMode.Mixes : plan.Mode,
-            Mixes = plan.Mode == ScreenMode.Mixes ? [.. plan.MixIds] : plan.MixIdsBefore is { Count: > 0 } before ? [.. before]
-                : [s == ScreenKind.Lock ? Screens.FirstLockMix : Screens.FirstHomeMix],
+            // 0.3.1: no built-in mixes — a screen never set up starts with none chosen (the person picks one).
+            Mixes = plan.Mode == ScreenMode.Mixes ? [.. plan.MixIds] : plan.MixIdsBefore is { Count: > 0 } before ? [.. before] : [],
             Order = plan.Order,
             Interval = plan.IntervalMinutes is var i && i >= Twp.Core.Settings.TwpSettings.PlatformMinInterval ? (plan.Mode == ScreenMode.None ? 180 : i) : 180,
         };
+        draft.Mixes = [.. draft.Mixes.Where(id => MixesOrThrow.Find(id) is not null)];
+        ChangeOpen = (s, draft);
         var content = new StackPanel();
         content.Children.Add(Label(T.Get("chg.what"), 0));
         var group = "what-" + Guid.NewGuid().ToString("N");
@@ -277,6 +327,7 @@ internal sealed partial class PhoneUi
         cancel.Click += (_, _) => CloseSheet();
         done.Click += async (_, _) =>
         {
+            if (TourChangeCheck?.Invoke(s, draft.Mode, draft.Mixes, draft.Order, draft.Interval) == false) return;
             CloseSheet();
             await ApplyChangeAsync(s, draft);
         };
@@ -376,83 +427,6 @@ internal sealed partial class PhoneUi
         Shell.ShowModal(sheet, Back);
     }
 
-    // ---- the first choice (C1, 31b) -----------------------------------------------------------------------------
-
-    internal void ShowFirstChoice()
-    {
-        var screens = ScreensOrThrow;
-        var mixes = MixesOrThrow;
-        var withLock = _screensView?.FirstWithLock ?? true;
-        var content = new StackPanel();
-        var homeOn = new ToggleSwitch { Name = "FirstHome", IsChecked = true, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
-        var lockOn = new ToggleSwitch { Name = "FirstLock", IsChecked = withLock, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
-        Control Row(ScreenKind kind, string mixId, ToggleSwitch toggle)
-        {
-            var mix = mixes.Find(mixId);
-            var icon = new LineIcon { Size = 24, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
-            icon[!LineIcon.DataProperty] = icon.GetResourceObservable(kind == ScreenKind.Home ? "Icon.phone" : "Icon.lock").ToBinding();
-            icon[!LineIcon.ForegroundProperty] = icon.GetResourceObservable("Accent").ToBinding();
-            var title = new TextBlock { Text = T.Get(kind == ScreenKind.Home ? "scr.home" : "scr.lock"), FontSize = 14, LineHeight = 20, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-            var sub = new TextBlock { Text = mix is null ? "" : ScreensView.NameOf(mix), FontSize = 12, LineHeight = 16, Classes = { "muted" } };
-            var minis = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 6, 0, 0) };
-            foreach (var p in (mix is null ? [] : screens.PicturesOf(mix)).Where(p => _app.Engine.PathOf(p) is not null).Take(4))
-            {
-                var m = new MiniPicture(22, 39, 4);
-                m.Show(_app.Engine.PathOf(p));
-                minis.Children.Add(m);
-            }
-            Avalonia.Automation.AutomationProperties.SetName(toggle, title.Text);
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12, MinHeight = 72, Margin = new Thickness(0, 8) };
-            var text = new StackPanel { Children = { title, sub, minis } };
-            Grid.SetColumn(text, 1);
-            Grid.SetColumn(toggle, 2);
-            grid.Children.AddRange([icon, text, toggle]);
-            return grid;
-        }
-        content.Children.Add(Row(ScreenKind.Home, Screens.FirstHomeMix, homeOn));
-        if (withLock)
-        {
-            var line = new Border { Height = 1 };
-            line[!Border.BackgroundProperty] = line.GetResourceObservable("Border").ToBinding();
-            content.Children.Add(line);
-            content.Children.Add(Row(ScreenKind.Lock, Screens.FirstLockMix, lockOn));
-        }
-        content.Children.Add(Label(T.Get("c1.often")));
-        var interval = new IntervalChooser(180, "FirstInterval");
-        content.Children.Add(interval);
-        content.Children.Add(new TextBlock { Text = T.Get("c1.note"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), Classes = { "muted" } });
-        var later = new Button { Name = "FirstLater", Content = T.Get("c1.later") };
-        var go = new Button { Name = "FirstGo", Content = T.Get("c1.go"), Classes = { "primary" } };
-        void Refresh() => go.IsEnabled = (homeOn.IsChecked == true || withLock && lockOn.IsChecked == true) && interval.Minutes is not null;
-        homeOn.IsCheckedChanged += (_, _) => Refresh();
-        lockOn.IsCheckedChanged += (_, _) => Refresh();
-        interval.Changed += Refresh;
-        Refresh();
-        later.Click += (_, _) => CloseSheet();
-        go.Click += async (_, _) =>
-        {
-            var minutes = interval.Minutes ?? 180;
-            var home = homeOn.IsChecked == true;
-            var lockScreen = withLock && lockOn.IsChecked == true;
-            CloseSheet();
-            try
-            {
-                if (home) screens.FollowMixes(ScreenKind.Home, [Screens.FirstHomeMix], minutes, QueueOrder.Random);
-                if (lockScreen) screens.FollowMixes(ScreenKind.Lock, [Screens.FirstLockMix], minutes, QueueOrder.Random);
-                if (home) await screens.NextAsync(ScreenKind.Home);
-                if (lockScreen) await screens.NextAsync(ScreenKind.Lock);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"First choice not applied ({ex.GetType().Name})."); }
-            AppLog.Info($"First choice: home {(home ? "on" : "off")}, lock {(lockScreen ? "on" : "off")}, every {minutes} min.");
-            _screensView?.Update();
-            if (TabsTourAfterFirst) ShowTabsTourIfNew();
-        };
-        var sheet = Sheet("FirstSheet", T.Get("c1.titleN"), content, TwoButtons(later, go), T.Get("c1.lead"));
-        SheetForTests = sheet;
-        Shell.ModalBack = () => { CloseSheet(); return true; };
-        Shell.ShowModal(sheet, CloseSheet);
-    }
-
     // ---- self-update (31f, 31i) ---------------------------------------------------------------------------------
 
     private string? _pendingInstall;
@@ -518,7 +492,7 @@ internal sealed partial class PhoneUi
             });
         }
         var body = new TextBlock { Text = T.Get("selfupd.permB"), TextWrapping = TextWrapping.Wrap, Classes = { "muted" } };
-        var later = new Button { Name = "PermLater", Content = T.Get("c1.later") };
+        var later = new Button { Name = "PermLater", Content = T.Get("first.later") };
         var go = new Button { Name = "PermGo", Content = T.Get("selfupd.permGo"), Classes = { "primary" } };
         later.Click += (_, _) => { _pendingInstall = null; CloseSheet(); };
         go.Click += (_, _) => { CloseSheet(); _app.Host.OpenInstallPermission(); };

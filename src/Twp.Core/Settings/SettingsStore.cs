@@ -83,6 +83,8 @@ public sealed class SettingsStore(string path)
             SyncHours = named.Contains("syncHours") ? s.SyncHours : d.SyncHours,
             Theme = named.Contains("theme") ? s.Theme : d.Theme,
             AutoUpdate = named.Contains("autoUpdate") ? s.AutoUpdate : d.AutoUpdate,
+            NotifyNew = named.Contains("notifyNew") ? s.NotifyNew : d.NotifyNew,
+            NotifyUpdates = named.Contains("notifyUpdates") ? s.NotifyUpdates : d.NotifyUpdates,
         };
     }
 

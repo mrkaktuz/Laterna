@@ -39,15 +39,6 @@
   <data name="app_noKeys" xml:space="preserve"><value>This build has no Telegram API keys. Please use an official {app} build.</value></data>
   <data name="app_tagline" xml:space="preserve"><value>unofficial app: wallpapers from Telegram channels</value></data>
   <data name="app_unofficial" xml:space="preserve"><value>Unofficial app, not affiliated with Telegram. Works via the Telegram API.</value></data>
-  <data name="c1_both" xml:space="preserve"><value>Both</value></data>
-  <data name="c1_go" xml:space="preserve"><value>Start</value></data>
-  <data name="c1_later" xml:space="preserve"><value>Not now</value></data>
-  <data name="c1_lead" xml:space="preserve"><value>Each screen gets its own mix. You can change it anytime.</value></data>
-  <data name="c1_note" xml:space="preserve"><value>You can browse mixes on the “Mixes” tab — that won’t change your screen.</value></data>
-  <data name="c1_often" xml:space="preserve"><value>How often</value></data>
-  <data name="c1_title" xml:space="preserve"><value>Use “{name}”</value></data>
-  <data name="c1_titleN" xml:space="preserve"><value>Let’s start with two mixes</value></data>
-  <data name="c1_where" xml:space="preserve"><value>Where</value></data>
   <data name="ch_add" xml:space="preserve"><value>Add channel</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>A public channel. I start with its 10 latest portrait pictures — you can change that later.</value></data>
   <data name="ch_configure" xml:space="preserve"><value>Set up @{channel}</value></data>
@@ -92,6 +83,7 @@
   <data name="chg_done" xml:space="preserve"><value>Done</value></data>
   <data name="chg_mix" xml:space="preserve"><value>Mixes</value></data>
   <data name="chg_mixesName" xml:space="preserve"><value>Mixes: {names}. Change</value></data>
+  <data name="chg_noMix" xml:space="preserve"><value>No mixes yet. Make the first one, then come back.</value></data>
   <data name="chg_often" xml:space="preserve"><value>How often</value></data>
   <data name="chg_order" xml:space="preserve"><value>Order</value></data>
   <data name="chg_pick" xml:space="preserve"><value>Choose mixes</value></data>
@@ -197,6 +189,20 @@
   <data name="first_title" xml:space="preserve"><value>Done! Setting your first wallpaper</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>First wallpaper</value></data>
   <data name="fit_note" xml:space="preserve"><value>For pictures a screen takes from this mix. The current one is reset right away.</value></data>
+  <data name="fl_body" xml:space="preserve"><value>Looking through the channels and gathering the first pictures. A minute or two — then I’ll show you around.</value></data>
+  <data name="fl_chDone" xml:space="preserve"><value>done</value></data>
+  <data name="fl_chNow" xml:space="preserve"><value>looking…</value></data>
+  <data name="fl_chWait" xml:space="preserve"><value>waiting</value></data>
+  <data name="fl_errT" xml:space="preserve"><value>Couldn’t look through the channels</value></data>
+  <data name="fl_floodB" xml:space="preserve"><value>Too many requests in a short time. I’ll carry on by myself at {time} — you can leave the app.</value></data>
+  <data name="fl_floodT" xml:space="preserve"><value>Telegram asks to wait</value></data>
+  <data name="fl_found" xml:space="preserve"><value>Pictures found: {n}</value></data>
+  <data name="fl_next" xml:space="preserve"><value>We’ll start as soon as one channel is ready.</value></data>
+  <data name="fl_offB" xml:space="preserve"><value>To start, Laterna has to look through the channels once. Check the internet and try again.</value></data>
+  <data name="fl_offT" xml:space="preserve"><value>No connection</value></data>
+  <data name="fl_title" xml:space="preserve"><value>Getting Laterna ready</value></data>
+  <data name="flt_orientName" xml:space="preserve"><value>Orientation: {value}</value></data>
+  <data name="flt_viewName" xml:space="preserve"><value>View: {value}</value></data>
   <data name="gal_confirmInvert" xml:space="preserve"><value>Invert the selection?</value></data>
   <data name="gal_confirmInvertBody" xml:space="preserve"><value>This clears {n} and ticks {m}. You can only undo it one by one.</value></data>
   <data name="gal_confirmNone" xml:space="preserve"><value>Clear the ticks in this tab?</value></data>
@@ -261,11 +267,30 @@
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Couldn’t load the original — showing the thumbnail.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Post {post} · {date}</value></data>
   <data name="gs_app" xml:space="preserve"><value>App</value></data>
+  <data name="gs_clear" xml:space="preserve"><value>Clear cache</value></data>
+  <data name="gs_clearB" xml:space="preserve"><value>Frees {size}. Pictures on the screens and the next ones stay; the rest downloads again when needed. The index stays.</value></data>
+  <data name="gs_clearOk" xml:space="preserve"><value>Clear</value></data>
+  <data name="gs_clearT" xml:space="preserve"><value>Clear the cache?</value></data>
+  <data name="gs_cleared" xml:space="preserve"><value>{size} freed</value></data>
   <data name="gs_diag" xml:space="preserve"><value>Diagnostics</value></data>
   <data name="gs_dl" xml:space="preserve"><value>Downloads</value></data>
   <data name="gs_hints" xml:space="preserve"><value>Show tips again</value></data>
   <data name="gs_hintsDone" xml:space="preserve"><value>Tips will show again</value></data>
+  <data name="gs_nt" xml:space="preserve"><value>Notifications</value></data>
+  <data name="gs_reset" xml:space="preserve"><value>Start from scratch</value></data>
+  <data name="gs_resetB" xml:space="preserve"><value>All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the four defaults. You stay signed in, then the tour starts.</value></data>
+  <data name="gs_resetHelp" xml:space="preserve"><value>Like a fresh install, but you stay signed in to Telegram.</value></data>
+  <data name="gs_resetT" xml:space="preserve"><value>Start from scratch?</value></data>
+  <data name="gs_store" xml:space="preserve"><value>Storage</value></data>
+  <data name="gs_storeHelp" xml:space="preserve"><value>The index describes channel pictures for filters and words. It’s small and isn’t cleared.</value></data>
+  <data name="gs_storeIdx" xml:space="preserve"><value>Index</value></data>
+  <data name="gs_storeIdxV" xml:space="preserve"><value>{size} · pictures: {n}</value></data>
+  <data name="gs_storePics" xml:space="preserve"><value>Pictures</value></data>
   <data name="gs_title" xml:space="preserve"><value>Settings</value></data>
+  <data name="gs_tour" xml:space="preserve"><value>Take the tour again</value></data>
+  <data name="gs_tourB" xml:space="preserve"><value>The tour adds @vizualhub if it’s missing, makes two mixes and changes both screens’ settings. Your channels and mixes stay.</value></data>
+  <data name="gs_tourFull" xml:space="preserve"><value>The tour needs room for two mixes, and you have {n} of 20.</value></data>
+  <data name="gs_tourT" xml:space="preserve"><value>Take the tour again?</value></data>
   <data name="gs_wall" xml:space="preserve"><value>Wallpapers</value></data>
   <data name="hide_body" xml:space="preserve"><value>It will leave all your mixes and won’t be set on your screens again. To bring it back, add it to a mix from the channel gallery.</value></data>
   <data name="home_chMore" xml:space="preserve"><value>@{channel} and {n} more</value></data>
@@ -282,10 +307,9 @@
   <data name="home_target_home" xml:space="preserve"><value>Home screen</value></data>
   <data name="home_target_lock" xml:space="preserve"><value>Lock screen</value></data>
   <data name="home_waitWifi" xml:space="preserve"><value>Waiting for Wi-Fi to update the channels</value></data>
-  <data name="intro_body" xml:space="preserve"><value>Separately for the home and lock screens: pictures from mixes, on a schedule.</value></data>
-  <data name="intro_start" xml:space="preserve"><value>Get started</value></data>
-  <data name="intro_title" xml:space="preserve"><value>Laterna sets wallpapers from Telegram channels</value></data>
-  <data name="intro_waitBw" xml:space="preserve"><value>Finding black &amp; white ones for the lock screen… {m} of {n}</value></data>
+  <data name="idx_end" xml:space="preserve"><value>Older posts from Telegram below</value></data>
+  <data name="idx_queued" xml:space="preserve"><value>Index queued</value></data>
+  <data name="idx_run" xml:space="preserve"><value>Indexing… {n} found</value></data>
   <data name="login_emailBody" xml:space="preserve"><value>Add a login email in the Telegram app, then come back here.</value></data>
   <data name="login_emailTitle" xml:space="preserve"><value>Telegram asks for a login email</value></data>
   <data name="login_errBody" xml:space="preserve"><value>Telegram didn’t respond properly. Try again in a minute.</value></data>
@@ -339,19 +363,18 @@
   <data name="logout_localOnlyPhone" xml:space="preserve"><value>The session was deleted on this phone, but Telegram is unreachable. End it in Telegram → Settings → Devices → “{device}”.</value></data>
   <data name="logout_ok" xml:space="preserve"><value>Sign out</value></data>
   <data name="logout_title" xml:space="preserve"><value>Sign out of Telegram?</value></data>
+  <data name="mig_bw" xml:space="preserve"><value>Black &amp; white</value></data>
+  <data name="mig_fav" xml:space="preserve"><value>Favourites</value></data>
+  <data name="mig_new" xml:space="preserve"><value>New from channels</value></data>
   <data name="mix_add" xml:space="preserve"><value>New mix</value></data>
   <data name="mix_addFrom" xml:space="preserve"><value>Add from channels</value></data>
   <data name="mix_andMore" xml:space="preserve"><value>{name} and {n} more</value></data>
   <data name="mix_auto" xml:space="preserve"><value>Updates itself</value></data>
-  <data name="mix_bw" xml:space="preserve"><value>Black &amp; white</value></data>
-  <data name="mix_bwEmptyB" xml:space="preserve"><value>They’ll appear after the channels update, once I’ve worked out the colour of new pictures.</value></data>
-  <data name="mix_bwEmptyT" xml:space="preserve"><value>No black &amp; white pictures yet</value></data>
   <data name="mix_count_one" xml:space="preserve"><value>{n} picture</value></data>
   <data name="mix_count_few" xml:space="preserve"><value>{n} pictures</value></data>
   <data name="mix_count_many" xml:space="preserve"><value>{n} pictures</value></data>
   <data name="mix_count_other" xml:space="preserve"><value>{n} pictures</value></data>
   <data name="mix_delBody" xml:space="preserve"><value>The pictures stay in the channels and in other mixes.</value></data>
-  <data name="mix_delBuiltin" xml:space="preserve"><value>This is a built-in mix: it won’t come back by itself, but you can make the same one with a rule.</value></data>
   <data name="mix_delOk" xml:space="preserve"><value>Delete</value></data>
   <data name="mix_delOnBoth" xml:space="preserve"><value>It’s on both screens now — the current pictures will stay there.</value></data>
   <data name="mix_delOnHome" xml:space="preserve"><value>It’s on the home screen now — the current picture will stay there.</value></data>
@@ -363,11 +386,11 @@
   <data name="mix_empty" xml:space="preserve"><value>Empty</value></data>
   <data name="mix_emptyB" xml:space="preserve"><value>Add pictures from channel galleries or with “Add to mix” while browsing.</value></data>
   <data name="mix_emptyT" xml:space="preserve"><value>Nothing here yet</value></data>
-  <data name="mix_fav" xml:space="preserve"><value>Favourites</value></data>
   <data name="mix_fitName" xml:space="preserve"><value>How to fit: {value}. Change</value></data>
   <data name="mix_max" xml:space="preserve"><value>You can have up to 20 mixes of your own</value></data>
   <data name="mix_menu" xml:space="preserve"><value>Mix actions</value></data>
-  <data name="mix_new" xml:space="preserve"><value>New from channels</value></data>
+  <data name="mix_noneB" xml:space="preserve"><value>A mix is a set of pictures for a screen: the newest from channels, by word, or picked by you.</value></data>
+  <data name="mix_noneT" xml:space="preserve"><value>No mixes yet</value></data>
   <data name="mix_notDl" xml:space="preserve"><value>{n} not downloaded yet</value></data>
   <data name="mix_onBoth" xml:space="preserve"><value>On both screens</value></data>
   <data name="mix_onHome" xml:space="preserve"><value>On home</value></data>
@@ -392,8 +415,6 @@
   <data name="new_discardKeep" xml:space="preserve"><value>Keep editing</value></data>
   <data name="new_discardOk" xml:space="preserve"><value>Discard</value></data>
   <data name="new_discardT" xml:space="preserve"><value>Discard the new mix?</value></data>
-  <data name="new_empty" xml:space="preserve"><value>Empty</value></data>
-  <data name="new_emptyHelp" xml:space="preserve"><value>You add pictures yourself: from channel galleries or while browsing</value></data>
   <data name="new_errDup" xml:space="preserve"><value>A mix with this name already exists</value></data>
   <data name="new_errEmpty" xml:space="preserve"><value>Enter a name</value></data>
   <data name="new_errLong" xml:space="preserve"><value>40 characters at most</value></data>
@@ -401,9 +422,36 @@
   <data name="new_name" xml:space="preserve"><value>Name</value></data>
   <data name="new_namePh" xml:space="preserve"><value>For example, Sea</value></data>
   <data name="new_next" xml:space="preserve"><value>Next</value></data>
-  <data name="new_rule" xml:space="preserve"><value>By rule</value></data>
-  <data name="new_ruleHelp" xml:space="preserve"><value>Takes pictures from channels by a rule</value></data>
+  <data name="new_pickGo" xml:space="preserve"><value>Pick pictures</value></data>
+  <data name="new_takeNew" xml:space="preserve"><value>Newest</value></data>
+  <data name="new_takeNewHelp" xml:space="preserve"><value>The newest from channels — as many as you say</value></data>
+  <data name="new_takePick" xml:space="preserve"><value>Pick</value></data>
+  <data name="new_takePickHelp" xml:space="preserve"><value>You select pictures in channel galleries yourself</value></data>
+  <data name="new_takeWord" xml:space="preserve"><value>By word</value></data>
+  <data name="new_takeWordHelp" xml:space="preserve"><value>Pictures with your words in the caption</value></data>
   <data name="new_title" xml:space="preserve"><value>New mix</value></data>
+  <data name="nt_chNewDesc" xml:space="preserve"><value>When your channels get new pictures</value></data>
+  <data name="nt_chUpdDesc" xml:space="preserve"><value>When a new Laterna version is out</value></data>
+  <data name="nt_chans_one" xml:space="preserve"><value>{n} channel</value></data>
+  <data name="nt_chans_few" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="nt_chans_many" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="nt_chans_other" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="nt_new" xml:space="preserve"><value>New wallpapers</value></data>
+  <data name="nt_newBody_one" xml:space="preserve"><value>+{n} new in {chans}</value></data>
+  <data name="nt_newBody_few" xml:space="preserve"><value>+{n} new in {chans}</value></data>
+  <data name="nt_newBody_many" xml:space="preserve"><value>+{n} new in {chans}</value></data>
+  <data name="nt_newBody_other" xml:space="preserve"><value>+{n} new in {chans}</value></data>
+  <data name="nt_newHelp" xml:space="preserve"><value>One notification after the channels update, if there’s something new.</value></data>
+  <data name="nt_offerB" xml:space="preserve"><value>I’ll tell you when channels get new wallpapers or a new Laterna version is out. You can turn it off in Settings.</value></data>
+  <data name="nt_offerNo" xml:space="preserve"><value>No thanks</value></data>
+  <data name="nt_offerT" xml:space="preserve"><value>Get notified?</value></data>
+  <data name="nt_offerYes" xml:space="preserve"><value>Turn on</value></data>
+  <data name="nt_sysOff" xml:space="preserve"><value>Turned off in Android settings</value></data>
+  <data name="nt_sysOpen" xml:space="preserve"><value>Open Android settings</value></data>
+  <data name="nt_upd" xml:space="preserve"><value>New versions</value></data>
+  <data name="nt_updBody" xml:space="preserve"><value>A new version is ready. Tap to update.</value></data>
+  <data name="nt_updHelp" xml:space="preserve"><value>Once for every new Laterna version.</value></data>
+  <data name="nt_updTitle" xml:space="preserve"><value>{app} {version}</value></data>
   <data name="offline_body" xml:space="preserve"><value>Check your internet. I’ll retry by myself in {s} s.</value></data>
   <data name="offline_retry" xml:space="preserve"><value>Try now</value></data>
   <data name="offline_title" xml:space="preserve"><value>No connection</value></data>
@@ -414,6 +462,13 @@
   <data name="ord_randomHelp" xml:space="preserve"><value>Each picture once per round, in mixed order.</value></data>
   <data name="ord_randomS" xml:space="preserve"><value>shuffled</value></data>
   <data name="ord_turns" xml:space="preserve"><value>The mixes take turns.</value></data>
+  <data name="pick_chansName" xml:space="preserve"><value>Channel to pick from</value></data>
+  <data name="pick_chipName" xml:space="preserve"><value>@{channel}, {n} selected</value></data>
+  <data name="pick_discardB" xml:space="preserve"><value>The name and selected pictures won’t be saved.</value></data>
+  <data name="pick_done" xml:space="preserve"><value>Done</value></data>
+  <data name="pick_hint" xml:space="preserve"><value>Tap a picture to select it. Channels are at the top.</value></data>
+  <data name="pick_sum" xml:space="preserve"><value>Selected: {n} · channels: {m}</value></data>
+  <data name="pick_zero" xml:space="preserve"><value>Nothing selected — the mix will be empty</value></data>
   <data name="player_empty" xml:space="preserve"><value>Nothing to choose from yet. Check the channels below.</value></data>
   <data name="player_emptyNone" xml:space="preserve"><value>Your channels give nothing right now. Choose what to take in a channel below.</value></data>
   <data name="player_emptyOff" xml:space="preserve"><value>All channels are turned off. Turn at least one on below.</value></data>
@@ -471,25 +526,29 @@
   <data name="rule_count" xml:space="preserve"><value>How many from each channel</value></data>
   <data name="rule_found" xml:space="preserve"><value>Matches now: {n}</value></data>
   <data name="rule_newest" xml:space="preserve"><value>Newest</value></data>
+  <data name="rule_noCaptions" xml:space="preserve"><value>Posts in these channels have no captions — I can’t find anything by word.</value></data>
   <data name="rule_noChans" xml:space="preserve"><value>Choose at least one channel</value></data>
   <data name="rule_per" xml:space="preserve"><value>Per channel</value></data>
   <data name="rule_perOff" xml:space="preserve"><value>skip</value></data>
   <data name="rule_perSame" xml:space="preserve"><value>as the rest</value></data>
   <data name="rule_some" xml:space="preserve"><value>Only selected</value></data>
+  <data name="rule_suggName" xml:space="preserve"><value>Words from the mix’s channels</value></data>
   <data name="rule_sum" xml:space="preserve"><value>{chans} · {take} · {orient}</value></data>
   <data name="rule_sumAll" xml:space="preserve"><value>All channels</value></data>
   <data name="rule_sumColN" xml:space="preserve"><value>colours: {n}</value></data>
   <data name="rule_sumNew" xml:space="preserve"><value>newest {n}</value></data>
   <data name="rule_sumSome" xml:space="preserve"><value>Channels: {n}</value></data>
   <data name="rule_take" xml:space="preserve"><value>What to take</value></data>
-  <data name="rule_title" xml:space="preserve"><value>“{name}” rule</value></data>
+  <data name="rule_title" xml:space="preserve"><value>Mix “{name}”</value></data>
   <data name="rule_word" xml:space="preserve"><value>By word</value></data>
+  <data name="rule_wordsWait" xml:space="preserve"><value>Still gathering words — they’ll appear once the channels are indexed.</value></data>
   <data name="save_dl" xml:space="preserve"><value>Downloading the original… {done} of {total} MB</value></data>
   <data name="save_done" xml:space="preserve"><value>Saved to Photos → Laterna</value></data>
   <data name="save_fail" xml:space="preserve"><value>Couldn’t save. Try again.</value></data>
   <data name="save_gone" xml:space="preserve"><value>The post was deleted in the channel — the original isn’t available.</value></data>
   <data name="save_login" xml:space="preserve"><value>Sign in to Telegram to download the original.</value></data>
   <data name="save_offline" xml:space="preserve"><value>No connection — can’t download the original. Nothing was saved.</value></data>
+  <data name="save_protected" xml:space="preserve"><value>@{channel} now restricts saving — nothing was saved.</value></data>
   <data name="scr_change" xml:space="preserve"><value>Change</value></data>
   <data name="scr_changeName" xml:space="preserve"><value>Change: {screen}</value></data>
   <data name="scr_home" xml:space="preserve"><value>Home screen</value></data>
@@ -728,14 +787,91 @@
   <data name="tour_c4t" xml:space="preserve"><value>Channel pictures</value></data>
   <data name="tour_done" xml:space="preserve"><value>Got it</value></data>
   <data name="tour_next" xml:space="preserve"><value>Next</value></data>
-  <data name="tour_r1b" xml:space="preserve"><value>See what’s on each screen now and what comes next. “Change” sets where pictures come from and how often.</value></data>
-  <data name="tour_r1t" xml:space="preserve"><value>Two screens</value></data>
-  <data name="tour_r2b" xml:space="preserve"><value>Sets of pictures. Browse as much as you like — your screen won’t change until you tap “Set”.</value></data>
-  <data name="tour_r2t" xml:space="preserve"><value>Mixes</value></data>
-  <data name="tour_r3b" xml:space="preserve"><value>This is where pictures come from. Touch and hold a picture in a channel gallery to select several and add them to a mix.</value></data>
-  <data name="tour_r3t" xml:space="preserve"><value>Channels</value></data>
   <data name="tour_skip" xml:space="preserve"><value>Skip</value></data>
   <data name="tour_step" xml:space="preserve"><value>{n} of {total}</value></data>
+  <data name="tr_againB" xml:space="preserve"><value>You can take it anytime: Settings → “Take the tour again”.</value></data>
+  <data name="tr_againT" xml:space="preserve"><value>The tour is always there</value></data>
+  <data name="tr_allOk" xml:space="preserve"><value>All set — tap “{button}”.</value></data>
+  <data name="tr_c_allCh" xml:space="preserve"><value>All channels</value></data>
+  <data name="tr_c_bw" xml:space="preserve"><value>Colour — only “Black &amp; white”</value></data>
+  <data name="tr_c_int" xml:space="preserve"><value>How often — not as on Home</value></data>
+  <data name="tr_c_n5" xml:space="preserve"><value>5 from each</value></data>
+  <data name="tr_c_one" xml:space="preserve"><value>One mix, not the one on Home</value></data>
+  <data name="tr_c_oneH" xml:space="preserve"><value>One mix</value></data>
+  <data name="tr_c_ord" xml:space="preserve"><value>Order — not as on Home</value></data>
+  <data name="tr_c_pick2" xml:space="preserve"><value>From at least 2 channels</value></data>
+  <data name="tr_c_pick3" xml:space="preserve"><value>At least 3 pictures</value></data>
+  <data name="tr_c_pickPort" xml:space="preserve"><value>All portrait</value></data>
+  <data name="tr_c_port" xml:space="preserve"><value>Portrait only</value></data>
+  <data name="tr_c_skip1" xml:space="preserve"><value>One channel — “skip”</value></data>
+  <data name="tr_c_what" xml:space="preserve"><value>What to show — “Mixes”</value></data>
+  <data name="tr_collapse" xml:space="preserve"><value>Hide the list</value></data>
+  <data name="tr_e_bw" xml:space="preserve"><value>“Colour”: keep only “Black &amp; white”.</value></data>
+  <data name="tr_e_chans" xml:space="preserve"><value>“Channels”: choose “All channels”.</value></data>
+  <data name="tr_e_fit" xml:space="preserve"><value>This step needs “Fit”.</value></data>
+  <data name="tr_e_n5" xml:space="preserve"><value>“How many from each channel”: it should be 5.</value></data>
+  <data name="tr_e_one" xml:space="preserve"><value>“Mixes”: one is needed here.</value></data>
+  <data name="tr_e_pick2" xml:space="preserve"><value>All are from one channel — add some from another.</value></data>
+  <data name="tr_e_pick3" xml:space="preserve"><value>{n} selected — at least 3 needed.</value></data>
+  <data name="tr_e_pickLand" xml:space="preserve"><value>Some are landscape: {n}. Unselect them.</value></data>
+  <data name="tr_e_port" xml:space="preserve"><value>“Orientation”: choose “Portrait”.</value></data>
+  <data name="tr_e_sameInt" xml:space="preserve"><value>“How often”: make it different from Home ({every}).</value></data>
+  <data name="tr_e_sameMix" xml:space="preserve"><value>“Mixes”: choose a different one than Home.</value></data>
+  <data name="tr_e_sameOrd" xml:space="preserve"><value>“Order”: make it different from Home.</value></data>
+  <data name="tr_e_skip0" xml:space="preserve"><value>“Per channel”: set “skip” for one channel.</value></data>
+  <data name="tr_e_skip2" xml:space="preserve"><value>“Per channel”: “skip” for one channel only, now {n}.</value></data>
+  <data name="tr_e_what" xml:space="preserve"><value>“What to show”: choose “Mixes”.</value></data>
+  <data name="tr_expand" xml:space="preserve"><value>Show the list</value></data>
+  <data name="tr_form" xml:space="preserve"><value>Set it up as listed and tap “{button}”.</value></data>
+  <data name="tr_intro1" xml:space="preserve"><value>Add one more channel</value></data>
+  <data name="tr_intro2" xml:space="preserve"><value>Make two mixes</value></data>
+  <data name="tr_intro3" xml:space="preserve"><value>Put them on the screens</value></data>
+  <data name="tr_introB" xml:space="preserve"><value>Six short steps, about five minutes. You press the buttons yourself — that way it sticks.</value></data>
+  <data name="tr_introT" xml:space="preserve"><value>Let’s set it up together</value></data>
+  <data name="tr_left" xml:space="preserve"><value>Left: {n}</value></data>
+  <data name="tr_listName" xml:space="preserve"><value>What to do</value></data>
+  <data name="tr_lockedName" xml:space="preserve"><value>Only the highlighted target is available now</value></data>
+  <data name="tr_nameBw" xml:space="preserve"><value>Black &amp; white</value></data>
+  <data name="tr_namePick" xml:space="preserve"><value>Picked</value></data>
+  <data name="tr_notYet" xml:space="preserve"><value>Not quite</value></data>
+  <data name="tr_s1Bad" xml:space="preserve"><value>This step needs @vizualhub.</value></data>
+  <data name="tr_s1Done" xml:space="preserve"><value>@vizualhub added. Its pictures will appear after the update.</value></data>
+  <data name="tr_s1Flood" xml:space="preserve"><value>Telegram asks to wait {min} min.</value></data>
+  <data name="tr_s1Gone" xml:space="preserve"><value>The @vizualhub channel isn’t available now.</value></data>
+  <data name="tr_s1Off" xml:space="preserve"><value>No connection to Telegram.</value></data>
+  <data name="tr_s1T" xml:space="preserve"><value>One more channel</value></data>
+  <data name="tr_s1a" xml:space="preserve"><value>Open the “Channels” tab.</value></data>
+  <data name="tr_s1b" xml:space="preserve"><value>Tap “Add channel”.</value></data>
+  <data name="tr_s1c" xml:space="preserve"><value>Type vizualhub and tap “Add”.</value></data>
+  <data name="tr_s2T" xml:space="preserve"><value>The “Black &amp; white” mix</value></data>
+  <data name="tr_s2a" xml:space="preserve"><value>Open the “Mixes” tab.</value></data>
+  <data name="tr_s2b" xml:space="preserve"><value>Tap “New mix”.</value></data>
+  <data name="tr_s2c" xml:space="preserve"><value>The name is filled in. Keep “Newest” under “What to take” and tap “Next”.</value></data>
+  <data name="tr_s3T" xml:space="preserve"><value>The “Picked” mix</value></data>
+  <data name="tr_s3a" xml:space="preserve"><value>One more mix. Tap “New mix”.</value></data>
+  <data name="tr_s3b" xml:space="preserve"><value>Under “What to take”, choose “Pick” and tap “Next”.</value></data>
+  <data name="tr_s3c" xml:space="preserve"><value>Select portrait pictures from different channels. Switch channels at the top.</value></data>
+  <data name="tr_s3tip" xml:space="preserve"><value>Tip: “Orientation → Portrait” hides the rest.</value></data>
+  <data name="tr_s4T" xml:space="preserve"><value>Placement</value></data>
+  <data name="tr_s4a" xml:space="preserve"><value>This is the “Picked” page. Open “Placement”.</value></data>
+  <data name="tr_s4b" xml:space="preserve"><value>Choose “Fit” and tap “Done”: the whole picture shows, nothing is cut off.</value></data>
+  <data name="tr_s5T" xml:space="preserve"><value>Two screens</value></data>
+  <data name="tr_s5a" xml:space="preserve"><value>Go to the “Wallpaper” tab.</value></data>
+  <data name="tr_s5b" xml:space="preserve"><value>Home screen: tap “Set up”.</value></data>
+  <data name="tr_s5c" xml:space="preserve"><value>Use “{name}”, order “Shuffle”, every hour — then “Done”.</value></data>
+  <data name="tr_s5d" xml:space="preserve"><value>Now the lock screen: tap “Set up”.</value></data>
+  <data name="tr_s5e" xml:space="preserve"><value>Use “{name}”, “Newest first”, every 3 hours — then “Done”.</value></data>
+  <data name="tr_s6T" xml:space="preserve"><value>All done!</value></data>
+  <data name="tr_s6b" xml:space="preserve"><value>The screens change by themselves now. Channels, mixes and screens are in the tabs below. You can take the tour again in Settings.</value></data>
+  <data name="tr_skipAll" xml:space="preserve"><value>Skip the tour</value></data>
+  <data name="tr_skipB" xml:space="preserve"><value>There are no mixes yet and the screens aren’t set up — you’ll do it without hints.</value></data>
+  <data name="tr_skipBack" xml:space="preserve"><value>Back to the tour</value></data>
+  <data name="tr_skipOk" xml:space="preserve"><value>I’ll figure it out</value></data>
+  <data name="tr_skipStep" xml:space="preserve"><value>Skip this step</value></data>
+  <data name="tr_skipStepB" xml:space="preserve"><value>You can skip this step and add the channel later.</value></data>
+  <data name="tr_skipT" xml:space="preserve"><value>Skip the tour?</value></data>
+  <data name="tr_start" xml:space="preserve"><value>Start</value></data>
+  <data name="tr_step" xml:space="preserve"><value>Step {n} of {total}</value></data>
   <data name="tray_about" xml:space="preserve"><value>About {app}…</value></data>
   <data name="tray_folder" xml:space="preserve"><value>Open folder</value></data>
   <data name="tray_hide" xml:space="preserve"><value>Don’t show this one</value></data>
@@ -798,6 +934,8 @@
   <data name="view_set" xml:space="preserve"><value>Set…</value></data>
   <data name="view_toMix" xml:space="preserve"><value>Add to mix</value></data>
   <data name="view_undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="wall_noMixB" xml:space="preserve"><value>Screens take pictures from mixes. Make the first one, then put it here.</value></data>
+  <data name="wall_noMixT" xml:space="preserve"><value>Start with a mix</value></data>
   <data name="warn_body" xml:space="preserve"><value>This picture will stay until you change it. You can bring the mix back on the “Wallpaper” tab.</value></data>
   <data name="warn_now" xml:space="preserve"><value>It’s showing the “{name}” mix now, {every}.</value></data>
   <data name="warn_nowN" xml:space="preserve"><value>It’s showing the “{name}” mix and {n} more now, {every}.</value></data>

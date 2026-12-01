@@ -360,6 +360,29 @@ internal sealed partial class PhoneUi
     /// 20b–20e: "Add channel" — a sheet over the keyboard with the name field; the channel is checked (as in stage 2) and
     /// added at the end with the defaults (10 newest of the platform's orientation); the sync starts by itself.
     /// </summary>
+    /// <summary>E9: the pictures on the screens and the next three of each queue stay when the cache is cleared.</summary>
+    private List<Twp.Core.ChannelImage> KeptForClear()
+    {
+        var keep = new List<Twp.Core.ChannelImage>();
+        if (_app.Host.Screens is not { } screens) return keep;
+        foreach (var s in new[] { Twp.Core.Mixes.ScreenKind.Home, Twp.Core.Mixes.ScreenKind.Lock })
+        {
+            if (screens.CurrentOf(s) is { } c) keep.Add(c);
+            keep.AddRange(screens.Upcoming(s, 3));
+        }
+        return keep;
+    }
+
+    private static string SizeText(long b)
+    {
+        var uk = T.Culture.TwoLetterISOLanguageName == "uk";
+        return b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.0", T.Culture) + "\u00a0" + (uk ? "ГБ" : "GB")
+            : (b / 1048576.0).ToString("0.0", T.Culture) + "\u00a0" + (uk ? "МБ" : "MB");
+    }
+
+    /// <summary>0.3.1: the tour's check of the channel typed (null: fine; else the error shown under the field).</summary>
+    internal Func<string, string?>? TourAddCheck { get; set; }
+
     internal void ShowAddChannel()
     {
         var box = new TextBox { Name = "AddChannelBox", PlaceholderText = T.Get("set.channelAddPh"), MinHeight = 44 };
@@ -403,6 +426,7 @@ internal sealed partial class PhoneUi
             var s = _app.Engine.Settings;
             var raw = (box.Text ?? "").Trim();
             if (raw.Any(char.IsWhiteSpace) || !Twp.Core.TelegramNames.TryParseChannel(raw, out var name)) { Error(T.Get("set.channelInvalid")); return; }
+            if (TourAddCheck?.Invoke(name) is { } tourError) { Error(tourError); return; } // 0.3.1: the tour's step 1 wants @vizualhub
             if (s.AllChannels.Contains(name, StringComparer.OrdinalIgnoreCase)) { Error(T.Get("set.channelDup", ("channel", name))); return; }
             if (s.AllChannels.Count >= Twp.Core.Settings.TwpSettings.MaxChannels) { Error(T.Get("set.channelsMax", ("n", Twp.Core.Settings.TwpSettings.MaxChannels))); return; }
             checking = true;
@@ -474,6 +498,26 @@ internal sealed partial class PhoneUi
         var lastTap = DateTime.MinValue;
         view.SaveLogRequested += () => _ = SaveLogAsync();
         view.HintsRequested += ShowHintsAgain;
+        // 0.3.1: the tour again (32s2), and «Почати з нуля» (32s4).
+        view.TourRequested += () => ShowConfirm(T.Get("gs.tourT"), T.Get("gs.tourB"), T.Get("set.cancel"), T.Get("tr.start"), danger: false, () =>
+        {
+            Shell.SwitchTab(NavTab.Wallpapers);
+            Shell.PopToRoot();
+            RestartTour(1);
+        });
+        view.ClearCacheRequested += () =>
+        {
+            // 32s5: what would go — the cache less the pictures on the screens and the next ones in their queues.
+            var keep = KeptForClear();
+            var size = Math.Max(0, _app.Engine.PicturesBytes() - keep.Sum(k => _app.Engine.PathOf(k) is { } p ? new FileInfo(p).Length : 0));
+            ShowConfirm(T.Get("gs.clearT"), T.Get("gs.clearB", ("size", SizeText(size))), T.Get("set.cancel"), T.Get("gs.clearOk"), danger: false, async () =>
+            {
+                var freed = await Task.Run(() => _app.Engine.ClearCache(keep.Select(i => i.CacheFileName)));
+                Shell.ShowToast(T.Get("gs.cleared", ("size", SizeText(freed))));
+                ShowSettings();
+            });
+        };
+        view.StartOverRequested += () => ShowConfirm(T.Get("gs.resetT"), T.Get("gs.resetB"), T.Get("set.cancel"), T.Get("gs.reset"), danger: true, () => _ = StartOverAsync());
         view.ToastRequested += Shell.ShowToast;
         page = new PhonePage
         {
@@ -610,6 +654,7 @@ internal sealed partial class PhoneUi
         _homeView?.Update();
         if (_tabsShown) UpdateTabs();
         _settingsView?.UpdateStatus();
+        if (_tour31 is not null) TourTick(); // 0.3.1: the tour follows the engine's changes at once too (not only its timer)
     }
 
     /// <summary>New UI language: the pages are made again with the new texts.</summary>

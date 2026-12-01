@@ -19,9 +19,33 @@ public sealed partial class WallpaperEngine
     /// last word of the field; "#" asks for tags only), the most frequent first, tags before words of the same count;
     /// none already in <paramref name="taken"/>. Empty prefix: the most frequent ones.
     /// </summary>
-    public IReadOnlyList<WordHint> WordHints(string channel, string? prefix, IReadOnlyCollection<string> taken, int max = 8)
+    public IReadOnlyList<WordHint> WordHints(string channel, string? prefix, IReadOnlyCollection<string> taken, int max = 8) =>
+        Hints(WordsOf(channel), prefix, taken, max);
+
+    /// <summary>0.3.1 (RC031 1.4): a rule over several channels — their words together, the counts added up.</summary>
+    public IReadOnlyList<WordHint> WordHints(IEnumerable<string> channels, string? prefix, IReadOnlyCollection<string> taken, int max = 8)
     {
-        var all = WordsOf(channel);
+        var names = channels.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (names.Count == 1) return WordHints(names[0], prefix, taken, max);
+        var sum = new Dictionary<(string, bool), int>();
+        foreach (var w in names.SelectMany(WordsOf)) sum[(w.Text, w.IsTag)] = sum.GetValueOrDefault((w.Text, w.IsTag)) + w.Posts;
+        IReadOnlyList<WordHint> all = [.. sum.Select(kv => new WordHint(kv.Key.Item1, kv.Key.Item2, kv.Value))
+            .OrderByDescending(w => w.IsTag).ThenByDescending(w => w.Posts).ThenBy(w => w.Text, StringComparer.Ordinal)];
+        return Hints(all, prefix, taken, max);
+    }
+
+    /// <summary>0.3.1: none of the channels has a word in its captions (all read ones have posts).</summary>
+    public bool HasNoCaptions(IEnumerable<string> channels)
+    {
+        var names = channels.ToList();
+        return names.Count > 0 && names.Any(c => _index.Images(c).Count > 0) && names.All(c => WordsOf(c).Count == 0);
+    }
+
+    /// <summary>0.3.1 (RC031 1.4, «слова ще збираються»): no channel's index has a post yet.</summary>
+    public bool WordsPending(IEnumerable<string> channels) => channels.All(c => _index.Images(c).Count == 0 && _index.Existing(c) is not { ReachedStart: true });
+
+    private static IReadOnlyList<WordHint> Hints(IReadOnlyList<WordHint> all, string? prefix, IReadOnlyCollection<string> taken, int max)
+    {
         var p = (prefix ?? "").Trim();
         var tagsOnly = p.StartsWith('#');
         var stem = KeywordMatcher.Tokens(p).FirstOrDefault() ?? "";

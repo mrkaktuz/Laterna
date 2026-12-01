@@ -17,6 +17,8 @@ public sealed class AppPaths(string root)
     /// <summary>0.3.0: both screens' plans, queues and histories.</summary>
     public string ScreensFile => Path.Combine(Root, "screens.json");
     public string IndexFile => Path.Combine(Root, "index.json");
+    /// <summary>0.3.1: which cache files are master copies (and for which screen).</summary>
+    public string MastersFile => Path.Combine(Root, "masters.json");
     public string StateFile => Path.Combine(Root, "state.json");
     /// <summary>I7 (Android): present while a new installation waits for the person to choose the first wallpaper.</summary>
     public string FirstChoiceFile => Path.Combine(Root, "first-choice.pending");

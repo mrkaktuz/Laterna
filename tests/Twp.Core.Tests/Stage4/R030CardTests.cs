@@ -23,6 +23,7 @@ public class R030CardTests
         foreach (var i in Enumerable.Range(1, posts)) t.InlineThumbs[(MultiTelegram.Img("a_pics", i) with { Width = 1080, Height = 1920 }).Key] = [(byte)((mono ?? []).Contains(i) ? 1 : 2)];
         f.Engine.ClassifyInline = b => Info(b[0] == 1 ? ColorTag.Mono : ColorTag.Blue);
         Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["a_pics"], IntervalMinutes = 30 }));
+        OldBuiltIns.Write(f.Paths.MixesFile); // 0.3.1: the three of 0.3.0-dev, made own ones by the store
         var mixes = new MixStore(f.Paths.MixesFile);
         var screens = new Screens(f.Engine, mixes, f.Wallpaper, f.Paths.ScreensFile, f.Clock);
         f.Engine.SetSource(t);

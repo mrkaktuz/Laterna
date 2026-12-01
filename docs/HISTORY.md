@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- 0.3.1 (in work): a **deep index** — after a sync the app reads each channel's older posts (no files, only the posts
+  and their tiny previews) until it knows its 1000 newest pictures, its start or 3000 posts, at most one request every
+  1.5 s; it goes on after a restart and waits out Telegram's pauses. A channel's page shows all of them at once, so its
+  colour and orientation filters work over the whole channel; older pictures still come page by page, below a line
+  «Далі — старіші дописи з Telegram». «Індексую… знайдено N» / «Індекс у черзі» on the channel's row and page. Word
+  hints count the whole index (for a rule over several channels, together). A channel removed from the list loses its
+  index.
+- 0.3.1 (in work, Android): **no built-in mixes** — a new install has none and four channels; a **tour** after the first
+  load leads through the app with the person's own taps: add @vizualhub, make «Чорно-білі» (a rule) and «Вибрані»
+  (pictures picked in the channels — the new «Вибрати» way of a mix), set «Вписати» for one, put one mix on the home
+  screen and the other on the lock screen with another order and interval. It checks each form and says what to fix;
+  it can be skipped (it asks first) and taken again from the settings. The first load shows the channels being read,
+  without the tabs or the gear. Updating from 0.3.0-dev, the three built-in mixes become own ones (same names, content,
+  rules and screens). «Нова добірка»: Нові / За словом / Вибрати; word hints under "By word" from the channels' whole
+  index; one filter strip «Колір ▾ | Орієнтація ▾ | Альбоми / Кожна» on a channel's page, «Вибрати» and a mix's page
+  (without albums there); the choosing bar is an ordinary page bar.
+- 0.3.1 (in work, Android): **notifications** — «Нові шпалери» (one after a sync that brought new posts; not the first
+  sync of a channel, not the deep index, not the first run after an update, not while the app is on screen) and «Нові
+  версії» (once per version); local, no server; the permission is asked only from a card on «Шпалери» (once, after the
+  tour) or from a switch in the settings; refused in Android → the switches say so and open Android's settings. On the
+  lock screen a notification shows only "Laterna". **Settings**: «Місце на телефоні» (the pictures against the limit,
+  the index) with «Очистити кеш» (the pictures on the screens and the next ones stay); «Пройти тур знову»; in the hidden
+  Diagnostics «Почати з нуля» (like a new install, signed in). Tracking edited posts moves to 0.3.2.
+- 0.3.1 (in work, Android): **master copies** — a downloaded picture is kept scaled down to the screen for "Fill" (the
+  same format, nothing the screen can show is lost; a picture not bigger than that stays as it is), so the cache holds
+  many more pictures in the same limit. The older cache is done the same way while the app is open. **Save** downloads
+  the original again (the file Telegram has). A larger screen gets the originals again.
 - 0.3.0 (in work, Android): a new start — three tabs at the bottom (**Channels · Wallpapers · Mixes**; each keeps its
   page, "Back" from Channels or Mixes goes to Wallpapers). **Wallpapers** shows the home screen and the lock screen
   side by side: what is on each now (with a hint of the icons or the clock over it), the mix and how often, the next

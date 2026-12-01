@@ -32,6 +32,11 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         var engine = AppHost.Current.Engine;
         var host = AppHost.Current;
         engine.AutoSyncAllowedProbe = () => !host.NetworkMetered();
+        // 0.3.1 (В7): originals become master copies for this screen; the old cache waits while the tour runs.
+        engine.MakeMaster = Platform.AndroidMasterCopy.Make;
+        engine.MasterNeed = AndroidWallpaperSetter.DisplaySize;
+        engine.MastersHeld = () => host.TourRunning?.Invoke() == true;
+        Notifications(engine, host);
         // 0.3.0: the rotation job runs at the shortest interval of the screens that follow mixes.
         BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
         engine.SettingsApplied += _ => BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
@@ -42,6 +47,43 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
     }
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => base.CustomizeAppBuilder(builder).WithInterFont();
+
+    /// <summary>
+    /// 0.3.1 (В10): «Нові шпалери» after a sync with new posts — not while the app is on screen, not in the first run after
+    /// an update (its first sync may bring a lot that is not new to the person); «Нова версія» once per version.
+    /// </summary>
+    private void Notifications(Twp.Core.Engine.WallpaperEngine engine, AppHost host)
+    {
+        try { Platform.AndroidNotifications.EnsureChannels(this); }
+        catch (Java.Lang.Exception) { Twp.Core.AppLog.Warn("Notification channels not made."); }
+        Platform.AndroidNotifications.Answered += granted => host.NotificationsAnswered?.Invoke(granted);
+        var dir = host.Paths.Root;
+        var versionFile = System.IO.Path.Combine(dir, "notify-version");
+        var updatedNow = !File.Exists(versionFile) || File.ReadAllText(versionFile).Trim() != host.Version;
+        try { File.WriteAllText(versionFile, host.Version); } catch (IOException) { }
+        // Review: the first *completed sync* after an install or an update is quiet (not the first announcement).
+        var startSync = engine.Status.LastSync;
+        DateTimeOffset? quietSync = null;
+        engine.StatusChanged += st => { if (updatedNow && quietSync is null && st.LastSync is { } ls && ls != startSync) { quietSync = ls; updatedNow = false; } };
+        engine.NewPictures += counts =>
+        {
+            if (updatedNow || engine.Status.LastSync == quietSync) return; // that first sync
+            if (host.TourRunning?.Invoke() == true) return;              // not during the tour (RC031 1.8)
+            if (!engine.Settings.NotifyNew || MainActivity.Resumed) return;
+            var active = engine.Settings.AllChannels.Where(c => !engine.Settings.RuleOf(c).Off).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var shown = counts.Where(kv => active.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+            if (shown.Count > 0) Platform.AndroidNotifications.ShowNew(this, shown);
+        };
+        if (host.Updater is { } updater)
+            updater.Changed += st =>
+            {
+                if (st.State != Twp.Core.Update.UpdateState.Available || st.Version is not { } v || !engine.Settings.NotifyUpdates || MainActivity.Resumed) return;
+                var marker = System.IO.Path.Combine(dir, "notify-update-" + string.Concat(v.Where(ch => char.IsLetterOrDigit(ch) || ch is '.' or '-')));
+                if (File.Exists(marker)) return;
+                try { File.WriteAllBytes(marker, []); } catch (IOException) { }
+                Platform.AndroidNotifications.ShowUpdate(this, v);
+            };
+    }
 
     private static AppHost CreateHost(Context context)
     {
@@ -74,6 +116,10 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
             CanInstallPackages = () => Platform.AndroidInstaller.CanInstall(context),
             OpenInstallPermission = () => Platform.AndroidInstaller.OpenPermission(context),
             InstallPackage = path => Platform.AndroidInstaller.Install(context, path),
+            NotificationsAllowed = () => Platform.AndroidNotifications.Allowed(context),
+            NotificationsRefused = () => Platform.AndroidNotifications.Refused(context),
+            AskNotifications = () => Platform.AndroidNotifications.Ask(context),
+            OpenNotificationSettings = () => Platform.AndroidNotifications.OpenSettings(context),
             SaveToGallery = (path, name, mime) => Task.Run(() => Platform.AndroidGallery.Save(context, path, name, mime)),
             AnimationScale = () => global::Android.Provider.Settings.Global.GetFloat(context.ContentResolver, global::Android.Provider.Settings.Global.AnimatorDurationScale, 1f),
             Protector = new KeystoreProtector(),

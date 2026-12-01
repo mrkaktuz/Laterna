@@ -34,6 +34,20 @@ public sealed class RuleView : UserControl
     private readonly StackPanel _perRows = new() { Name = "RulePerRows" };
     private readonly Avalonia.Threading.DispatcherTimer _debounce = new() { Interval = TimeSpan.FromSeconds(1) };
 
+    /// <summary>0.3.1: the rule as it is now in the form (the tour's checklist).</summary>
+    internal MixRule Current => Copy(_rule);
+
+    /// <summary>Tests: the form's rule as if filled in by hand.</summary>
+    internal void SetForTests(MixRule rule)
+    {
+        var r = Copy(rule);
+        _rule.AllChannels = r.AllChannels; _rule.Channels = r.Channels; _rule.Take = r.Take; _rule.Count = r.Count; _rule.Orientation = r.Orientation;
+        _rule.Keywords = r.Keywords; _rule.PerChannel = r.PerChannel; _rule.Colors = r.Colors;
+    }
+
+    /// <summary>0.3.1: the word hints under the field (tests).</summary>
+    internal WordHintsRow? Hints { get; private set; }
+
     public RuleView(AppController app, Screens screens, MixRule rule, bool creating)
     {
         _app = app;
@@ -188,6 +202,10 @@ public sealed class RuleView : UserControl
         _words.TextChanged += (_, _) => { _rule.Keywords = _words.Text ?? ""; Touched(now: false); };
         _wordPanel.Children.Add(new Border { Height = 12 });
         _wordPanel.Children.Add(_words);
+        // 0.3.1 (32l): the words of all the rule's channels (off ones per channel left out), from their whole index.
+        Hints = new WordHintsRow(_app, _words, () => [.. (_rule.AllChannels ? _app.Engine.Settings.AllChannels : _rule.Channels)
+            .Where(c => _rule.PerChannel?.TryGetValue(c, out var own) != true || own?.Off != true)], T.Get("rule.suggName"), "rule.noCaptions");
+        _wordPanel.Children.Add(Hints);
         _newestPanel.IsVisible = _rule.Take == MixTake.Latest;
         _wordPanel.IsVisible = _rule.Take == MixTake.Keywords;
         _body.Children.AddRange([_newestPanel, _wordPanel]);

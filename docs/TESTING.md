@@ -303,6 +303,43 @@ Storage → Clear data):
    themselves. Back to "Wi-Fi only": the note comes back as in step 12.
 
 
+## 0.3.1-dev — run (Android)
+
+Two passes: **A** — a clean install (uninstall Laterna first); **B** — 0.3.1-dev over 0.3.0-dev (do not uninstall).
+
+**A. Clean install**
+1. Sign in. A page "Getting Laterna ready" lists the four channels (asichakdesign, interfacexforge, wallpapers,
+   androidwalls) with "looking… / done / waiting", a bar and "Pictures found: N"; no bottom bar, no gear, no buttons.
+   Turn on airplane mode here: "No connection" with **Try again** and **Sign out of Telegram**.
+2. As soon as one channel is done: "Let's set it up together" — **Start** / **Skip the tour**. **Skip the tour** asks
+   (the safe button has the focus), **Back to the tour** returns.
+3. **Start.** Step 1: only the **Channels** tab works (taps elsewhere do nothing); **Add channel**; type another name
+   → "This step needs @vizualhub", **Add** saves nothing; type vizualhub → added → **Next**.
+4. Step 2 «Чорно-білі»: **Mixes** → **New mix** → the name is filled in, «Нові» → **Next**. On the rule the card at the
+   bottom lists 5 items; tap **Create** with something wrong (e.g. 4 from each) — nothing is made, the card names the
+   field; fix it (5 each, portrait, colour only black & white, one channel "skip") → the mix page opens.
+5. Step 3 «Вибрані»: **New mix** → «Вибрати» → **Pick pictures**; tick pictures in two channels (the chips show the
+   counts; **Orientation → Portrait** hides the rest); with 2 or with a landscape one **Done** is refused with the reason.
+6. Step 4: on «Вибрані» **Placement** → **Fit**. Step 5: **Wallpapers** → home **Set up** → «Вибрані», random, hourly →
+   **Done**; lock **Set up** → «Чорно-білі», newest first, 3 h (the same mix/order/interval as home is refused).
+7. Step 6 "All done!" → the bottom bar and the gear appear; both screens change. Kill the app in the middle of a second
+   try (Settings → **Take the tour again**) — the next start goes on from that step.
+8. Channels: a channel's row shows "Indexing… N found" for a while, then nothing; its page filters by **Colour ▾**,
+   **Orientation ▾** and **Albums / Each** over the whole channel; scrolling past the index shows "Older posts from
+   Telegram below". Word hints under "By word" in a rule and in "Per channel" (a tap adds a word, no keyboard).
+9. After the tour and a sync: the card "Get notified?" on Wallpapers (once). **Turn on** → Android asks. With new posts
+   in a channel and Laterna in the background: one "New wallpapers" notification; a tap opens Wallpapers. On the lock
+   screen it shows "Laterna" only when Android hides notification content.
+10. Settings → **Storage**: pictures and index sizes; **Clear cache** asks with the size, the screens keep their
+    pictures. Diagnostics (5 taps on the title) → **Start from scratch** → like a new install, still signed in, the tour.
+11. **Save** on a picture: the original lands in Photos (Pictures/Laterna) with the original's size.
+
+**B. Over 0.3.0-dev**
+1. No tour; the three former built-in mixes are own ones (same names, content, screens), any can be renamed and
+   deleted; the channels stay (vizualhub included).
+2. Over the next minutes the cache shrinks (master copies), Settings → Storage shows less; pictures look the same.
+3. No "New wallpapers" notification for the first sync after the update.
+
 ## 0.3.0-dev — run (Android, a clean install)
 
 Uninstall the previous Laterna first (0.3.0 starts clean). Use a test account with 2–3 wallpaper channels, one of them

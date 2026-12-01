@@ -78,6 +78,9 @@ public sealed class PhoneShell : UserControl
     private readonly ContentControl _leading = new() { VerticalAlignment = VerticalAlignment.Center };
     private StackPanel _titleRow = null!;
     private Thickness _safe;
+
+    /// <summary>The room the system bars take (the tour's full-screen first load keeps clear of them).</summary>
+    internal Thickness Safe => _safe;
     private double _keyboard;
 
     public PhoneShell()
@@ -141,14 +144,50 @@ public sealed class PhoneShell : UserControl
         Grid.SetRow(_nav, 2);
         Grid.SetRowSpan(_modal, 3);
         Grid.SetRowSpan(_toast, 3);
+        Grid.SetRowSpan(_tourLayer, 3);
         root.Children.Add(_bar);
         root.Children.Add(_host);
         root.Children.Add(_nav);
         root.Children.Add(_modal);
         root.Children.Add(_toast);
+        root.Children.Add(_tourLayer); // 0.3.1: the tour over everything, sheets and menus included
         Content = root;
         AttachedToVisualTree += (_, _) => OnAttached();
     }
+
+    // 0.3.1 (32b–32h): the tour's own layer — only what it draws takes taps (its dimming has a hole over the target).
+    private readonly Canvas _tourLayer = new() { Name = "TourLayer", IsVisible = false };
+
+    /// <summary>0.3.1: shows the tour's drawing (null hides it).</summary>
+    public void SetTour(IEnumerable<Control>? parts)
+    {
+        _tourLayer.Children.Clear();
+        if (parts is null) { _tourLayer.IsVisible = false; return; }
+        foreach (var p in parts) _tourLayer.Children.Add(p);
+        _tourLayer.IsVisible = true;
+    }
+
+    /// <summary>The tour's layer (tests).</summary>
+    internal Canvas TourLayer => _tourLayer;
+
+    /// <summary>0.3.1: no bottom bar at all (the first load, the tour's start).</summary>
+    public bool NavSuppressed
+    {
+        get => _navSuppressed;
+        set { _navSuppressed = value; RefreshBar(); }
+    }
+    private bool _navSuppressed;
+
+    /// <summary>0.3.1: no "back" button in the bar (the tour's pages).</summary>
+    public bool BackHidden
+    {
+        get => _backHidden;
+        set { if (_backHidden == value) return; _backHidden = value; RefreshBar(); }
+    }
+    private bool _backHidden;
+
+    /// <summary>0.3.1: "Back" while the tour leads: true = swallowed (a sheet or a menu still closes).</summary>
+    public Func<bool>? BackGuard { get; set; }
 
     private readonly Border _toast;
     private readonly TextBlock _toastText;
@@ -372,7 +411,7 @@ public sealed class PhoneShell : UserControl
     private void UpdateNav()
     {
         var p = Top;
-        _nav.IsVisible = _tabRoot is not null && p is not null && !p.NoNav && !p.NoBar && p.BarHidden?.Invoke() != true && _keyboard <= 0;
+        _nav.IsVisible = _tabRoot is not null && p is not null && !p.NoNav && !p.NoBar && p.BarHidden?.Invoke() != true && _keyboard <= 0 && !_navSuppressed;
         if (!_nav.IsVisible) return;
         for (var i = 0; i < 3; i++)
         {
@@ -448,7 +487,7 @@ public sealed class PhoneShell : UserControl
         if (Top is not { } p) return;
         _title.Text = p.Title();
         var root = _stack.Count == 1 && p.BackOnRoot?.Invoke() != true;
-        _back.IsVisible = !root;
+        _back.IsVisible = !root && !_backHidden;
         _brand.IsVisible = p.Brand;
         _title.IsVisible = !p.Brand;
         _title.Margin = new Thickness(root ? 12 : 4, 0, 16, 0);
@@ -502,6 +541,7 @@ public sealed class PhoneShell : UserControl
             return true;
         }
         if (Top is not { } top) return false;
+        if (BackGuard?.Invoke() == true) return true;
         if (top.Back is { } back && back()) return true;
         if (_stack.Count <= 1)
         {

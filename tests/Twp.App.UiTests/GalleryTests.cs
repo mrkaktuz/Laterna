@@ -78,7 +78,9 @@ public partial class GalleryTests
                 Wait.For(200);
                 maxLive = Math.Max(maxLive, g.LiveBitmaps);
                 Assert.Equal(1000, g.LoadedCount);
-                Assert.Equal(10, tg.Pages.Count);                                    // 100 messages a request, each page once
+                // 100 messages a request, each page once; 0.3.1 (Е2): what the channel's index holds needs no request.
+                Assert.True(tg.Pages.Count <= 10, $"{tg.Pages.Count} requests");
+                Assert.Equal(tg.Pages.Count, tg.Pages.Distinct().Count());
                 // Only the rows on screen and a few around them hold pictures (4 columns here).
                 Assert.True(maxLive <= g.Columns * 10, $"{maxLive} pictures at once with {g.Columns} columns");
                 var thumbs = tg.Thumbs;

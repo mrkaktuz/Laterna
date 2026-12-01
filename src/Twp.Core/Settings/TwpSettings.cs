@@ -60,7 +60,11 @@ public sealed record TwpSettings
     /// The channels of a new installation (no settings.json yet; I8 Ф3). Third-party public channels, not affiliated
     /// with Laterna (README). A file without "channels" (0.1.0) keeps its own one channel instead.
     /// </summary>
-    public static readonly IReadOnlyList<string> DefaultChannels = ["vizualhub", "asichakdesign", "interfacexforge", "wallpapers", "androidwalls"];
+    /// 0.3.1 (RC031 1.2): four; the tour has the person add <see cref="TourChannel"/> as the fifth.
+    public static readonly IReadOnlyList<string> DefaultChannels = ["asichakdesign", "interfacexforge", "wallpapers", "androidwalls"];
+
+    /// <summary>0.3.1: the channel the tour's first step adds.</summary>
+    public const string TourChannel = "vizualhub";
     public const int MaxChannels = 10;
     public const int MinLatestCount = 10, MaxLatestCount = 1000;
     public const int MinCacheGb = 1, MaxCacheGb = 50;
@@ -134,6 +138,12 @@ public sealed record TwpSettings
     public UiTheme Theme { get; init; } = UiTheme.System;
     /// <summary>Stage 2: check GitHub Releases every 3 hours (stage 4) and install a new version on the next start. Missing → on.</summary>
     public bool AutoUpdate { get; init; } = true;
+
+    /// <summary>0.3.1 (В10, Android): the notification «Нові шпалери» (the system's permission decides too).</summary>
+    public bool NotifyNew { get; init; } = true;
+
+    /// <summary>0.3.1 (В10, Android): the notification «Нова версія».</summary>
+    public bool NotifyUpdates { get; init; } = true;
 
     /// <summary>
     /// Stage 4 (I1): a channel's own source (mode and parameters), by channel name; a channel without one, or a field

@@ -204,6 +204,7 @@ public sealed partial class WallpaperEngine
             var until = _clock.UtcNow.AddSeconds(ex.Seconds);
             if (_floodUntil is not { } f || f < until) _floodUntil = until;
             if (_retryAt is not { } r || r < until) _retryAt = until;
+            _deepCts?.Cancel(); // review Е2: the deep run stops too (the sync after the wait starts it again)
         }
         AppLog.Warn($"Gallery paused: Telegram asks to wait {ex.Seconds} s.");
         Raise();
@@ -217,6 +218,11 @@ public sealed partial class WallpaperEngine
     /// </summary>
     public async Task<GalleryPage> LoadGalleryPageAsync(string channel, int beforeMessageId, CancellationToken ct = default)
     {
+        // E2: what the index holds is served from it — the newest posts since the last sync come with one request on top,
+        // and only past the index's oldest post do the pages come from the network again (as before).
+        var known = IndexedRange(channel);
+        if (known is { } k && beforeMessageId > k.Oldest && beforeMessageId <= k.Newest + 1)
+            return FromIndex(channel, beforeMessageId, k, []);
         var source = GallerySource();
         try
         {
@@ -224,6 +230,13 @@ public sealed partial class WallpaperEngine
             NotePhoto(channel, reference);
             if (ChannelTitle.Clean(reference.Title) is { } title) lock (_gate) _titles[channel] = title;
             if (reference.ContentProtected) throw new ContentProtectedException(channel);
+            if (beforeMessageId == 0 && known is { } top && top.ChannelId == reference.Id)
+            {
+                var newer = await source.GetImagesAsync(reference, top.Newest, GalleryPageMessages, 0, ct).ConfigureAwait(false);
+                LearnInline(newer);
+                // Nothing newer, or all of it in one page: the index follows without a gap.
+                if (newer.NewestId == 0 || newer.OldestId <= top.Newest + 1) return FromIndex(channel, top.Newest + 1, top, newer.Images);
+            }
             var images = new List<ChannelImage>();
             var before = beforeMessageId;
             for (var request = 0; request < GalleryRequestsPerPage; request++)
@@ -242,6 +255,26 @@ public sealed partial class WallpaperEngine
 
         static List<ChannelImage> Ordered(List<ChannelImage> images) =>
             [.. images.OrderByDescending(i => i.MessageId).DistinctBy(i => (i.MessageId, i.DocumentId))];
+    }
+
+    /// <summary>The span of posts the index has read without a gap (newest..oldest), or null when it has none.</summary>
+    private (int Newest, int Oldest, bool AtStart, long ChannelId)? IndexedRange(string channel)
+    {
+        if (_index.Existing(channel) is not { } idx) return null;
+        int newest = idx.NewestScannedId, oldest = idx.OldestScannedId;
+        if (newest <= 0 || oldest <= 0 || idx.ChannelId == 0) return null;
+        return (newest, oldest, idx.ReachedStart || oldest <= 1, idx.ChannelId);
+    }
+
+    /// <summary>
+    /// The index's pictures below <paramref name="before"/> (with <paramref name="newer"/> on top) as one page; the next
+    /// one starts at the index's oldest post (from the network), or there is none when the index reaches the start.
+    /// </summary>
+    private GalleryPage FromIndex(string channel, int before, (int Newest, int Oldest, bool AtStart, long ChannelId) range, IReadOnlyList<ChannelImage> newer)
+    {
+        var images = newer.Concat(_index.Images(channel).Where(i => i.MessageId < before && i.MessageId >= range.Oldest))
+            .OrderByDescending(i => i.MessageId).DistinctBy(i => (i.MessageId, i.DocumentId)).ToList();
+        return range.AtStart ? new GalleryPage(images, 0, End: true) : new GalleryPage(images, range.Oldest, End: false);
     }
 
     // ---- channel avatars (I8 Ф5) ----------------------------------------------------------------------------------
@@ -439,6 +472,7 @@ public sealed partial class WallpaperEngine
                 await source.DownloadAsync(image, fs, progress, ct).ConfigureAwait(false);
             _cache.Commit(part, image);
             part = null;
+            MasterLater(image.CacheFileName);
         }
         catch (FloodWaitException ex) { NoteFlood(ex); throw; }
         catch (Exception ex) when (ex is ImageGoneException or ImageTooLargeException) { return null; }

@@ -23,6 +23,11 @@ public sealed class ScreensView : UserControl
     private readonly StackPanel _body = new() { Name = "ScreensBody", Margin = new Thickness(16, 4, 16, 16) };
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _banners = new() { Name = "Banners", Spacing = 12 };
+    // 0.3.1 (32t): the notifications' offer card, set by the page (once).
+    private readonly ContentControl _offer = new() { Name = "OfferSlot" };
+
+    /// <summary>0.3.1 (32t): the offer card over the screens' cards (null: none).</summary>
+    internal void SetOffer(Control? card) { if (_offer.Content != card) _offer.Content = card; }
     private readonly Border _intro;
     private readonly Button _introStart = new() { Name = "IntroStart", Classes = { "primary" }, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -44,7 +49,7 @@ public sealed class ScreensView : UserControl
         _home = new ScreenCard(this, ScreenKind.Home);
         _lock = new ScreenCard(this, ScreenKind.Lock);
         _intro = BuildIntro();
-        _body.Children.AddRange([_banners, _intro, _home, _lock]);
+        _body.Children.AddRange([_banners, _offer, _intro, _home, _lock]);
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Content = _scroll;
         _screens.Changed += OnChanged;
@@ -66,7 +71,8 @@ public sealed class ScreensView : UserControl
     /// <summary>A tap on a card's picture: the picture on that screen (the mix's view comes with 31n).</summary>
     public event Action<ScreenKind>? PreviewRequested;
     /// <summary>"Start" on the start card, or the first choice opening by itself once (31b).</summary>
-    public event Action<bool>? FirstChoiceRequested;
+    /// <summary>0.3.1 (32r2): «Нова добірка» from the card of "no mixes yet".</summary>
+    public event Action? AddMixRequested;
     public event Action? SignIn;
     public event Action? ChannelsRequested;
     public event Action? InstallRequested;
@@ -98,7 +104,6 @@ public sealed class ScreensView : UserControl
     internal string? BannerForTests { get; set; }
     internal SelfUpdate? SelfUpdateForTests { get; set; }
     internal DateTimeOffset? NowForTests { get; set; }
-    internal (int Home, int Mono, bool BwDone)? FirstForTests { get; set; }
     internal Func<string?>? PathForTests { get; set; }
 
     // ---- the self-update banner (31f, 31f3) ---------------------------------------------------------------------
@@ -133,14 +138,8 @@ public sealed class ScreensView : UserControl
 
     internal string? PathOf(ChannelImage? image) => image is null ? null : PathForTests is { } p ? p() : _app.Engine.PathOf(image);
 
-    /// <summary>A mix's name as people see it (the built-in ones in the UI's language).</summary>
-    internal static string NameOf(Mix m) => m.Kind switch
-    {
-        MixKind.New => T.Get("mix.new"),
-        MixKind.Favorites => T.Get("mix.fav"),
-        MixKind.Mono => T.Get("mix.bw"),
-        _ => m.Name,
-    };
+    /// <summary>A mix's name as people see it (0.3.1: every mix is an own one, named by the person or the tour).</summary>
+    internal static string NameOf(Mix m) => m.Name;
 
     /// <summary>"Night", or "Night and 1 more" (the first in the screen's order).</summary>
     internal string NamesOf(IReadOnlyList<string> ids)
@@ -276,10 +275,12 @@ public sealed class ScreensView : UserControl
 
     private Border BuildIntro()
     {
-        var title = new TextBlock { Text = T.Get("intro.title"), FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-        var body = new TextBlock { Text = T.Get("intro.body"), FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 16), Classes = { "muted" } };
-        _introStart.Content = T.Get("intro.start");
-        _introStart.Click += (_, _) => FirstChoiceRequested?.Invoke(false);
+        // 0.3.1 (32r2): no mixes yet — a card that leads to "Mixes" (the new install's own first mix; C1 is gone).
+        var title = new TextBlock { Text = T.Get("wall.noMixT"), FontSize = 20, LineHeight = 26, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var body = new TextBlock { Text = T.Get("wall.noMixB"), FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 16), Classes = { "muted" } };
+        _introStart.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center,
+            Children = { MixUi.Icon("Icon.plus", 16, "OnAccent"), new TextBlock { Text = T.Get("mix.add"), VerticalAlignment = VerticalAlignment.Center } } };
+        _introStart.Click += (_, _) => AddMixRequested?.Invoke();
         var spin = Icon("Icon.loader", 16, "Accent");
         spin.Classes.Add("spin");
         _introSyncText[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
@@ -297,64 +298,15 @@ public sealed class ScreensView : UserControl
         return card;
     }
 
-    /// <summary>What the first choice can offer now: the home screen's pictures, the lock screen's (black and white), and whether "Black and white" is still being looked for.</summary>
-    internal (int Home, int Mono, bool BwDone) FirstState(bool sync)
-    {
-        if (FirstForTests is { } f) return f;
-        int Ready(string id) => _mixes.Find(id) is { } m ? _screens.PicturesOf(m).Count(i => _app.Engine.PathOf(i) is not null) : 0;
-        var home = Ready(Screens.FirstHomeMix);
-        var mono = Ready(Screens.FirstLockMix);
-        // The colours come with the sync (the posts' inline thumbnails): once it is over, nothing more is looked for.
-        var done = !sync;
-        return (home, mono, done);
-    }
-
-    /// <summary>The first choice can be made (C1's "Start" is on); the lock screen is offered when two black-and-white pictures are there.</summary>
-    internal bool FirstReady { get; private set; }
-    internal bool FirstWithLock { get; private set; }
 
     private void UpdateIntro(bool sync)
     {
-        var show = _screens.NothingSetUp;
-        _intro.IsVisible = show;
-        if (!show) return;
-        var (home, mono, bwDone) = FirstState(sync);
-        FirstWithLock = mono >= 2;
-        FirstReady = home > 0 && (mono >= 2 || bwDone);
-        _introStart.IsEnabled = FirstReady;
-        _introSync.IsVisible = _introTrack.IsVisible = !FirstReady;
-        double share;
-        if (home == 0)
-        {
-            // The first sync counts over all channels ("3 of 10").
-            var progress = (StatusForTests is null ? _app.Engine.SyncProgress.Values.ToList() : []).Where(p => p.Step is SyncStep.Loading or SyncStep.Done).ToList();
-            var done = progress.Sum(p => p.Step == SyncStep.Done ? p.Total : p.Done);
-            var total = progress.Sum(p => p.Total);
-            _introSyncText.Text = total > 0 ? $"{T.Get("player.firstSync")} {T.Get("player.firstCount", ("m", done), ("n", total))}" : T.Get("player.firstSync");
-            share = total > 0 ? (done + progress.Sum(p => p.Current)) / total : 0;
-        }
-        else
-        {
-            _introSyncText.Text = T.Get("intro.waitBw", ("m", Math.Min(mono, 2)), ("n", 2));
-            share = Math.Min(mono, 2) / 2.0;
-        }
-        var width = _introTrack.Bounds.Width;
-        if (width <= 0 && !_trackHooked) { _trackHooked = true; _introTrack.SizeChanged += OnTrack; }
-        _introBar.Width = Math.Max(0, width) * Math.Clamp(share, 0, 1);
-        _introShare = share;
-        // C1 opens by itself once, when it can be made (the page marks it when it really opens).
-        if (FirstReady && !_screens.FirstOffered) FirstChoiceRequested?.Invoke(true);
+        // 0.3.1: shown while there is no mix at all; no first choice of its own (the tour or the person makes the mixes).
+        _intro.IsVisible = _mixes.All.Count == 0;
+        _introStart.IsEnabled = true;
+        _introSync.IsVisible = _introTrack.IsVisible = false;
     }
 
-    private double _introShare;
-    private bool _trackHooked;
-
-    private void OnTrack(object? sender, SizeChangedEventArgs e)
-    {
-        _introTrack.SizeChanged -= OnTrack;
-        _trackHooked = false;
-        _introBar.Width = e.NewSize.Width * Math.Clamp(_introShare, 0, 1);
-    }
 
     // ---- helpers ------------------------------------------------------------------------------------------------
 

@@ -259,7 +259,7 @@ public class PhoneI3PlayerTests
             var sync = new Twp.Core.Engine.EngineStatus(Twp.Core.Engine.EngineState.Sync, null, null, 0, null, false, false, false, false);
             ui.ShowHome();
             var home = ui.Home!;
-            home.ProgressForTests = new Dictionary<string, Twp.Core.Engine.ChannelSync> { ["vizualhub"] = new(Twp.Core.Engine.SyncStep.Checking) };
+            home.ProgressForTests = new Dictionary<string, Twp.Core.Engine.ChannelSync> { [TwpSettings.DefaultChannels[0]] = new(Twp.Core.Engine.SyncStep.Checking) };
             home.StatusForTests = sync; home.SyncForTests = true;
             home.Update();
             Wait.Until(() => PlayerHomeView.RunningTask is not null, 5);

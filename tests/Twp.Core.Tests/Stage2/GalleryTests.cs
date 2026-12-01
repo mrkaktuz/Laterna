@@ -29,7 +29,8 @@ public class GalleryTests
     [Fact] // I4.1
     public async Task PagesGoDownFromTheNewestAndStopAtTheEnd()
     {
-        var (f, t) = await Ready(new TwpSettings { Channels = ["a_pics"] }, t => t.Post("a_pics", Enumerable.Range(1, 250).ToArray()));
+        // A channel not in the settings (not indexed): pages from the network (E2: an indexed one comes from its index).
+        var (f, t) = await Ready(new TwpSettings { Channels = ["b_pics"] }, t => { t.Post("b_pics", 1); t.Post("a_pics", Enumerable.Range(1, 250).ToArray()); });
         await using var _ = f;
         t.HistoryCalls.Clear();
         var first = await f.Engine.LoadGalleryPageAsync("a_pics", 0, Ct);
@@ -49,8 +50,9 @@ public class GalleryTests
     public async Task APageOfTextPostsAsksAtMostThreeTimes()
     {
         // 1000 messages, images only every 200th: a page stops after 3 requests even with few images.
-        var (f, t) = await Ready(new TwpSettings { Channels = ["a_pics"] }, t =>
+        var (f, t) = await Ready(new TwpSettings { Channels = ["b_pics"] }, t =>
         {
+            t.Post("b_pics", 1);
             t.Post("a_pics", Enumerable.Range(1, 1000).Where(i => i % 200 == 0).ToArray());
             foreach (var i in Enumerable.Range(1, 1000).Where(i => i % 200 != 0)) t.Channels["a_pics"].Messages.Add(i);
         });

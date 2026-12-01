@@ -17,6 +17,7 @@ public class R030ScreensTests
         t.Post("a_pics", [.. Enumerable.Range(1, 6).Select(i => MultiTelegram.Img("a_pics", i) with { Width = 1080, Height = 1920 })]);
         t.Post("b_pics", [.. Enumerable.Range(1, 3).Select(i => MultiTelegram.Img("b_pics", i) with { Width = 1080, Height = 1920 })]);
         Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["a_pics", "b_pics"], IntervalMinutes = 30 }));
+        OldBuiltIns.Write(f.Paths.MixesFile); // 0.3.1: the three of 0.3.0-dev, made own ones by the store
         var mixes = new MixStore(f.Paths.MixesFile);
         var screens = new Screens(f.Engine, mixes, f.Wallpaper, f.Paths.ScreensFile, f.Clock);
         f.Engine.SetSource(t);
@@ -81,7 +82,7 @@ public class R030ScreensTests
         await f.SyncAsync();
         await s.ChangeIfDueAsync();
         Assert.Equal(WallpaperFit.Fit, f.Wallpaper.Fits.Last());          // the mix's way of placing
-        Assert.Equal(["New"], s.WouldReplace(ScreenKind.Lock).Select(x => x.Kind.ToString()));
+        Assert.Equal(["new"], s.WouldReplace(ScreenKind.Lock).Select(x => x.Id));
         var pic = s.PicturesOf(m.Find("new")!).Last();
         Assert.True(await s.SetSingleAsync([ScreenKind.Lock], pic, WallpaperFit.Stretch));
         Assert.Equal(ScreenMode.Single, s.PlanOf(ScreenKind.Lock).Mode);

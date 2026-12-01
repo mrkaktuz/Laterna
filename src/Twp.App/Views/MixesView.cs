@@ -54,6 +54,28 @@ internal static class MixUi
         return frame;
     }
 
+    /// <summary>
+    /// 0.3.1 (32q, 32n): «Індексую… знайдено N» (a spinning loader) while the channel's deep index is read, «Індекс у
+    /// черзі» (a clock) while it waits; null when the index is complete.
+    /// </summary>
+    public static Control? IndexLine(Twp.Core.Engine.WallpaperEngine engine, string channel)
+    {
+        if (engine.IndexingImages(channel) is not { } n) return null;
+        var running = engine.DeepRunning;
+        var line = new Grid { Name = "IndexLine", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
+        var icon = Icon(running ? "Icon.loader" : "Icon.clock", 16, running ? "Accent" : "Muted");
+        if (running) icon.Classes.Add("spin");
+        var text = new TextBlock { Text = running ? T.Get("idx.run", ("n", n)) : T.Get("idx.queued"), FontSize = 12, LineHeight = 16,
+            TextWrapping = TextWrapping.Wrap, Classes = { "muted", "may-wrap" } };
+        Grid.SetColumn(text, 1);
+        line.Children.AddRange([icon, text]);
+        return line;
+    }
+
+    /// <summary>The key of <see cref="IndexLine"/> (a page rebuilds when it changes).</summary>
+    public static string IndexKey(Twp.Core.Engine.WallpaperEngine engine, string channel) =>
+        engine.IndexingImages(channel) is { } n ? (engine.DeepRunning ? $"run{n}" : "queued") : "done";
+
     /// <summary>"On home" / "On lock" / "On both screens" (AccentSoft, an icon); null when no screen follows it.</summary>
     public static Control? ScreenChip(Screens screens, string mixId)
     {
