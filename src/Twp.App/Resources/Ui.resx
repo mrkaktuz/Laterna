@@ -8,6 +8,8 @@
   <data name="about_back" xml:space="preserve"><value>Back</value></data>
   <data name="about_checkName" xml:space="preserve"><value>Version {version}. Check for updates</value></data>
   <data name="about_close" xml:space="preserve"><value>Close</value></data>
+  <data name="about_copyright" xml:space="preserve"><value>© 2026 YYdev</value></data>
+  <data name="about_copyrightName" xml:space="preserve"><value>Copyright 2026 YYdev</value></data>
   <data name="about_disclaimer" xml:space="preserve"><value>Laterna is an unofficial app and is not affiliated with, endorsed or sponsored by Telegram. “Telegram” is a trademark of its owner. Laterna uses the Telegram API and works with your own Telegram account.</value></data>
   <data name="about_discussions" xml:space="preserve"><value>Bugs and ideas</value></data>
   <data name="about_github" xml:space="preserve"><value>Source on GitHub</value></data>
@@ -17,6 +19,8 @@
   <data name="about_noticesMissing" xml:space="preserve"><value>The third-party notices are unavailable. They are in THIRD-PARTY-NOTICES.txt in the release zip.</value></data>
   <data name="about_noticesMissingPhone" xml:space="preserve"><value>The third-party notices are unavailable. They are in THIRD-PARTY-NOTICES.txt on the release page.</value></data>
   <data name="about_privacy" xml:space="preserve"><value>Privacy policy</value></data>
+  <data name="about_site" xml:space="preserve"><value>yydev.top</value></data>
+  <data name="about_siteName" xml:space="preserve"><value>Author’s website, yydev.top</value></data>
   <data name="about_title" xml:space="preserve"><value>About {app}</value></data>
   <data name="about_version" xml:space="preserve"><value>Version {version}</value></data>
   <data name="alb_albums" xml:space="preserve"><value>Albums</value></data>

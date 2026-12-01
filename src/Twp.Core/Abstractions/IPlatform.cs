@@ -30,6 +30,17 @@ public interface IWallpaperSetter
 
     /// <summary>True when <see cref="Fit"/> is honoured (a new position then re-lays the current wallpaper).</summary>
     bool SupportsFit => false;
+
+    /// <summary>
+    /// rc.13: makes ahead what <see cref="SetAsync"/> would make of the image for the screen and <see cref="Fit"/> (a
+    /// phone: a ready JPEG), so that setting it later is quick. Nothing where setting is quick anyway.
+    /// </summary>
+    Task PrepareAsync(string imagePath, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>
+    /// rc.13 (review): the images around now — the current, the next, the previous; what was made ready for others may go.
+    /// </summary>
+    void KeepAround(IReadOnlyCollection<string> imagePaths) { }
 }
 
 /// <summary>Start the app with the OS (Windows: Run key; Android: not applicable).</summary>

@@ -117,6 +117,7 @@ public sealed class PlayerHomeView : UserControl
     {
         _app = app;
         Name = "PlayerHome";
+        AppForeground.Changed += OnForeground; // rc.13: off in OnClosed
         _prev = new Thumb(side: true) { Name = "PrevThumb" };
         _current = new Thumb(side: false) { Name = "CurrentThumb" };
         _next = new Thumb(side: true) { Name = "NextThumb" };
@@ -824,6 +825,20 @@ public sealed class PlayerHomeView : UserControl
         var (prevPath, curPath, nextPath) = ThumbsForTests
             ?? (prev is null ? null : engine.PathOf(prev), current is null || !ours ? null : engine.PathOf(current), next is null ? null : engine.PathOf(next));
         if (zeroAll) (prevPath, curPath, nextPath) = (null, null, null);
+        // rc.13: the next and the previous wallpaper are made ready for the screen while the player is open; the small
+        // copies of the rest of the mix are made one at a time meanwhile.
+        if (ThumbsForTests is null && !_closed && AppForeground.IsOn) // review: nothing ahead while the app is in the background
+        {
+            engine.PrepareAround();
+            // The sweep again only when the mix changed or the app came back (review: not a scan of the mix per Update).
+            var mixKey = $"{st.ImageCount}|{st.LastSync?.UtcTicks}|{_foregroundTurns}";
+            if (_sweepTask is not { IsCompleted: false } && mixKey != _sweepKey)
+            {
+                _sweepKey = mixKey;
+                _sweep ??= new CancellationTokenSource();
+                _sweepTask = SmallCopies.SweepAsync(engine.MixPaths(), _sweep.Token); // ends in the background; starts again here
+            }
+        }
         var curShown = curPath is not null && !external;
 
         _current.Show(curShown ? curPath : null, current, Placeholder(notSet, external, first, empty, st),
@@ -1237,10 +1252,37 @@ public sealed class PlayerHomeView : UserControl
         catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Avatar not shown ({ex.GetType().Name})."); }
     }
 
+    private CancellationTokenSource? _sweep;
+    private Task? _sweepTask;
+    private string? _sweepKey;
+    private int _foregroundTurns;
+
+    /// <summary>
+    /// The app back on screen: the player catches up — the next and previous made ready again, the sweep goes on.
+    /// </summary>
+    private void OnForeground(bool on) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_closed || VisualRoot is null) return; // a page no longer shown (made again for a new language) stays quiet
+        if (!on) return; // nothing is dropped on a short pause (review): a change in the background trims instead
+        _foregroundTurns++;
+        _app.Engine.ForgetPrepared(); // back: what was made ready is checked (and made) again
+        Update();
+    });
+
+    /// <summary>Tests: originals the player decoded itself (no small copy could be made).</summary>
+    internal static int OriginalOpensForTests;
+
+    private static void CountOriginal(string source, string original)
+    {
+        if (string.Equals(source, original, StringComparison.Ordinal)) Interlocked.Increment(ref OriginalOpensForTests);
+    }
+
     /// <summary>The page is gone (sign-out, a new language): its pictures are freed, not left to the finalizer.</summary>
     internal void OnClosed()
     {
         _closed = true;
+        _sweep?.Cancel();
+        AppForeground.Changed -= OnForeground;
         _avatarsCts.Cancel();
         _swipeAnim?.Stop();
         _bgLayer.Background = null;
@@ -1270,7 +1312,8 @@ public sealed class PlayerHomeView : UserControl
         _bgFade.Background = Fade(path is not null);
         if (path is null) return;
         var gen = ++_bgGen;
-        _ = Task.Run(() => { using var fs = File.OpenRead(path); return Bitmap.DecodeToWidth(fs, 32); }).ContinueWith(t =>
+        // rc.13: from the small copy (the original only to make it, once).
+        _ = Task.Run(async () => { var src = await SmallCopies.SourceAsync(path); CountOriginal(src, path); using var fs = File.OpenRead(src); return Bitmap.DecodeToWidth(fs, 32); }).ContinueWith(t =>
         {
             if (t.Exception is { } ex) { AppLog.Warn($"Background not shown ({ex.InnerException?.GetType().Name})."); return; }
             if (gen != _bgGen || _closed) { t.Result.Dispose(); return; }
@@ -1435,7 +1478,8 @@ public sealed class PlayerHomeView : UserControl
             // rc.10 (Д8б, 26d): a decode taking over 150 ms shows "Preparing…" (the side can't be gone to meanwhile).
             _decoding = true;
             if (_side) Avalonia.Threading.DispatcherTimer.RunOnce(() => { if (gen == _gen && _decoding) SetPreparing(true); }, PrepareDelay);
-            _ = Task.Run(() => { using var fs = File.OpenRead(path); return Bitmap.DecodeToWidth(fs, width); }).ContinueWith(t =>
+            // rc.13: from the small copy (made now if missing: the one decode of the original for every picture of it).
+            _ = Task.Run(async () => { var src = await SmallCopies.SourceAsync(path); CountOriginal(src, path); using var fs = File.OpenRead(src); return Bitmap.DecodeToWidth(fs, width); }).ContinueWith(t =>
             {
                 if (gen == _gen) { _decoding = false; SetPreparing(false); } // a failed decode too: never stuck "Preparing…"
                 if (t.Exception is { } ex) { AppLog.Warn($"Thumbnail not shown ({ex.InnerException?.GetType().Name})."); return; }

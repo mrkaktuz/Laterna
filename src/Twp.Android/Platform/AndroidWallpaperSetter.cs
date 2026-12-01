@@ -53,11 +53,38 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
 
     public bool SupportsFit => true;
 
-    public Task SetAsync(string imagePath, WallpaperScreen screen, CancellationToken ct = default) => Task.Run(() =>
+    public Task SetAsync(string imagePath, WallpaperScreen screen, CancellationToken ct = default) => Task.Run(async () =>
     {
         if (!File.Exists(imagePath)) throw new FileNotFoundException("Wallpaper file not found.", imagePath);
+        // rc.13: a heavy picture is set from its ready file (made ahead by PrepareAsync, or now — a prepare already
+        // running for it is waited for, never a second decode of the same original).
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        if (await ReadyAsync(imagePath, Placement()).ConfigureAwait(false) is { } ready)
+        {
+            int readyId = -1;
+            try
+            {
+                using var fs = File.OpenRead(ready);
+                readyId = _wm.SetStream(fs, null, false, Flags(screen));
+                if (readyId > 0) _lastUsed = ready;
+            }
+            catch (Java.Lang.Throwable ex) { throw new IOException($"WallpaperManager refused the image ({ex.GetType().Name}).", ex); }
+            catch (IOException) { } // gone meanwhile (another screen or way): set as before, below
+            if (readyId == 0) throw new IOException("WallpaperManager did not set the image (not allowed on this device).");
+            if (readyId > 0)
+            {
+                // A change in the background (nobody looking): only this one stays ready (PRIVACY: at most three).
+                if (!Twp.App.AppForeground.IsOn) { _around = [ready]; Prune(); }
+                _ids.Remember(imagePath, screen);
+                AppLog.Info($"Wallpaper set from its ready file in {watch.ElapsedMilliseconds} ms.");
+                return;
+            }
+        }
         global::Android.Graphics.Bitmap? bitmap = null;
         int id;
+        // Review: no prepare decodes alongside a set that decodes a heavy picture itself (a light JPEG decodes nothing here).
+        var gated = Heavy(imagePath, Placement());
+        if (gated) await _decodeGate.WaitAsync().ConfigureAwait(false);
         try
         {
             var (sample, width, height) = Probe(imagePath);
@@ -81,11 +108,187 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
         }
         // Java errors too (OutOfMemoryError from the decoder or the system): an IOException, as any refused image.
         catch (Java.Lang.Throwable ex) { throw new IOException($"WallpaperManager refused the image ({ex.GetType().Name}).", ex); }
-        finally { bitmap?.Recycle(); bitmap?.Dispose(); }
+        finally { bitmap?.Recycle(); bitmap?.Dispose(); if (gated) _decodeGate.Release(); }
         // 0 = refused without an exception (a work profile or device policy forbids it): not ours, do not remember.
         if (id == 0) throw new IOException("WallpaperManager did not set the image (not allowed on this device).");
         _ids.Remember(imagePath, screen);
     }, ct);
+
+    // ---- rc.13: wallpapers ready for the screen ---------------------------------------------------------------------
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<string?>>> _preparing = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _decodeGate = new(1, 1);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _failed = new(StringComparer.Ordinal);
+    private volatile string[] _around = [];
+    private volatile string? _lastUsed;
+
+    /// <summary>Fill / Fit / Stretch (Windows' other ways are Fill here).</summary>
+    private Twp.Core.Settings.WallpaperFit Placement() => Fit is Twp.Core.Settings.WallpaperFit.Fit or Twp.Core.Settings.WallpaperFit.Stretch ? Fit : Twp.Core.Settings.WallpaperFit.Fill;
+
+    public Task PrepareAsync(string imagePath, CancellationToken ct = default) => ReadyAsync(imagePath, Placement());
+
+    /// <summary>The current, the next and the previous (from the open player): their ready files stay, the others go.</summary>
+    public void KeepAround(IReadOnlyCollection<string> imagePaths)
+    {
+        var fit = Placement();
+        _around = [.. imagePaths.Select(p => ReadyPath(p, fit)).OfType<string>()];
+        Prune();
+    }
+
+    /// <summary>derived\&lt;original&gt;.ready-&lt;way&gt;-&lt;w&gt;x&lt;h&gt;.jpg: another way or screen is another file.</summary>
+    private static string? ReadyPath(string imagePath, Twp.Core.Settings.WallpaperFit fit)
+    {
+        var (dw, dh) = DisplaySize();
+        return ImageCache.DerivedFor(imagePath, $"ready-{fit.ToString().ToLowerInvariant()}-{dw}x{dh}.jpg");
+    }
+
+    /// <summary>
+    /// The picture is slow for the system to take as it is (a PNG/WebP/BMP, over 2 MB, or not "Fill"): worth a ready
+    /// file. A light JPEG goes as it is, with the crop hint (about 0.2 s).
+    /// </summary>
+    private static bool Heavy(string imagePath, Twp.Core.Settings.WallpaperFit fit)
+    {
+        if (fit != Twp.Core.Settings.WallpaperFit.Fill) return true;
+        var ext = Path.GetExtension(imagePath).ToLowerInvariant();
+        return ext is ".png" or ".webp" or ".bmp" || new FileInfo(imagePath).Length > 2 * 1024 * 1024;
+    }
+
+    /// <summary>
+    /// The ready file (made now unless it is there or being made: then that one is waited for); null — set as before (a
+    /// light picture, transparency to keep, or one that failed already this session: never tried twice).
+    /// </summary>
+    private Task<string?> ReadyAsync(string imagePath, Twp.Core.Settings.WallpaperFit fit)
+    {
+        if (ReadyPath(imagePath, fit) is not { } ready || !File.Exists(imagePath)) return Task.FromResult<string?>(null);
+        if (File.Exists(ready)) return Task.FromResult<string?>(ready);
+        if (_failed.ContainsKey(ready) || !Heavy(imagePath, fit)) return Task.FromResult<string?>(null);
+        var lazy = _preparing.GetOrAdd(ready, r => new Lazy<Task<string?>>(() => Task.Run(() => MakeReadyAsync(imagePath, fit, r)).ContinueWith(t =>
+        {
+            _preparing.TryRemove(r, out _);
+            var made = t.IsCompletedSuccessfully ? t.Result : null;
+            if (made is null) _failed.TryAdd(r, 0);
+            return made;
+        }, TaskScheduler.Default)));
+        return lazy.Value;
+    }
+
+    private async Task<string?> MakeReadyAsync(string imagePath, Twp.Core.Settings.WallpaperFit fit, string ready)
+    {
+        await _decodeGate.WaitAsync().ConfigureAwait(false); // one big decode at a time (memory)
+        var tmp = $"{ready}.{Guid.NewGuid():N}.tmp";
+        global::Android.Graphics.Bitmap? bitmap = null;
+        try
+        {
+            if (File.Exists(ready)) return ready;
+            var dir = Directory.CreateDirectory(Path.GetDirectoryName(ready)!);
+            if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint) || dir.LinkTarget is not null) return null;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            bitmap = Render(imagePath, fit);
+            if (bitmap is null) return null; // transparency to keep, or not enough memory: set as before
+            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                if (!bitmap.Compress(global::Android.Graphics.Bitmap.CompressFormat.Jpeg!, 95, fs)) return null;
+            File.Move(tmp, ready, overwrite: true);
+            AppLog.Info($"Wallpaper prepared in {watch.ElapsedMilliseconds} ms.");
+            Prune();
+            return ready;
+        }
+        catch (Exception ex) when (ex is Java.Lang.Throwable or IOException or UnauthorizedAccessException)
+        {
+            AppLog.Info($"Wallpaper not prepared ({ex.GetType().Name}); set as before.");
+            return null;
+        }
+        finally
+        {
+            if (bitmap is not null && !bitmap.IsRecycled) bitmap.Recycle();
+            bitmap?.Dispose();
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            _decodeGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The picture as it goes to the screen, at the display's size: Fill — the middle cut and scaled to cover; Fit / Stretch
+    /// — composed. Null: transparency to keep (the system's PNG), or not enough memory (then set as before — no ready file
+    /// made of a fallback). Decoded by the display's size (review: the launcher's DesiredMinimum asked for 4× the pixels).
+    /// </summary>
+    private global::Android.Graphics.Bitmap? Render(string imagePath, Twp.Core.Settings.WallpaperFit fit)
+    {
+        var bounds = new global::Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
+        global::Android.Graphics.BitmapFactory.DecodeFile(imagePath, bounds);
+        var (dw, dh) = DisplaySize();
+        var sample = fit == Twp.Core.Settings.WallpaperFit.Fit
+            ? Twp.Core.Engine.Downscale.FitSampleSize(bounds.OutWidth, bounds.OutHeight, dw, dh)
+            : Twp.Core.Engine.Downscale.SampleSize(bounds.OutWidth, bounds.OutHeight, dw, dh);
+        LastSampleSize = sample;
+        var source = Decode(imagePath, sample) ?? throw new IOException("The image cannot be decoded.");
+        try
+        {
+            if (fit != Twp.Core.Settings.WallpaperFit.Fill)
+            {
+                var composed = Compose(source, fit, dw, dh);
+                if (!ReferenceEquals(composed, source)) source.Recycle();
+                if (fit == Twp.Core.Settings.WallpaperFit.Stretch && HasTransparency(composed)) { composed.Recycle(); AppLog.Info("Wallpaper not prepared (transparency)."); return null; }
+                return composed;
+            }
+            var (x, y, cw, ch) = Twp.Core.Engine.Downscale.CenterCrop(source.Width, source.Height, dw, dh);
+            var (w, h) = Twp.Core.Engine.Downscale.CoverSize(cw, ch, dw, dh);
+            var cut = source;
+            if (x != 0 || y != 0 || w != source.Width || h != source.Height)
+            {
+                using var matrix = new global::Android.Graphics.Matrix();
+                matrix.SetScale((float)w / cw, (float)h / ch);
+                cut = global::Android.Graphics.Bitmap.CreateBitmap(source, x, y, cw, ch, matrix, true)!;
+                if (!ReferenceEquals(cut, source)) source.Recycle();
+            }
+            // Checked on the screen-sized picture (a few megapixels), not on the original.
+            if (HasTransparency(cut)) { cut.Recycle(); AppLog.Info("Wallpaper not prepared (transparency)."); return null; }
+            return cut;
+        }
+        catch (Java.Lang.OutOfMemoryError)
+        {
+            if (!source.IsRecycled) source.Recycle();
+            AppLog.Info($"Wallpaper {fit} not prepared (OutOfMemoryError).");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Review rc.13: an RGBA PNG says "has alpha" with every pixel opaque — such a picture would never get a ready file.
+    /// True only when some pixel really is not opaque (read row by row: no big array).
+    /// </summary>
+    internal static bool HasTransparency(global::Android.Graphics.Bitmap bitmap)
+    {
+        if (!bitmap.HasAlpha) return false;
+        var row = new int[bitmap.Width];
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            bitmap.GetPixels(row, 0, bitmap.Width, 0, y, bitmap.Width, 1);
+            foreach (var p in row) if ((uint)p >> 24 != 0xFF) return true;
+        }
+        bitmap.HasAlpha = false; // opaque after all: a JPEG keeps all of it
+        return false;
+    }
+
+    /// <summary>
+    /// Ready files kept: the ones of the images around (the current, the next, the previous — PRIVACY) and the one set
+    /// last; the others go (a picture no longer around, another screen or way). One being made is never touched.
+    /// </summary>
+    private void Prune()
+    {
+        var keep = new HashSet<string>(_around, StringComparer.Ordinal);
+        if (_lastUsed is { } last) keep.Add(last);
+        if (keep.Count == 0) return;
+        try
+        {
+            var dir = Path.GetDirectoryName(keep.First())!;
+            var info = new DirectoryInfo(dir);
+            if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.LinkTarget is not null) return;
+            foreach (var f in Directory.EnumerateFiles(dir, "*.ready-*.jpg"))
+                if (!keep.Contains(f) && !_preparing.ContainsKey(f))
+                    try { File.Delete(f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     private int SetFile(string imagePath, WallpaperScreen screen, int width, int height)
     {

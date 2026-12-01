@@ -8,6 +8,8 @@
   <data name="about_back" xml:space="preserve"><value>Назад</value></data>
   <data name="about_checkName" xml:space="preserve"><value>Версія {version}. Перевірити оновлення</value></data>
   <data name="about_close" xml:space="preserve"><value>Закрити</value></data>
+  <data name="about_copyright" xml:space="preserve"><value>© 2026 YYdev</value></data>
+  <data name="about_copyrightName" xml:space="preserve"><value>Авторське право 2026, YYdev</value></data>
   <data name="about_disclaimer" xml:space="preserve"><value>Laterna — неофіційний застосунок, не пов’язаний із Telegram, не схвалений і не спонсорований ним. «Telegram» — торговельна марка її власника. Laterna працює через Telegram API з вашим власним акаунтом.</value></data>
   <data name="about_discussions" xml:space="preserve"><value>Помилки й побажання</value></data>
   <data name="about_github" xml:space="preserve"><value>Код на GitHub</value></data>
@@ -17,6 +19,8 @@
   <data name="about_noticesMissing" xml:space="preserve"><value>Список сторонніх бібліотек недоступний. Він є у файлі THIRD-PARTY-NOTICES.txt у zip релізу.</value></data>
   <data name="about_noticesMissingPhone" xml:space="preserve"><value>Список сторонніх бібліотек недоступний. Він є у файлі THIRD-PARTY-NOTICES.txt на сторінці релізу.</value></data>
   <data name="about_privacy" xml:space="preserve"><value>Політика приватності</value></data>
+  <data name="about_site" xml:space="preserve"><value>yydev.top</value></data>
+  <data name="about_siteName" xml:space="preserve"><value>Сайт автора, yydev.top</value></data>
   <data name="about_title" xml:space="preserve"><value>Про {app}</value></data>
   <data name="about_version" xml:space="preserve"><value>Версія {version}</value></data>
   <data name="alb_albums" xml:space="preserve"><value>Альбоми</value></data>

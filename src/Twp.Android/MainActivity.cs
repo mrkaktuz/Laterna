@@ -52,17 +52,21 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnResume();
         Resumed = true;
+        Twp.App.AppForeground.Set(true);
     }
 
     protected override void OnPause()
     {
         Resumed = false;
+        Twp.App.AppForeground.Set(false); // rc.13: no preparing ahead / small copies while nobody looks
         base.OnPause();
     }
 
     protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
     {
         Current = this;
+        // rc.13 (В0): a recreated activity (a wallpaper change re-tints the system's colours) is told apart in the log.
+        if (savedInstanceState is not null) Twp.Core.AppLog.Info("Activity created again (a configuration change).");
         base.OnCreate(savedInstanceState);
         ApplySecure(); // a recreated activity (multi-window, a configuration change) gets the protection too
         lock (typeof(MainActivity)) _created = true;

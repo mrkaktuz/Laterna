@@ -115,6 +115,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         if (_state.FloodUntil is { } flood && flood > started && flood - started <= TimeSpan.FromDays(2)) _floodUntil = flood;
         if (_state.RetryAt is { } retry && retry > started && retry - started <= TimeSpan.FromDays(2)) _retryAt = retry;
         _cache.CleanPartials();
+        try { if (_cache.CleanOrphanDerived() is var orphans and > 0) AppLog.Info($"Derived files without an original removed: {orphans}."); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Derived files not checked ({ex.GetType().Name})."); }
         _thumbs.CleanPartials();
         _avatars.CleanPartials();
         _ = Task.Run(() => { try { EvictThumbs(); } catch (Exception ex) { AppLog.Warn($"Thumbnails not trimmed ({ex.GetType().Name})."); } });
@@ -431,6 +433,48 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             _rotation.Remove(key); // evicted or deleted by hand: the change would skip it too
         }
         return null;
+    }
+
+    private string? _preparedFor;
+
+    /// <summary>
+    /// rc.13: the pictures "Next" and "Back" would set are made ready for the screen ahead (the next one first), so that
+    /// a tap sets a ready file. Asked by the open player only: a change in the background prepares nothing ahead.
+    /// </summary>
+    public void PrepareAround()
+    {
+        var fit = Settings.Fit;
+        var paths = new[] { PeekNext(), PeekPrevious() }.Where(i => i is not null).Select(i => PathOf(i!)).OfType<string>().Distinct().ToList();
+        var current = Current is { } c ? PathOf(c) : null;
+        var key = string.Join("|", paths) + "|" + current + "|" + fit;
+        lock (_gate) { if (key == _preparedFor) return; _preparedFor = key; }
+        _wallpaper.Fit = fit; // the same value a change sets before it sets
+        // What is made ready for the current, the next and the previous stays; the rest may go (review: the previous one
+        // was dropped by "last three used" and decoded again on every "Next").
+        _wallpaper.KeepAround([.. paths, .. current is null ? Array.Empty<string>() : [current]]);
+        if (paths.Count == 0) return;
+        _ = Task.Run(async () =>
+        {
+            foreach (var p in paths)
+            {
+                try { await _wallpaper.PrepareAsync(p).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Wallpaper not prepared ({ex.GetType().Name})."); }
+            }
+        });
+    }
+
+    /// <summary>rc.13 (review): the app is back on screen — the next PrepareAround checks (and makes) everything again.</summary>
+    public void ForgetPrepared()
+    {
+        lock (_gate) _preparedFor = null;
+    }
+
+    /// <summary>rc.13: the files of the downloaded pictures of the mix (the player makes their small copies while it is open).</summary>
+    public IReadOnlyList<string> MixPaths()
+    {
+        List<ChannelImage> images;
+        lock (_gate) images = [.. _available.Values];
+        return [.. images.Select(PathOf).OfType<string>()];
     }
 
     /// <summary>File of an image in the cache (for a preview), or null.</summary>

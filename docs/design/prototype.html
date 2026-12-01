@@ -701,6 +701,8 @@ p.group-note{margin:0 0 16px;color:var(--muted);max-width:760px}
 .why .wr>svg{color:var(--accent);flex:none;margin-top:1px}
 .why .wlink{display:flex;align-items:center;gap:6px;min-height:44px;margin:-6px 0 -12px;color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .why .wlink svg{flex:none}
+.copy{display:flex;align-items:center;white-space:nowrap}
+.copy .site{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;margin:0 0 0 -6px;color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:3px;border-radius:4px}
 /* завантаження в русі (П10–П12) */
 @keyframes skp{50%{opacity:.55}}
 @keyframes tin{from{opacity:0;transform:scale(.96)}}
@@ -1057,7 +1059,7 @@ Copyright (c) 2013–2018 Raffael Herrmann
 MIT License
 Copyright (c) .NET Foundation and Contributors
 …`;
-function about(view) {
+function about(view, o = {}) {
   const ln = (ic, k, side = 'ext') => `<div class="ln">${I(ic)}<span class="grow">${T(k)}</span>${I(side, 'i16 side')}</div>`;
   if (view === 'notices') return `<div class="about">
     <button class="link" style="align-self:flex-start;margin:-12px 0 -8px -2px">${I('back', 'i16')}${T('about.back')}</button>
@@ -1068,7 +1070,7 @@ function about(view) {
     <div class="small">${T('about.version')}</div>
     <div class="banner info">${I('info')}<span>${T('about.disclaimer')}</span></div>
     <div class="links">${ln('code', 'about.github')}${ln('msg', 'about.discussions')}${ln('shield', 'about.privacy')}${ln('scale', 'about.license')}${ln('file', 'about.notices', 'right')}</div>
-    <div class="row" style="margin-top:auto;justify-content:flex-end"><button class="btn primary">${T('about.close')}</button></div></div>`;
+    <div class="row" style="margin-top:auto;justify-content:${o.copy ? 'space-between' : 'flex-end'}">${o.copy ? copyLine() : ''}<button class="btn primary">${T('about.close')}</button></div></div>`;
 }
 
 /* ================= ТРЕЙ ================= */
@@ -1599,14 +1601,18 @@ function cfgPage(o = {}) {
   return ph(page(bar(modeName(k, true)), `<div class="sub">${field}</div><div class="sub" style="margin-top:20px"><span class="label" style="margin-bottom:0">${T('gal.f.orient')}</span><div class="oradios" role="radiogroup">${radios}</div><p class="help" style="margin-top:2px">${T(help)}</p></div>`,
     `<button class="btn primary">${T('set.cfg.done')}</button>`), o);
 }
+// Д10 + Д10а: «© 2026 YYdev · yydev.top» — авторство текстом, сайт посиланням
+function copyLine(st = '') {
+  return `<span class="small copy"${st ? ` style="${st}"` : ''}><span aria-label="${t('about.copyrightName')}">${T('about.copyright')}</span>&nbsp;·&nbsp;<a class="site" role="link" aria-label="${t('about.siteName')}">${T('about.site')}</a></span>`;
+}
 function aboutPage(o = {}) {
   const ln = (ic, k, side = 'ext') => `<div class="ln">${I(ic)}<span class="grow">${T(k)}</span>${I(side, 'i16 side')}</div>`;
   const upd = o.upd ? `<span style="display:flex;gap:6px;align-items:center;color:var(--text);flex-wrap:wrap"><span style="color:var(--accent);display:flex">${I('download', 'i16')}</span>${T('upd.available', { version: '0.3.0' })}<button class="link" style="min-height:32px;font-size:12px">${T('upd.releasePage')}${I('ext', 'i16')}</button></span>`
     : `<span style="display:flex;gap:6px;align-items:center"><span style="color:var(--ok);display:flex">${I('okc', 'i16')}</span>${T('upd.latest')}</span>`;
-  return ph(page(bar(t('about.title')), `<div class="about" style="padding:4px 0 0">${brand()}
+  return ph(page(bar(t('about.title')), `<div class="about" style="padding:4px 0 0${o.copy ? ';height:100%;box-sizing:border-box' : ''}">${brand()}
     <div class="small" style="display:flex;flex-direction:column;gap:4px">${T('about.version', { version: '0.2.0' })}${upd}</div>
     <div class="banner info">${I('info')}<span>${T('about.disclaimer')}</span></div>
-    <div class="links">${ln('code', 'about.github')}${ln('msg', 'about.discussions')}${ln('shield', 'about.privacy')}${ln('scale', 'about.license')}${ln('file', 'about.notices', 'right')}</div></div>`), o);
+    <div class="links">${ln('code', 'about.github')}${ln('msg', 'about.discussions')}${ln('shield', 'about.privacy')}${ln('scale', 'about.license')}${ln('file', 'about.notices', 'right')}</div>${o.copy ? copyLine('margin-top:auto') : ''}</div>`), o);
 }
 
 /* ---- 17: галерея на телефоні ---- */
@@ -2469,6 +2475,14 @@ function render() {
     ${cell('<b>27r</b> Плеєр: горизонтальна, «Заповнити»', home4({ d9: true, land: true, fitP: 'fill' }))}
     ${cell('<b>27r2</b> Плеєр: горизонтальна, «Вписати»', home4({ d9: true, land: true, fitP: 'fit' }))}
     ${cell('<b>27r3</b> Плеєр: горизонтальна, «Розтягнути»', home4({ d9: true, land: true, fitP: 'stretch' }))}
+  </div>
+  <h2 class="group">28. rc.13 (Д10): авторство в «Про Laterna»</h2>
+  <p class="group-note">Розділ 14 HANDOFF. Один рядок «© 2026 YYdev», як у LICENSE: у вікні — ліворуч від «Закрити», на телефоні — внизу сторінки. Не посилання, без імені й контактів. Решта екрана — як у rc.12.</p>
+  <div class="grid">
+    ${cell('<b>28a</b> Windows: рядок ліворуч від «Закрити»', win(t('about.title'), LW, LH, about(null, { copy: true })))}
+    ${cell('<b>28b</b> Телефон 360: рядок внизу сторінки', aboutPage({ copy: true }))}
+    ${cell('<b>28b-412</b> Телефон 412', aboutPage({ copy: true, wide: true }))}
+    ${cell('<b>28b2</b> Телефон: є нова версія', aboutPage({ copy: true, upd: true }))}
   </div>
   <h2 class="group">rc.9: історія (не верстати)</h2>
   <p class="group-note">Діалоги «Не зберігати зміни?» і «Зберегти» з rc.10 зникли (розд. 12, Д8д).</p>

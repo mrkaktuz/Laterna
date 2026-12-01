@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- rc.13, from a slower phone's log (a 3768×8192 PNG took 7.6–9.2 s per change; the same original was decoded up to
+  four times — the wallpaper, the current picture, the side ones, the background): the player shows small copies made
+  once per picture (in the background, one at a time), and on Android the next and the previous wallpaper are made
+  ready for the screen while the player is open — "Next" hands over a ready file. The copies live with the originals
+  (counted in the cache limit, removed with them). About says "© 2026 YYdev".
 - rc.12, after the owner's run of rc.11: a channel's page says the number of its pictures in the mix once (with
   "· K hidden"; a second number only when some are not downloaded yet) and has **Remove** (the rows on the home page have
   a chevron and open the page; the only channel cannot be removed); a channel not found or restricting saving opens its

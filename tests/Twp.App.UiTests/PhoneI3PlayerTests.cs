@@ -274,6 +274,104 @@ public class PhoneI3PlayerTests
         finally { Motion.Scale = scale; win.Close(); var stop = app.DisposeAsync().AsTask(); Wait.Until(() => stop.IsCompleted, 10); }
     });
 
+    [Fact] // rc.13: the player decodes the small copies; each original is decoded once (one at a time), not per picture of it
+    public void ThePlayerDecodesSmallCopiesOnly() => OnPhone(dir =>
+    {
+        var decode = SmallCopies.Decode;
+        try
+        {
+            SmallCopies.Decode = p => { Thread.Sleep(150); return decode(p); };          // a slow phone
+            SmallCopies.OriginalDecodes = 0; SmallCopies.MostAtOnce = 0;
+            var app = Fakes.Controller(Path.Combine(dir, "a"));
+            GalleryTelegram.MakeImage();
+            var tg = new GalleryTelegram();
+            tg.Channels["vizualhub"] = new() { Count = 6 };
+            Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub"], Channel = "vizualhub", LatestOrientation = ImageOrientation.All }));
+            app.Engine.SetSource(tg);
+            Wait.Until(() => app.Engine.SyncTask.IsCompleted && app.Engine.Current is not null, 30);
+            var (_, ui, win) = PhoneStateTests.Phone(Path.Combine(dir, "a"), 412, 915, controller: app);
+            ui.ShowHome(); ui.Home!.Update();
+            var shown = app.Engine.MixPaths();
+            Wait.Until(() => shown.All(p => SmallCopies.Ready(p) is not null), 30);        // the sweep makes all of them
+            Assert.Equal(shown.Count, SmallCopies.OriginalDecodes);                          // once each, not per picture
+            Assert.Equal(1, SmallCopies.MostAtOnce);                                         // one at a time
+            var before = SmallCopies.OriginalDecodes;
+            PlayerHomeView.OriginalOpensForTests = 0;
+            for (var i = 0; i < 3; i++)
+            {
+                var t = app.Engine.NextAsync(); Wait.Until(() => t.IsCompleted, 10);
+                ui.Home.Update();
+                for (var k = 0; k < 10; k++) { Ui.Pump(); Thread.Sleep(20); }
+            }
+            Assert.Equal(before, SmallCopies.OriginalDecodes);                               // "Next" opens no original for the player
+            Assert.Equal(0, PlayerHomeView.OriginalOpensForTests);
+            // Review: in the background (Android onPause) the player makes nothing ahead.
+            AppForeground.Set(false);
+            try
+            {
+                var decodes = SmallCopies.OriginalDecodes;
+                foreach (var p in shown) foreach (var tag in new[] { "small.jpg", "small.png" }) if (Twp.Core.Engine.ImageCache.DerivedFor(p, tag) is { } d && File.Exists(d)) File.Delete(d);
+                ui.Home.Update();
+                for (var k = 0; k < 20; k++) { Ui.Pump(); Thread.Sleep(20); }
+                Assert.Equal(decodes, SmallCopies.OriginalDecodes);                          // no sweep, nothing made ahead
+            }
+            finally { AppForeground.Set(true); for (var k = 0; k < 10; k++) { Ui.Pump(); Thread.Sleep(20); } } // its Update runs while the page is there
+            Assert.True(ui.Home.PicturesForTests.Current);
+            ui.Home.OnClosed();
+            win.Close();
+            var stop = app.DisposeAsync().AsTask(); Wait.Until(() => stop.IsCompleted, 10);
+        }
+        finally { SmallCopies.Decode = decode; }
+    });
+
+    [Fact] // rc.13 (QA В1.4): a broken original is tried once a session; the player gets the original back
+    public void ABrokenOriginalIsTriedOnce() => OnPhone(dir =>
+    {
+        var decode = SmallCopies.Decode;
+        var attempts = 0;
+        try
+        {
+            SmallCopies.Decode = p => { Interlocked.Increment(ref attempts); throw new InvalidDataException("broken"); };
+            var cache = Path.Combine(dir, "cache");
+            Directory.CreateDirectory(cache);
+            var original = Path.Combine(cache, "vizualhub_1_11.png");
+            File.WriteAllBytes(original, [1, 2, 3]);
+            for (var i = 0; i < 6; i++)
+            {
+                var t = SmallCopies.SourceAsync(original);
+                Wait.Until(() => t.IsCompleted, 10);
+                Assert.Equal(original, t.Result);
+            }
+            Assert.Equal(1, attempts);
+        }
+        finally { SmallCopies.Decode = decode; }
+    });
+
+    [Fact] // rc.13 (Д10): "© 2026 YYdev" in About on both platforms; not on the third-party notices
+    public void AboutSaysTheAuthor() => OnPhone(dir =>
+    {
+        foreach (var phone in new[] { true, false })
+        {
+            Uri? opened = null;
+            var app = Fakes.Controller(Path.Combine(dir, "c" + phone), openUrl: u => opened = u);
+            var view = new AboutView(app, phone);
+            var win = new Window { Width = 412, Height = 915, Content = view }; win.Show(); Ui.Pump();
+            var line = view.FindControl<TextBlock>("CopyrightText")!;
+            Assert.Equal("© 2026 YYdev", line.Text);
+            Assert.True(line.IsEffectivelyVisible && line.Bounds.Width > 0);
+            Assert.False(line.Focusable);
+            // Д10а: only "yydev.top" is the link; it opens the author's site.
+            var site = view.FindControl<Button>("SiteLink")!;
+            Assert.True(site.IsEffectivelyVisible && site.Bounds.Height >= 44);
+            site.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(new Uri("https://yydev.top/"), opened);
+            view.ShowNotices(true); Ui.Pump();
+            Assert.False(line.IsEffectivelyVisible);
+            win.Close();
+            var stop = app.DisposeAsync().AsTask(); Wait.Until(() => stop.IsCompleted, 10);
+        }
+    });
+
     private sealed class CountingFeed : Twp.Core.Update.IReleaseFeed
     {
         public int Calls;

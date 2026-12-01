@@ -63,6 +63,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
 #if TWP_TEST_APK
         KeystoreSelfCheck(paths);
 #endif
+        Twp.App.SmallCopies.PlatformEncode = Platform.AndroidSmallCopy.Encode; // rc.13: no full unpacking of a PNG for a thumbnail
         return new AppHost
         {
             Paths = paths,

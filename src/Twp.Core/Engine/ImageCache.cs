@@ -29,6 +29,57 @@ public sealed partial class ImageCache
     [GeneratedRegex(@"^[a-z0-9_]{4,32}_\d{1,10}_-?\d{1,20}\.(png|jpg|webp|bmp)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex OwnFile();
 
+    // rc.13: a file made from an original (a small copy for the player, a wallpaper ready for the screen) in derived\:
+    // the original's own name + "." + a tag (letters, digits, '-') + ".png" / ".jpg".
+    [GeneratedRegex(@"^(?<own>[a-z0-9_]{4,32}_\d{1,10}_-?\d{1,20}\.(png|jpg|webp|bmp))\.[a-z0-9-]{1,40}\.(png|jpg)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex DerivedFile();
+
+    [GeneratedRegex(@"^[a-z0-9-]{1,40}\.(png|jpg)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DerivedTag();
+
+    /// <summary>rc.13: the folder of files made from the originals (inside the cache, counted in its size).</summary>
+    public const string DerivedFolder = "derived";
+
+    /// <summary>
+    /// rc.13: where a file made from the original at <paramref name="originalPath"/> lives — derived\&lt;name&gt;.&lt;tag&gt;; null
+    /// when the original is not an own cache file or the tag is not a plain one ("small.png", "ready-fill-1220x2712.jpg").
+    /// </summary>
+    public static string? DerivedFor(string originalPath, string tag)
+    {
+        var name = Path.GetFileName(originalPath);
+        var dir = Path.GetDirectoryName(Path.GetFullPath(originalPath));
+        if (dir is null || !OwnFile().IsMatch(name) || !DerivedTag().IsMatch(tag)) return null;
+        return Path.Combine(dir, DerivedFolder, name + "." + tag);
+    }
+
+    private string DerivedDir => Path.Combine(_dir, DerivedFolder);
+
+    /// <summary>Own derived files (no links, nothing outside derived\).</summary>
+    public IReadOnlyList<FileInfo> DerivedFiles()
+    {
+        if (IsUnsafe || !Directory.Exists(DerivedDir) || IsLink(new DirectoryInfo(DerivedDir))) return [];
+        return new DirectoryInfo(DerivedDir).EnumerateFiles("*", SearchOption.TopDirectoryOnly)
+            .Where(f => !IsLink(f) && DerivedFile().IsMatch(f.Name)).ToList();
+    }
+
+    /// <summary>The files made from one original (its name); deleted with it.</summary>
+    private IEnumerable<FileInfo> DerivedOf(string originalName, IReadOnlyList<FileInfo> derived) =>
+        derived.Where(f => DerivedFile().Match(f.Name) is { Success: true } m && string.Equals(m.Groups["own"].Value, originalName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>rc.13, at start: derived files whose original is gone (an older version deleted it, an interrupted run).</summary>
+    public int CleanOrphanDerived()
+    {
+        var originals = new HashSet<string>(Files().Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
+        var n = 0;
+        foreach (var f in DerivedFiles())
+            if (DerivedFile().Match(f.Name) is { Success: true } m && !originals.Contains(m.Groups["own"].Value) && TryDelete(f)) n++;
+        // Writes interrupted half way (a file is written as <name>.tmp and moved into place).
+        if (!IsUnsafe && Directory.Exists(DerivedDir) && !IsLink(new DirectoryInfo(DerivedDir)))
+            foreach (var f in new DirectoryInfo(DerivedDir).EnumerateFiles("*.tmp", SearchOption.TopDirectoryOnly))
+                if (!IsLink(f)) TryDelete(f);
+        return n;
+    }
+
     // Download in progress: own name + random suffix (never an existing file or link).
     [GeneratedRegex(@"^(?<own>[a-z0-9_]{4,32}_\d{1,10}_-?\d{1,20}\.(png|jpg|webp|bmp))\.[0-9a-f]{32}\.part\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex PartFile();
@@ -92,7 +143,8 @@ public sealed partial class ImageCache
     public IReadOnlyList<FileInfo> Files() =>
         IsUnsafe ? [] : new DirectoryInfo(_dir).EnumerateFiles("*", SearchOption.TopDirectoryOnly).Where(IsOwnPlainFile).ToList();
 
-    public long TotalBytes() => Files().Sum(f => f.Length);
+    /// <summary>The originals and the files made from them (rc.13).</summary>
+    public long TotalBytes() => Files().Sum(f => f.Length) + DerivedFiles().Sum(f => f.Length);
 
     /// <summary>
     /// Deletes files until the total is ≤ <paramref name="limitBytes"/>: first files not in
@@ -104,7 +156,8 @@ public sealed partial class ImageCache
     {
         var keepCi = new HashSet<string>(keep, StringComparer.OrdinalIgnoreCase);
         var files = Files();
-        var total = files.Sum(f => f.Length);
+        var derived = DerivedFiles();
+        var total = files.Sum(f => f.Length) + derived.Sum(f => f.Length);
         var deleted = new List<string>();
         if (total <= limitBytes) return deleted;
         var order = files
@@ -116,7 +169,11 @@ public sealed partial class ImageCache
         {
             if (total <= limitBytes) break;
             var size = f.Length;
-            if (TryDelete(f)) { total -= size; deleted.Add(f.Name); }
+            if (!TryDelete(f)) continue;
+            total -= size;
+            deleted.Add(f.Name);
+            // rc.13: what was made from it goes with it.
+            foreach (var d in DerivedOf(f.Name, derived)) { var ds = d.Length; if (TryDelete(d)) total -= ds; }
         }
         return deleted;
     }

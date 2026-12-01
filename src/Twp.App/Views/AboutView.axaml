@@ -141,6 +141,18 @@
     </Grid>
 
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <!-- rc.13 (Д10, 28a/28b): "© 2026 YYdev" — the year and the pseudonym of LICENSE; not a link, not focusable -->
+      <StackPanel x:Name="CopyrightRow" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+        <TextBlock x:Name="CopyrightText" FontSize="12" LineHeight="16" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"
+                   VerticalAlignment="Center" Focusable="False" />
+        <!-- rc.13 (Д10а): " · " with no-break spaces, then only "yydev.top" is the link (where it leads, said plainly) -->
+        <TextBlock Text="&#160;·&#160;" FontSize="12" LineHeight="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+        <Button x:Name="SiteLink" Classes="link" MinHeight="44" Padding="6,0" Margin="-6,0,0,0" VerticalAlignment="Center"
+                Background="Transparent" BorderThickness="0" Cursor="Hand">
+          <TextBlock x:Name="SiteText" FontSize="12" LineHeight="16" FontWeight="Medium" Foreground="{DynamicResource Accent}"
+                     TextDecorations="Underline" VerticalAlignment="Center" />
+        </Button>
+      </StackPanel>
       <Button x:Name="CloseButton" Grid.Column="1" Classes="primary" />
     </Grid>
   </Grid>

@@ -12,6 +12,8 @@ public partial class AboutView : UserControl
     // Fixed addresses (not in resources): the repository, its Discussions, PRIVACY.md and LICENSE on the default branch.
     internal const string RepoUrl = "https://github.com/mrkaktuz/Laterna";
     internal static readonly Uri Repo = new(RepoUrl);
+    /// <summary>rc.13 (Д10а): the author's site (no tracking parameters).</summary>
+    internal static readonly Uri Site = new("https://yydev.top/");
     internal static readonly Uri Discussions = new(RepoUrl + "/discussions");
     internal static readonly Uri Privacy = new(RepoUrl + "/blob/main/PRIVACY.md");
     internal static readonly Uri PrivacyUk = new(RepoUrl + "/blob/main/PRIVACY.uk.md");
@@ -42,6 +44,13 @@ public partial class AboutView : UserControl
         NoticesLead.Text = T.Get("about.noticesLead");
         BackText.Text = T.Get("about.back");
         CloseButton.Content = T.Get("about.close");
+        // rc.13 (Д10): fixed, as in LICENSE (changed together with it, never from the clock).
+        CopyrightText.Text = T.Get("about.copyright");
+        Avalonia.Automation.AutomationProperties.SetName(CopyrightText, T.Get("about.copyrightName"));
+        // rc.13 (Д10а): the author's site — only "yydev.top" is a link.
+        SiteText.Text = T.Get("about.site");
+        Avalonia.Automation.AutomationProperties.SetName(SiteLink, T.Get("about.siteName"));
+        SiteLink.Click += (_, _) => Open(Site);
 
         Avalonia.Automation.AutomationProperties.SetName(VersionButton, T.Get("about.checkName", ("version", app?.Host.Version ?? "0.0.0")));
         VersionButton.Click += (_, _) => CheckNow();
@@ -64,7 +73,7 @@ public partial class AboutView : UserControl
         if (_phone)
         {
             // 16k: the page bar has "Back"; no "Close" (its footer goes), no "Back" link on 8b.
-            if (CloseButton.Parent is Control footer) footer.IsVisible = false;
+            CloseButton.IsVisible = false; // rc.13 (28b): the footer stays for "© 2026 YYdev" at the page's bottom
             if (Content is Grid root) root.Margin = new Avalonia.Thickness(16, 8, 16, 24);
             BackButton.IsVisible = false;
             NoticesTitle.Margin = new Avalonia.Thickness(0, 0, 0, 4);
@@ -177,6 +186,7 @@ public partial class AboutView : UserControl
         HeaderPanel.IsVisible = !show; // 8b starts with "Back" (no header)
         if (_phone) NoticesTitle.IsVisible = false; // the page bar says it
         MainPanel.IsVisible = !show;
+        CopyrightRow.IsVisible = !show; // 8b (third-party notices): not there
         NoticesPanel.IsVisible = show;
         CloseButton.Classes.Set("primary", !show); // 8b: Close is secondary
         if (show) NoticesBox.Focus(); else NoticesRow.Focus();

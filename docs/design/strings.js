@@ -565,4 +565,11 @@ window.STR = {
   'set.fitP.fillHelp':   { uk: 'На весь екран. Що не влазить, обрізаю по краях — центр лишається.', en: 'Fills the screen. What doesn’t fit is cropped at the edges; the centre stays.', note: 'опис вибраного сегмента, 13/18 Muted' },
   'set.fitP.fitHelp':    { uk: 'Видно всю картинку. Порожні смуги заповнює вона ж, розмита.', en: 'Shows the whole picture. The empty bands get a blurred copy of it.' },
   'set.fitP.stretchHelp': { uk: 'На весь екран без обрізання. Пропорції не зберігаються.', en: 'Fills the screen without cropping. Proportions aren’t kept.' },
+
+  // --- rc.13, Д10 (розд. 14 HANDOFF; Android і Windows) ---
+  'about.copyright':     { uk: '© 2026 YYdev', en: '© 2026 YYdev', note: '28a/28b (Д10): рядок авторства в «Про Laterna» (лише 8a/16k, на 8b немає), 12/16 Muted, сам рядок не посилання; праворуч через « · » — about.site (Д10а). Узгоджено з LICENSE «Copyright (c) 2026 YYdev»: рік і псевдонім міняти лише разом із LICENSE; рік не підставляти з годинника. Лише псевдонім — без імені й пошти' },
+  'about.copyrightName': { uk: 'Авторське право 2026, YYdev', en: 'Copyright 2026 YYdev', note: '28a/28b (Д10): AutomationName рядка about.copyright, щоб читач екрана не ковтав «©»' },
+  // --- rc.13, Д10а (розд. 14 HANDOFF): сайт автора ---
+  'about.site':          { uk: 'yydev.top', en: 'yydev.top', note: '28a/28b (Д10а): посилання після about.copyright через «\u00a0·\u00a0» (NoWrap, нерозривні пробіли), 12/16 Medium Accent, підкреслення; відкриває https://yydev.top/ у браузері, як інші about.*. Без https:// і без «/» у тексті; не перекладати' },
+  'about.siteName':      { uk: 'Сайт автора, yydev.top', en: 'Author’s website, yydev.top', note: '28a/28b (Д10а): AutomationName посилання about.site, роль Hyperlink' },
 };

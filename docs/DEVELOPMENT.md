@@ -228,7 +228,12 @@ GitHub has no Windows 10/11 client runners — manual checks are in [TESTING.md]
 The app's internal storage, `<files dir>/Laterna/` (`Context.FilesDir`; other apps cannot read it, no storage permission):
 the same files as on Windows (`session.dat`, `settings.json`, `index.json`, `cache/`, `thumbs/`, `logs/laterna.log`…), the
 secrets encrypted with the Keystore key instead of DPAPI, plus `wallpaper-ids.json` (the system's wallpaper ids of the
-screens Laterna set last and the path; plain JSON, no secrets). Backups take nothing: `allowBackup="false"` and
+screens Laterna set last and the path; plain JSON, no secrets) and rc.13's `cache/derived/` — files made from the
+originals: `<original>.small.jpg` (480 px, the player's pictures; `SmallCopies`) and
+`<original>.ready-<fill|fit|stretch>-<w>x<h>.jpg` (the wallpaper ready for the screen; at most three kept). They count
+in the cache's size and limit, go with their original on eviction (`ImageCache.Evict`), orphans and `*.tmp` are removed
+at start (`ImageCache.CleanOrphanDerived`); names are checked (`ImageCache.DerivedFor`: own original, a plain tag).
+Backups take nothing: `allowBackup="false"` and
 `data_extraction_rules.xml` exclude every domain (also the device-protected ones) from cloud backup and device transfer,
 so neither the session nor the settings go to another phone (the session is bound to this phone's Keystore anyway).
 Uninstalling removes the folder; the session in Telegram stays until it is ended there (README: sign out first).
@@ -435,6 +440,13 @@ Rotation: random order without repeats until every image was shown once; a new r
   display) and draws a display-sized frame: a 1/32 copy of the middle stretched back (the blur), black 40 %, the
   picture fitted; `Stretch` scales to the display; OutOfMemoryError there → as `Fill`. `allowBackup: false`; id 0, a
   failed decode or any Java `Throwable` = IOException.
+  rc.13 (a slower phone: 3768×8192 PNG — 7.6–9.2 s per change, the same original decoded up to four times): a heavy
+  picture (PNG / WebP / BMP, over 2 MB, or not "Fill") is set from a ready JPEG in `cache/derived/` (made by
+  `PrepareAsync` ahead, or by `SetAsync` itself; one task per ready file — a set waits for a prepare running for the
+  same picture — and one big decode at a time); the open player asks `WallpaperEngine.PrepareAround` (the next, then
+  the previous; nothing ahead for changes in the background). A light JPEG with "Fill" goes as before. The player
+  decodes only small copies (`SmallCopies`: one decode per original, one at a time, a sweep over the mix while the
+  player is open). Log: "Wallpaper prepared in N ms", "Wallpaper set from its ready file in N ms".
 - **Test APK self-checks** (logcat, `tools/android-smoke.sh`): "Jobs self-check ok" at start (verifies only). Activity
   extras: `--es laterna.selftest jobs` — 15 min, then 1 h: exactly one rotation job with that period, then back ("Jobs
   replace self-check ok"); `seed` fills the cache from `TestSource` (generated noisy PNGs, no network) through the

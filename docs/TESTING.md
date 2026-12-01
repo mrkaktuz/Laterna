@@ -331,6 +331,17 @@ I4–I6 — channels, albums, sign-in, tour:
 10. After a clean install: after the first wallpaper's question the tour shows three tips (player, channels, gear);
     "Skip" closes it; it does not come back after a restart.
 
+## Stage 4 — rc.13
+
+On both phones, over rc.12; about 10 minutes. Save the log afterwards (Settings → 5 taps on the title → Save log).
+
+1. Open the app on the home page and wait about 20 s (the pictures of the mix get their small copies).
+2. Next ×5 with large pictures (@androidwalls): each change about a second at most; in the log "Wallpaper set from its
+   ready file" and "Player change" ≤ 1000 ms; no "Player thumbnail decoded" over 300 ms.
+3. Quick taps on Next / Back and a swipe: not worse than rc.12; no picture stuck on "Preparing…".
+4. Settings → How to fit → Fit, then Fill: the wallpaper is set again within about 1.5 s each time.
+5. Settings → About: "© 2026 YYdev" at the bottom (not on "Third-party licenses").
+
 ## Stage 4 — rc.12
 
 Install rc.12 over rc.11 (settings stay); about 15 minutes.

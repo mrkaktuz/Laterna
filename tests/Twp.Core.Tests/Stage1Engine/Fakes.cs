@@ -29,6 +29,17 @@ public sealed class FakeWallpaper : IWallpaperSetter
     /// <summary>The screen of every successful SetAsync.</summary>
     public List<WallpaperScreen> SetScreens { get; } = [];
     public bool Supports(WallpaperScreen screen) => Screens.Contains(screen);
+    /// <summary>rc.13: the images prepared ahead (file names, in order) with the placement of that moment.</summary>
+    public List<(string File, Twp.Core.Settings.WallpaperFit Fit)> Prepared { get; } = [];
+    /// <summary>rc.13: the images kept around (the last call).</summary>
+    public IReadOnlyCollection<string> Around { get; private set; } = [];
+    public int AroundCalls;
+    public void KeepAround(IReadOnlyCollection<string> imagePaths) { Around = [.. imagePaths.Select(Path.GetFileName).OfType<string>()]; Interlocked.Increment(ref AroundCalls); }
+    public Task PrepareAsync(string imagePath, CancellationToken ct = default)
+    {
+        lock (Prepared) Prepared.Add((Path.GetFileName(imagePath), Fit));
+        return Task.CompletedTask;
+    }
     public async Task SetAsync(string imagePath, WallpaperScreen screen, CancellationToken ct = default)
     {
         if (Gate is { } g) await g.Task;
