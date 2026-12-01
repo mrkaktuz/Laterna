@@ -118,8 +118,14 @@ internal static class SelfChecks
                 var screens = AppHost.Current.Screens ?? throw new InvalidOperationException("no screens");
                 var wm = global::Android.App.WallpaperManager.GetInstance(global::Android.App.Application.Context)!;
                 var setBeforeChoice = !screens.NothingSetUp || screens.CurrentOf(Twp.Core.Mixes.ScreenKind.Home) is not null;
-                var count = AppHost.Current.Mixes?.Find(Twp.Core.Mixes.Screens.FirstHomeMix) is { } mix ? screens.PicturesOf(mix).Count(i => engine.PathOf(i) is not null) : 0;
-                screens.FollowMixes(Twp.Core.Mixes.ScreenKind.Home, [Twp.Core.Mixes.Screens.FirstHomeMix], 30, Twp.Core.Mixes.QueueOrder.Newest);
+                // 0.3.1: no built-in mixes — the check makes its own (what 0.3.0's «Нове з каналів» was) and follows it.
+                var mixes = AppHost.Current.Mixes ?? throw new InvalidOperationException("no mixes");
+                var seed = mixes.All.FirstOrDefault(m => m.Name == "Self-check")
+                    ?? mixes.Create("Self-check", new Twp.Core.Mixes.MixRule { Count = 10 }, auto: true).Mix ?? throw new InvalidOperationException("mix not made");
+                screens.FollowMixes(Twp.Core.Mixes.ScreenKind.Home, [seed.Id], 30, Twp.Core.Mixes.QueueOrder.Newest);
+                await engine.SyncNowAsync();
+                await engine.WhenIdleAsync();
+                var count = screens.PicturesOf(seed).Count(i => engine.PathOf(i) is not null);
                 // The best of three: a CI emulator has slow moments of its own (one Next took 6 s there, the next ones 1–2 s).
                 var changed = true;
                 var best = TimeSpan.MaxValue;

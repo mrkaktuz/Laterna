@@ -1,0 +1,95 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laterna — трей і заставка</title>
+<style>
+:root{--bg:#F6F4F0;--card:#FFFFFF;--text:#1C1A17;--muted:#5E5952;--line:#E4E0D8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#191816;--card:#232120;--text:#F2EFEA;--muted:#B3ADA5;--line:#34312E}}
+:root[data-theme=dark]{--bg:#191816;--card:#232120;--text:#F2EFEA;--muted:#B3ADA5;--line:#34312E}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/20px Inter,system-ui,sans-serif;padding:24px;max-width:1180px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}p{margin:0 0 8px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.bar{display:flex;align-items:center;gap:0;border-radius:8px;padding:0 10px;margin:6px 0}
+.bar.light{background:#F3F3F3;color:#1C1C1C}.bar.dark{background:#202020;color:#FFFFFF}
+.bar .lbl{font-size:12px;width:170px;opacity:.75}
+.bar .slot{display:flex;align-items:center;justify-content:center}
+.bar .sep{width:1px;align-self:stretch;margin:6px 14px;background:currentColor;opacity:.15}
+.bar .clk{font:12px/1.2 'Segoe UI',system-ui,sans-serif;text-align:right;margin-left:auto}
+.cap{display:flex;gap:0;font-size:11.5px;color:var(--muted);margin-left:180px}
+.pix{image-rendering:pixelated}
+.zoom{display:grid;grid-template-columns:repeat(6,auto);gap:14px 18px;padding:14px;border-radius:10px;justify-content:start}
+.zoom.light{background:#F3F3F3}.zoom.dark{background:#202020}
+.zoom figure{margin:0;text-align:center;font-size:11.5px}.zoom.light figure{color:#555}.zoom.dark figure{color:#BBB}
+.frames{display:flex;gap:10px;flex-wrap:wrap;padding:12px;border-radius:10px;margin-top:8px}
+.frames.light{background:#F3F3F3}.frames.dark{background:#202020}
+.cmp{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}.cmp figure{margin:0;font-size:12px;color:var(--muted)}
+.cmp img{display:block;border-radius:8px;max-width:100%;height:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
+code{font:12.5px/1.4 ui-monospace,Consolas,monospace}
+@media (max-width:700px){body{padding:16px}.bar .lbl{width:90px}.cap{margin-left:100px}.zoom{grid-template-columns:repeat(3,auto)}}
+</style></head><body>
+<h1>Laterna — значок трею й заставка інсталятора</h1>
+<p>Остаточний знак, варіант Б (горизонталь «L» −20 %). Трей — однотонний силует «L» (той самий, що в ic_stat_laterna / monochrome) з позначками станів як у laterna-8; заставка — кольоровий арт. 02.12.2026.</p>
+
+<h2>1. Панель задач на 100 / 125 / 150 / 200 % (значок 16 / 20 / 24 / 32 px, 1:1 при масштабі сторінки 100 %)</h2>
+<p>Зліва направо: звичайний · синк (кадри крутяться) · офлайн · увійти знову.</p>
+<div class="card" id="pv-bars"></div>
+
+<h2>2. 16 px ×8: усі стани</h2>
+<div class="card" id="pv-zoom"></div>
+
+<h2>3. Кадри синку (0–7, 100 мс, рухається лише бейдж) — 16 px ×4</h2>
+<div class="card" id="pv-frames"></div>
+
+<h2>4. Було → стало (16 і 32 px)</h2>
+<div class="card" id="pv-old"></div>
+
+<h2>4а. Чому бейдж угорі праворуч</h2>
+<div class="card"><p>У laterna-8 бейдж стояв унизу праворуч. У «L» там ніжка — вона зникає повністю, лишається «l». Угорі праворуч у «L» порожньо: знак видно цілим, бейдж той самий.</p>
+<div class="zoom light" style="grid-template-columns:repeat(4,auto)">
+<figure><img class="pix" src="preview/badge-bottom/tray-sync-light-16.png" width="96" height="96" alt=""><br>знизу (як було)</figure>
+<figure><img class="pix" src="preview/badge-bottom/tray-error-light-16.png" width="96" height="96" alt=""><br>знизу (як було)</figure>
+<figure><img class="pix" src="png/tray-sync-light-16.png" width="96" height="96" alt=""><br>угорі — обрано</figure>
+<figure><img class="pix" src="png/tray-error-light-16.png" width="96" height="96" alt=""><br>угорі — обрано</figure></div></div>
+
+<h2>5. Заставка інсталятора (Velopack, 480×300; є @2x 960×600)</h2>
+<div class="card"><div class="cmp" id="pv-splash">
+<figure><img src="splash.png" width="480" height="300" alt="Нова заставка Laterna"><br>нова: кольорова «L» на тлі плитки значка</figure>
+<figure><img src="../../laterna-8/png/splash.png" width="480" height="300" alt="Стара заставка laterna-8"><br>була (laterna-8)</figure>
+</div></div>
+
+<h2>6. Файли</h2>
+<div class="card"><table>
+<tr><th>Файл</th><th>Куди</th><th>Що всередині</th></tr>
+<tr><td><code>tray-{normal,offline,error}-{light,dark}.ico</code></td><td rowspan="3"><code>src/Twp.Desktop/Assets/</code> і <code>docs/design/icons/</code> (заміна, імена ті самі)</td><td rowspan="3">PNG 16, 20, 24, 32, 40, 48 (32 біт). <code>light</code> = для світлої панелі (знак #1C1C1C), <code>dark</code> = для темної (знак #FFFFFF).</td></tr>
+<tr><td><code>tray-sync-{light,dark}.ico</code> (= кадр 0)</td></tr>
+<tr><td><code>tray-sync-{light,dark}-{0…7}.ico</code></td></tr>
+<tr><td><code>splash.png</code>, <code>splash@2x.png</code></td><td><code>docs/design/icons/</code> (звідти бере <code>--splashImage</code>)</td><td>480×300 і 960×600, RGB без прозорості</td></tr>
+<tr><td><code>png/*.png</code></td><td>лише для перегляду</td><td>кожен розмір кожного .ico окремо</td></tr>
+</table>
+<p style="margin-top:10px">Генератори: <code>../tools/tray.js</code> (силует → .ico, підбір субпіксельного положення під кожен розмір, <code>fit.json</code>), <code>../tools/splash.js</code>.</p></div>
+
+<script>
+const ST = [['normal', 'звичайний'], ['sync', 'синк'], ['offline', 'офлайн'], ['error', 'увійти знову']];
+const f = (st, th, z, fr) => st === 'sync' ? `png/tray-sync-${th}${fr === undefined ? '' : '-' + fr}-${z}.png` : `png/tray-${st}-${th}-${z}.png`;
+// 1. bars; sync slot animates through the 8 frames
+const SCALES = [[100, 16, 40], [125, 20, 50], [150, 24, 60], [200, 32, 80]];
+let bars = '';
+for (const th of ['light', 'dark']) for (const [pc, z, h] of SCALES) {
+  bars += `<div class="bar ${th}" style="height:${h}px"><span class="lbl">${th === 'light' ? 'світла' : 'темна'} · ${pc} % · ${z} px</span>`
+    + ST.map(([s]) => `<span class="slot" style="width:${h}px;height:${h}px"><img ${s === 'sync' ? `data-anim="${th}|${z}"` : ''} src="${f(s, th, z, s === 'sync' ? 0 : undefined)}" width="${z}" height="${z}" alt=""></span>`).join('<span class="sep"></span>')
+    + `<span class="clk" style="font-size:${12 * pc / 100}px">14:05<br>02.12.2026</span></div>`;
+}
+document.getElementById('pv-bars').innerHTML = bars;
+let fr = 0; setInterval(() => { fr = (fr + 1) % 8; document.querySelectorAll('[data-anim]').forEach(i => { const [th, z] = i.dataset.anim.split('|'); i.src = f('sync', th, z, fr); }); }, 100);
+// 2. zoom
+document.getElementById('pv-zoom').innerHTML = ['light', 'dark'].map(th => `<div class="zoom ${th}" style="margin-bottom:8px">`
+  + ST.map(([s, n]) => `<figure><img class="pix" src="${f(s, th, 16)}" width="128" height="128" alt=""><br>${n}</figure>`).join('')
+  + `<figure><img src="${f('normal', th, 16)}" width="16" height="16" alt=""> <img src="${f('normal', th, 32)}" width="32" height="32" alt=""><br>1:1</figure>`
+  + `<figure><img src="${f('error', th, 16)}" width="16" height="16" alt=""> <img src="${f('offline', th, 16)}" width="16" height="16" alt=""> <img src="${f('sync', th, 16, 3)}" width="16" height="16" alt=""><br>1:1</figure></div>`).join('');
+// 3. frames
+document.getElementById('pv-frames').innerHTML = ['light', 'dark'].map(th => `<div class="frames ${th}">`
+  + Array.from({ length: 8 }, (_, i) => `<img class="pix" src="${f('sync', th, 16, i)}" width="64" height="64" alt="кадр ${i}">`).join('') + '</div>').join('');
+// 4. old vs new
+const OLD = '../../laterna-8/png/';
+document.getElementById('pv-old').innerHTML = ['light', 'dark'].map(th => `<div class="zoom ${th}" style="grid-template-columns:repeat(4,auto);margin-bottom:8px">`
+  + ST.map(([s, n]) => `<figure><img src="${OLD}tray-${s}-${th}-16.png" width="16" height="16" alt=""> <img src="${OLD}tray-${s}-${th}-32.png" width="32" height="32" alt=""> → <img src="${f(s, th, 16)}" width="16" height="16" alt=""> <img src="${f(s, th, 32)}" width="32" height="32" alt=""><br>${n}</figure>`).join('') + '</div>').join('');
+</script>
+</body></html>
