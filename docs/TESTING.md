@@ -331,6 +331,16 @@ I4–I6 — channels, albums, sign-in, tour:
 10. After a clean install: after the first wallpaper's question the tour shows three tips (player, channels, gear);
     "Skip" closes it; it does not come back after a restart.
 
+## Stage 4 — rc.11
+
+1. Settings → About: tap the version number. The line under it shows "Checking for updates…", then "This is the latest version." (or
+   the newer one). While a newer version is already shown, the line stays as it is during the check. With "Update
+   automatically" off, the tap does nothing; taps more often than every 30 s check once.
+2. No band at the top: set several wallpapers in a row (Next, Back, the swipe), go to a channel's page and back; the
+   status bar's own height only, on every page. If a band shows: Settings → 5 taps on the title → Save log.
+3. Refresh on the home page: while a channel says "Looking for new posts", its thin bar runs left to right.
+4. A very large picture (tens of MB, e.g. 3788×8192): Next / Back to it — "Setting…" for about a second, not five.
+
 ## Stage 4 — rc.10: what changed after the run of rc.9
 
 On the phone, install rc.10 over rc.9 (settings and sign-in stay); about 15 minutes.

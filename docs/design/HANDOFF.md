@@ -1848,6 +1848,7 @@ sw       = round(swMax × cw / cwMax)                  // ширина бічн�
 | `logout.failPath` | Файл: {path} | File: {path} | шлях виділяється для копіювання (SelectableTextBlock) |
 | `about.title` | Про {app} | About {app} | заголовок вікна 8a–8b |
 | `about.version` | Версія {version} | Version {version} |  |
+| `about.checkName` | Версія {version}. Перевірити оновлення | Version {version}. Check for updates | rc.11: AutomationName рядка версії в «Про застосунок» — дотик перевіряє оновлення |
 | `about.disclaimer` | Laterna — неофіційний застосунок, не пов’язаний із Telegram, не схвалений і не спонсорований ним. «Telegram» — торговельна марка її власника. Laterna працює через Telegram API з вашим власним акаунтом. | Laterna is an unofficial app and is not affiliated with, endorsed or sponsored by Telegram. “Telegram” is a trademark of its owner. Laterna uses the Telegram API and works with your own Telegram account. | юридичне застереження, як у README і LICENSE п. 9; назву Laterna тут не підставляти через {app} |
 | `about.github` | Код на GitHub | Source on GitHub |  |
 | `about.discussions` | Помилки й побажання | Bugs and ideas | GitHub Discussions |

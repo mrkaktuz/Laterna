@@ -301,7 +301,14 @@ public sealed class PhoneShell : UserControl
             insets.DisplayEdgeToEdgePreference = true;
             insets.SafeAreaChanged += (_, e) => { _safe = e.SafeAreaPadding; ApplyInsets(); };
             _safe = insets.SafeAreaPadding;
+            // rc.11 (the band at the top, from the owner's log): the system gives its insets in pixels and Avalonia divides
+            // them by the scaling of that moment. Right after the wallpaper changes, the window comes back for a moment as
+            // 1×1 at scaling 1: the top inset came as 128 instead of 45.5 and stayed so when the scaling became 2.81 (no new
+            // insets event). The insets are read again whenever the scaling or the window's size changes.
+            _readSafe = () => insets.SafeAreaPadding;
         }
+        top.ScalingChanged += (_, _) => RereadInsets();
+        top.PropertyChanged += (_, e) => { if (e.Property == TopLevel.ClientSizeProperty) RereadInsets(); };
         if (top.InputPane is { } pane)
         {
             pane.StateChanged += (_, e) =>
@@ -337,6 +344,19 @@ public sealed class PhoneShell : UserControl
         _loggedInsets = line;
         Twp.Core.AppLog.Info(line);
     }
+
+    private Func<Thickness>? _readSafe;
+
+    /// <summary>The scaling or the window's size changed: the insets as they are now (in dp at the scaling of now).</summary>
+    internal void RereadInsets()
+    {
+        if (_readSafe?.Invoke() is not { } safe || safe == _safe) return;
+        _safe = safe;
+        ApplyInsets();
+    }
+
+    /// <summary>Tests: where the insets are read from (the system's insets manager on a phone).</summary>
+    internal void SetInsetsSourceForTests(Func<Thickness> read) => _readSafe = read;
 
     /// <summary>The room taken at the bottom: the keyboard (it covers the navigation bar too) or the navigation bar.</summary>
     internal double BottomInset => Math.Max(_keyboard, _safe.Bottom);

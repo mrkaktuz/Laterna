@@ -6,6 +6,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="about_back" xml:space="preserve"><value>Back</value></data>
+  <data name="about_checkName" xml:space="preserve"><value>Version {version}. Check for updates</value></data>
   <data name="about_close" xml:space="preserve"><value>Close</value></data>
   <data name="about_disclaimer" xml:space="preserve"><value>Laterna is an unofficial app and is not affiliated with, endorsed or sponsored by Telegram. “Telegram” is a trademark of its owner. Laterna uses the Telegram API and works with your own Telegram account.</value></data>
   <data name="about_discussions" xml:space="preserve"><value>Bugs and ideas</value></data>

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- rc.11: a tap on the version number in **About** checks for updates at once (when updates are on; the line under it
+  shows "Checking…" and the result).
+- rc.11, from the owner's diagnostics log of rc.10: the band at the top of a phone's page came from insets taken while
+  the window was briefly 1×1 at scaling 1 (right after a wallpaper change) — 128 instead of 45.5 dp; the insets are now
+  read again when the scaling or the window's size changes. The running bar of "Looking for new posts" did not move and
+  wrote "Looping animations must not use the Run method" into the log; it runs one pass at a time now. A large picture
+  (3788×8192) took 5 s to set: after the 2× decode it is scaled to just cover the screen and handed over as a JPEG
+  instead of the system's PNG. A remembered Telegram file reference older than an hour is read again before a download
+  (the night's sync met FILE_REFERENCE_EXPIRED).
 - Android, after the owner's run of rc.9 (rc.10): the player stays and only the channels' list scrolls (the pictures get
   smaller on a short screen); a swipe over the pictures is Back / Next, the picture it goes to grows to the middle;
   **Don't show again** is a crossed eye on the current picture and asks first; "Paused" only in the count line; a side

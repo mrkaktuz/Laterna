@@ -230,6 +230,82 @@ public class PhoneI3PlayerTests
         Stop(app, win);
     });
 
+    [Fact] // rc.11 (the owner's log): insets taken at scaling 1 (a 1×1 window after a wallpaper change) are read again
+    public void TheInsetsAreReadAgainWhenTheWindowChanges() => OnPhone(dir =>
+    {
+        var (app, ui, win) = PhoneStateTests.Phone(dir, 412, 915);
+        try
+        {
+            var bar = ui.Shell.GetVisualDescendants().OfType<Border>().First(b => b.Name == "PageBar");
+            ui.Shell.SetInsetsForTests(new Thickness(0, 128, 0, 24));      // what came at scaling 1
+            Assert.Equal(128, bar.Padding.Top);
+            ui.Shell.SetInsetsSourceForTests(() => PhoneStateTests.Bars);        // what the system says now
+            win.Height = 900;
+            Wait.Until(() => bar.Padding.Top == PhoneStateTests.Bars.Top, 5);
+            Assert.Equal(PhoneStateTests.Bars.Top, bar.Padding.Top);
+        }
+        finally { win.Close(); var stop = app.DisposeAsync().AsTask(); Wait.Until(() => stop.IsCompleted, 10); }
+    });
+
+    [Fact] // rc.11 (the owner's log): the running bar of "Looking for new posts" runs without "Looping animations must not use the Run method"
+    public void TheRunningBarRunsWithoutAnError() => OnPhone(dir =>
+    {
+        var scale = Motion.Scale;
+        new SettingsStore(Path.Combine(dir, "settings.json")).Save(TwpSettings.ForNewInstall());
+        var (app, ui, win) = PhoneStateTests.Phone(dir, 412, 915);
+        try
+        {
+            Motion.Scale = 1;
+            var sync = new Twp.Core.Engine.EngineStatus(Twp.Core.Engine.EngineState.Sync, null, null, 0, null, false, false, false, false);
+            ui.ShowHome();
+            var home = ui.Home!;
+            home.ProgressForTests = new Dictionary<string, Twp.Core.Engine.ChannelSync> { ["vizualhub"] = new(Twp.Core.Engine.SyncStep.Checking) };
+            home.StatusForTests = sync; home.SyncForTests = true;
+            home.Update();
+            Wait.Until(() => PlayerHomeView.RunningTask is not null, 5);
+            for (var i = 0; i < 10; i++) { Ui.Pump(); Thread.Sleep(20); }
+            Assert.NotNull(PlayerHomeView.RunningTask);
+            Assert.False(PlayerHomeView.RunningTask!.IsFaulted);
+            Assert.False(PlayerHomeView.RunningTask.IsCompleted);       // it goes round and round
+            home.ProgressForTests = null; home.SyncForTests = false; home.StatusForTests = sync with { State = Twp.Core.Engine.EngineState.Ok }; home.Update();
+            Wait.Until(() => PlayerHomeView.RunningTask!.IsCompleted, 5);
+            Assert.True(PlayerHomeView.RunningTask!.IsCompletedSuccessfully); // stopped without an error
+        }
+        finally { Motion.Scale = scale; win.Close(); var stop = app.DisposeAsync().AsTask(); Wait.Until(() => stop.IsCompleted, 10); }
+    });
+
+    private sealed class CountingFeed : Twp.Core.Update.IReleaseFeed
+    {
+        public int Calls;
+        public Task<IReadOnlyList<Twp.Core.Update.ReleaseInfo>> GetReleasesAsync(CancellationToken ct)
+        { Interlocked.Increment(ref Calls); return Task.FromResult<IReadOnlyList<Twp.Core.Update.ReleaseInfo>>([]); }
+        public Task DownloadAsync(Twp.Core.Update.ReleaseAsset asset, Stream destination, long maxBytes, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    [Fact] // rc.11: a tap on the version in "About" checks for updates at once; with the check turned off, nothing is asked
+    public void ATapOnTheVersionChecksForUpdates() => OnPhone(dir =>
+    {
+        foreach (var enabled in new[] { true, false })
+        {
+            var feed = new CountingFeed();
+            Assert.True(Twp.Core.Update.SemVer.TryParse("0.2.0-rc.10", out var current));
+            var updater = new Twp.Core.Update.Updater(Path.Combine(dir, "upd" + enabled), current, "android", feed, enabled, testBuild: false, downloads: false);
+            var app = Fakes.Controller(Path.Combine(dir, "app" + enabled), updater: updater);
+            var view = new AboutView(app, phone: true);
+            var win = new Window { Content = view }; win.Show();
+            AboutView.ResetCheckTapForTests();
+            view.FindControl<Button>("VersionButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Wait.Until(() => feed.Calls > 0, enabled ? 10 : 1);
+            Assert.Equal(enabled ? 1 : 0, feed.Calls);
+            // A second tap right after: no second request (one check per 30 s).
+            view.FindControl<Button>("VersionButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            for (var i = 0; i < 10; i++) { Ui.Pump(); Thread.Sleep(20); }
+            Assert.Equal(enabled ? 1 : 0, feed.Calls);
+            win.Close();
+            var stop = app.DisposeAsync().AsTask(); Wait.Until(() => stop.IsCompleted, 10);
+        }
+    });
+
     [Fact] // QA: "Remove animations" (scale 0) stops the endless spinners too (their styles are taken out)
     public void NoSpinnersWithoutAnimations() => HeadlessApp.OnUi(() =>
     {

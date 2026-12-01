@@ -1109,7 +1109,6 @@ public sealed class PlayerHomeView : UserControl
         var animation = new Avalonia.Animation.Animation
         {
             Duration = Motion.Ms(1200),
-            IterationCount = Avalonia.Animation.IterationCount.Infinite,
             Children =
             {
                 // Inside the row from edge to edge (it never draws outside the row, nor the screen).
@@ -1117,7 +1116,28 @@ public sealed class PlayerHomeView : UserControl
                 new Avalonia.Animation.KeyFrame { Cue = new Avalonia.Animation.Cue(1), Setters = { new Avalonia.Styling.Setter(TranslateTransform.XProperty, width * 0.7) } },
             },
         };
-        _ = animation.RunAsync(part.Bar, cts.Token);
+        // rc.11 (the owner's log): Avalonia 12 does not run a looping animation by RunAsync ("Looping animations must not
+        // use the Run method" — the bar stood still and the error went to the log); one pass at a time, round and round.
+        RunningTask = LoopAsync(animation, part.Bar, cts.Token);
+    }
+
+    /// <summary>The last running bar's loop (tests: it ends without an error once stopped).</summary>
+    internal static Task? RunningTask { get; private set; }
+
+    private static async Task LoopAsync(Avalonia.Animation.Animation animation, Control bar, CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                var pass = System.Diagnostics.Stopwatch.StartNew();
+                await animation.RunAsync(bar, token);
+                // A pass that ends at once (the bar off the screen, a clock that does not tick) does not spin the UI thread.
+                if (pass.Elapsed < animation.Duration / 2) await Task.Delay(animation.Duration, token);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Twp.Core.AppLog.Warn($"Running bar stopped ({ex.GetType().Name})."); }
     }
 
     private static void StopRunning(RowParts part)

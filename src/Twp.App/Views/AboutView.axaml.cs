@@ -43,6 +43,8 @@ public partial class AboutView : UserControl
         BackText.Text = T.Get("about.back");
         CloseButton.Content = T.Get("about.close");
 
+        Avalonia.Automation.AutomationProperties.SetName(VersionButton, T.Get("about.checkName", ("version", app?.Host.Version ?? "0.0.0")));
+        VersionButton.Click += (_, _) => CheckNow();
         GithubRow.Click += (_, _) => Open(Repo);
         ReleaseLink.Click += (_, _) => { if (ReleaseLink.Tag is string v) Open(Twp.Core.Update.Updater.ReleasePage(v)); };
         DiscussionsRow.Click += (_, _) => Open(Discussions);
@@ -99,6 +101,30 @@ public partial class AboutView : UserControl
     internal void OnClosed() => _unsubscribe?.Invoke();
 
     internal bool ShowingNotices => NoticesPanel.IsVisible;
+
+    private static long? _lastCheckTap;
+    private const long CheckTapPause = 30_000;
+
+    /// <summary>Tests: the next tap checks at once.</summary>
+    internal static void ResetCheckTapForTests() => _lastCheckTap = null;
+
+    /// <summary>
+    /// rc.11: a tap on the version checks for updates at once — the line under it shows "Checking…" and the result. Off
+    /// ("Check for updates" turned off) it does nothing: no request the person turned off.
+    /// </summary>
+    private void CheckNow()
+    {
+        if (_app?.Host.Updater is not { } updater || !updater.Enabled) return;
+        // Many taps are one check per 30 s: the release feed allows few anonymous requests an hour.
+        var now = Environment.TickCount64;
+        if (_lastCheckTap is { } last && now - last < CheckTapPause) return;
+        _lastCheckTap = now;
+        _ = Task.Run(async () =>
+        {
+            try { await updater.CheckNowAsync(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Twp.Core.AppLog.Warn($"Update check failed ({ex.GetType().Name})."); }
+        });
+    }
 
     /// <summary>The line under the version (HANDOFF 11b–11g); nothing before the first check.</summary>
     internal void ShowUpdate(Twp.Core.Update.UpdateStatus s)

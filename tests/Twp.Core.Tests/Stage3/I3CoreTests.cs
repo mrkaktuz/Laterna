@@ -170,4 +170,17 @@ public class I3BackgroundTests
     [InlineData(0, 0, 1080, 2400, 1)]
     public void ALargeImageIsScaledDownByPowersOfTwoNotBelowTheScreen(int w, int h, int sw, int sh, int expected) =>
         Assert.Equal(expected, Downscale.SampleSize(w, h, sw, sh));
+
+    [Theory] // rc.11: the decoded image goes to the system just big enough to cover the screen
+    [InlineData(1894, 4096, 1220, 2712, 1255, 2712)]  // the owner's 3788×8192 after the 2× decode
+    [InlineData(4000, 3000, 1080, 2400, 3200, 2400)]  // landscape: the height decides
+    [InlineData(1100, 2500, 1080, 2400, 1100, 2500)]  // at most 10 % larger: as it is
+    [InlineData(800, 1600, 1080, 2400, 800, 1600)]    // smaller than the screen: never made larger
+    [InlineData(0, 0, 1080, 2400, 0, 0)]
+    public void ADecodedImageIsScaledToCoverTheScreen(int w, int h, int sw, int sh, int ew, int eh)
+    {
+        var (cw, ch) = Downscale.CoverSize(w, h, sw, sh);
+        Assert.Equal((ew, eh), (cw, ch));
+        if (w > 0 && cw != w) Assert.True(cw >= sw && ch >= sh);
+    }
 }

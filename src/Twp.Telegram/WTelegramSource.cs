@@ -13,7 +13,11 @@ public sealed partial class WTelegramSource : ITelegramSource
     private readonly Stream _sessionStore;
     private readonly Client _client;
     private readonly SemaphoreSlim _downloads = new(2, 2);
-    private readonly Dictionary<long, Document> _documents = new();
+    private readonly Dictionary<long, (Document Doc, long At)> _documents = new(); // At: Environment.TickCount64 (not the wall clock)
+    // rc.11 (the owner's log): a remembered document's file reference expires after some hours; the night's sync then
+    // met FILE_REFERENCE_EXPIRED on every download (one of the library's parallel parts failed unobserved). Older than
+    // this, the message is read again first.
+    private static readonly TimeSpan DocumentTtl = TimeSpan.FromHours(1);
     private readonly Dictionary<string, (Channel Channel, DateTime At)> _channels = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan ChannelTtl = TimeSpan.FromMinutes(10);
     private const int MaxCachedDocuments = 5000;
@@ -338,7 +342,7 @@ public sealed partial class WTelegramSource : ITelegramSource
         var channel = await GetChannelAsync(image.Channel, ct);
         if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(image.Channel);
         lock (_gate)
-            if (!refresh && _documents.TryGetValue(image.DocumentId, out var cached)) return cached;
+            if (!refresh && _documents.TryGetValue(image.DocumentId, out var cached) && Environment.TickCount64 - cached.At < (long)DocumentTtl.TotalMilliseconds) return cached.Doc;
         var res = await Rpc(() => _client.Channels_GetMessages(channel, new InputMessageID { id = image.MessageId }), ct);
         var doc = res.Messages.OfType<Message>().Where(m => !m.flags.HasFlag(Message.Flags.noforwards)).Select(m => (m.media as MessageMediaDocument)?.document as Document)
             .FirstOrDefault(d => d?.id == image.DocumentId);
@@ -368,7 +372,7 @@ public sealed partial class WTelegramSource : ITelegramSource
         lock (_gate)
         {
             if (_documents.Count >= MaxCachedDocuments) _documents.Clear(); // refetched on demand
-            _documents[doc.id] = doc;
+            _documents[doc.id] = (doc, Environment.TickCount64);
         }
     }
 

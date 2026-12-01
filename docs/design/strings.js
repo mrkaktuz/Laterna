@@ -130,6 +130,7 @@ window.STR = {
   // --- Про застосунок ---
   'about.title':         { uk: 'Про {app}', en: 'About {app}', note: 'заголовок вікна 8a–8b' },
   'about.version':       { uk: 'Версія {version}', en: 'Version {version}' },
+  'about.checkName':     { uk: 'Версія {version}. Перевірити оновлення', en: 'Version {version}. Check for updates', note: 'rc.11: AutomationName рядка версії в «Про застосунок» — дотик перевіряє оновлення' },
   'about.disclaimer':    { uk: 'Laterna — неофіційний застосунок, не пов’язаний із Telegram, не схвалений і не спонсорований ним. «Telegram» — торговельна марка її власника. Laterna працює через Telegram API з вашим власним акаунтом.', en: 'Laterna is an unofficial app and is not affiliated with, endorsed or sponsored by Telegram. “Telegram” is a trademark of its owner. Laterna uses the Telegram API and works with your own Telegram account.', note: 'юридичне застереження, як у README і LICENSE п. 9; назву Laterna тут не підставляти через {app}' },
   'about.github':        { uk: 'Код на GitHub', en: 'Source on GitHub' },
   'about.discussions':   { uk: 'Помилки й побажання', en: 'Bugs and ideas', note: 'GitHub Discussions' },

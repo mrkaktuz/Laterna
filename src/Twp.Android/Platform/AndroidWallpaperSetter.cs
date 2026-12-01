@@ -8,7 +8,7 @@ namespace Twp.Android.Platform;
 
 /// <summary>
 /// The wallpaper through WallpaperManager (stage 3): home screen, lock screen or both, one image; the system places it
-/// (centre crop); large images are scaled down to about the screen's size while decoding (I3). Whether the wallpaper on screen is Laterna's is told by the system's wallpaper ids
+/// (centre crop); large images are scaled down to about the screen's size while decoding (I3) and handed over as a JPEG of the screen's size (rc.11). Whether the wallpaper on screen is Laterna's is told by the system's wallpaper ids
 /// (<see cref="WallpaperIdTracker"/>, HANDOFF 14g).
 /// </summary>
 internal sealed class AndroidWallpaperSetter : IWallpaperSetter
@@ -51,9 +51,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             if (sample > 1)
                 bitmap = Decode(imagePath, sample) ?? throw new IOException("The image cannot be decoded.");
             // allowBackup false: the image is not put into the system's backup of wallpapers either.
-            id = bitmap is not null
-                ? _wm.SetBitmap(bitmap, null, false, Flags(screen))
-                : SetFile(imagePath, screen);
+            id = bitmap is not null ? SetScaled(ref bitmap, screen) : SetFile(imagePath, screen);
         }
         // Java errors too (OutOfMemoryError from the decoder or the system): an IOException, as any refused image.
         catch (Java.Lang.Throwable ex) { throw new IOException($"WallpaperManager refused the image ({ex.GetType().Name}).", ex); }
@@ -67,6 +65,38 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     {
         using var stream = File.OpenRead(imagePath);
         return _wm.SetStream(stream, null, false, Flags(screen));
+    }
+
+    /// <summary>
+    /// rc.11: a decoded large image goes to the system scaled to the screen and as a JPEG. SetBitmap stores it as a PNG,
+    /// which took 5 s for a 1894×4096 picture (the owner's log); a JPEG of the screen's size is a fraction of that.
+    /// </summary>
+    private int SetScaled(ref global::Android.Graphics.Bitmap? bitmap, WallpaperScreen screen)
+    {
+        var source = bitmap!;
+        // A picture with transparency keeps it (a JPEG has none): as before, the system's PNG.
+        if (source.HasAlpha) return _wm.SetBitmap(source, null, false, Flags(screen));
+        try
+        {
+            var (screenW, screenH) = ScreenSize();
+            var (w, h) = Twp.Core.Engine.Downscale.CoverSize(source.Width, source.Height, screenW, screenH);
+            if (w != source.Width || h != source.Height)
+            {
+                var scaled = global::Android.Graphics.Bitmap.CreateScaledBitmap(source, w, h, true)!;
+                if (!ReferenceEquals(scaled, source)) { source.Recycle(); source.Dispose(); bitmap = source = scaled; }
+            }
+            using var jpeg = new MemoryStream();
+            if (source.Compress(global::Android.Graphics.Bitmap.CompressFormat.Jpeg!, 95, jpeg))
+            {
+                jpeg.Position = 0;
+                var id = _wm.SetStream(jpeg, null, false, Flags(screen));
+                if (id != 0) return id;
+            }
+        }
+        // Not enough memory for the copy, or the system refused the JPEG: as before (the bitmap itself).
+        catch (Java.Lang.Throwable ex) { AppLog.Info($"Wallpaper as a JPEG not set ({ex.GetType().Name}); as a bitmap."); }
+        catch (OutOfMemoryException) { }
+        return _wm.SetBitmap(source, null, false, Flags(screen));
     }
 
     /// <summary>The decoding scale of the last image set (1 = handed over as it is), for the test APK's self-check.</summary>
