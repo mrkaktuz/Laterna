@@ -113,6 +113,13 @@ internal static class SelfChecks
             {
                 await engine.SyncNowAsync();
                 await engine.WhenIdleAsync();
+                // 0.3.2: a channel is used once its first pictures are here (all of them, when it has fewer than 50 and
+                // its index reached its start — the deep run after the sync tells that).
+                for (var wait = 0; wait < 60 && !engine.Settings.AllChannels.All(engine.IsReady); wait++)
+                {
+                    await engine.DeepTask;
+                    await Task.Delay(500);
+                }
                 // 0.3.0: the engine only syncs and downloads; the screens change the wallpapers. A clean install sets
                 // nothing by itself (both screens "not set up" until the first choice).
                 var screens = AppHost.Current.Screens ?? throw new InvalidOperationException("no screens");
