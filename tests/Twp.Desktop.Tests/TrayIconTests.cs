@@ -31,14 +31,14 @@ public class TrayIconTests
         }
     }
 
-    [Fact] // I8в, Ф2: 8 frames of the turning arrows, each in every size (100–300 %)
+    [Fact] // I8в, Ф2: 8 frames of the turning arrows, each in every size (100–300 %; 0.3.1: 40 for 125 % of 32)
     public void TheSyncIconHasEightFramesInEverySize()
     {
         foreach (var light in new[] { true, false })
             for (var frame = 0; frame < SyncIndicator.Frames; frame++)
             {
                 using var s = WindowsTheme.TrayIcon(TrayIconKind.Sync, light, frame);
-                Assert.Equal([16, 20, 24, 32, 48], Sizes(s));
+                Assert.Equal([16, 20, 24, 32, 40, 48], Sizes(s));
             }
     }
 }
