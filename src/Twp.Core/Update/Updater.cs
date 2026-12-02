@@ -402,7 +402,19 @@ public sealed class Updater
         public override void Write(byte[] buffer, int offset, int count) { inner.Write(buffer, offset, count); Report(count); }
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default) { await inner.WriteAsync(buffer, ct).ConfigureAwait(false); Report(buffer.Length); }
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
-        private void Report(int n) { _written += n; if (total > 0) progress?.Report(Math.Clamp((double)_written / total, 0, 1)); }
+        // 0.3.2 (owner's note 0.3.2-dev п. 2): a report per network chunk (thousands for an APK) drew the page again each
+        // time and the app froze after the download — at most one report per whole percent.
+        private int _lastPercent = -1;
+        private void Report(int n)
+        {
+            _written += n;
+            if (total <= 0) return;
+            var share = Math.Clamp((double)_written / total, 0, 1);
+            var percent = (int)(share * 100);
+            if (percent == _lastPercent) return;
+            _lastPercent = percent;
+            progress?.Report(share);
+        }
     }
 
     /// <summary>A phone's status from update.json: the version a check found if it is newer than this one.</summary>

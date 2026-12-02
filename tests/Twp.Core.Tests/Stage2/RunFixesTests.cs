@@ -13,8 +13,8 @@ public class RunFixesTests
     {
         var (valid, problems) = SettingsValidator.Validate(TwpSettings.ForNewInstall());
         Assert.Empty(problems);
-        Assert.Equal(["asichakdesign", "interfacexforge", "wallpapers", "androidwalls"], valid!.Settings.AllChannels);
-        Assert.Equal("asichakdesign", valid.Settings.Channel);
+        Assert.Equal(["wallpapers", "androidwalls"], valid!.Settings.AllChannels); // 0.3.3: two (the others are offered after the tour)
+        Assert.Equal("wallpapers", valid.Settings.Channel);
         Assert.DoesNotContain(TwpSettings.TourChannel, valid.Settings.AllChannels);
     }
 

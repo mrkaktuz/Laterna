@@ -89,7 +89,7 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   ends Laterna's session. From 0.3.1 Laterna then looks through the channels, and a short tour leads you through the
   app with your own taps: add a channel, make two mixes, put one on the home screen and the other on the lock screen.
   Nothing on the phone changes before you set a screen up. The tour can be skipped and taken again from the settings.
-  From 0.3.2 the first load takes the first 50 pictures of every channel (on any network, mobile data too —
+  From 0.3.3 the first load takes the first 25 pictures of every channel (the smaller ones first) (on any network, mobile data too —
   often a few hundred MB, sometimes over 1 GB, so connect to Wi-Fi first if your data is limited; it shows the progress), and the tour starts when they are here; skipping the tour of a new install
   still adds @vizualhub (nothing changes in your Telegram account).
 - **Three tabs** at the bottom (0.3.x): **Wallpapers**, **Mixes**, **Channels**; coming back to a tab shows its list
@@ -109,7 +109,7 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   don't show again).
 - **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to its 500 newest
   pictures (at most one request every 1.5 s) and, from 0.3.2, downloads them ahead: a channel can be used in mixes once
-  its first 50 are here ("Preparing the first pictures: N of 50"), the rest come in the background under the network
+  its first 25 are here ("Preparing the first pictures: N of 25"), the rest come in the background under the network
   rule (a banner at the top shows the progress; × hides it until the download ends). Older pictures beyond 500 leave
   the phone, except the ones you picked by hand or that are on a screen. A channel's page filters the whole channel by
   **Colour**, **Orientation** and **Albums / Each**; older pages come from Telegram below a line. A tap
@@ -178,7 +178,7 @@ you choose. Channels and posts protected from saving are skipped.
 still belongs to its author — do not publish or share it without the author's permission. The copy stays after Laterna
 is uninstalled.
 
-The default channels of a new installation — [@asichakdesign](https://t.me/asichakdesign), [@interfacexforge](https://t.me/interfacexforge), [@wallpapers](https://t.me/wallpapers), [@androidwalls](https://t.me/androidwalls), and on Android [@vizualhub](https://t.me/vizualhub), which the first-run tour has you add (or which is added if you skip the tour) — are third-party channels not affiliated with Laterna; Laterna only suggests them as a start, and you can remove any of them.
+The default channels of a new installation — [@wallpapers](https://t.me/wallpapers), [@androidwalls](https://t.me/androidwalls) (on Android the tour then offers [@asichakdesign](https://t.me/asichakdesign) and [@interfacexforge](https://t.me/interfacexforge)), and on Android [@vizualhub](https://t.me/vizualhub), which the first-run tour has you add (or which is added if you skip the tour) — are third-party channels not affiliated with Laterna; Laterna only suggests them as a start, and you can remove any of them.
 
 ## Privacy
 

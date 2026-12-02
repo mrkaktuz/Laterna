@@ -200,7 +200,8 @@
   <data name="first_title" xml:space="preserve"><value>Done! Setting your first wallpaper</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>First wallpaper</value></data>
   <data name="fit_note" xml:space="preserve"><value>For pictures a screen takes from this mix. The current one is reset right away.</value></data>
-  <data name="fl_body" xml:space="preserve"><value>I’m taking the first 50 pictures from each channel and getting them ready for the screen. The rest will download in the background — then everything runs smoothly.</value></data>
+  <data name="fl_big" xml:space="preserve"><value>@{channel}: a large picture, {done} of {total} MB</value></data>
+  <data name="fl_body" xml:space="preserve"><value>I’m taking the first 25 pictures from each channel and getting them ready for the screen. The rest will download in the background — then everything runs smoothly.</value></data>
   <data name="fl_chDone" xml:space="preserve"><value>done</value></data>
   <data name="fl_chNow" xml:space="preserve"><value>looking…</value></data>
   <data name="fl_chProg" xml:space="preserve"><value>{n} of {total}</value></data>
@@ -213,6 +214,8 @@
   <data name="fl_offB" xml:space="preserve"><value>To start, Laterna has to look through the channels once. Check the internet and try again.</value></data>
   <data name="fl_offT" xml:space="preserve"><value>No connection</value></data>
   <data name="fl_space" xml:space="preserve"><value>Low on storage: {free} free, and the first pictures need about {need}. Free up some space so everything fits.</value></data>
+  <data name="fl_startNow" xml:space="preserve"><value>Start now</value></data>
+  <data name="fl_startNowB" xml:space="preserve"><value>The first pictures are still coming. You can start now — the rest will download in the background.</value></data>
   <data name="fl_title" xml:space="preserve"><value>Getting Laterna ready</value></data>
   <data name="fl_total" xml:space="preserve"><value>Channels ready: {k} of {m} · {size}</value></data>
   <data name="flt_orientName" xml:space="preserve"><value>Orientation: {value}</value></data>
@@ -784,6 +787,10 @@
   <data name="src_restoreN" xml:space="preserve"><value>Back to “{name}” and {n} more</value></data>
   <data name="src_same" xml:space="preserve"><value>Same as home</value></data>
   <data name="src_sameHelp" xml:space="preserve"><value>The same picture as on the home screen</value></data>
+  <data name="sug_add" xml:space="preserve"><value>Add both</value></data>
+  <data name="sug_body" xml:space="preserve"><value>Laterna takes pictures from public Telegram channels. Here are two more worth starting with: @asichakdesign and @interfacexforge. You can add or remove them (and any others) any time on the “Channels” tab.</value></data>
+  <data name="sug_later" xml:space="preserve"><value>Not now</value></data>
+  <data name="sug_title" xml:space="preserve"><value>More channels with pictures</value></data>
   <data name="tile_notDl" xml:space="preserve"><value>Not downloaded yet — it’ll download in the background</value></data>
   <data name="toMix_byRule" xml:space="preserve"><value>by rule</value></data>
   <data name="toMix_full" xml:space="preserve"><value>“{name}” already has 1,000 pictures — that’s the limit</value></data>

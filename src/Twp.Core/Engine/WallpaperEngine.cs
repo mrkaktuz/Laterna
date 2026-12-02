@@ -1214,6 +1214,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             Unfetchable(image, gone: ex is ImageGoneException);
             return false;
         }
+        catch (TelegramRequestException ex)
+        {
+            // 0.3.3 (owner's note 0.3.2-dev п. 5): Telegram's error about this one file stopped the whole sync (and
+            // came again at every try) — the file is left out for this run, the others go on.
+            AppLog.Warn($"Skipped {image.Channel}/{image.MessageId}: Telegram {ex.Code} {ex.Error}.");
+            Unfetchable(image, gone: false);
+            return false;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && !NetworkErrors.IsNetwork(ex))
         {
             AppLog.Warn($"Could not store {image.Channel}/{image.MessageId} ({ex.GetType().Name}); skipped.");

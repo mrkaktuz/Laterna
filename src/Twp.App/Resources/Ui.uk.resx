@@ -200,7 +200,8 @@
   <data name="first_title" xml:space="preserve"><value>Готово, ставлю першу шпалеру</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>Перша шпалера</value></data>
   <data name="fit_note" xml:space="preserve"><value>Для картинок, які екран бере з цієї добірки. Поточну перевстановлю одразу.</value></data>
-  <data name="fl_body" xml:space="preserve"><value>Беру з кожного каналу перші 50 картинок і готую їх для екрана. Решта докачається у фоні — далі все працюватиме плавно.</value></data>
+  <data name="fl_big" xml:space="preserve"><value>@{channel}: велика картинка, {done} з {total} МБ</value></data>
+  <data name="fl_body" xml:space="preserve"><value>Беру з кожного каналу перші 25 картинок і готую їх для екрана. Решта докачається у фоні — далі все працюватиме плавно.</value></data>
   <data name="fl_chDone" xml:space="preserve"><value>готово</value></data>
   <data name="fl_chNow" xml:space="preserve"><value>переглядаю…</value></data>
   <data name="fl_chProg" xml:space="preserve"><value>{n} з {total}</value></data>
@@ -213,6 +214,8 @@
   <data name="fl_offB" xml:space="preserve"><value>Щоб почати, Laterna має хоч раз переглянути канали. Перевірте інтернет і спробуйте знову.</value></data>
   <data name="fl_offT" xml:space="preserve"><value>Немає зв’язку</value></data>
   <data name="fl_space" xml:space="preserve"><value>Мало місця: вільно {free}, а перші картинки займуть близько {need}. Звільніть місце, щоб усе вмістилось.</value></data>
+  <data name="fl_startNow" xml:space="preserve"><value>Почати зараз</value></data>
+  <data name="fl_startNowB" xml:space="preserve"><value>Перші картинки ще докачуються. Можна почати вже зараз — решта докачається у фоні.</value></data>
   <data name="fl_title" xml:space="preserve"><value>Готую Laterna</value></data>
   <data name="fl_total" xml:space="preserve"><value>Готово каналів: {k} з {m} · {size}</value></data>
   <data name="flt_orientName" xml:space="preserve"><value>Орієнтація: {value}</value></data>
@@ -784,6 +787,10 @@
   <data name="src_restoreN" xml:space="preserve"><value>Повернути «{name}» і ще {n}</value></data>
   <data name="src_same" xml:space="preserve"><value>Як головний</value></data>
   <data name="src_sameHelp" xml:space="preserve"><value>Та сама картинка, що на головному</value></data>
+  <data name="sug_add" xml:space="preserve"><value>Додати обидва</value></data>
+  <data name="sug_body" xml:space="preserve"><value>Laterna бере картинки з публічних Telegram-каналів. Ось ще два, з яких варто почати: @asichakdesign і @interfacexforge. Їх (і будь-які інші) можна додати чи прибрати будь-коли у вкладці «Канали».</value></data>
+  <data name="sug_later" xml:space="preserve"><value>Не зараз</value></data>
+  <data name="sug_title" xml:space="preserve"><value>Ще канали з картинками</value></data>
   <data name="tile_notDl" xml:space="preserve"><value>Ще не завантажено — докачається у фоні</value></data>
   <data name="toMix_byRule" xml:space="preserve"><value>за правилом</value></data>
   <data name="toMix_full" xml:space="preserve"><value>У «{name}» вже 1000 картинок — це межа</value></data>

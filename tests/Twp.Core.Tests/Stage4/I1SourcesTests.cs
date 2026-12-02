@@ -61,7 +61,7 @@ public class I1SourcesTests
         var s = new TwpSettings { Channel = "aaaaa", Channels = ["aaaaa"] };
         var rule = s.RuleOf("zzzzz");
         Assert.Equal((SourceMode.Latest, 10, TwpSettings.PlatformOrientation), (rule.Mode, rule.LatestCount, rule.LatestOrientation));
-        Assert.Equal(10, TwpSettings.ForNewInstall().RuleOf(TwpSettings.DefaultChannels[2]).LatestCount);
+        Assert.Equal(10, TwpSettings.ForNewInstall().RuleOf(TwpSettings.DefaultChannels[1]).LatestCount);
     }
 
     [Fact] // I1.4: an rc.8 file (names only, common values) reads without an error; no channel has its own source

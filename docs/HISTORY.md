@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- 0.3.3 (dev, Android): the notes of the 0.3.2-dev run, quickly. The first load takes two channels (@wallpapers,
+  @androidwalls) and 25 pictures of each — the smaller of their newest 50 first (a channel of large originals held it
+  for many minutes); a channel is ready once they are downloaded (the master copies come after); after two minutes
+  «Почати зараз» starts the tour anyway; a large file's megabytes are shown; the channels' photos at once. After the
+  tour of a new install (or its skip) @asichakdesign and @interfacexforge are offered («Додати обидва» / «Не зараз»).
+  A Telegram error about one file no longer stops the whole sync (it backed off for minutes and failed again); the
+  self-update's download no longer floods the page with its progress (the app looked frozen after it); the update's
+  offer is on «Канали» and «Добірки» too. Not reviewed by the team (owner's call: speed).
 - 0.3.2 (in work, Android): the notes of the 0.3.1-dev run. **Pictures downloaded ahead** — up to the 500 newest of
   each channel (the deep index stops there; an index of 0.3.1 is trimmed), with their master copies (JPEG at 95, PNG
   stays PNG); a channel is used by mixes, «Вибрати» and a rule's channel list once its first 50 are here («Готую перші

@@ -30,6 +30,7 @@ internal sealed partial class PhoneUi
         var view = new MixesView(_app, ScreensOrThrow, MixesOrThrow);
         _mixesView = view;
         view.SetDownloadBanner(NewDownloadBanner(NavTab.Mixes));
+        view.SetDownloadBanner(NewUpdateHint(NavTab.Mixes));
         view.MixRequested += ShowMix;
         view.AddRequested += () => ShowNewMix(null);
         return new PhonePage

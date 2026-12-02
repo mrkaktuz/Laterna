@@ -149,11 +149,30 @@ internal sealed partial class PhoneUi
         AppLog.Info(problems.Count == 0 ? "Tour skipped: its channel added." : $"Tour skipped: its channel not added ({problems[0].Error}).");
     }
 
+    /// <summary>
+    /// 0.3.3 (owner's decision on 0.3.2-dev, п. 3): a new install starts with two channels; once its tour ends or is
+    /// skipped, the two more of the earlier start are offered (both at once, or not now).
+    /// </summary>
+    private void OfferSuggestedChannels()
+    {
+        var s = _app.Engine.Settings;
+        var missing = TwpSettings.SuggestedChannels.Where(c => !s.AllChannels.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (missing.Count == 0 || s.AllChannels.Count + missing.Count > TwpSettings.MaxChannels) return;
+        ShowConfirm(T.Get("sug.title"), T.Get("sug.body"), T.Get("sug.later"), T.Get("sug.add"), danger: false, () =>
+        {
+            var now = _app.Engine.Settings;
+            var problems = _app.Engine.ApplySettings(now with { Channels = [.. now.AllChannels, .. missing.Where(c => !now.AllChannels.Contains(c, StringComparer.OrdinalIgnoreCase))] });
+            AppLog.Info(problems.Count == 0 ? "Suggested channels added." : $"Suggested channels not added ({problems[0].Error}).");
+            UpdateTabs();
+        });
+    }
+
     private void FinishTour()
     {
         SaveTour(null);
         EndTourUi();
         AppLog.Info("Tour finished.");
+        if (_tourFresh) Avalonia.Threading.Dispatcher.UIThread.Post(OfferSuggestedChannels, Avalonia.Threading.DispatcherPriority.Background);
         // The old cache becomes masters now (it waited for the tour).
         _ = Task.Run(() => { try { _app.Engine.ProcessOldCache(); } catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Old cache not checked ({ex.GetType().Name})."); } });
     }
@@ -165,6 +184,7 @@ internal sealed partial class PhoneUi
     internal void RestartTour(int step)
     {
         _firstShownAt = null;
+        _firstStartNow = false;
         _tourFresh = false;
         SaveTour(step);
         StartTour31();
@@ -324,12 +344,13 @@ internal sealed partial class PhoneUi
         // (or cannot be read: it does not hold the others), and shows at least 1.5 s (no blink).
         var problems = _app.Engine.Status.ChannelProblems;
         var ready = channels.Count(c => _app.Engine.IsReady(c) || problems.ContainsKey(c));
-        _firstShownAt ??= DateTime.UtcNow;
-        if (ready < channels.Count || channels.Count == 0 || DateTime.UtcNow - _firstShownAt < TimeSpan.FromSeconds(FirstLoadAtLeastSeconds))
+        if (_firstShownAt is null) { _firstShownAt = DateTime.UtcNow; FetchAvatarsForFirstLoad(channels); }
+        if (!_firstStartNow && (ready < channels.Count || channels.Count == 0 || DateTime.UtcNow - _firstShownAt < TimeSpan.FromSeconds(FirstLoadAtLeastSeconds)))
         {
             // Review: drawn again when what it shows changes (the channels' states, what is here, an error).
             var st = _app.Engine.Status;
-            var sig = $"{st.State}|{st.FloodUntil}|{st.ChannelProblems.Count}|"
+            var big = _app.Engine.DownloadingNow is { Size: >= BigPicture } d ? $"{d.Channel}{d.Bytes / (1 << 20)}" : "";
+            var sig = $"{st.State}|{st.FloodUntil}|{st.ChannelProblems.Count}|{big}|{FirstLoadLong}|{AvatarsKey(channels)}|"
                 + string.Join(",", channels.Select(c => _app.Engine.Readiness(c).Here));
             return new Scene("first", CardKind.Full, null, "", sig, Body: FirstLoadView(channels));
         }
@@ -775,6 +796,38 @@ internal sealed partial class PhoneUi
 
     private DateTime? _firstShownAt;
 
+    /// <summary>0.3.3: «Почати зараз» was tapped — the tour starts, the rest downloads in the background.</summary>
+    private bool _firstStartNow;
+
+    /// <summary>0.3.3: after this long the first load offers «Почати зараз».</summary>
+    internal static TimeSpan FirstLoadPatience { get; set; } = TimeSpan.FromMinutes(2);
+
+    private bool FirstLoadLong => _firstShownAt is { } at && DateTime.UtcNow - at >= FirstLoadPatience;
+
+    /// <summary>A file this large gets its own line with its megabytes (owner's note 0.3.2-dev п. 3: it looked stuck).</summary>
+    private const long BigPicture = 5L << 20;
+
+    private string AvatarsKey(IEnumerable<string> channels) => string.Join(",", channels.Select(c => _app.Engine.StoredAvatar(c) is null ? 0 : 1));
+
+    /// <summary>0.3.3 (owner's note 0.3.2-dev п. 4): the channels' photos on the first load at once.</summary>
+    private void FetchAvatarsForFirstLoad(IReadOnlyList<string> channels) => _ = Task.Run(async () =>
+    {
+        foreach (var c in channels.ToList())
+            try { await _app.Engine.GetAvatarAsync(c, CancellationToken.None); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Channel avatar not loaded for the first load ({ex.GetType().Name})."); }
+    });
+
+    private static Border FirstAvatar(Twp.Core.Engine.WallpaperEngine engine, string channel)
+    {
+        var avatar = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+        avatar[!Border.BackgroundProperty] = avatar.GetResourceObservable("AccentSoft").ToBinding();
+        avatar.Child = new TextBlock { Text = channel[..1].ToUpperInvariant(), FontSize = 13, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        if (engine.StoredAvatar(channel) is { } file)
+            try { using var fs = File.OpenRead(file); avatar.Child = new Image { Source = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(fs, 64), Stretch = Stretch.UniformToFill }; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Avatar not shown ({ex.GetType().Name})."); }
+        return avatar;
+    }
+
     /// <summary>A picture of the first load, as the warning reckons it (originals of a few MB, with room to spare).</summary>
     private const long FirstPictureBytes = 4L << 20;
 
@@ -851,7 +904,7 @@ internal sealed partial class PhoneUi
             var nameText = new TextBlock { Text = "@" + c, FontSize = 14, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
             var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4, Children = { nameText } };
             if (!done && !problem && here > 0) name.Children.Add(Bar(here, need, 3));
-            var avatar = _channelsView?.Avatar(c, _app.Engine.TitleOf(c), false, 32) ?? new Border { Width = 32, Height = 32 };
+            var avatar = FirstAvatar(_app.Engine, c);
             Grid.SetColumn(name, 1);
             Grid.SetColumn(state, 2);
             row.Children.AddRange([avatar, name, state]);
@@ -884,7 +937,19 @@ internal sealed partial class PhoneUi
         center.Children.Add(track);
         center.Children.Add(new TextBlock { Name = "FirstFound", Text = T.Get("fl.total", ("k", readyCount), ("m", channels.Count), ("size", SizeText(_app.Engine.CacheBytes()))),
             FontSize = 12, LineHeight = 16, Margin = new Thickness(0, 8, 0, 0), Classes = { "muted" } });
+        if (_app.Engine.DownloadingNow is { Size: >= BigPicture } d)
+            center.Children.Add(new TextBlock { Name = "FirstBig", Text = T.Get("fl.big", ("channel", d.Channel), ("done", (d.Bytes / 1048576.0).ToString("0.0", T.Culture)), ("total", (d.Size / 1048576.0).ToString("0.0", T.Culture))),
+                FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
         center.Children.Add(new TextBlock { Text = T.Get("fl.next"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
+        if (FirstLoadLong)
+        {
+            // 0.3.3 (owner's note 0.3.2-dev п. 5): never kept waiting long — start now, the rest comes in the background.
+            center.Children.Add(new TextBlock { Text = T.Get("fl.startNowB"), FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 20, 0, 8) });
+            var now = new Button { Name = "FirstStartNow", Classes = { "primary" }, MinHeight = 48, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
+                Content = T.Get("fl.startNow") };
+            now.Click += (_, _) => { _firstStartNow = true; AppLog.Info("First load: started before every channel was ready."); TourTick(); };
+            center.Children.Add(now);
+        }
         return new ScrollViewer { Content = root, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     }
 }

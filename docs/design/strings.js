@@ -798,7 +798,7 @@ window.STR = {
   'sel.menuNote':        { uk: '«Виділити всі» й «Інвертувати» діють на завантажені картинки, що проходять фільтри.', en: '“Select all” and “Invert” work on downloaded pictures that pass the filters.', note: '31t12: примітка внизу ⋮ у режимі вибору (замість chp.menuNote на Android)' },
   // --- 0.3.1, Д13 (розд. 16 HANDOFF; лише Android): перший запуск, тур з перевірками, «Вибрати», смуга фільтрів, індекс, порожні стани ---
   'fl.title':            { uk: 'Готую Laterna', en: 'Getting Laterna ready', note: '32a: екран очікування першого синку, без нижньої панелі, шестерні й кнопок; знак 56 над заголовком' },
-  'fl.body':             { uk: 'Беру з кожного каналу перші 50 картинок і готую їх для екрана. Решта докачається у фоні — далі все працюватиме плавно.', en: 'I’m taking the first 50 pictures from each channel and getting them ready for the screen. The rest will download in the background — then everything runs smoothly.', note: '33a (0.3.2): під fl.title, 14/20 Muted' },
+  'fl.body':             { uk: 'Беру з кожного каналу перші 25 картинок і готую їх для екрана. Решта докачається у фоні — далі все працюватиме плавно.', en: 'I’m taking the first 25 pictures from each channel and getting them ready for the screen. The rest will download in the background — then everything runs smoothly.', note: '33a (0.3.2): під fl.title, 14/20 Muted' },
   'fl.chDone':           { uk: 'готово', en: 'done', note: '32a: стан каналу в списку (check 16 Accent)' },
   'fl.chNow':            { uk: 'переглядаю…', en: 'looking…', note: '32a: стан каналу (спінер 16)' },
   'fl.chWait':           { uk: 'у черзі', en: 'waiting', note: '32a: стан каналу, Muted' },
@@ -829,7 +829,7 @@ window.STR = {
   'tr.s1b':              { uk: 'Натисніть «Додати канал».', en: 'Tap “Add channel”.', note: 'ціль — рядок ch.add' },
   'tr.s1c':              { uk: 'Для прикладу додамо канал t.me/vizualhub — достатньо вписати vizualhub і натиснути «Додати».', en: 'As an example, let’s add t.me/vizualhub — just type vizualhub and tap “Add”.', note: '32c2, 33b2: ціль — кнопка set.channelAdd; картка над аркушем' },
   'tr.s1Bad':            { uk: 'Тут потрібен саме @vizualhub.', en: 'This step needs @vizualhub.', note: '32c2: замість tr.s1c, коли вписано інший канал; «Додати» неактивна' },
-  'tr.s1Done':           { uk: 'Канал @vizualhub додано, перші картинки вже є. Решта докачається у фоні.', en: '@vizualhub is added and its first pictures are here. The rest will download in the background.', note: '0.3.2: коли перші 50 картинок @vizualhub готові; кнопка tour.next. До того — tr.s1Wait' },
+  'tr.s1Done':           { uk: 'Канал @vizualhub додано, перші картинки вже є. Решта докачається у фоні.', en: '@vizualhub is added and its first pictures are here. The rest will download in the background.', note: '0.3.2: коли перші 25 картинок @vizualhub готові; кнопка tour.next. До того — tr.s1Wait' },
   'tr.s1Off':            { uk: 'Немає зв’язку з Telegram.', en: 'No connection to Telegram.', note: '32c3: зовнішня причина' },
   'tr.s1Gone':           { uk: 'Канал @vizualhub зараз недоступний.', en: 'The @vizualhub channel isn’t available now.', note: '32c3: не знайдено / закритий' },
   'tr.s1Flood':          { uk: 'Telegram просить зачекати {min} хв.', en: 'Telegram asks to wait {min} min.', note: '32c3: FLOOD > 5 хв' },
@@ -992,4 +992,12 @@ window.STR = {
   'scr.prep':            { uk: 'Готую першу картинку…', en: 'Getting the first picture ready…', note: '33k: мініатюра екрана, що має добірку, але ще без поточної картинки (замість src.notSet); loader 16' },
   'set.cacheLow':        { uk: 'На телефоні вільно {free} — ліміт {limit} ГБ не вміститься. Звільніть місце або зменште ліміт.', en: 'Only {free} free on the phone — the {limit} GB limit won’t fit. Free up space or lower the limit.', note: '33l: під полем set.cache (warn 16, 12/16 Warn), коли вільного менше за ліміт' },
   'ch.failed':           { uk: 'Не вдалося оновити — спробую ще', en: 'Couldn’t update — I’ll try again', note: '0.3.2 (п. 37): третій рядок каналу при збої (не «не знайдено»), Warn; аватарка звичайна, без бейджа на вкладці' },
+  // ---- 0.3.3 (owner's notes on 0.3.2-dev) ----
+  'fl.big':              { uk: '@{channel}: велика картинка, {done} з {total} МБ', en: '@{channel}: a large picture, {done} of {total} MB', note: '0.3.3: під загальною смугою першого завантаження, коли поточний файл ≥ 5 МБ' },
+  'fl.startNowB':        { uk: 'Перші картинки ще докачуються. Можна почати вже зараз — решта докачається у фоні.', en: 'The first pictures are still coming. You can start now — the rest will download in the background.', note: '0.3.3: над кнопкою fl.startNow, після ~2 хв першого завантаження' },
+  'fl.startNow':         { uk: 'Почати зараз', en: 'Start now', note: '0.3.3: основна кнопка першого завантаження після ~2 хв' },
+  'sug.title':           { uk: 'Ще канали з картинками', en: 'More channels with pictures', note: '0.3.3: після туру або його пропуску — пропозиція додати канали' },
+  'sug.body':            { uk: 'Laterna бере картинки з публічних Telegram-каналів. Ось ще два, з яких варто почати: @asichakdesign і @interfacexforge. Їх (і будь-які інші) можна додати чи прибрати будь-коли у вкладці «Канали».', en: 'Laterna takes pictures from public Telegram channels. Here are two more worth starting with: @asichakdesign and @interfacexforge. You can add or remove them (and any others) any time on the “Channels” tab.', note: '0.3.3' },
+  'sug.add':             { uk: 'Додати обидва', en: 'Add both', note: '0.3.3' },
+  'sug.later':           { uk: 'Не зараз', en: 'Not now', note: '0.3.3' },
 };

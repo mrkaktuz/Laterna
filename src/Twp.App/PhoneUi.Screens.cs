@@ -74,6 +74,17 @@ internal sealed partial class PhoneUi
         _pageName = Shell.Top?.Content?.GetType().Name ?? "-";
         Shell.SetChannelsBadge(_app.Engine.Status.ChannelProblems.Values.Any(p => p is Twp.Core.Engine.ChannelProblem.NotFound or Twp.Core.Engine.ChannelProblem.Protected));
         foreach (var b in _downloadBanners.Values) b.Update();
+        foreach (var b in _updateHints.Values) b.Update();
+    }
+
+    private readonly Dictionary<NavTab, UpdateHintBanner> _updateHints = [];
+
+    /// <summary>0.3.3: the update's offer on «Канали» / «Добірки»: «Оновити» goes to «Шпалери» and starts it there.</summary>
+    private UpdateHintBanner NewUpdateHint(NavTab tab)
+    {
+        var b = new UpdateHintBanner(_app, () => { Shell.SwitchTab(NavTab.Wallpapers); _ = InstallUpdateAsync(); });
+        _updateHints[tab] = b;
+        return b;
     }
 
     // ---- 0.3.2 (п. 34): the background download's banner on the three tabs ------------------------------------------

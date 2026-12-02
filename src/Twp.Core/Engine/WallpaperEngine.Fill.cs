@@ -39,7 +39,12 @@ public sealed partial class WallpaperEngine
     /// <summary>The newest pictures a channel keeps (index and cache).</summary>
     public const int ChannelPictures = 500;
     /// <summary>A channel can be used once this many of its newest pictures are here (or all it has, if fewer).</summary>
-    public const int ReadyPictures = 50;
+    public const int ReadyPictures = 25; // 0.3.3 (owner's decision on 0.3.2-dev, п. 3): was 50
+    /// <summary>
+    /// 0.3.3: the newest pictures a channel's first ones are taken from — the smaller first (a channel of 50 MB originals
+    /// held the first load for many minutes); the large ones come in the background.
+    /// </summary>
+    public const int ReadyWindow = ReadyPictures * 2;
     /// <summary>Files downloaded between two rounds of the deep index.</summary>
     public const int FillBatch = 10;
     /// <summary>The free space the downloads leave on the phone.</summary>
@@ -89,9 +94,10 @@ public sealed partial class WallpaperEngine
         var idx = _index.Existing(channel);
         if (idx is null || (idx.NewestScannedId == 0 && !idx.ReachedStart)) return false;
         // A copy under the index's lock (review: the live list changes while it is read).
-        var newest = _index.Images(channel).OrderByDescending(i => i.MessageId).Take(ReadyPictures).ToList();
+        var newest = _index.Images(channel).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
         var need = newest.Count >= ReadyPictures ? ReadyPictures : DeepDone(idx) ? newest.Count : ReadyPictures;
-        var here = newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || (_cache.Has(i) && !_masterQueued.ContainsKey(i.CacheFileName)));
+        // 0.3.3: downloaded is enough — the master copies are made after (they held a channel back for minutes).
+        var here = newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i));
         // Review 0.3.2: a cache too small for 50 originals — the channel is used with what fits (it would never be ready).
         bool full;
         lock (_gate) full = _fillProblem == FillState.CacheFull;
@@ -106,9 +112,9 @@ public sealed partial class WallpaperEngine
         if (IsReady(channel)) return (ReadyPictures, ReadyPictures);
         var idx = _index.Existing(channel);
         if (idx is null) return (0, ReadyPictures);
-        var newest = _index.Images(channel).OrderByDescending(i => i.MessageId).Take(ReadyPictures).ToList();
+        var newest = _index.Images(channel).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
         var need = newest.Count >= ReadyPictures || !DeepDone(idx) ? ReadyPictures : newest.Count;
-        return (newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i)), need);
+        return (Math.Min(need, newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i))), need);
     }
 
     /// <summary>The channels of the list that can be used now.</summary>
@@ -163,10 +169,12 @@ public sealed partial class WallpaperEngine
         var lists = channels.Select(c => _index.Images(c).Where(i => !i.IsTooLarge && !IsUnfetchable(i)).OrderByDescending(i => i.MessageId).Take(ChannelPictures).ToList()).ToList();
         var seen = first.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         var result = first;
-        foreach (var i in ImageSelector.Interleaved([.. lists.SelectMany(l => l.Take(ReadyPictures))]))
+        // 0.3.3: a channel's first pictures — the smaller half of its newest ReadyWindow (the large ones after).
+        var firsts = lists.Select(l => l.Take(ReadyWindow).OrderBy(i => i.Size).Take(ReadyPictures).ToList()).ToList();
+        foreach (var i in ImageSelector.Interleaved([.. firsts.SelectMany(l => l)]))
             if (seen.Add(i.Key)) result.Add(i);
         if (withRest)
-            foreach (var i in ImageSelector.Interleaved([.. lists.SelectMany(l => l.Skip(ReadyPictures))]))
+            foreach (var i in ImageSelector.Interleaved([.. lists.SelectMany(l => l)]))
                 if (seen.Add(i.Key)) result.Add(i);
         return result;
     }

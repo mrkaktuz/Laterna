@@ -286,6 +286,10 @@ public class PhoneTour31Tests
         Tick(ui, () => ui.Tour31Step is null);
         Assert.Contains(TwpSettings.TourChannel, app.Engine.Settings.AllChannels);
         Assert.Equal(1, app.Engine.Settings.AllChannels.Count(c => c == TwpSettings.TourChannel));
+        // 0.3.3: the two more channels are offered once — «Додати обидва» adds them.
+        Tick(ui, () => ui.Shell.ModalOpen);
+        Click(Find<Button>(ui.Shell, "QuestionOk"));
+        Assert.All(TwpSettings.SuggestedChannels, c => Assert.Contains(c, app.Engine.Settings.AllChannels));
         // «Пройти тур знову», skipped: nothing added (the channel removed first).
         Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [A, B] }));
         ui.RestartTour(1);

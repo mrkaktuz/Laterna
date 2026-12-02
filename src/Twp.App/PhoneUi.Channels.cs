@@ -35,6 +35,7 @@ internal sealed partial class PhoneUi
         var view = new ChannelsView(_app, ScreensOrThrow, MixesOrThrow);
         _channelsView = view;
         view.SetDownloadBanner(NewDownloadBanner(NavTab.Channels));
+        view.SetDownloadBanner(NewUpdateHint(NavTab.Channels));
         view.ChannelRequested += ShowChannel;
         view.AddRequested += ShowAddChannel;
         return new PhonePage

@@ -61,7 +61,13 @@ public sealed record TwpSettings
     /// with Laterna (README). A file without "channels" (0.1.0) keeps its own one channel instead.
     /// </summary>
     /// 0.3.1 (RC031 1.2): four; the tour has the person add <see cref="TourChannel"/> as the fifth.
-    public static readonly IReadOnlyList<string> DefaultChannels = ["asichakdesign", "interfacexforge", "wallpapers", "androidwalls"];
+    public static readonly IReadOnlyList<string> DefaultChannels = ["wallpapers", "androidwalls"];
+
+    /// <summary>
+    /// 0.3.3 (owner's decision on 0.3.2-dev, п. 3): the first load takes two channels; these are offered once the tour
+    /// ends or is skipped (they were among the four of 0.3.1–0.3.2).
+    /// </summary>
+    public static readonly IReadOnlyList<string> SuggestedChannels = ["asichakdesign", "interfacexforge"];
 
     /// <summary>0.3.1: the channel the tour's first step adds.</summary>
     public const string TourChannel = "vizualhub";
