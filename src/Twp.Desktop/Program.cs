@@ -75,7 +75,7 @@ internal static class Program
             AppLog.Info($"Installing {ready.Version}: the new version takes over; this one (pid {Environment.ProcessId}) ends now.");
             return 0;
         }
-        if (afterUpdate) AppLog.Info($"Running after an update: Laterna {build.Split('+')[0]}.");
+        if (afterUpdate) AppLog.Key($"Running after an update: Laterna {build.Split('+')[0]}.");
 
         Localization.Apply(settings.Language);
         AppHost.Current = new AppHost

@@ -256,7 +256,7 @@ public sealed class Updater
             await DownloadAsync(pick, run.Token).ConfigureAwait(false);
             Remember(null);
             if (!Enabled) { Forget(); return; } // switched off while it was downloading
-            AppLog.Info($"Update {pick.Version} downloaded and verified; it is installed on the next start.");
+            AppLog.Key($"Update {pick.Version} downloaded and verified; it is installed on the next start.");
             Set(new(UpdateState.Ready, pick.Version.ToString()));
         }
         catch (OperationCanceledException) when (run.IsCancellationRequested)
@@ -363,7 +363,7 @@ public sealed class Updater
             var final = Path.Combine(_dir, name);
             File.Move(part, final, overwrite: true);
             part = null;
-            AppLog.Info($"Update {version} downloaded and verified.");
+            AppLog.Key($"Update {version} downloaded and verified.");
             Set(new(UpdateState.Ready, version));
             return final;
         }
