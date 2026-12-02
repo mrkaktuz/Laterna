@@ -302,9 +302,11 @@ jobs:
           # Permissions are exactly these (no storage, I1.5; a new one is a deliberate change here), no backups of app data.
           # 0.3.0: REQUEST_INSTALL_PACKAGES — self-update hands the downloaded, checked APK to the system's installer.
           # 0.3.1: POST_NOTIFICATIONS — local notifications, asked only in context.
+          # 0.3.5: FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC — the download's ongoing notification (a dataSync service).
           "$bt/aapt2" dump permissions out/test/yydev.laterna.test-Signed.apk | sed -n "s/^uses-permission: name='\(.*\)'/\1/p" | sort > perms.txt
           printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET android.permission.SET_WALLPAPER \
             android.permission.RECEIVE_BOOT_COMPLETED android.permission.REQUEST_INSTALL_PACKAGES android.permission.POST_NOTIFICATIONS \
+            android.permission.FOREGROUND_SERVICE android.permission.FOREGROUND_SERVICE_DATA_SYNC \
             yydev.laterna.test.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION | sort | diff - perms.txt
           "$bt/aapt2" dump xmltree --file AndroidManifest.xml out/test/yydev.laterna.test-Signed.apk > manifest.txt
           grep -q 'android:allowBackup(0x01010280)=false' manifest.txt
