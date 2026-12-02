@@ -28,6 +28,7 @@ public sealed class ChannelsView : UserControl
     private readonly Button _refresh = new() { Name = "RefreshButton", Classes = { "ghost" }, Width = double.NaN, MinHeight = 44, Padding = new Thickness(12, 0) };
     private readonly Dictionary<string, Bitmap?> _avatars = new(StringComparer.OrdinalIgnoreCase);
     private string _key = "";
+    private readonly Dictionary<string, ContentControl> _indexHosts = new(StringComparer.OrdinalIgnoreCase);
 
     public ChannelsView(AppController app, Screens screens, MixStore mixes)
     {
@@ -78,6 +79,13 @@ public sealed class ChannelsView : UserControl
         _avatars.Clear();
     }
 
+    /// <summary>0.3.2 (HANDOFF 18.5): the background download's banner at the top.</summary>
+    internal void SetDownloadBanner(DownloadBanner banner)
+    {
+        banner.Margin = new Thickness(0, 0, 0, 12);
+        _body.Children.Insert(0, banner);
+    }
+
     public void SetBottomInset(double inset) => _body.Margin = new Thickness(16, 0, 16, 16 + inset);
 
     public void ScrollToTop() => _scroll.Offset = default;
@@ -85,18 +93,28 @@ public sealed class ChannelsView : UserControl
     internal bool? SyncForTests { get; set; }
 
     /// <summary>"N pictures in M mixes" of a channel: its pictures in at least one mix (not downloaded ones too, no hidden ones) and the mixes that have one.</summary>
-    internal static (int Pictures, int Mixes) InMixes(Screens screens, MixStore mixes, string channel)
+    internal static (int Pictures, int Mixes) InMixes(Screens screens, MixStore mixes, string channel) =>
+        AllInMixes(screens, mixes, [channel]).GetValueOrDefault(channel);
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 30): the same for every channel with each mix's pictures worked out once (it was
+    /// once per channel and mix — the list did it on every change of the engine).
+    /// </summary>
+    internal static Dictionary<string, (int Pictures, int Mixes)> AllInMixes(Screens screens, MixStore mixes, IEnumerable<string> channels)
     {
-        var keys = new HashSet<string>(StringComparer.Ordinal);
-        var m = 0;
+        var keys = channels.ToDictionary(c => c, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        var counts = keys.Keys.ToDictionary(c => c, _ => 0, StringComparer.OrdinalIgnoreCase);
         foreach (var mix in mixes.All)
         {
-            var mine = screens.PicturesOf(mix).Where(i => i.Channel.Equals(channel, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (mine.Count == 0) continue;
-            m++;
-            keys.UnionWith(mine.Select(i => i.Key));
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var i in screens.PicturesOf(mix))
+            {
+                if (!keys.TryGetValue(i.Channel, out var set)) continue;
+                set.Add(i.Key);
+                if (seen.Add(i.Channel)) counts[i.Channel]++;
+            }
         }
-        return (keys.Count, m);
+        return keys.ToDictionary(kv => kv.Key, kv => (kv.Value.Count, counts[kv.Key]), StringComparer.OrdinalIgnoreCase);
     }
 
     internal static string InMixesText(int n, int m) =>
@@ -155,11 +173,21 @@ public sealed class ChannelsView : UserControl
         _status.Text = sync ? T.Get("set.statusSync") : st.LastSync is { } ls ? T.Get("set.statusTime", ("time", T.Time(ls))) : "";
         _refresh.IsEnabled = !sync && st.State is EngineState.Ok or EngineState.Empty or EngineState.Sync;
         var channels = _app.Engine.Settings.AllChannels;
-        var counts = channels.ToDictionary(c => c, c => InMixes(_screens, _mixes, c), StringComparer.OrdinalIgnoreCase);
-        var key = string.Join("|", channels.Select(c => $"{c}:{counts[c]}:{_app.Engine.TitleOf(c)}:{(st.ChannelProblems.TryGetValue(c, out var p) ? p.ToString() : "-")}:{_app.Engine.StoredAvatar(c)}:{MixUi.IndexKey(_app.Engine, c)}"));
+        var counts = AllInMixes(_screens, _mixes, channels);
+        // 0.3.2 (owner's note 0.3.1-dev п. 6): the index line changes with every page of the deep index — it is updated
+        // in its row; the rows are made again only when something else changed (a new row had no place yet, and the
+        // tour's card pointing at it jumped to the corner).
+        foreach (var c in channels)
+            if (_indexHosts.TryGetValue(c, out var host) && host.Tag as string != MixUi.IndexKey(_app.Engine, c))
+            {
+                host.Tag = MixUi.IndexKey(_app.Engine, c);
+                host.Content = st.ChannelProblems.ContainsKey(c) ? null : MixUi.IndexLine(_app.Engine, c);
+            }
+        var key = string.Join("|", channels.Select(c => $"{c}:{counts[c]}:{_app.Engine.TitleOf(c)}:{(st.ChannelProblems.TryGetValue(c, out var p) ? p.ToString() : "-")}:{_app.Engine.StoredAvatar(c)}"));
         if (key == _key) return;
         _key = key;
         _rows.Children.Clear();
+        _indexHosts.Clear();
         foreach (var c in channels)
         {
             if (_rows.Children.Count > 0) _rows.Children.Add(Line());
@@ -190,8 +218,9 @@ public sealed class ChannelsView : UserControl
     private Button Row(string channel, (int Pictures, int Mixes) count, ChannelProblem? problem)
     {
         var title = _app.Engine.TitleOf(channel);
-        var avatar = Avatar(channel, title, problem is not null, 40);
-        var titled = problem is null && !string.IsNullOrWhiteSpace(title);
+        var broken = problem is ChannelProblem.NotFound or ChannelProblem.Protected;
+        var avatar = Avatar(channel, title, broken, 40);
+        var titled = !broken && !string.IsNullOrWhiteSpace(title);
         var name = new TextBlock { Text = titled ? title : "@" + channel, FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis,
             Classes = { "may-trim" } };
         var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name } };
@@ -203,14 +232,18 @@ public sealed class ChannelsView : UserControl
         Grid.SetColumn(counterText, 1);
         counter.Children.AddRange([MixUi.Icon("Icon.layers", 16, n > 0 ? "Accent" : "Muted"), counterText]);
         col.Children.Add(counter);
-        if (problem is null && MixUi.IndexLine(_app.Engine, channel) is { } indexing) col.Children.Add(indexing);
+        var indexHost = new ContentControl { Tag = MixUi.IndexKey(_app.Engine, channel), Content = problem is null ? MixUi.IndexLine(_app.Engine, channel) : null };
+        _indexHosts[channel] = indexHost;
+        col.Children.Add(indexHost);
         if (problem is { } p)
         {
             var pr = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
-            var prText = new TextBlock { Text = T.Get(p == ChannelProblem.Protected ? "ch.protected" : "ch.notFound"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "may-wrap" } };
-            prText[!TextBlock.ForegroundProperty] = prText.GetResourceObservable("Danger").ToBinding();
+            // 0.3.2 (owner's note 0.3.1-dev п. 37): a failure of one sync is not "not found" (it is tried again).
+            var failed = p == ChannelProblem.Failed;
+            var prText = new TextBlock { Text = T.Get(p == ChannelProblem.Protected ? "ch.protected" : failed ? "ch.failed" : "ch.notFound"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "may-wrap" } };
+            prText[!TextBlock.ForegroundProperty] = prText.GetResourceObservable(failed ? "Warn" : "Danger").ToBinding();
             Grid.SetColumn(prText, 1);
-            pr.Children.AddRange([MixUi.Icon("Icon.alert", 16, "Danger"), prText]);
+            pr.Children.AddRange([MixUi.Icon("Icon.alert", 16, failed ? "Warn" : "Danger"), prText]);
             col.Children.Add(pr);
         }
         var chev = MixUi.Icon("Icon.right", 20, "Muted");

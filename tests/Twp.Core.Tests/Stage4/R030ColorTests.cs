@@ -25,8 +25,25 @@ public class R030ColorTests
         var px = new List<uint>();
         for (var i = 0; i < 1000; i++) { var v = (uint)(i % 256); px.Add(0xFF000000 | v << 16 | v << 8 | v); }
         Assert.Equal(ColorTag.Mono, ColorClassifier.Classify(px.ToArray()).Tag);
-        px.AddRange(Fill(40, 0xFFD32F2F));                                     // a small red mark: still black and white
+        px.AddRange(Fill(10, 0xFFD32F2F));                                     // a speck of red (1 %): still black and white
         Assert.Equal(ColorTag.Mono, ColorClassifier.Classify(px.ToArray()).Tag);
+        px.AddRange(Fill(30, 0xFFD32F2F));                                     // 0.3.2 (п. 10): a red bow on grey (4 %) is a colour picture
+        Assert.Equal(ColorTag.Red, ColorClassifier.Classify(px.ToArray()).Tag);
+    }
+
+    [Fact] // 0.3.2 (owner's note 0.3.1-dev п. 10): dark coloured pictures are not black and white; sepia and greys are
+    public void DarkColoursAreColoursAndSepiaIsNot()
+    {
+        uint Rgb(int r, int g, int b) => 0xFF000000u | (uint)r << 16 | (uint)g << 8 | (uint)b;
+        // Deep blue berries / a night forest: dim but saturated.
+        Assert.Equal(ColorTag.Blue, ColorClassifier.Classify([.. Fill(600, Rgb(18, 26, 64)), .. Fill(400, Rgb(10, 10, 12))]).Tag);
+        Assert.Equal(ColorTag.Green, ColorClassifier.Classify([.. Fill(700, Rgb(14, 46, 22)), .. Fill(300, Rgb(8, 8, 8))]).Tag);
+        // Sepia: a faint warm tint everywhere — no colour.
+        var sepia = new List<uint>();
+        for (var i = 0; i < 1000; i++) { var v = 40 + i % 200; sepia.Add(Rgb(Math.Min(255, v + 18), Math.Min(255, v + 8), v)); }
+        Assert.Equal(ColorTag.Mono, ColorClassifier.Classify(sepia.ToArray()).Tag);
+        // Near black with noise: no colour.
+        Assert.Equal(ColorTag.Mono, ColorClassifier.Classify([.. Fill(990, Rgb(6, 6, 7)), .. Fill(10, Rgb(12, 9, 6))]).Tag);
     }
 
     [Fact]

@@ -95,6 +95,23 @@ public sealed class MixPageView : UserControl
 
     public void SetColors(IEnumerable<ColorTag> colors) => Strip.SetColors(colors);
 
+    private string _countKey = "";
+
+    /// <summary>
+    /// 0.3.2 (owner's notes 0.3.1-dev пп. 28б, 29): the engine changed (at most once a second) — the page follows when its
+    /// count or what is downloaded changed (the grid is not made again for nothing).
+    /// </summary>
+    public void UpdateFromEngine()
+    {
+        if (Mix is not { } mix) return;
+        var all = _screens.PicturesOf(mix);
+        var notDl = all.Count(i => _app.Engine.PathOf(i) is null);
+        var f = _app.Engine.Fill;
+        var rest = notDl == 0 ? null : f.State == Twp.Core.Engine.FillState.Running || _app.Engine.DownloadingNow is not null
+            ? T.Get("mix.dlNow", ("n", all.Count - notDl), ("total", all.Count)) : T.Get("mix.dlQueue", ("n", notDl));
+        if ($"{all.Count}|{notDl}|{rest}" != _countKey) Update();
+    }
+
     public void Update()
     {
         if (Mix is not { } mix) return;
@@ -137,7 +154,12 @@ public sealed class MixPageView : UserControl
         // The count (+ "N not downloaded yet") and the screen chip.
         var notDl = all.Count(i => _app.Engine.PathOf(i) is null);
         var count = all.Count > 0 ? T.Plural("mix.count", all.Count) : T.Get("mix.empty");
-        var countText = new TextBlock { Name = "MixCount", Text = notDl > 0 ? $"{count} · {T.Get("mix.notDl", ("n", notDl))}" : count, FontSize = 13, LineHeight = 18,
+        // 0.3.2 (owner's notes 0.3.1-dev пп. 28б, 29): what happens with the rest — downloading now, or waiting.
+        var fill = _app.Engine.Fill;
+        var rest = notDl == 0 ? null : fill.State == Twp.Core.Engine.FillState.Running || _app.Engine.DownloadingNow is not null
+            ? T.Get("mix.dlNow", ("n", all.Count - notDl), ("total", all.Count)) : T.Get("mix.dlQueue", ("n", notDl));
+        _countKey = $"{all.Count}|{notDl}|{rest}";
+        var countText = new TextBlock { Name = "MixCount", Text = rest is not null ? $"{count} · {rest}" : count, FontSize = 13, LineHeight = 18,
             TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } };
         var countRow = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), ItemSpacing = 8, LineSpacing = 4, Children = { countText } };
         if (MixUi.ScreenChip(_screens, mix.Id) is { } chip) countRow.Children.Add(chip);
@@ -220,8 +242,11 @@ public sealed class MixPageView : UserControl
             {
                 // Not downloaded yet: the pill at the bottom right (as Д8а).
                 var pill = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-                    Margin = new Thickness(0, 0, 6, 6), Background = new SolidColorBrush(Color.FromArgb(158, 0, 0, 0)), Child = new LineIcon { Size = 12, Foreground = Brushes.White } };
+                    Margin = new Thickness(0, 0, 6, 6), Background = new SolidColorBrush(Color.FromArgb(158, 0, 0, 0)),
+                    // 0.3.2 (owner's note 0.3.1-dev п. 28а): the arrow in the middle of its circle.
+                    Child = new LineIcon { Name = "NotDownloaded", Size = 12, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                 ((LineIcon)pill.Child)[!LineIcon.DataProperty] = pill.GetResourceObservable("Icon.download").ToBinding();
+                ToolTip.SetTip(pill, T.Get("tile.notDl"));
                 tile.Children.Add(pill);
             }
             var button = new Button { Name = $"Tile_{image.MessageId}", Classes = { "free-content" }, Padding = default, Background = Brushes.Transparent, BorderThickness = default,

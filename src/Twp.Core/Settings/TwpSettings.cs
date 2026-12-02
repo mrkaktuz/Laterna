@@ -113,7 +113,7 @@ public sealed record TwpSettings
     [JsonConverter(typeof(TolerantEnumConverter<ImageOrientation>))]
     public ImageOrientation KeywordOrientation { get; init; } = PlatformOrientation;
     public int IntervalMinutes { get; init; } = 30;
-    public int CacheLimitGb { get; init; } = 2;
+    public int CacheLimitGb { get; init; } = 10; // 0.3.2 (п. 34): the channels' pictures are downloaded ahead (was 2)
     [JsonConverter(typeof(TolerantEnumConverter<UiLanguage>))]
     public UiLanguage Language { get; init; } = UiLanguage.System;
     /// <summary>Wallpaper position (stage 2). Missing in a 0.1.0 file → Fill, as before.</summary>

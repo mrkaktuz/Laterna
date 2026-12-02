@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- 0.3.2 (in work, Android): the notes of the 0.3.1-dev run. **Pictures downloaded ahead** — up to the 500 newest of
+  each channel (the deep index stops there; an index of 0.3.1 is trimmed), with their master copies (JPEG at 95, PNG
+  stays PNG); a channel is used by mixes, «Вибрати» and a rule's channel list once its first 50 are here («Готую перші
+  картинки: N з 50»); the sync brings those on any network, the rest come in the background between the deep index's
+  pages under the network rule, a free-space reserve of 1 GB and the cache limit (10 GB on a new install). Older
+  pictures beyond 500 leave the index and the cache, except those picked by hand or kept by a screen. A banner on the
+  three tabs shows the background download (paused for Wi-Fi / Telegram, low storage, full cache); × hides it until the
+  download ends. A cut connection retries that file once before the sync gives up. **The first load** waits for the
+  first 50 of every channel (or a channel that cannot be read) and shows each one's progress, at least 1.5 s; the tour
+  waits for @vizualhub's 50 in step 1; skipping the tour of a new install adds @vizualhub quietly. **A screen set up
+  before its mix had a picture here** gets the first one as soon as one is downloaded («Готую першу картинку…» until
+  then), not at the next scheduled change. **The tour**: every step starts with what it is and why; the card over a
+  sheet or a form sits at the top, open, and the sheet or the page starts under it (one line while the keyboard is
+  open); no keyboard in «Нова добірка»; buttons named as they read; step 3's tab sub-step has its own line; Home is
+  checked for "every hour" so the lock screen's text never contradicts its check; the old «Перша шпалера» page no
+  longer opens after the sign-in. **Fixes**: «Пропустити тур» was cut; the tour's card jumped to the corner while a
+  channel was indexed (the index line is updated in its row, a target not laid out yet keeps the card's place); the
+  filter row was shown twice on a channel's page and «Вибрати»; holding albums ticked them unseen; the view did not
+  answer a finger (taps and holds by the point, not "pointer over"); leaving a tab closes the pages opened in it; the
+  albums toggle's frame; the "not downloaded" badge's arrow centred; a mix's page follows the downloads; the pages
+  follow the engine at most once a second (and the channels' list counts each mix once); a UI-thread watchdog logs a
+  freeze over 2 s with what was going on; a channel's words are worked out once at a time; dark coloured pictures and a
+  small vivid spot on grey are no longer "black and white" (labels made before stay until the picture is labelled
+  again). A Telegram client that cannot save its session any more (every call failed until the app was killed) is
+  replaced by a new one on the saved session; a channel's failed update says «Не вдалося оновити — спробую ще» (not
+  «Канал не знайдено», no dot on the tab). A post deleted in its channel leaves the index at its first failed
+  download (asked once); a cache too small for a channel's 50 makes it usable with what fits; the first load warns
+  when the phone has less free space than the first pictures need. Not in 0.3.2: tracking edited posts (0.3.3); handling the colour change of a new wallpaper without Android
+  making the page again.
 - 0.3.1 (in work): a **deep index** — after a sync the app reads each channel's older posts (no files, only the posts
   and their tiny previews) until it knows its 1000 newest pictures, its start or 3000 posts, at most one request every
   1.5 s; it goes on after a restart and waits out Telegram's pauses. A channel's page shows all of them at once, so its

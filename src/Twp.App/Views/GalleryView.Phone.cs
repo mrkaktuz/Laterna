@@ -203,8 +203,14 @@ public partial class GalleryView
         if (_filter.Size != MinSize.Any) parts.Add(T.Get(SizeItems.First(i => i.Value == _filter.Size).Key));
         if (OnlyPicked.IsChecked == true) parts.Add(T.Get("gal.onlyPicked"));
         _filterRowText.Text = string.Join(" · ", parts);
-        _filterRow.IsVisible = on;
+        _filterRow.IsVisible = on && !HasStrip;
     }
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 12): the page shows its filters in its own strip (FilterStrip) — the gallery's
+    /// summary row would say the same twice.
+    /// </summary>
+    internal bool HasStrip { get; init; }
 
     /// <summary>All filters off (the row's link, the sheet's button and the centre's 10w/10y button).</summary>
     private void ResetFilters() => FilterReset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

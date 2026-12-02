@@ -34,6 +34,7 @@ internal sealed partial class PhoneUi
         if (_tabsShown && Shell.TabsOn) { UpdateTabs(); return; }
         _tabsShown = true;
         _login = null;
+        StartWatchdog();
         StartTour31(); // 0.3.1: the first load and the tour of a new install (before the old cache: it waits for the tour)
         // 0.3.1 (В7): the old cache becomes master copies while the app is open (not during the tour).
         _ = Task.Run(() => { try { _app.Engine.ProcessOldCache(); } catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Old cache not checked ({ex.GetType().Name})."); } });
@@ -46,14 +47,49 @@ internal sealed partial class PhoneUi
         UpdateTabs();
     }
 
+    private static UiWatchdog? _watchdog;
+    private volatile string _pageName = "-";
+
+    /// <summary>0.3.2 (п. 30): one watchdog for the process (the phone's pages); what it says is read off the UI thread.</summary>
+    private void StartWatchdog()
+    {
+        Shell.TabChanged += _ => _pageName = Shell.Top?.Content?.GetType().Name ?? "-";
+        if (_watchdog is not null) return;
+        var engine = _app.Engine;
+        _watchdog = new UiWatchdog(() =>
+        {
+            var f = engine.Fill;
+            return $"page {_pageName}; sync {(engine.Status.State == Twp.Core.Engine.EngineState.Sync ? "on" : "off")}, deep {(engine.DeepRunning ? "on" : "off")}, "
+                + $"download {(engine.DownloadingNow is not null ? "on" : "off")}, background {f.State} {f.Done}/{f.Total}, masters {engine.MastersQueued}";
+        });
+    }
+
     private void UpdateTabs()
     {
         _screensView?.Update();
         _screensView?.SetOffer(NotifyOfferWanted() ? _notifyOffer ??= NotifyOffer() : null);
         _channelsView?.Update();
         _channelPage?.UpdateIndex();
-        Shell.SetChannelsBadge(_app.Engine.Status.ChannelProblems.Count > 0);
+        MixPage?.UpdateFromEngine();
+        _pageName = Shell.Top?.Content?.GetType().Name ?? "-";
+        Shell.SetChannelsBadge(_app.Engine.Status.ChannelProblems.Values.Any(p => p is Twp.Core.Engine.ChannelProblem.NotFound or Twp.Core.Engine.ChannelProblem.Protected));
+        foreach (var b in _downloadBanners.Values) b.Update();
     }
+
+    // ---- 0.3.2 (п. 34): the background download's banner on the three tabs ------------------------------------------
+
+    private readonly Dictionary<NavTab, DownloadBanner> _downloadBanners = [];
+
+    /// <summary>The banner of a tab's root page (one per tab: a page made again replaces its banner).</summary>
+    private DownloadBanner NewDownloadBanner(NavTab tab)
+    {
+        var b = new DownloadBanner(_app.Engine, () => _tour31 is not null);
+        _downloadBanners[tab] = b;
+        return b;
+    }
+
+    /// <summary>The banners (tests).</summary>
+    internal IReadOnlyDictionary<NavTab, DownloadBanner> DownloadBannersForTests => _downloadBanners;
 
     // ---- 0.3.1 (В10, 32t): «Сповіщати про нове?» — once, after the tour (or its skip) and the first sync ------------
 
@@ -115,6 +151,7 @@ internal sealed partial class PhoneUi
         var view = new ScreensView(_app, ScreensOrThrow, MixesOrThrow);
         _screensView?.OnClosed();
         _screensView = view;
+        view.SetDownloadBanner(NewDownloadBanner(NavTab.Wallpapers));
         view.ChangeRequested += ShowChangeSheet;
         view.PreviewRequested += ShowScreenPreview;
         view.AddMixRequested += () => { Shell.SwitchTab(NavTab.Mixes); ShowNewMix(null); };

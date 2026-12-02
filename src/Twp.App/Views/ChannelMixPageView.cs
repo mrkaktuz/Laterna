@@ -41,6 +41,7 @@ public sealed class ChannelMixPageView : UserControl
         Gallery = new GalleryView(app, phone: true, onlyChannel: channel)
         {
             Local = new GalleryView.LocalSelection(),
+            HasStrip = true,
             InMix = i => InMixKeys.Contains(i.Key),
         };
         Gallery.Albums = true; // as on rc.13's channel page: a post's pictures as one album tile

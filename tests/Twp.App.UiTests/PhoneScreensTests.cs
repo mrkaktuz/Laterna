@@ -87,9 +87,7 @@ public class PhoneScreensTests
         Click(Find<Button>(shell, "NavMixes"));
         Assert.Equal(1, shell.Depth);
         Click(Find<Button>(shell, "NavChannels"));
-        Assert.Equal(2, shell.Depth);                                  // the channel's page is still there
-        Assert.True(shell.GoBack());
-        Assert.Equal(1, shell.Depth);
+        Assert.Equal(1, shell.Depth);                                  // 0.3.2 (п. 27): coming back shows the list
         Assert.True(shell.GoBack());                                   // the root of "Channels" → "Wallpapers"
         Assert.Equal(NavTab.Wallpapers, shell.Tab);
         Assert.False(shell.GoBack());                                  // the root of "Wallpapers" → the system closes the app

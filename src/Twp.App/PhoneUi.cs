@@ -686,7 +686,9 @@ internal sealed partial class PhoneUi
             login =>
             {
                 _app.OnSignedIn((Twp.Telegram.WTelegramSource)login); // the home page becomes the root
-                ShowFirstWallpaper();
+                // 0.3.2 (owner's note 0.3.1-dev пп. 3, 15): the phone's tabs have the tour and the screens' cards for the
+                // first wallpaper — the old I7 page stayed in the "Wallpapers" tab under the tour.
+                if (!_app.Host.UsesScreens) ShowFirstWallpaper();
                 return Task.CompletedTask;
             },
             login => _app.AbandonLoginSourceAsync((Twp.Telegram.WTelegramSource)login));

@@ -60,6 +60,18 @@ internal static class MixUi
     /// </summary>
     public static Control? IndexLine(Twp.Core.Engine.WallpaperEngine engine, string channel)
     {
+        // 0.3.2 (33i2): until its first pictures are here the channel cannot be used — «Готую перші картинки: N з 50».
+        if (!engine.IsReady(channel) && engine.Status.ChannelProblems.ContainsKey(channel) == false)
+        {
+            var (here, need) = engine.Readiness(channel);
+            var prepLine = new Grid { Name = "PrepLine", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
+            var loader = Icon("Icon.loader", 16, "Accent");
+            loader.Classes.Add("spin");
+            var prepText = new TextBlock { Text = T.Get("ch.prep", ("n", here), ("total", need)), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "muted", "may-wrap" } };
+            Grid.SetColumn(prepText, 1);
+            prepLine.Children.AddRange([loader, prepText]);
+            return prepLine;
+        }
         if (engine.IndexingImages(channel) is not { } n) return null;
         var running = engine.DeepRunning;
         var line = new Grid { Name = "IndexLine", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
@@ -74,7 +86,8 @@ internal static class MixUi
 
     /// <summary>The key of <see cref="IndexLine"/> (a page rebuilds when it changes).</summary>
     public static string IndexKey(Twp.Core.Engine.WallpaperEngine engine, string channel) =>
-        engine.IndexingImages(channel) is { } n ? (engine.DeepRunning ? $"run{n}" : "queued") : "done";
+        !engine.IsReady(channel) && !engine.Status.ChannelProblems.ContainsKey(channel) ? $"prep{engine.Readiness(channel).Here}"
+        : engine.IndexingImages(channel) is { } n ? (engine.DeepRunning ? $"run{n}" : "queued") : "done";
 
     /// <summary>"On home" / "On lock" / "On both screens" (AccentSoft, an icon); null when no screen follows it.</summary>
     public static Control? ScreenChip(Screens screens, string mixId)
@@ -174,6 +187,13 @@ public sealed class MixesView : UserControl
     {
         _mixes.Changed -= OnChanged;
         _screens.Changed -= OnChanged;
+    }
+
+    /// <summary>0.3.2 (HANDOFF 18.5): the background download's banner at the top.</summary>
+    internal void SetDownloadBanner(DownloadBanner banner)
+    {
+        banner.Margin = new Thickness(0, 0, 0, 12);
+        _body.Children.Insert(0, banner);
     }
 
     public void SetBottomInset(double inset) => _body.Margin = new Thickness(16, 4, 16, 16 + inset);

@@ -84,8 +84,12 @@ public sealed class MultiTelegram : ITelegramSource
     }
 
 
+    /// <summary>0.3.2: a download fails with this (once per call that returns it).</summary>
+    public Func<ChannelImage, Exception?>? FailDownload { get; set; }
+
     public async Task DownloadAsync(ChannelImage image, Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
     {
+        if (FailDownload?.Invoke(image) is { } fail) throw fail;
         var now = Interlocked.Increment(ref _parallel);
         lock (Downloads) { Downloads.Add($"{image.Channel}/{image.MessageId}"); _maxParallel = Math.Max(_maxParallel, now); }
         await Task.Yield();

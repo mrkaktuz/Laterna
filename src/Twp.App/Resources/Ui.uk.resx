@@ -51,6 +51,7 @@
   <data name="ch_delBodyN_other" xml:space="preserve"><value>З {mixes} зникне {n} картинок. Канал можна додати знову — вони повернуться.</value></data>
   <data name="ch_delOk" xml:space="preserve"><value>Видалити</value></data>
   <data name="ch_delTitle" xml:space="preserve"><value>Видалити @{channel}?</value></data>
+  <data name="ch_failed" xml:space="preserve"><value>Не вдалося оновити — спробую ще</value></data>
   <data name="ch_inMixes_one" xml:space="preserve"><value>{n} картинка в {mixes}</value></data>
   <data name="ch_inMixes_few" xml:space="preserve"><value>{n} картинки в {mixes}</value></data>
   <data name="ch_inMixes_many" xml:space="preserve"><value>{n} картинок у {mixes}</value></data>
@@ -65,9 +66,11 @@
   <data name="ch_mixesLoc_many" xml:space="preserve"><value>{n} добірках</value></data>
   <data name="ch_mixesLoc_other" xml:space="preserve"><value>{n} добірках</value></data>
   <data name="ch_notFound" xml:space="preserve"><value>Канал не знайдено</value></data>
+  <data name="ch_notReady" xml:space="preserve"><value>@{channel} ще готується — з’явиться тут, щойно будуть перші картинки.</value></data>
   <data name="ch_orient_all" xml:space="preserve"><value>усі орієнтації</value></data>
   <data name="ch_orient_land" xml:space="preserve"><value>горизонтальні</value></data>
   <data name="ch_orient_port" xml:space="preserve"><value>вертикальні</value></data>
+  <data name="ch_prep" xml:space="preserve"><value>Готую перші картинки: {n} з {total}</value></data>
   <data name="ch_protected" xml:space="preserve"><value>Не дозволяє зберігати картинки</value></data>
   <data name="ch_removeName" xml:space="preserve"><value>Видалити @{channel}</value></data>
   <data name="ch_rowName" xml:space="preserve"><value>{title}, @{channel}: {n} у добірці, {mode}. Відкрити канал</value></data>
@@ -157,6 +160,14 @@
   <data name="ctx_name" xml:space="preserve"><value>Дії з картинкою</value></data>
   <data name="ctx_toMix" xml:space="preserve"><value>Додати в добірку…</value></data>
   <data name="ctx_view" xml:space="preserve"><value>Переглянути</value></data>
+  <data name="dl_cacheFull" xml:space="preserve"><value>Кеш заповнено ({limit} ГБ) — завантаження зупинено</value></data>
+  <data name="dl_flood" xml:space="preserve"><value>Telegram просить зачекати — продовжу о {time}</value></data>
+  <data name="dl_hide" xml:space="preserve"><value>Сховати</value></data>
+  <data name="dl_name" xml:space="preserve"><value>Докачую картинки: {n} з {total}</value></data>
+  <data name="dl_prog" xml:space="preserve"><value>{n} з {total} · @{channel}</value></data>
+  <data name="dl_space" xml:space="preserve"><value>Мало місця — завантаження зупинено</value></data>
+  <data name="dl_title" xml:space="preserve"><value>Докачую картинки</value></data>
+  <data name="dl_wifi" xml:space="preserve"><value>Чекаю на Wi-Fi</value></data>
   <data name="every_1" xml:space="preserve"><value>щохвилини</value></data>
   <data name="every_1440" xml:space="preserve"><value>щодня</value></data>
   <data name="every_15" xml:space="preserve"><value>кожні 15 хв</value></data>
@@ -189,18 +200,21 @@
   <data name="first_title" xml:space="preserve"><value>Готово, ставлю першу шпалеру</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>Перша шпалера</value></data>
   <data name="fit_note" xml:space="preserve"><value>Для картинок, які екран бере з цієї добірки. Поточну перевстановлю одразу.</value></data>
-  <data name="fl_body" xml:space="preserve"><value>Переглядаю канали й збираю перші картинки. Хвилина-дві — і покажу, що тут до чого.</value></data>
+  <data name="fl_body" xml:space="preserve"><value>Беру з кожного каналу перші 50 картинок і готую їх для екрана. Решта докачається у фоні — далі все працюватиме плавно.</value></data>
   <data name="fl_chDone" xml:space="preserve"><value>готово</value></data>
   <data name="fl_chNow" xml:space="preserve"><value>переглядаю…</value></data>
+  <data name="fl_chProg" xml:space="preserve"><value>{n} з {total}</value></data>
   <data name="fl_chWait" xml:space="preserve"><value>у черзі</value></data>
   <data name="fl_errT" xml:space="preserve"><value>Не вдалося переглянути канали</value></data>
   <data name="fl_floodB" xml:space="preserve"><value>Забагато запитів за короткий час. Продовжу сам о {time} — застосунок можна згорнути.</value></data>
   <data name="fl_floodT" xml:space="preserve"><value>Telegram просить зачекати</value></data>
   <data name="fl_found" xml:space="preserve"><value>Знайдено картинок: {n}</value></data>
-  <data name="fl_next" xml:space="preserve"><value>Щойно буде готовий хоч один канал, почнемо.</value></data>
+  <data name="fl_next" xml:space="preserve"><value>Почнемо, щойно перші картинки будуть готові.</value></data>
   <data name="fl_offB" xml:space="preserve"><value>Щоб почати, Laterna має хоч раз переглянути канали. Перевірте інтернет і спробуйте знову.</value></data>
   <data name="fl_offT" xml:space="preserve"><value>Немає зв’язку</value></data>
+  <data name="fl_space" xml:space="preserve"><value>Мало місця: вільно {free}, а перші картинки займуть близько {need}. Звільніть місце, щоб усе вмістилось.</value></data>
   <data name="fl_title" xml:space="preserve"><value>Готую Laterna</value></data>
+  <data name="fl_total" xml:space="preserve"><value>Готово каналів: {k} з {m} · {size}</value></data>
   <data name="flt_orientName" xml:space="preserve"><value>Орієнтація: {value}</value></data>
   <data name="flt_viewName" xml:space="preserve"><value>Показ: {value}</value></data>
   <data name="gal_confirmInvert" xml:space="preserve"><value>Інвертувати вибір?</value></data>
@@ -282,6 +296,7 @@
   <data name="gs_resetHelp" xml:space="preserve"><value>Як щойно встановлений застосунок, але вхід у Telegram лишається.</value></data>
   <data name="gs_resetT" xml:space="preserve"><value>Почати з нуля?</value></data>
   <data name="gs_store" xml:space="preserve"><value>Місце на телефоні</value></data>
+  <data name="gs_storeDl" xml:space="preserve"><value>Докачую: {n} з {total}</value></data>
   <data name="gs_storeHelp" xml:space="preserve"><value>Індекс описує картинки каналів для фільтрів і слів. Він малий і не чиститься.</value></data>
   <data name="gs_storeIdx" xml:space="preserve"><value>Індекс</value></data>
   <data name="gs_storeIdxV" xml:space="preserve"><value>{size} · картинок: {n}</value></data>
@@ -382,6 +397,8 @@
   <data name="mix_delShared" xml:space="preserve"><value>Вона одна з добірок екрана «{screen}» — там далі йтимуть інші.</value></data>
   <data name="mix_delTitle" xml:space="preserve"><value>Видалити «{name}»?</value></data>
   <data name="mix_delete" xml:space="preserve"><value>Видалити добірку</value></data>
+  <data name="mix_dlNow" xml:space="preserve"><value>докачую {n} з {total}…</value></data>
+  <data name="mix_dlQueue" xml:space="preserve"><value>у черзі на завантаження: {n}</value></data>
   <data name="mix_editRule" xml:space="preserve"><value>Змінити правило</value></data>
   <data name="mix_empty" xml:space="preserve"><value>Порожня</value></data>
   <data name="mix_emptyB" xml:space="preserve"><value>Додавайте картинки з галереї каналів або кнопкою «В добірку» під час перегляду.</value></data>
@@ -559,6 +576,7 @@
   <data name="scr_nextName" xml:space="preserve"><value>Наступна: {screen}</value></data>
   <data name="scr_pauseName" xml:space="preserve"><value>Пауза: {screen}</value></data>
   <data name="scr_playName" xml:space="preserve"><value>Продовжити: {screen}</value></data>
+  <data name="scr_prep" xml:space="preserve"><value>Готую першу картинку…</value></data>
   <data name="scr_prevName" xml:space="preserve"><value>Попередня: {screen}</value></data>
   <data name="scr_previewName" xml:space="preserve"><value>{screen}: поточна шпалера. Відкрити</value></data>
   <data name="scr_setup" xml:space="preserve"><value>Налаштувати</value></data>
@@ -586,6 +604,7 @@
   <data name="set_apiId" xml:space="preserve"><value>api_id</value></data>
   <data name="set_autostart" xml:space="preserve"><value>Запускати з Windows</value></data>
   <data name="set_cache" xml:space="preserve"><value>Ліміт кешу</value></data>
+  <data name="set_cacheLow" xml:space="preserve"><value>На телефоні вільно {free} — ліміт {limit} ГБ не вміститься. Звільніть місце або зменште ліміт.</value></data>
   <data name="set_cacheUnit" xml:space="preserve"><value>ГБ</value></data>
   <data name="set_cacheUsed" xml:space="preserve"><value>Зайнято {used} з {limit} ГБ</value></data>
   <data name="set_cancel" xml:space="preserve"><value>Скасувати</value></data>
@@ -765,6 +784,7 @@
   <data name="src_restoreN" xml:space="preserve"><value>Повернути «{name}» і ще {n}</value></data>
   <data name="src_same" xml:space="preserve"><value>Як головний</value></data>
   <data name="src_sameHelp" xml:space="preserve"><value>Та сама картинка, що на головному</value></data>
+  <data name="tile_notDl" xml:space="preserve"><value>Ще не завантажено — докачається у фоні</value></data>
   <data name="toMix_byRule" xml:space="preserve"><value>за правилом</value></data>
   <data name="toMix_full" xml:space="preserve"><value>У «{name}» вже 1000 картинок — це межа</value></data>
   <data name="toMix_new" xml:space="preserve"><value>Нова добірка…</value></data>
@@ -792,23 +812,25 @@
   <data name="tr_againB" xml:space="preserve"><value>Пройти його можна будь-коли: Налаштування → «Пройти тур знову».</value></data>
   <data name="tr_againT" xml:space="preserve"><value>Тур завжди під рукою</value></data>
   <data name="tr_allOk" xml:space="preserve"><value>Усе як треба — натисніть «{button}».</value></data>
-  <data name="tr_c_allCh" xml:space="preserve"><value>Усі канали</value></data>
-  <data name="tr_c_bw" xml:space="preserve"><value>Колір — лише «Чорно-білі»</value></data>
-  <data name="tr_c_int" xml:space="preserve"><value>Як часто — не як на головному</value></data>
-  <data name="tr_c_n5" xml:space="preserve"><value>По 5 з кожного</value></data>
-  <data name="tr_c_one" xml:space="preserve"><value>Одна добірка, інша, ніж на головному</value></data>
-  <data name="tr_c_oneH" xml:space="preserve"><value>Одна добірка</value></data>
-  <data name="tr_c_ord" xml:space="preserve"><value>Порядок — не як на головному</value></data>
-  <data name="tr_c_pick2" xml:space="preserve"><value>Щонайменше з 2 каналів</value></data>
+  <data name="tr_c_allCh" xml:space="preserve"><value>З усіх каналів</value></data>
+  <data name="tr_c_bw" xml:space="preserve"><value>Лише чорно-білі</value></data>
+  <data name="tr_c_int" xml:space="preserve"><value>Інший період, ніж на головному</value></data>
+  <data name="tr_c_intH" xml:space="preserve"><value>Як часто — 1 год</value></data>
+  <data name="tr_c_n5" xml:space="preserve"><value>По 5 найновіших з кожного</value></data>
+  <data name="tr_c_one" xml:space="preserve"><value>Інша добірка, ніж на головному</value></data>
+  <data name="tr_c_oneH" xml:space="preserve"><value>Вибрано одну добірку</value></data>
+  <data name="tr_c_ord" xml:space="preserve"><value>Інший порядок, ніж на головному</value></data>
+  <data name="tr_c_pick2" xml:space="preserve"><value>З двох каналів або більше</value></data>
   <data name="tr_c_pick3" xml:space="preserve"><value>Щонайменше 3 картинки</value></data>
-  <data name="tr_c_pickPort" xml:space="preserve"><value>Усі вертикальні</value></data>
+  <data name="tr_c_pickPort" xml:space="preserve"><value>Лише вертикальні</value></data>
   <data name="tr_c_port" xml:space="preserve"><value>Лише вертикальні</value></data>
-  <data name="tr_c_skip1" xml:space="preserve"><value>Одному каналу — «не брати»</value></data>
-  <data name="tr_c_what" xml:space="preserve"><value>Що ставити — «Добірки»</value></data>
+  <data name="tr_c_skip1" xml:space="preserve"><value>Один канал пропустити («не брати»)</value></data>
+  <data name="tr_c_what" xml:space="preserve"><value>Ставити картинки з добірок</value></data>
   <data name="tr_collapse" xml:space="preserve"><value>Згорнути список</value></data>
   <data name="tr_e_bw" xml:space="preserve"><value>«Колір»: лишіть тільки «Чорно-білі».</value></data>
   <data name="tr_e_chans" xml:space="preserve"><value>«Канали»: потрібні «Усі канали».</value></data>
   <data name="tr_e_fit" xml:space="preserve"><value>Тут потрібен спосіб «Вписати».</value></data>
+  <data name="tr_e_intH" xml:space="preserve"><value>«Як часто»: виберіть «1 год».</value></data>
   <data name="tr_e_n5" xml:space="preserve"><value>«Скільки з кожного каналу»: має бути 5.</value></data>
   <data name="tr_e_one" xml:space="preserve"><value>«Добірки»: тут потрібна одна.</value></data>
   <data name="tr_e_pick2" xml:space="preserve"><value>Усі вибрані з одного каналу — додайте з іншого.</value></data>
@@ -823,7 +845,7 @@
   <data name="tr_e_what" xml:space="preserve"><value>«Що ставити»: виберіть «Добірки».</value></data>
   <data name="tr_expand" xml:space="preserve"><value>Показати список</value></data>
   <data name="tr_form" xml:space="preserve"><value>Налаштуйте за списком і натисніть «{button}».</value></data>
-  <data name="tr_intro1" xml:space="preserve"><value>Додамо ще один канал</value></data>
+  <data name="tr_intro1" xml:space="preserve"><value>Додамо Telegram-канал</value></data>
   <data name="tr_intro2" xml:space="preserve"><value>Створимо дві добірки</value></data>
   <data name="tr_intro3" xml:space="preserve"><value>Поставимо їх на екрани</value></data>
   <data name="tr_introB" xml:space="preserve"><value>Шість коротких кроків, хвилин на п’ять. Натискатимете самі — так усе запам’ятається.</value></data>
@@ -835,32 +857,43 @@
   <data name="tr_namePick" xml:space="preserve"><value>Вибрані</value></data>
   <data name="tr_notYet" xml:space="preserve"><value>Ще не так</value></data>
   <data name="tr_s1Bad" xml:space="preserve"><value>Тут потрібен саме @vizualhub.</value></data>
-  <data name="tr_s1Done" xml:space="preserve"><value>@vizualhub додано. Його картинки з’являться після оновлення.</value></data>
+  <data name="tr_s1Done" xml:space="preserve"><value>Канал @vizualhub додано, перші картинки вже є. Решта докачається у фоні.</value></data>
   <data name="tr_s1Flood" xml:space="preserve"><value>Telegram просить зачекати {min} хв.</value></data>
   <data name="tr_s1Gone" xml:space="preserve"><value>Канал @vizualhub зараз недоступний.</value></data>
   <data name="tr_s1Off" xml:space="preserve"><value>Немає зв’язку з Telegram.</value></data>
-  <data name="tr_s1T" xml:space="preserve"><value>Ще один канал</value></data>
+  <data name="tr_s1T" xml:space="preserve"><value>Спочатку додамо Telegram-канал</value></data>
+  <data name="tr_s1W" xml:space="preserve"><value>Laterna бере картинки з публічних Telegram-каналів: що в них виходить, те й може стати шпалерою. Кілька каналів уже є — додамо ще один.</value></data>
+  <data name="tr_s1Wait" xml:space="preserve"><value>Беру перші картинки з @vizualhub: {n} з {total}. Ще трохи — і підемо далі.</value></data>
   <data name="tr_s1a" xml:space="preserve"><value>Відкрийте вкладку «Канали».</value></data>
   <data name="tr_s1b" xml:space="preserve"><value>Натисніть «Додати канал».</value></data>
-  <data name="tr_s1c" xml:space="preserve"><value>Впишіть vizualhub і натисніть «Додати».</value></data>
-  <data name="tr_s2T" xml:space="preserve"><value>Добірка «Чорно-білі»</value></data>
+  <data name="tr_s1c" xml:space="preserve"><value>Для прикладу додамо канал t.me/vizualhub — достатньо вписати vizualhub і натиснути «Додати».</value></data>
+  <data name="tr_s2T" xml:space="preserve"><value>Тепер створимо добірку</value></data>
+  <data name="tr_s2W" xml:space="preserve"><value>Добірка — це набір картинок із ваших каналів, зібраний за правилом або вручну. Шпалери на екрани беруться саме з добірок.</value></data>
   <data name="tr_s2a" xml:space="preserve"><value>Відкрийте вкладку «Добірки».</value></data>
   <data name="tr_s2b" xml:space="preserve"><value>Натисніть «Нова добірка».</value></data>
-  <data name="tr_s2c" xml:space="preserve"><value>Назву вже вписано. У «Що брати» лишіть «Нові» й натисніть «Далі».</value></data>
-  <data name="tr_s3T" xml:space="preserve"><value>Добірка «Вибрані»</value></data>
-  <data name="tr_s3a" xml:space="preserve"><value>Ще одна добірка. Натисніть «Нова добірка».</value></data>
-  <data name="tr_s3b" xml:space="preserve"><value>У «Що брати» виберіть «Вибрати» й натисніть «Далі».</value></data>
-  <data name="tr_s3c" xml:space="preserve"><value>Позначте вертикальні картинки з різних каналів. Канал перемикається вгорі.</value></data>
+  <data name="tr_s2c" xml:space="preserve"><value>Зробимо добірку чорно-білих картинок, яка сама поповнюватиметься новими з каналів. Назву вже вписано. У «Що брати» лишіть «Нові» — так добірка братиме свіжі дописи — і натисніть «{button}».</value></data>
+  <data name="tr_s2d" xml:space="preserve"><value>Це правило добірки: з яких каналів, скільки й яких картинок брати. Налаштуйте за списком і натисніть «{button}».</value></data>
+  <data name="tr_s3T" xml:space="preserve"><value>Створимо ще одну добірку</value></data>
+  <data name="tr_s3W" xml:space="preserve"><value>Цю зберете самі: виберете картинки, які подобаються. Сама вона не поповнюється — у ній буде рівно те, що ви позначите.</value></data>
+  <data name="tr_s3a" xml:space="preserve"><value>Натисніть «Нова добірка».</value></data>
+  <data name="tr_s3b" xml:space="preserve"><value>Назву вже вписано. У «Що брати» виберіть «Вибрати» — тоді картинки позначите самі — і натисніть «{button}».</value></data>
+  <data name="tr_s3c" xml:space="preserve"><value>Торкніться картинки, щоб позначити її. Канали перемикаються в смузі вгорі — візьміть хоча б із двох.</value></data>
+  <data name="tr_s3n" xml:space="preserve"><value>Відкрийте вкладку «Добірки».</value></data>
   <data name="tr_s3tip" xml:space="preserve"><value>Порада: «Орієнтація → Вертикальні» сховає решту.</value></data>
-  <data name="tr_s4T" xml:space="preserve"><value>Спосіб установки</value></data>
-  <data name="tr_s4a" xml:space="preserve"><value>Ви на сторінці «Вибраних». Відкрийте «Спосіб установки».</value></data>
-  <data name="tr_s4b" xml:space="preserve"><value>Виберіть «Вписати» й натисніть «Готово»: картинка стане вся, без обрізання.</value></data>
-  <data name="tr_s5T" xml:space="preserve"><value>Два екрани</value></data>
+  <data name="tr_s4T" xml:space="preserve"><value>Як картинка ляже на екран</value></data>
+  <data name="tr_s4W" xml:space="preserve"><value>Картинка й екран рідко мають однакові пропорції. «Спосіб установки» вирішує, що робити з різницею: обрізати краї, показати всю картинку чи розтягнути.</value></data>
+  <data name="tr_s4a" xml:space="preserve"><value>Ви на сторінці добірки «{name}». Відкрийте «Спосіб установки».</value></data>
+  <data name="tr_s4b" xml:space="preserve"><value>Виберіть «Вписати» й натисніть «Готово»: на екрані картинку буде видно всю, без обрізання.</value></data>
+  <data name="tr_s4m" xml:space="preserve"><value>Відкрийте добірку «{name}».</value></data>
+  <data name="tr_s5T" xml:space="preserve"><value>Поставимо добірки на екрани</value></data>
+  <data name="tr_s5W" xml:space="preserve"><value>Головний екран і екран блокування налаштовуються окремо: кожен бере картинки зі своїх добірок і міняє їх за своїм розкладом.</value></data>
   <data name="tr_s5a" xml:space="preserve"><value>Перейдіть на вкладку «Шпалери».</value></data>
-  <data name="tr_s5b" xml:space="preserve"><value>Головний екран: натисніть «Налаштувати».</value></data>
-  <data name="tr_s5c" xml:space="preserve"><value>Поставте «{name}», порядок «Випадково», кожну годину — і «Готово».</value></data>
-  <data name="tr_s5d" xml:space="preserve"><value>Тепер блокування: натисніть «Налаштувати».</value></data>
-  <data name="tr_s5e" xml:space="preserve"><value>Поставте «{name}», «Новіші першими», кожні 3 год — і «Готово».</value></data>
+  <data name="tr_s5b" xml:space="preserve"><value>Почнемо з головного екрана: натисніть «Налаштувати».</value></data>
+  <data name="tr_s5c" xml:space="preserve"><value>Оберіть раніше створену добірку «{name}», порядок «Випадково», «Як часто» — «1 год» — і тисніть «Готово».</value></data>
+  <data name="tr_s5d" xml:space="preserve"><value>Тепер налаштуємо шпалери для екрана блокування: натисніть «Налаштувати».</value></data>
+  <data name="tr_s5e" xml:space="preserve"><value>Оберіть раніше створену добірку «{name}», порядок «Новіші першими», «Як часто» — «{every}» — і тисніть «Готово».</value></data>
+  <data name="tr_s5hW" xml:space="preserve"><value>Добірка вирішує, які картинки ставитимуться на цей екран, а порядок і період — у якій черзі й як часто.</value></data>
+  <data name="tr_s5lW" xml:space="preserve"><value>Для блокування візьмемо іншу добірку, інший порядок і період — так екрани не повторюватимуть один одного.</value></data>
   <data name="tr_s6T" xml:space="preserve"><value>Готово!</value></data>
   <data name="tr_s6b" xml:space="preserve"><value>Екрани вже міняються самі. Канали, добірки й екрани — у вкладках унизу. Тур можна пройти знову в налаштуваннях.</value></data>
   <data name="tr_skipAll" xml:space="preserve"><value>Пропустити тур</value></data>

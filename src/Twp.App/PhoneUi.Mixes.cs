@@ -29,6 +29,7 @@ internal sealed partial class PhoneUi
     {
         var view = new MixesView(_app, ScreensOrThrow, MixesOrThrow);
         _mixesView = view;
+        view.SetDownloadBanner(NewDownloadBanner(NavTab.Mixes));
         view.MixRequested += ShowMix;
         view.AddRequested += () => ShowNewMix(null);
         return new PhonePage
@@ -225,8 +226,13 @@ internal sealed partial class PhoneUi
         }
         Shell.ModalBack = () => { CloseSheet(); return true; };
         Shell.ShowModal(sheet, CloseSheet);
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => box.Focus());
+        // 0.3.2 (owner's note 0.3.1-dev пп. 8, 11): in the tour the name is filled in — no keyboard over «Що брати».
+        if (TourNewMix is null) Avalonia.Threading.Dispatcher.UIThread.Post(() => box.Focus());
+        NewMixNameForTests = box;
     }
+
+    /// <summary>The new mix sheet's name box (tests: focused or not).</summary>
+    internal TextBox? NewMixNameForTests { get; private set; }
 
     // ---- «Вибрати» (32m, 0.3.1) ---------------------------------------------------------------------------------
 

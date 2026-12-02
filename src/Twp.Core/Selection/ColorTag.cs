@@ -31,6 +31,9 @@ public static class ColorClassifier
     /// <summary>Under this share of coloured pixels a picture is black and white (or nearly: a faint tint).</summary>
     public const double MonoBelow = 0.08;
 
+    /// <summary>0.3.2: this share of vivid pixels (chroma ≥ 0.35) makes a picture coloured even when most of it is grey.</summary>
+    public const double VividSpotAtLeast = 0.015;
+
     /// <summary>The leading tone must hold at least this share of the coloured pixels, else the picture is many-coloured.</summary>
     public const double LeadAtLeast = 0.42;
 
@@ -41,7 +44,7 @@ public static class ColorClassifier
     public static ColorInfo Classify(ReadOnlySpan<uint> pixels)
     {
         var votes = new double[9];
-        double coloured = 0, counted = 0;
+        double coloured = 0, counted = 0, vivid = 0;
         foreach (var p in pixels)
         {
             if ((p >> 24) < 128) continue; // transparent
@@ -50,8 +53,12 @@ public static class ColorClassifier
             var max = Math.Max(r, Math.Max(g, b));
             var min = Math.Min(r, Math.Min(g, b));
             var chroma = max - min;
-            if (chroma < 0.12 || max < 0.12) continue; // grey, near black
+            // 0.3.2 (owner's note 0.3.1-dev п. 10): a dark picture's colours are dim but clearly there (deep blue berries,
+            // a green forest at night) — a strongly saturated dark pixel counts too; a grey or a faint tint (sepia) not.
+            var dimButColoured = max >= 0.08 && chroma >= 0.06 && chroma / max >= 0.45;
+            if ((chroma < 0.12 || max < 0.12) && !dimButColoured) continue; // grey, near black
             coloured++;
+            if (chroma >= 0.35) vivid++;
             var hue = Hue(r, g, b, max, chroma);
             var sat = chroma / max;
             votes[(int)Tone(hue, sat, max)] += chroma;
@@ -60,7 +67,9 @@ public static class ColorClassifier
         var total = votes.Sum();
         for (var i = 0; i < votes.Length; i++) if (votes[i] > 0) shares[(ColorTag)i] = Math.Round(votes[i] / total, 3);
         var colourful = counted == 0 ? 0 : coloured / counted;
-        if (counted == 0 || colourful < MonoBelow || total == 0) return new(ColorTag.Mono, shares, Math.Round(colourful, 3));
+        // A small vivid spot on grey (a red bow on a grey wall) is a colour picture, not black and white.
+        var spot = counted == 0 ? 0 : vivid / counted;
+        if (counted == 0 || total == 0 || colourful < MonoBelow && spot < VividSpotAtLeast) return new(ColorTag.Mono, shares, Math.Round(colourful, 3));
         var lead = shares.MaxBy(kv => kv.Value);
         return new(lead.Value >= LeadAtLeast ? lead.Key : ColorTag.Multi, shares, Math.Round(colourful, 3));
     }

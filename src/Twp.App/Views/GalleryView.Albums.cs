@@ -80,6 +80,7 @@ public partial class GalleryView
     /// <summary>The album's tick: all of it, or none of it again (from part of it: all). Hidden pictures are left out.</summary>
     internal void ToggleAlbum(IReadOnlyList<ChannelImage> images)
     {
+        if (Local is { Active: false } inactive) inactive.Clear(); // nothing is ticked outside choosing
         // Hidden pictures are never ticked: "all" is all of the others (a second tap then takes the ticks off, I5.3).
         var all = images.Where(i => Local is not null || !_app.Engine.IsHidden(i)).All(IsPicked);
         var (result, _, _) = all ? SetPickedMany([], images) : SetPickedMany([.. images.Where(i => (Local is not null || !_app.Engine.IsHidden(i)) && !IsPicked(i))], []);
@@ -167,6 +168,9 @@ public partial class GalleryView
                 if (e.HoldingState != HoldingState.Started || owner.TakenMarks is not null) return;
                 e.Handled = true;
                 _held = true;
+                // 0.3.2 (owner's note 0.3.1-dev п. 25): a long press starts choosing (the bar, «Вибрано: N»), as a single
+                // picture's does — the album's pictures were ticked without it, unseen, and came up at the next long press.
+                if (owner.Local is { Active: false }) owner.StartSelecting(null);
                 owner.ToggleAlbum(album.Images);
             });
             _check.Click += (_, _) => { if (owner.TakenMarks is null) owner.ToggleAlbum(album.Images); };

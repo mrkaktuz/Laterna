@@ -197,6 +197,17 @@ public sealed partial class ImageCache
         return deleted;
     }
 
+    /// <summary>0.3.2: removes a picture's file and what was made from it (a channel's older pictures beyond its limit).</summary>
+    public bool Remove(ChannelImage image)
+    {
+        var f = new FileInfo(PathOf(image));
+        if (!f.Exists || !IsOwnPlainFile(f)) return false;
+        var derived = DerivedFiles();
+        if (!TryDelete(f)) return false;
+        foreach (var d in DerivedOf(f.Name, derived)) TryDelete(d);
+        return true;
+    }
+
     private bool IsOwnPlainFile(FileInfo f) =>
         !IsLink(f) && string.Equals(Path.GetDirectoryName(f.FullName), _dir, StringComparison.Ordinal) && OwnFile().IsMatch(f.Name);
 

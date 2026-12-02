@@ -227,6 +227,23 @@ public sealed class MixViewer : UserControl
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    private enum Part { None, Prev, Current, Next }
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 26): which picture a point of the stage is on, by its position — a finger on
+    /// Android is never "over" a control (IsPointerOver stays false for touch), so taps and holds were lost.
+    /// </summary>
+    private Part PartAt(Point p)
+    {
+        if (_current.Bounds.Contains(p)) return Part.Current;
+        if (_prev.Opacity > 0 && _prev.Bounds.Contains(p)) return Part.Prev;
+        if (_next.Opacity > 0 && _next.Bounds.Contains(p)) return Part.Next;
+        // Between and around the sides: the half the point is in (the sides are small targets).
+        if (p.X < _current.Bounds.Left) return _prev.Opacity > 0 ? Part.Prev : Part.None;
+        if (p.X > _current.Bounds.Right) return _next.Opacity > 0 ? Part.Next : Part.None;
+        return Part.None;
+    }
+
     private void Gestures()
     {
         _stage.Background = Brushes.Transparent;
@@ -235,8 +252,7 @@ public sealed class MixViewer : UserControl
             _press = e.GetPosition(this);
             _pressAt = DateTime.UtcNow;
             _hold?.Stop();
-            var onCurrent = _current.IsPointerOver;
-            if (!onCurrent) return;
+            if (PartAt(e.GetPosition(_stage)) != Part.Current) return;
             _hold = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             _hold.Tick += (_, _) => { _hold?.Stop(); _press = null; if (Current is { } c) WholeScreenRequested?.Invoke(c); };
             _hold.Start();
@@ -248,13 +264,17 @@ public sealed class MixViewer : UserControl
             _press = null;
             var dx = e.GetPosition(this).X - from.X;
             if (Math.Abs(dx) >= 48) { Go(dx < 0 ? 1 : -1); return; }   // a swipe
-            if (_prev.IsPointerOver) Go(-1);
-            else if (_next.IsPointerOver) Go(1);
-            else if (_current.IsPointerOver && Current is { } c) WholeScreenRequested?.Invoke(c); // a tap: the whole screen
+            switch (PartAt(e.GetPosition(_stage)))
+            {
+                case Part.Prev: Go(-1); break;
+                case Part.Next: Go(1); break;
+                case Part.Current when Current is { } c: WholeScreenRequested?.Invoke(c); break; // a tap: the whole screen
+            }
         };
         _stage.PointerMoved += (_, e) =>
         {
             if (_press is { } from && Math.Abs(e.GetPosition(this).X - from.X) > 12) _hold?.Stop();
         };
+        _stage.PointerCaptureLost += (_, _) => { _hold?.Stop(); _press = null; };
     }
 }

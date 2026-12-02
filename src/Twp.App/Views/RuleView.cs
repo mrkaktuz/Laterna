@@ -159,6 +159,8 @@ public sealed class RuleView : UserControl
                 chip[!Button.BorderBrushProperty] = chip.GetResourceObservable(on ? "Accent" : "Border").ToBinding();
             }
             Paint();
+            // 0.3.2 (33i2): a channel still getting its first pictures is not chosen yet (it is greyed, with why below).
+            if (!_app.Engine.IsReady(c) && !_rule.Channels.Contains(c, StringComparer.OrdinalIgnoreCase)) { chip.IsEnabled = false; chip.Opacity = 0.5; }
             chip.Click += (_, _) =>
             {
                 if (_rule.Channels.Contains(c, StringComparer.OrdinalIgnoreCase)) _rule.Channels.RemoveAll(x => string.Equals(x, c, StringComparison.OrdinalIgnoreCase));
@@ -173,6 +175,9 @@ public sealed class RuleView : UserControl
         _noChans[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Danger").ToBinding();
         _noChans.Margin = new Thickness(0, 6, 0, 0);
         _chips.Children.AddRange([wrap, _noChans]);
+        foreach (var c in channels.Where(c => !_app.Engine.IsReady(c)))
+            _chips.Children.Add(new TextBlock { Name = $"RuleNotReady_{c}", Text = T.Get("ch.notReady", ("channel", c)), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" } });
         _chips.IsVisible = !_rule.AllChannels;
         _body.Children.Add(_chips);
 

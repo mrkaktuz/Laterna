@@ -23,7 +23,7 @@ public class SettingsDefaultsAndStorageTests
         Assert.Equal(ImageOrientation.Landscape, s.LatestOrientation); // = the former "Desktop only" on
         Assert.Equal(ImageOrientation.Landscape, s.KeywordOrientation);
         Assert.Equal(30, s.IntervalMinutes);
-        Assert.Equal(2, s.CacheLimitGb);
+        Assert.Equal(10, s.CacheLimitGb); // 0.3.2 (was 2)
         Assert.Equal(UiLanguage.System, s.Language);
         Assert.True(new ApiKeyStore(t.File("keys.dat"), new Plain()).Load().IsEmpty);
     }

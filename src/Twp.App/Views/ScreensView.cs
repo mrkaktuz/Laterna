@@ -94,6 +94,13 @@ public sealed class ScreensView : UserControl
 
     public void ScrollToTop() => _scroll.Offset = default;
 
+    /// <summary>0.3.2 (HANDOFF 18.5): the background download's banner at the top.</summary>
+    internal void SetDownloadBanner(DownloadBanner banner)
+    {
+        banner.Margin = new Thickness(0, 0, 0, 12);
+        _body.Children.Insert(1, banner);
+    }
+
     public void SetBottomInset(double inset) => _body.Margin = new Thickness(16, 4, 16, 16 + inset);
 
     // ---- tests --------------------------------------------------------------------------------------------------

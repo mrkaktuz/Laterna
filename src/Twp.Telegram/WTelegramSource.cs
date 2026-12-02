@@ -384,6 +384,7 @@ public sealed partial class WTelegramSource : ITelegramSource
     /// <summary>Connects (resetting a broken connection first) with a timeout.</summary>
     private async Task ConnectAsync(CancellationToken ct)
     {
+        if (_poisoned) throw new TelegramConnectionException("The Telegram client is being made again.");
         try
         {
             await EnsureFreshConnectionAsync(ct);
@@ -395,11 +396,48 @@ public sealed partial class WTelegramSource : ITelegramSource
         {
             throw new NotAuthorizedException(ex.Message, ex);
         }
+        catch (Exception ex) when (IsPoison(ex) && !_disposed)
+        {
+            throw Poison(ex);
+        }
         catch (Exception ex) when (ConnectionFailure.Is(ex, ct))
         {
             _broken = true;
             throw new TelegramConnectionException($"Telegram connection failed ({ex.GetType().Name}).", ex);
         }
+    }
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 36): the client could not save its session any more (the session's stream was
+    /// closed under it; the library's JSON writer stays broken after that) — every call failed until the app was killed.
+    /// The owner (the app) is told to make a new client on the saved session.
+    /// </summary>
+    public event Action? Broken;
+
+    private volatile bool _poisoned;
+
+    /// <summary>The client is broken (a new one is to be made).</summary>
+    public bool IsBroken => _poisoned;
+
+    /// <summary>
+    /// The library's session could not be written: its JSON writer is broken for good (JsonException), or the session's
+    /// store was closed under it (an ObjectDisposedException thrown from the session's saving) — not a closed socket.
+    /// </summary>
+    internal static bool IsPoison(Exception ex) =>
+        ex is System.Text.Json.JsonException || ex.InnerException is System.Text.Json.JsonException
+        || ex is ObjectDisposedException && ex.StackTrace is { } st
+            && (st.Contains("WTelegram.Session.", StringComparison.Ordinal) || st.Contains("SecureSessionStream", StringComparison.Ordinal));
+
+    private TelegramConnectionException Poison(Exception ex)
+    {
+        if (!_poisoned)
+        {
+            _poisoned = true;
+            AppLog.Warn($"The Telegram client is broken ({ex.GetType().Name}{(ex.InnerException is { } i ? "/" + i.GetType().Name : "")}); a new one is made.");
+            try { Broken?.Invoke(); }
+            catch (Exception e) when (e is not OutOfMemoryException) { AppLog.Warn($"A new Telegram client not asked for ({e.GetType().Name})."); }
+        }
+        return new TelegramConnectionException($"The Telegram client is broken ({ex.GetType().Name}).", ex);
     }
 
     private async Task EnsureFreshConnectionAsync(CancellationToken ct)
@@ -448,6 +486,10 @@ public sealed partial class WTelegramSource : ITelegramSource
         {
             throw new TelegramRequestException(ex.Code, ex.Message, ex);
         }
+        catch (Exception ex) when (IsPoison(ex) && !_disposed)
+        {
+            throw Poison(ex);
+        }
         catch (Exception ex) when (ConnectionFailure.Is(ex, ct))
         {
             _broken = true;
@@ -488,8 +530,11 @@ public sealed partial class WTelegramSource : ITelegramSource
         return new AccountInfo(u.id, string.IsNullOrEmpty(name) ? (u.username ?? u.id.ToString(System.Globalization.CultureInfo.InvariantCulture)) : name);
     }
 
+    private volatile bool _disposed;
+
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         await _client.DisposeAsync();
         _downloads.Dispose();
         _reconnect.Dispose();

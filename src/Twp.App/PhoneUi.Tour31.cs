@@ -31,7 +31,9 @@ internal sealed partial class PhoneUi
     private string Tour31File => System.IO.Path.Combine(_app.Host.Paths.Root, "tour-031.json");
     private int? _tour31; // null: no tour; 0: the first load / the start; 1–6: the steps
     private Avalonia.Threading.DispatcherTimer? _tourTimer;
-    private bool _tourExpanded;
+    /// <summary>The person folded the card over a sheet or a form (a new scene or an error opens it again).</summary>
+    private bool _tourFolded;
+    private string? _tourSceneId;
     private string? _tourError;
     private string? _tourScene;
     private string? _tourDialog; // "skip" / "again" over the tour
@@ -53,7 +55,14 @@ internal sealed partial class PhoneUi
 
     // ---- state ----------------------------------------------------------------------------------------------------
 
-    private sealed class TourState { [System.Text.Json.Serialization.JsonPropertyName("step")] public int Step { get; set; } }
+    private sealed class TourState
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("step")] public int Step { get; set; }
+        /// <summary>0.3.2 (п. 35): the tour of a new install (not «Пройти тур знову» / «Почати з нуля»).</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("fresh")] public bool Fresh { get; set; }
+    }
+
+    private bool _tourFresh;
 
     private void LoadTour()
     {
@@ -63,12 +72,13 @@ internal sealed partial class PhoneUi
         // A new install (I7's marker, written before the first settings): its tour begins with the first load.
         if (File.Exists(paths.FirstChoiceFile) && !File.Exists(Tour31File))
         {
+            _tourFresh = true;
             SaveTour(0);
             try { File.Delete(paths.FirstChoiceFile); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         try
         {
-            if (File.Exists(Tour31File) && JsonSerializer.Deserialize<TourState>(File.ReadAllText(Tour31File)) is { } s && s.Step is >= 0 and <= Tour31Steps) _tour31 = s.Step;
+            if (File.Exists(Tour31File) && JsonSerializer.Deserialize<TourState>(File.ReadAllText(Tour31File)) is { } s && s.Step is >= 0 and <= Tour31Steps) { _tour31 = s.Step; _tourFresh = s.Fresh; }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { AppLog.Warn($"Tour state not read ({ex.GetType().Name})."); }
     }
@@ -83,7 +93,7 @@ internal sealed partial class PhoneUi
             {
                 // Never half a file (a killed write would lose the tour): a temp file moved into place.
                 var tmp = Tour31File + ".tmp";
-                File.WriteAllBytes(tmp, JsonSerializer.SerializeToUtf8Bytes(new TourState { Step = step.Value }));
+                File.WriteAllBytes(tmp, JsonSerializer.SerializeToUtf8Bytes(new TourState { Step = step.Value, Fresh = _tourFresh }));
                 File.Move(tmp, Tour31File, overwrite: true);
             }
         }
@@ -109,6 +119,7 @@ internal sealed partial class PhoneUi
     {
         _tourTimer?.Stop();
         Shell.SetTour(null);
+        Shell.TourTop = 0;
         Shell.NavSuppressed = false;
         Shell.BackHidden = false;
         Shell.BackGuard = null;
@@ -122,6 +133,20 @@ internal sealed partial class PhoneUi
         Tour31Target = null;
         _tourScene = null;
         foreach (var g in _gears) g.IsVisible = true;
+    }
+
+    /// <summary>
+    /// 0.3.2 (owner's decision on 0.3.1-dev, п. 35): a new install's tour skipped before step 1 added @vizualhub — it is
+    /// added quietly (as any channel: nothing changes in the Telegram account). Not on «Пройти тур знову» / «Почати з
+    /// нуля», not over the limit of channels, never twice.
+    /// </summary>
+    private void AddTourChannelQuietly()
+    {
+        if (!_tourFresh) return;
+        var s = _app.Engine.Settings;
+        if (s.AllChannels.Contains(TwpSettings.TourChannel, StringComparer.OrdinalIgnoreCase) || s.AllChannels.Count >= TwpSettings.MaxChannels) return;
+        var problems = _app.Engine.ApplySettings(s with { Channels = [.. s.AllChannels, TwpSettings.TourChannel] });
+        AppLog.Info(problems.Count == 0 ? "Tour skipped: its channel added." : $"Tour skipped: its channel not added ({problems[0].Error}).");
     }
 
     private void FinishTour()
@@ -139,6 +164,8 @@ internal sealed partial class PhoneUi
     /// <summary>«Пройти тур знову» (32s2) and «Почати з нуля»: the tour from <paramref name="step"/>.</summary>
     internal void RestartTour(int step)
     {
+        _firstShownAt = null;
+        _tourFresh = false;
         SaveTour(step);
         StartTour31();
     }
@@ -226,6 +253,7 @@ internal sealed partial class PhoneUi
         if (s == ScreenKind.Home)
         {
             list.Add(("tr.c.oneH", mixes.Count == 1, T.Get("tr.e.one")));
+            list.Add(("tr.c.intH", interval == 60, T.Get("tr.e.intH"))); // 0.3.2 (пп. 18а, 21а): the text names "every hour"
             return list;
         }
         var home = ScreensOrThrow.PlanOf(ScreenKind.Home);
@@ -237,7 +265,7 @@ internal sealed partial class PhoneUi
 
     private static string IntervalText(int minutes) => minutes % 60 == 0 ? T.Plural("every.hour", minutes / 60) : T.Plural("every.min", minutes);
 
-    private bool HomeOk() => ScreensOrThrow.PlanOf(ScreenKind.Home) is { Mode: ScreenMode.Mixes } p && p.MixIds.Count == 1;
+    private bool HomeOk() => ScreensOrThrow.PlanOf(ScreenKind.Home) is { Mode: ScreenMode.Mixes } p && p.MixIds.Count == 1 && p.IntervalMinutes == 60;
 
     private bool LockOk()
     {
@@ -247,10 +275,23 @@ internal sealed partial class PhoneUi
 
     // ---- the tick ---------------------------------------------------------------------------------------------------
 
-    private enum CardKind { Float, Pinned, Dialog, Full }
+    /// <summary>
+    /// Float — over the dimmed page next to its target; Top — 0.3.2 (HANDOFF 18.2): over a sheet or a form, at the top
+    /// of the screen, open, never over a part of it (the page and the sheet start under it); Dialog; Full.
+    /// </summary>
+    private enum CardKind { Float, Top, Dialog, Full }
 
+    /// <param name="Why">0.3.2 (owner's note 0.3.1-dev п. 7): "what this is and why", over the action (Muted).</param>
     private sealed record Scene(string Id, CardKind Kind, string? Target, string Title, string Text, IReadOnlyList<(string Key, bool Ok, string Error)>? Checks = null,
-        string? Action = null, (string Label, Action Click)? Button = null, (string Label, Action Click)? Button2 = null, Control? Body = null);
+        string? Action = null, (string Label, Action Click)? Button = null, (string Label, Action Click)? Button2 = null, Control? Body = null, string? Why = null);
+
+    /// <summary>A button's label as it is seen now (the tour names it so: «Далі» / «Вибрати картинки»…).</summary>
+    private string LabelOf(string name, string fallback) => Find(name) is Button { Content: var c } ? c switch
+    {
+        string text => text,
+        TextBlock tb when tb.Text is { } t => t,
+        _ => fallback,
+    } : fallback;
 
     private void TourTick()
     {
@@ -261,14 +302,14 @@ internal sealed partial class PhoneUi
         Scene? scene;
         try { scene = _tourDialog is { } d ? DialogScene(d) : step == 0 ? StartScene() : StepScene(step); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Tour step not worked out ({ex.GetType().Name})."); scene = null; }
-        if (_tour31 != step && _tourDialog is null) { _tourError = null; _tourExpanded = false; TourTick(); return; } // the step moved on
+        if (_tour31 != step && _tourDialog is null) { _tourError = null; _tourFolded = false; TourTick(); return; } // the step moved on
         Render(scene, step);
     }
 
     private void Next(int step)
     {
         _tourError = null;
-        _tourExpanded = false;
+        _tourFolded = false;
         if (step > Tour31Steps) { FinishTour(); return; }
         SaveTour(step);
         AppLog.Info($"Tour step {step}.");
@@ -279,14 +320,17 @@ internal sealed partial class PhoneUi
     private Scene StartScene()
     {
         var channels = _app.Engine.Settings.AllChannels;
-        var scanned = channels.Count(_app.Engine.Scanned);
-        if (scanned == 0)
+        // 0.3.2 (owner's notes 0.3.1-dev пп. 1, 34): the first load waits until every channel has its first 50 pictures
+        // (or cannot be read: it does not hold the others), and shows at least 1.5 s (no blink).
+        var problems = _app.Engine.Status.ChannelProblems;
+        var ready = channels.Count(c => _app.Engine.IsReady(c) || problems.ContainsKey(c));
+        _firstShownAt ??= DateTime.UtcNow;
+        if (ready < channels.Count || channels.Count == 0 || DateTime.UtcNow - _firstShownAt < TimeSpan.FromSeconds(FirstLoadAtLeastSeconds))
         {
-            // Review: drawn again when what it shows changes (the channels' states, what was found, an error).
+            // Review: drawn again when what it shows changes (the channels' states, what is here, an error).
             var st = _app.Engine.Status;
-            var progress = _app.Engine.SyncProgress;
-            var sig = $"{st.State}|{st.FloodUntil}|{st.ChannelProblems.Count}|{channels.Sum(c => _app.Engine.KnownImages(c).Count)}|"
-                + string.Join(",", channels.Select(c => progress.TryGetValue(c, out var p) ? p.Step.ToString() : "-"));
+            var sig = $"{st.State}|{st.FloodUntil}|{st.ChannelProblems.Count}|"
+                + string.Join(",", channels.Select(c => _app.Engine.Readiness(c).Here));
             return new Scene("first", CardKind.Full, null, "", sig, Body: FirstLoadView(channels));
         }
         return new Scene("intro", CardKind.Dialog, null, T.Get("tr.introT"), T.Get("tr.introB"),
@@ -301,7 +345,7 @@ internal sealed partial class PhoneUi
             Button: (T.Get("tr.skipOk"), () => { _tourDialog = "again"; TourTick(); }),
             Button2: (T.Get("tr.skipBack"), () => { _tourDialog = null; TourTick(); })),
         "again" => new Scene("again", CardKind.Dialog, null, T.Get("tr.againT"), T.Get("tr.againB"),
-            Button: (T.Get("tour.done"), () => { _tourDialog = null; AppLog.Info("Tour skipped."); FinishTour(); })),
+            Button: (T.Get("tour.done"), () => { _tourDialog = null; AppLog.Info("Tour skipped."); AddTourChannelQuietly(); FinishTour(); })),
         _ => null,
     };
 
@@ -317,53 +361,62 @@ internal sealed partial class PhoneUi
             {
                 TourAddCheck = name => string.Equals(name, TwpSettings.TourChannel, StringComparison.OrdinalIgnoreCase) ? null : T.Get("tr.s1Bad");
                 if (_app.Engine.Settings.AllChannels.Contains(TwpSettings.TourChannel, StringComparer.OrdinalIgnoreCase))
+                {
+                    // 0.3.2 (п. 34): the step goes on once the channel's first pictures are here (33b3).
+                    if (!_app.Engine.IsReady(TwpSettings.TourChannel) && External() is null)
+                    {
+                        var (n, need) = _app.Engine.Readiness(TwpSettings.TourChannel);
+                        return new Scene("1wait", CardKind.Float, $"Channel_{TwpSettings.TourChannel}", title, T.Get("tr.s1Wait", ("n", n), ("total", need)), Body: WaitBar(n, need));
+                    }
                     return new Scene("1done", CardKind.Float, $"Channel_{TwpSettings.TourChannel}", title, T.Get("tr.s1Done"), Button: (T.Get("tour.next"), () => Next(2)));
+                }
                 if (External() is { } why)
                     return new Scene("1ext", CardKind.Float, null, title, why + " " + T.Get("tr.skipStepB"), Button: (T.Get("tr.skipStep"), () => Next(2)));
-                if (Find("AddChannelSheet") is not null) return new Scene("1c", CardKind.Pinned, "AddChannelOk", title, T.Get("tr.s1c"));
+                if (Find("AddChannelSheet") is not null) return new Scene("1c", CardKind.Top, "AddChannelOk", title, T.Get("tr.s1c"));
                 if (shell.ModalOpen) return null;
-                if (shell.Tab == NavTab.Channels && shell.Depth == 1) return new Scene("1b", CardKind.Float, "ChannelAdd", title, T.Get("tr.s1b"));
-                return new Scene("1a", CardKind.Float, "nav:Channels", title, T.Get("tr.s1a"));
+                if (shell.Tab == NavTab.Channels && shell.Depth == 1) return new Scene("1b", CardKind.Float, "ChannelAdd", title, T.Get("tr.s1b"), Why: T.Get("tr.s1W"));
+                return new Scene("1a", CardKind.Float, "nav:Channels", title, T.Get("tr.s1a"), Why: T.Get("tr.s1W"));
             }
             case 2:
             {
                 if (BwMix is not null) { Next(3); return null; }
                 TourNewMix = (FreeName(BwName), false);
-                TourNewMixCheck = pick => { if (pick) { _tourError = T.Get("tr.s2c"); TourTick(); } return !pick; };
+                TourNewMixCheck = pick => { if (pick) { _tourError = T.Get("tr.s2c", ("button", LabelOf("NewMixGo", T.Get("new.next")))); TourTick(); } return !pick; };
                 TourRuleCheck = r => TourCheck(BwChecks(r));
                 if (RulePage is { } rule && shell.Top?.Content == rule)
-                    return shell.ModalOpen ? null : new Scene("2form", CardKind.Pinned, "RuleCreate", title, T.Get("tr.form", ("button", T.Get("new.create"))), BwChecks(rule.Current), T.Get("new.create"));
-                if (sheet == "NewMixSheet") return new Scene("2c", CardKind.Pinned, "NewMixGo", title, T.Get("tr.s2c"));
+                    return shell.ModalOpen ? null : new Scene("2form", CardKind.Top, "RuleCreate", title, T.Get("tr.s2d", ("button", T.Get("new.create"))), BwChecks(rule.Current), T.Get("new.create"));
+                if (sheet == "NewMixSheet") return new Scene("2c", CardKind.Top, "NewMixGo", title, T.Get("tr.s2c", ("button", LabelOf("NewMixGo", T.Get("new.next")))));
                 if (shell.ModalOpen) return null;
-                if (shell.Tab == NavTab.Mixes && shell.Depth == 1) return new Scene("2b", CardKind.Float, "MixAdd", title, T.Get("tr.s2b"));
-                return new Scene("2a", CardKind.Float, "nav:Mixes", title, T.Get("tr.s2a"));
+                if (shell.Tab == NavTab.Mixes && shell.Depth == 1) return new Scene("2b", CardKind.Float, "MixAdd", title, T.Get("tr.s2b"), Why: T.Get("tr.s2W"));
+                return new Scene("2a", CardKind.Float, "nav:Mixes", title, T.Get("tr.s2a"), Why: T.Get("tr.s2W"));
             }
             case 3:
             {
                 if (PickMix is not null) { Next(4); return null; }
                 TourNewMix = (FreeName(PickName), true);
-                TourNewMixCheck = pick => { if (!pick) { _tourError = T.Get("tr.s3b"); TourTick(); } return pick; };
+                TourNewMixCheck = pick => { if (!pick) { _tourError = T.Get("tr.s3b", ("button", LabelOf("NewMixGo", T.Get("new.pickGo")))); TourTick(); } return pick; };
                 PickDone = v => TourCheck(PickChecks(v.Picked));
                 if (PickPage is { } pick && shell.Top?.Content == pick)
                 {
                     if (shell.ModalOpen) return null;
                     var text = T.Get("tr.s3c") + (pick.Strip.Orientation != ImageOrientation.Portrait ? " " + T.Get("tr.s3tip") : "");
-                    return new Scene("3form", CardKind.Pinned, "PickDone", title, text, PickChecks(pick.Picked), T.Get("pick.done"));
+                    return new Scene("3form", CardKind.Top, "PickDone", title, text, PickChecks(pick.Picked), T.Get("pick.done"));
                 }
-                if (sheet == "NewMixSheet") return new Scene("3b", CardKind.Pinned, "NewMixGo", title, T.Get("tr.s3b"));
+                if (sheet == "NewMixSheet") return new Scene("3b", CardKind.Top, "NewMixGo", title, T.Get("tr.s3b", ("button", LabelOf("NewMixGo", T.Get("new.pickGo")))));
                 if (shell.ModalOpen) return null;
-                if (shell.Tab == NavTab.Mixes && shell.Depth == 1) return new Scene("3a", CardKind.Float, "MixAdd", title, T.Get("tr.s3a"));
-                return new Scene("3n", CardKind.Float, "nav:Mixes", title, T.Get("tr.s3a"));
+                if (shell.Tab == NavTab.Mixes && shell.Depth == 1) return new Scene("3a", CardKind.Float, "MixAdd", title, T.Get("tr.s3a"), Why: T.Get("tr.s3W"));
+                return new Scene("3n", CardKind.Float, "nav:Mixes", title, T.Get("tr.s3n"), Why: T.Get("tr.s3W"));
             }
             case 4:
             {
                 if (PickMix is not { } picked) { Next(3); return null; }
                 if (picked.Fit == WallpaperFit.Fit) { Next(5); return null; }
-                if (sheet == "FitSheet") return new Scene("4b", CardKind.Float, "MixFit_fit", title, T.Get("tr.s4b"));
+                if (sheet == "FitSheet") return new Scene("4b", CardKind.Top, "MixFit_fit", title, T.Get("tr.s4b"));
                 if (shell.ModalOpen) return null;
-                if (MixPage is { } page && shell.Top?.Content == page && page.Mix?.Id == picked.Id) return new Scene("4a", CardKind.Float, "FitRow", title, T.Get("tr.s4a"));
-                if (shell.Tab == NavTab.Mixes && shell.Depth == 1) return new Scene("4m", CardKind.Float, $"Mix_{picked.Id}", title, T.Get("tr.s4a"));
-                return new Scene("4n", CardKind.Float, "nav:Mixes", title, T.Get("tr.s4a"));
+                var why = T.Get("tr.s4W");
+                if (MixPage is { } page && shell.Top?.Content == page && page.Mix?.Id == picked.Id) return new Scene("4a", CardKind.Float, "FitRow", title, T.Get("tr.s4a", ("name", picked.Name)), Why: why);
+                if (shell.Tab == NavTab.Mixes && shell.Depth == 1) return new Scene("4m", CardKind.Float, $"Mix_{picked.Id}", title, T.Get("tr.s4m", ("name", picked.Name)), Why: why);
+                return new Scene("4n", CardKind.Float, "nav:Mixes", title, T.Get("tr.s3n"), Why: why);
             }
             case 5:
             {
@@ -374,13 +427,17 @@ internal sealed partial class PhoneUi
                     var d = open.Draft;
                     var home = open.Screen == ScreenKind.Home;
                     var name = home ? (PickMix?.Name ?? PickName) : (BwMix?.Name ?? BwName);
-                    return new Scene($"5{(home ? "h" : "l")}form", CardKind.Pinned, "ChangeDone", title, T.Get(home ? "tr.s5c" : "tr.s5e", ("name", name)),
-                        ScreenChecks(open.Screen, d.Mode, d.Mixes, d.Order, d.Interval), T.Get("chg.done"));
+                    // {every}: an interval other than Home's (Home is checked for "every hour"), so the text and the list agree.
+                    var every = T.Get(ScreensOrThrow.PlanOf(ScreenKind.Home).IntervalMinutes == 60 ? "set.int.180" : "set.int.60"); // as the segment reads
+                    return new Scene($"5{(home ? "h" : "l")}form", CardKind.Top, "ChangeDone", title, T.Get(home ? "tr.s5c" : "tr.s5e", ("name", name), ("every", every)),
+                        ScreenChecks(open.Screen, d.Mode, d.Mixes, d.Order, d.Interval), T.Get("chg.done"), Why: T.Get(home ? "tr.s5hW" : "tr.s5lW"));
                 }
                 if (shell.ModalOpen) return null;
+                // Owner's note 0.3.1-dev п. 15: a page left over the root of "Wallpapers" closes (the cards are on the root).
+                if (shell.Tab == NavTab.Wallpapers && shell.Depth > 1) shell.PopToRoot();
                 if (shell.Tab == NavTab.Wallpapers && shell.Depth == 1)
-                    return HomeOk() ? new Scene("5d", CardKind.Float, "card:Lock", title, T.Get("tr.s5d")) : new Scene("5b", CardKind.Float, "card:Home", title, T.Get("tr.s5b"));
-                return new Scene("5a", CardKind.Float, "nav:Wallpapers", title, T.Get("tr.s5a"));
+                    return HomeOk() ? new Scene("5d", CardKind.Float, "card:Lock", title, T.Get("tr.s5d")) : new Scene("5b", CardKind.Float, "card:Home", title, T.Get("tr.s5b"), Why: T.Get("tr.s5W"));
+                return new Scene("5a", CardKind.Float, "nav:Wallpapers", title, T.Get("tr.s5a"), Why: T.Get("tr.s5W"));
             }
             default:
                 return new Scene("6", CardKind.Dialog, null, T.Get("tr.s6T"), T.Get("tr.s6b"), Button: (T.Get("tour.done"), FinishTour), Body: DoneMark());
@@ -405,7 +462,7 @@ internal sealed partial class PhoneUi
         var bad = checks.FirstOrDefault(c => !c.Ok);
         if (bad.Key is null) { _tourError = null; return true; }
         _tourError = bad.Error;
-        _tourExpanded = true;
+        _tourFolded = false;
         _tourScene = null; // draw again
         Avalonia.Threading.Dispatcher.UIThread.Post(TourTick);
         return false;
@@ -426,11 +483,15 @@ internal sealed partial class PhoneUi
     private void Render(Scene? scene, int step)
     {
         var size = Shell.Bounds.Size;
-        if (scene is null || size.Width <= 0) { Shell.SetTour(null); Tour31Card = null; Tour31Target = null; _tourScene = null; return; }
+        if (scene is null || size.Width <= 0) { Shell.SetTour(null); Shell.TourTop = 0; Tour31Card = null; Tour31Target = null; _tourScene = null; return; }
+        if (scene.Id != _tourSceneId) { _tourSceneId = scene.Id; _tourFolded = false; }
+        if (scene.Kind != CardKind.Top) Shell.TourTop = 0;
         var target = scene.Target is { } t ? Find(t) : null;
         if (target is not null && scene.Kind == CardKind.Float) target.BringIntoView();
         var rect = target?.TransformToVisual(Shell) is { } m ? new Rect(target.Bounds.Size).TransformToAABB(m) : (Rect?)null;
-        var key = $"{scene.Id}|{rect}|{size}|{_tourExpanded}|{_tourError}|{scene.Text}|{string.Join(",", scene.Checks?.Select(c => c.Ok) ?? [])}";
+        // Owner's note 0.3.1-dev п. 6: a target made again and not laid out yet (no size) — the card stays where it was.
+        if (target is not null && rect is { Width: <= 0 } or { Height: <= 0 } && _tourScene is not null && _tourScene.StartsWith(scene.Id + "|", StringComparison.Ordinal)) return;
+        var key = $"{scene.Id}|{rect}|{size}|{_tourFolded}|{Shell.KeyboardOpen}|{_tourError}|{scene.Text}|{string.Join(",", scene.Checks?.Select(c => c.Ok) ?? [])}";
         if (key == _tourScene) return;
         _tourScene = key;
         Tour31Target = target;
@@ -482,20 +543,20 @@ internal sealed partial class PhoneUi
                 Tour31Card = card;
                 break;
             }
-            case CardKind.Pinned:
+            case CardKind.Top:
             {
-                // No dimming: the form is the person's; the card stands over its action, the action has a ring.
+                // 0.3.2 (HANDOFF 18.2): no dimming, the card at the top of the screen, open; the page (its bar too) and the
+                // sheet start under it — it covers no part of them. The action has a ring.
                 if (rect is { } r) parts.Add(Ring(r.Inflate(2), target is Button { CornerRadius: var cr } ? cr.TopLeft + 2 : 12));
                 var card = StepCard(scene, step, size, pinned: true);
                 parts.Add(card);
-                var sheetTop = scene.Id == "1c" && Find("AddChannelSheet") is { } sh && sh.TransformToVisual(Shell) is { } sm ? new Rect(sh.Bounds.Size).TransformToAABB(sm).Y : (double?)null;
                 place = () =>
                 {
                     card.Measure(new Size(card.Width, double.PositiveInfinity));
-                    var ch = card.DesiredSize.Height;
-                    var top = rect is { } a ? Math.Max(8, (sheetTop ?? a.Y) - 8 - ch) : size.Height - ch - 8;
+                    var top = Shell.Safe.Top + 8;
                     Canvas.SetLeft(card, 8);
                     Canvas.SetTop(card, top);
+                    Shell.TourTop = 8 + card.DesiredSize.Height + 8;
                 };
                 Tour31Card = card;
                 break;
@@ -553,7 +614,7 @@ internal sealed partial class PhoneUi
         if (scene.Button2 is { } b2)
         {
             // «Пропустити тур» — ghost; «Повернутися до туру» — a frame and the focus (the safe one, 32b2).
-            var second = new Button { Name = "TourSecond", Content = b2.Label, MinHeight = 48, HorizontalAlignment = HorizontalAlignment.Stretch,
+            var second = new Button { Name = "TourSecond", Content = b2.Label, MinHeight = 48, Width = double.NaN, HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0), Classes = { scene.Id == "skip" ? "outline" : "ghost" } };
             if (scene.Id != "skip") second[!Button.ForegroundProperty] = second.GetResourceObservable("Muted").ToBinding();
             second.Click += (_, _) => b2.Click();
@@ -566,7 +627,8 @@ internal sealed partial class PhoneUi
     private Border StepCard(Scene scene, int step, Size size, bool pinned)
     {
         var stack = new StackPanel { Margin = new Thickness(16, 6, 12, 14) };
-        var collapsed = pinned && scene.Checks is not null && !_tourExpanded;
+        // 0.3.2 (HANDOFF 18.2): open on entry; one line while the keyboard is open or when the person folded it.
+        var collapsed = pinned && (_tourFolded || Shell.KeyboardOpen) && _tourError is null;
         var left = scene.Checks?.Count(c => !c.Ok) ?? 0;
         if (collapsed)
         {
@@ -575,7 +637,7 @@ internal sealed partial class PhoneUi
             var sub = MixUi.Muted(T.Get("tr.step", ("n", step), ("total", Tour31Steps)) + " · " + (left == 0 ? T.Get("tr.allOk", ("button", scene.Action ?? "")) : T.Get("tr.left", ("n", left))));
             var open = new Button { Name = "TourExpand", Classes = { "ghost" }, Width = 44, Height = 44, Content = MixUi.Icon("Icon.chevU", 20, "Text") };
             Avalonia.Automation.AutomationProperties.SetName(open, T.Get("tr.expand"));
-            open.Click += (_, _) => { _tourExpanded = true; _tourScene = null; TourTick(); };
+            open.Click += (_, _) => { _tourFolded = false; _tourScene = null; TourTick(); };
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 48 };
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, sub } };
             Grid.SetColumn(open, 1);
@@ -602,11 +664,11 @@ internal sealed partial class PhoneUi
         Grid.SetColumn(dots, 1);
         Grid.SetColumn(skip, 2);
         head.Children.AddRange([count, dots, skip]);
-        if (pinned && scene.Checks is not null)
+        if (pinned)
         {
             var close = new Button { Name = "TourCollapse", Classes = { "ghost" }, Width = 44, Height = 44, Content = MixUi.Icon("Icon.chevDown", 20, "Text") };
             Avalonia.Automation.AutomationProperties.SetName(close, T.Get("tr.collapse"));
-            close.Click += (_, _) => { _tourExpanded = false; _tourScene = null; TourTick(); };
+            close.Click += (_, _) => { _tourFolded = true; _tourScene = null; TourTick(); };
             head.ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto");
             Grid.SetColumn(close, 3);
             head.Children.Add(close);
@@ -616,7 +678,11 @@ internal sealed partial class PhoneUi
         var title = new TextBlock { Text = titleText, FontSize = 16, LineHeight = 22, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         if (_tourError is not null && scene.Checks is not null) title[!TextBlock.ForegroundProperty] = title.GetResourceObservable("Danger").ToBinding();
         stack.Children.Add(title);
-        stack.Children.Add(new TextBlock { Text = scene.Text, FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 4, 0) });
+        // 0.3.2 (owner's note 0.3.1-dev п. 7): first what this is and why (Muted), then what to tap.
+        if (scene.Why is { } why)
+            stack.Children.Add(new TextBlock { Name = "TourWhy", Text = why, FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 4, 0), Classes = { "muted" } });
+        stack.Children.Add(new TextBlock { Name = "TourText", Text = scene.Text, FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, scene.Why is null ? 4 : 8, 4, 0) });
+        if (scene.Body is { } body) stack.Children.Add(body);
         if (scene.Checks is { } checks)
         {
             var grid = new Avalonia.Controls.Primitives.UniformGrid { Columns = size.Width >= 360 ? 2 : 1, Margin = new Thickness(0, 8, 4, 0), Name = "TourChecks" };
@@ -656,6 +722,30 @@ internal sealed partial class PhoneUi
         return Card(size.Width - (pinned ? 16 : 32), stack, "TourCard");
     }
 
+    /// <summary>A thin progress bar (Accent on Border).</summary>
+    private static Control Bar(int n, int total, double height)
+    {
+        var bar = new ProgressBar { Minimum = 0, Maximum = Math.Max(1, total), Value = Math.Min(n, total), Height = height, MinHeight = height, CornerRadius = new CornerRadius(height / 2) };
+        bar[!ProgressBar.ForegroundProperty] = bar.GetResourceObservable("Accent").ToBinding();
+        bar[!ProgressBar.BackgroundProperty] = bar.GetResourceObservable("Border").ToBinding();
+        return bar;
+    }
+
+    /// <summary>0.3.2 (33b3): the channel's first pictures coming — a loader and a bar (Accent on Border).</summary>
+    private static Control WaitBar(int n, int total)
+    {
+        var bar = new ProgressBar { Name = "TourWaitBar", Minimum = 0, Maximum = Math.Max(1, total), Value = Math.Min(n, total), Height = 4, MinHeight = 4, CornerRadius = new CornerRadius(2),
+            VerticalAlignment = VerticalAlignment.Center };
+        bar[!ProgressBar.ForegroundProperty] = bar.GetResourceObservable("Accent").ToBinding();
+        bar[!ProgressBar.BackgroundProperty] = bar.GetResourceObservable("Border").ToBinding();
+        var loader = MixUi.Icon("Icon.loader", 16, "Accent");
+        loader.Classes.Add("spin");
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8, Margin = new Thickness(0, 10, 4, 0) };
+        Grid.SetColumn(bar, 1);
+        row.Children.AddRange([loader, bar]);
+        return row;
+    }
+
     private Control IntroList()
     {
         var list = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 0, 8) };
@@ -682,6 +772,14 @@ internal sealed partial class PhoneUi
     }
 
     // ---- the first load (32a–32a4) ----------------------------------------------------------------------------------
+
+    private DateTime? _firstShownAt;
+
+    /// <summary>A picture of the first load, as the warning reckons it (originals of a few MB, with room to spare).</summary>
+    private const long FirstPictureBytes = 4L << 20;
+
+    /// <summary>The first load shows at least this long (tests: 0).</summary>
+    internal static double FirstLoadAtLeastSeconds { get; set; } = 1.5;
 
     private Control FirstLoadView(IReadOnlyList<string> channels)
     {
@@ -730,17 +828,29 @@ internal sealed partial class PhoneUi
         center.Children.Add(new TextBlock { Text = T.Get("fl.title"), FontSize = 20, LineHeight = 28, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 20, 0, 0) });
         center.Children.Add(new TextBlock { Text = T.Get("fl.body"), FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 24), Classes = { "muted" } });
         var list = new StackPanel { Name = "FirstChannels" };
-        var progress = _app.Engine.SyncProgress;
+        var problems = st.ChannelProblems;
+        int allHere = 0, allNeed = 0, readyCount = 0;
         foreach (var c in channels)
         {
-            var done = _app.Engine.Scanned(c);
-            var now = !done && progress.TryGetValue(c, out var p) && p.Step != Twp.Core.Engine.SyncStep.Soon;
+            // 0.3.2 (33a): «N з 50» and a thin bar under the name while it comes; done — a check; a problem — the alert.
+            var problem = problems.ContainsKey(c);
+            var done = !problem && _app.Engine.IsReady(c);
+            var (here, need) = _app.Engine.Readiness(c);
+            if (!problem) { allHere += Math.Min(here, need); allNeed += need; }
+            if (done || problem) readyCount++;
             var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            if (done) state.Children.Add(MixUi.Icon("Icon.check", 16, "Accent"));
-            if (now) { var sp = MixUi.Icon("Icon.loader", 16, "Accent"); sp.Classes.Add("spin"); state.Children.Add(sp); }
-            state.Children.Add(MixUi.Muted(T.Get(done ? "fl.chDone" : now ? "fl.chNow" : "fl.chWait")));
+            if (problem)
+            {
+                var failed = problems[c] == Twp.Core.Engine.ChannelProblem.Failed;
+                state.Children.Add(MixUi.Icon("Icon.alert", 16, failed ? "Warn" : "Danger"));
+                state.Children.Add(MixUi.Muted(T.Get(failed ? "ch.failed" : problems[c] == Twp.Core.Engine.ChannelProblem.Protected ? "ch.protected" : "ch.notFound")));
+            }
+            else if (done) { state.Children.Add(MixUi.Icon("Icon.check", 16, "Accent")); state.Children.Add(MixUi.Muted(T.Get("fl.chDone"))); }
+            else state.Children.Add(MixUi.Muted(here == 0 && !_app.Engine.Scanned(c) ? T.Get("fl.chWait") : T.Get("fl.chProg", ("n", here), ("total", need))));
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10, MinHeight = 52, Margin = new Thickness(12, 0) };
-            var name = new TextBlock { Text = "@" + c, FontSize = 14, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var nameText = new TextBlock { Text = "@" + c, FontSize = 14, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4, Children = { nameText } };
+            if (!done && !problem && here > 0) name.Children.Add(Bar(here, need, 3));
             var avatar = _channelsView?.Avatar(c, _app.Engine.TitleOf(c), false, 32) ?? new Border { Width = 32, Height = 32 };
             Grid.SetColumn(name, 1);
             Grid.SetColumn(state, 2);
@@ -751,16 +861,29 @@ internal sealed partial class PhoneUi
         var box = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Child = list };
         box[!Border.BackgroundProperty] = box.GetResourceObservable("Surface").ToBinding();
         box[!Border.BorderBrushProperty] = box.GetResourceObservable("Border").ToBinding();
+        // 0.3.2 (33a2): low storage — a warning over the list (the downloads go on as far as they can).
+        var needBytes = (long)Twp.Core.Engine.WallpaperEngine.ReadyPictures * Math.Max(1, channels.Count) * FirstPictureBytes;
+        if (_app.Engine.FreeBytes() is { } free && free - Twp.Core.Engine.WallpaperEngine.FreeSpaceReserve < needBytes)
+        {
+            var warnText = new TextBlock { Name = "FirstSpace", Text = T.Get("fl.space", ("free", SizeText(free)), ("need", SizeText(needBytes))), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap };
+            warnText[!TextBlock.ForegroundProperty] = warnText.GetResourceObservable("Warn").ToBinding();
+            var warnRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+            Grid.SetColumn(warnText, 1);
+            warnRow.Children.AddRange([MixUi.Icon("Icon.warn", 16, "Warn"), warnText]);
+            var warn = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 8), Margin = new Thickness(0, 0, 0, 12), Child = warnRow };
+            warn[!Border.BackgroundProperty] = warn.GetResourceObservable("WarnSoft").ToBinding();
+            center.Children.Add(warn);
+        }
         center.Children.Add(box);
-        var share = channels.Count == 0 ? 0 : (double)channels.Count(_app.Engine.Scanned) / channels.Count;
+        var share = allNeed == 0 ? 0 : (double)allHere / allNeed;
         var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 16, 0, 0), ClipToBounds = true };
         track[!Border.BackgroundProperty] = track.GetResourceObservable("Border").ToBinding();
         var bar = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Max(8, (Shell.Bounds.Width - 48) * share) };
         bar[!Border.BackgroundProperty] = bar.GetResourceObservable("Accent").ToBinding();
         track.Child = bar;
         center.Children.Add(track);
-        var found = channels.Sum(c => _app.Engine.KnownImages(c).Count);
-        center.Children.Add(new TextBlock { Name = "FirstFound", Text = T.Get("fl.found", ("n", found)), FontSize = 12, LineHeight = 16, Margin = new Thickness(0, 8, 0, 0), Classes = { "muted" } });
+        center.Children.Add(new TextBlock { Name = "FirstFound", Text = T.Get("fl.total", ("k", readyCount), ("m", channels.Count), ("size", SizeText(_app.Engine.CacheBytes()))),
+            FontSize = 12, LineHeight = 16, Margin = new Thickness(0, 8, 0, 0), Classes = { "muted" } });
         center.Children.Add(new TextBlock { Text = T.Get("fl.next"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
         return new ScrollViewer { Content = root, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     }

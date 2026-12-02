@@ -56,6 +56,38 @@ public sealed class Screens
         engine.NeedsOlderPosts = NeedsOlder;
         engine.KeptPictures = KeptPictures;
         mixes.PicturesChanged += engine.WantedChanged;
+        engine.Downloaded += image => { _ = FirstIfNoneAsync(); };
+    }
+
+    private int _firstRunning;
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 19): a screen that follows mixes but shows nothing of Laterna yet (its mixes had
+    /// nothing downloaded when it was set up) gets its first picture as soon as one is downloaded — not hours later at
+    /// the next scheduled change.
+    /// </summary>
+    public async Task<bool> FirstIfNoneAsync()
+    {
+        if (Interlocked.Exchange(ref _firstRunning, 1) == 1) return false;
+        try
+        {
+            var changed = false;
+            foreach (var s in new[] { ScreenKind.Home, ScreenKind.Lock })
+            {
+                bool waiting;
+                lock (_gate) { var d = Data(s); waiting = d.Plan.Mode == ScreenMode.Mixes && !d.Plan.Paused && d.Current is null; }
+                if (waiting && Plan(s) is not null) changed |= await StepAsync(s, forward: true, manual: false);
+            }
+            return changed;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"First picture not set ({ex.GetType().Name})."); return false; }
+        finally { Volatile.Write(ref _firstRunning, 0); }
+    }
+
+    /// <summary>A screen that follows mixes and waits for its first picture (none downloaded yet): "Preparing the first picture…".</summary>
+    public bool WaitsForFirst(ScreenKind s)
+    {
+        lock (_gate) { var d = Data(s); return d.Plan.Mode == ScreenMode.Mixes && d.Current is null; }
     }
 
     private static ScreensFile Load(string path)
@@ -100,7 +132,8 @@ public sealed class Screens
 
     /// <summary>A mix's pictures now (also ones not downloaded yet), newest first.</summary>
     public IReadOnlyList<ChannelImage> PicturesOf(Mix mix) =>
-        MixSelector.Select(mix, _engine.Settings.AllChannels, _engine.KnownImages, _engine.IsHiddenKey,
+        // 0.3.2 (п. 34): a channel is used once its first pictures are here (a picture picked by hand stays anyway).
+        MixSelector.Select(mix, _engine.ReadyChannels(_engine.Settings.AllChannels), _engine.KnownImages, _engine.IsHiddenKey,
             i => _engine.ColorOf(i)?.Tag);
 
     /// <summary>The mixes a screen follows (its plan; "like home" — the home screen's).</summary>
@@ -248,13 +281,19 @@ public sealed class Screens
     {
         var list = _mixes.All.SelectMany(m => m.Manual).ToList();
         lock (_gate)
+        {
             foreach (var d in new[] { _file.Home, _file.Lock })
             {
                 if (d.Plan.Single is { } one) list.Add(one);
                 list.AddRange(d.History);
             }
+            list.AddRange(_planned.Values); // 0.3.2 (review): the next picture each screen has ready
+        }
         return list;
     }
+
+    /// <summary>The picture each screen sets next (planned by its queue).</summary>
+    private readonly Dictionary<ScreenKind, ChannelImage> _planned = [];
 
     /// <summary>For the engine's scan: a channel goes further back while a screen's mix rule wants more of it.</summary>
     private bool NeedsOlder(string channel, IReadOnlyList<ChannelImage> known)
@@ -370,10 +409,14 @@ public sealed class Screens
             var plan = d.Plan.Mode == ScreenMode.LikeHome ? _file.Home.Plan : d.Plan;
             if (plan.Mode != ScreenMode.Mixes) return null;
             if (d.Queue.PlannedKey is { } k && ready.FirstOrDefault(m => m.Item1 == d.Queue.PlannedMix).Item2?.FirstOrDefault(i => i.Key == k) is { } planned)
+            {
+                _planned[s] = planned;
                 return new QueuePick(planned, d.Queue.PlannedMix!);
+            }
             var pick = ScreenQueue.Next(ready, plan.Order, d.Queue, d.Current?.Key);
             d.Queue.PlannedKey = pick?.Image.Key;
             d.Queue.PlannedMix = pick?.MixId;
+            if (pick is not null) _planned[s] = pick.Image; else _planned.Remove(s);
             return pick;
         }
     }

@@ -52,7 +52,7 @@ internal static class AndroidMasterCopy
             // ImageDecoder applies the EXIF turn itself (review: no turn of our own, else a square picture turned twice).
             made = decoded;
             using (var fs = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                if (!made.Compress(format, 100, fs)) return null;
+                if (!made.Compress(format, Quality(format), fs)) return null;
             return new MasterResult(true, made.Width, made.Height);
         }
         finally
@@ -73,6 +73,15 @@ internal static class AndroidMasterCopy
             decoder.Allocator = ImageDecoderAllocator.Software;
         }
     }
+
+    /// <summary>
+    /// 0.3.2 (owner's decision on 0.3.1-dev, п. 34): JPEG and lossy WebP at 95 (100 made a master about three times the
+    /// size with no difference on a phone's screen); PNG and lossless WebP have no quality (lossless as they are).
+    /// </summary>
+    internal const int LossyQuality = 95;
+
+    private static int Quality(Bitmap.CompressFormat format) =>
+        format == Bitmap.CompressFormat.Jpeg || format == Bitmap.CompressFormat.WebpLossy ? LossyQuality : 100;
 
     private enum WebpFile { None, Lossy, Lossless, Animated }
 

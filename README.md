@@ -89,7 +89,11 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   ends Laterna's session. From 0.3.1 Laterna then looks through the channels, and a short tour leads you through the
   app with your own taps: add a channel, make two mixes, put one on the home screen and the other on the lock screen.
   Nothing on the phone changes before you set a screen up. The tour can be skipped and taken again from the settings.
-- **Three tabs** at the bottom (0.3.x): **Wallpapers**, **Mixes**, **Channels**; each keeps its own pages.
+  From 0.3.2 the first load takes the first 50 pictures of every channel (on any network, mobile data too —
+  often a few hundred MB, sometimes over 1 GB, so connect to Wi-Fi first if your data is limited; it shows the progress), and the tour starts when they are here; skipping the tour of a new install
+  still adds @vizualhub (nothing changes in your Telegram account).
+- **Three tabs** at the bottom (0.3.x): **Wallpapers**, **Mixes**, **Channels**; coming back to a tab shows its list
+  (0.3.2).
 - **Wallpapers:** the home screen and the lock screen side by side — what is on each now, the mix and how often, the
   next three pictures, **Back** / **Pause** / **Next**, and **Set up** / **Change**: one to five mixes taking turns
   (random or newest first) every 15 minutes to 24 hours, one picture, the lock screen like the home one, or off. A card
@@ -103,9 +107,12 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   it over a blurred copy; **Stretch**). A mix's page filters by colour and orientation; tapping a picture opens a view
   that looks only (nothing changes on the screens) until **Set…**; **To mix**, **Save**, **More** (remove from the mix,
   don't show again).
-- **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to about its 1000 newest
-  pictures (no files, at most one request every 1.5 s; "Indexing… N found" meanwhile), so a channel's page filters the
-  whole channel by **Colour**, **Orientation** and **Albums / Each**; older pages come from Telegram below a line. A tap
+- **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to its 500 newest
+  pictures (at most one request every 1.5 s) and, from 0.3.2, downloads them ahead: a channel can be used in mixes once
+  its first 50 are here ("Preparing the first pictures: N of 50"), the rest come in the background under the network
+  rule (a banner at the top shows the progress; × hides it until the download ends). Older pictures beyond 500 leave
+  the phone, except the ones you picked by hand or that are on a screen. A channel's page filters the whole channel by
+  **Colour**, **Orientation** and **Albums / Each**; older pages come from Telegram below a line. A tap
   on a picture opens its menu (view, Set…, to a mix, save, hide); a long press chooses several to add to mixes at once.
   **Add channel** at the end of the list; **Delete** is in a channel's ⋮ (not the only channel).
 - **How it works on a phone:** large pictures are scaled down to about the screen's size first.
@@ -133,7 +140,9 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   server. Laterna asks for the permission only from its card or a switch in the settings; turn them off there or in
   Android's settings.
 - **Pictures on the phone** (0.3.1): a big picture is kept as a copy scaled to your screen (nothing your screen can show is
-  lost), so the cache holds more; **Save** downloads the original again (up to about 35 MB over your current network).
+  lost; 0.3.2: JPEG at quality 95, PNG stays PNG), so the cache holds more — up to 10 channels × 500 pictures, roughly
+  5–10 GB; the cache limit is 10 GB on a new install (0.3.2; an existing one keeps its own) and the downloads always
+  leave 1 GB free on the phone; **Save** downloads the original again (up to about 35 MB over your current network).
   **Settings → Storage** shows the pictures and the index and has **Clear cache** (the pictures on the screens and the
   next ones stay). **Settings → Take the tour again**; the hidden Diagnostics has **Start from scratch** (like a new
   install, you stay signed in).
@@ -169,7 +178,7 @@ you choose. Channels and posts protected from saving are skipped.
 still belongs to its author — do not publish or share it without the author's permission. The copy stays after Laterna
 is uninstalled.
 
-The default channels of a new installation — [@asichakdesign](https://t.me/asichakdesign), [@interfacexforge](https://t.me/interfacexforge), [@wallpapers](https://t.me/wallpapers), [@androidwalls](https://t.me/androidwalls), and on Android [@vizualhub](https://t.me/vizualhub), which the first-run tour has you add — are third-party channels not affiliated with Laterna; Laterna only suggests them as a start, and you can remove any of them.
+The default channels of a new installation — [@asichakdesign](https://t.me/asichakdesign), [@interfacexforge](https://t.me/interfacexforge), [@wallpapers](https://t.me/wallpapers), [@androidwalls](https://t.me/androidwalls), and on Android [@vizualhub](https://t.me/vizualhub), which the first-run tour has you add (or which is added if you skip the tour) — are third-party channels not affiliated with Laterna; Laterna only suggests them as a start, and you can remove any of them.
 
 ## Privacy
 

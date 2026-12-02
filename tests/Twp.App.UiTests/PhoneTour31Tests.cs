@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Twp.App.Views;
@@ -17,6 +18,7 @@ public class PhoneTour31Tests
     private static (AppController App, PhoneUi Ui, Window Win, GalleryTelegram Tg) NewInstall(string dir, bool vizualhub = true, TaskCompletionSource? hold = null)
     {
         GalleryTelegram.MakeImage();
+        PhoneUi.FirstLoadAtLeastSeconds = 0;
         var paths = new AppPaths(dir);
         paths.EnsureCreated();
         File.WriteAllText(paths.MixesFile, """{"version":1,"mixes":[]}""");
@@ -266,6 +268,63 @@ public class PhoneTour31Tests
         app.Engine.OnNetworkChanged(true);
         hold.SetResult();
         Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourMain"), 40); // one channel read: the start
+        Stop(app, win);
+    });
+
+    [Fact] // 0.3.2 (owner's notes 0.3.1-dev пп. 2, 35): «Пропустити тур» is whole; skipping a new install's tour adds @vizualhub; again — not
+    public void SkippingANewInstallsTourAddsItsChannel() => OnPhone(dir =>
+    {
+        var (app, ui, win, _) = NewInstall(dir);
+        Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourSecond"), 40);
+        var skip = TourButton(ui, "TourSecond");
+        Settle();
+        Assert.True(skip.Bounds.Width > 200, $"«Пропустити тур» is {skip.Bounds.Width} wide");
+        Assert.Equal(T.Get("tr.skipAll"), skip.Content);
+        Click(skip);
+        Click(TourButton(ui, "TourMain"));                                  // «Розберуся без туру»
+        Click(TourButton(ui, "TourMain"));                                  // «Гаразд»
+        Tick(ui, () => ui.Tour31Step is null);
+        Assert.Contains(TwpSettings.TourChannel, app.Engine.Settings.AllChannels);
+        Assert.Equal(1, app.Engine.Settings.AllChannels.Count(c => c == TwpSettings.TourChannel));
+        // «Пройти тур знову», skipped: nothing added (the channel removed first).
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [A, B] }));
+        ui.RestartTour(1);
+        Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourSkipAll"));
+        Click(TourButton(ui, "TourSkipAll"));
+        Click(TourButton(ui, "TourMain"));
+        Click(TourButton(ui, "TourMain"));
+        Tick(ui, () => ui.Tour31Step is null);
+        Assert.DoesNotContain(TwpSettings.TourChannel, app.Engine.Settings.AllChannels);
+        Stop(app, win);
+    });
+
+    [Fact] // 0.3.2 (owner's notes 0.3.1-dev пп. 7–11): «what and why» first; over a sheet the card is at the top, open, and covers nothing of it; no keyboard
+    public void TheCardOverASheetCoversNothingAndSaysWhy() => OnPhone(dir =>
+    {
+        var (app, ui, win, _) = NewInstall(dir);
+        Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourMain"), 40);
+        Click(TourButton(ui, "TourMain"));
+        Tick(ui, () => ui.Tour31Target?.Name == "NavChannels");
+        Assert.Contains(ui.Tour31Card!.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "TourWhy" && t.Text == T.Get("tr.s1W"));
+        Assert.Contains(ui.Tour31Card!.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("tr.s1T"));
+        Step1(app, ui);
+        Tick(ui, () => ui.Tour31Target?.Name == "NavMixes");
+        Assert.Contains(ui.Tour31Card!.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "TourWhy" && t.Text == T.Get("tr.s2W"));
+        Click(Find<Button>(ui.Shell, "NavMixes"));
+        Tick(ui, () => ui.Tour31Target?.Name == "MixAdd");
+        Click(Find<Button>(ui.Shell, "MixAdd"));
+        Tick(ui, () => ui.Tour31Target?.Name == "NewMixGo");
+        Settle(20);
+        ui.Update();
+        Settle(10);
+        Assert.False(ui.NewMixNameForTests!.IsFocused);                    // no keyboard over «Що брати»
+        var sheet = ui.SheetForTests!;
+        var card = ui.Tour31Card!;
+        var cardBox = new Avalonia.Rect(card.Bounds.Size).TransformToAABB(card.TransformToVisual(ui.Shell)!.Value);
+        var sheetBox = new Avalonia.Rect(sheet.Bounds.Size).TransformToAABB(sheet.TransformToVisual(ui.Shell)!.Value);
+        Assert.True(cardBox.Bottom <= sheetBox.Top + 0.5, $"card {cardBox}, sheet {sheetBox}");
+        Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "TourText" && t.Text == T.Get("tr.s2c", ("button", T.Get("new.next"))));
+        Assert.DoesNotContain(card.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains('{') == true);
         Stop(app, win);
     });
 

@@ -32,7 +32,8 @@ internal sealed class PickView : UserControl
     {
         _app = app;
         Name = "PickView";
-        _channels = app.Engine.Settings.AllChannels;
+        // 0.3.2 (33i2): a channel still getting its first pictures cannot be picked from yet — its chip is greyed, last.
+        _channels = [.. app.Engine.Settings.AllChannels.OrderBy(c => app.Engine.IsReady(c) ? 0 : 1)];
         foreach (var i in start ?? []) _picked.Set(i, true);
         Strip = new FilterStrip(albums: true);
         Strip.Changed += ApplyFilters;
@@ -94,7 +95,7 @@ internal sealed class PickView : UserControl
     {
         if (!_galleries.TryGetValue(channel, out var g))
         {
-            g = new GalleryView(_app, phone: true, onlyChannel: channel) { Local = _picked, KeepSelecting = true };
+            g = new GalleryView(_app, phone: true, onlyChannel: channel) { Local = _picked, KeepSelecting = true, HasStrip = true };
             g.PicksChanged += () => { Update(); PicksChanged?.Invoke(); };
             _galleries[channel] = g;
             var opened = false;
@@ -176,6 +177,13 @@ internal sealed class PickView : UserControl
         b[!Button.BorderBrushProperty] = this.GetResourceObservable(active ? "Accent" : "Border").ToBinding();
         Avalonia.Automation.AutomationProperties.SetName(b, T.Get("pick.chipName", ("channel", channel), ("n", count)));
         b.Click += (_, _) => { if (!string.Equals(channel, Active, StringComparison.OrdinalIgnoreCase)) Show(channel); };
+        if (!_app.Engine.IsReady(channel))
+        {
+            b.IsEnabled = false;
+            b.Opacity = 0.5;
+            ToolTip.SetTip(b, T.Get("ch.notReady", ("channel", channel)));
+            Avalonia.Automation.AutomationProperties.SetHelpText(b, T.Get("ch.notReady", ("channel", channel)));
+        }
         return b;
     }
 

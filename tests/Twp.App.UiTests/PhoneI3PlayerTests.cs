@@ -464,9 +464,11 @@ public class PhoneI3PlayerTests
     public void ABackgroundChangeShowsAtOnce() => OnPhone(dir =>
     {
         var (app, ui, win) = Ready(dir);
+        app.MarkStartedForTests(); // the pages follow the engine as after a real start (the harness does not start them)
         var task = app.Engine.NextAsync();
         Wait.Until(() => task.IsCompleted);
-        Wait.Until(() => ui.Home!.ShownKeys.Current == app.Engine.Current!.Key, 5);  // via StatusChanged, no tap
+        // via StatusChanged, no tap (0.3.2: the pages follow the engine at most once a second — the last change comes too)
+        Wait.Until(() => ui.Home!.ShownKeys.Current == app.Engine.Current!.Key && ui.Home.ShownKeys.Next == app.Engine.PeekNext()?.Key, 5);
         Assert.Equal(app.Engine.Current!.Key, ui.Home!.ShownKeys.Current);
         Assert.Equal(app.Engine.PeekNext()?.Key, ui.Home.ShownKeys.Next);
         Stop(app, win);

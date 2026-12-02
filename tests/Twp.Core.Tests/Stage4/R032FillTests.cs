@@ -1,0 +1,194 @@
+using Twp.Core.Abstractions;
+using Twp.Core.Engine;
+using Twp.Core.Mixes;
+using Twp.Core.Settings;
+using Twp.Core.Tests.Stage1Engine;
+using Twp.Core.Tests.Stage2;
+
+namespace Twp.Core.Tests.Stage4;
+
+/// <summary>
+/// 0.3.2 (owner's decision on 0.3.1-dev, п. 34): the channels' pictures (the newest 500) are downloaded while they are
+/// indexed; a channel is used once its first 50 are here; older ones beyond the limit go, except the kept ones.
+/// </summary>
+public class R032FillTests
+{
+    private static void Channel(MultiTelegram t, string name, int pictures)
+    {
+        t.Post(name, Enumerable.Range(1, pictures).Select(i => MultiTelegram.Img(name, i) with { Width = 1080, Height = 1920 }).ToArray());
+        foreach (var i in Enumerable.Range(1, pictures)) t.Channels[name].Messages.Add(i);
+    }
+
+    /// <summary>A phone: the engine with its screens (the background download is the phone's).</summary>
+    private static (EngineFixture F, MultiTelegram T, Screens S, MixStore M) Phone(Action<MultiTelegram> posts, string[] channels, Action<EngineFixture>? before = null)
+    {
+        var f = new EngineFixture();
+        var t = new MultiTelegram();
+        posts(t);
+        f.Engine.DeepWait = (w, _) => { f.Clock.Advance(w); return Task.CompletedTask; };
+        before?.Invoke(f);
+        var mixes = new MixStore(f.Paths.MixesFile);
+        var screens = new Screens(f.Engine, mixes, f.Wallpaper, f.Paths.ScreensFile, f.Clock);
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = [.. channels] }));
+        return (f, t, screens, mixes);
+    }
+
+    private static async Task Run(EngineFixture f, MultiTelegram t)
+    {
+        f.Engine.SetSource(t);
+        await f.Engine.WhenIdleAsync();
+        await f.Engine.DeepTask;
+    }
+
+    private static int Here(EngineFixture f, string channel) => f.Engine.KnownImages(channel).Count(i => File.Exists(Path.Combine(f.Paths.CacheDir, i.CacheFileName)));
+
+    [Fact] // А1.1: a channel of 1500 → its newest 500 indexed and downloaded, older ones not
+    public async Task AChannelKeepsItsNewestFiveHundredDownloaded()
+    {
+        var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 1500), ["big_pics"]);
+        await using var _f = f;
+        await Run(f, t);
+        var known = f.Engine.KnownImages("big_pics");
+        Assert.Equal(WallpaperEngine.ChannelPictures, known.Count);
+        Assert.Equal(1001, known.Min(i => i.MessageId));
+        Assert.Equal(WallpaperEngine.ChannelPictures, Here(f, "big_pics"));
+        Assert.Equal(WallpaperEngine.ChannelPictures, t.Downloads.Distinct().Count());
+        Assert.True(t.HistoryCalls.Count <= 30, $"{t.HistoryCalls.Count} history requests");
+        Assert.Equal(FillState.Done, f.Engine.Fill.State);
+    }
+
+    [Fact] // А1.3: a channel is used once its first 50 are here (all of them when it has fewer)
+    public async Task AChannelIsUsedOnceItsFirstFiftyAreHere()
+    {
+        var (f, t, s, m) = Phone(t => { Channel(t, "big_pics", 300); Channel(t, "small_pics", 30); }, ["big_pics", "small_pics"]);
+        await using var _f = f;
+        Assert.False(f.Engine.IsReady("big_pics"));
+        Assert.False(f.Engine.IsReady("small_pics"));
+        t.HoldDownloads = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Engine.SetSource(t);
+        for (var i = 0; i < 100 && f.Engine.KnownImages("big_pics").Count == 0; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        // Indexed, nothing downloaded yet: not used by a rule over all channels.
+        Assert.False(f.Engine.IsReady("big_pics"));
+        Assert.Equal((0, WallpaperEngine.ReadyPictures), f.Engine.Readiness("big_pics"));
+        var (_, mix) = m.Create("All", new MixRule { AllChannels = true, Take = MixTake.Latest, Count = 10 }, auto: true);
+        Assert.Empty(s.PicturesOf(m.Find(mix!.Id)!));
+        t.HoldDownloads.SetResult();
+        await f.Engine.WhenIdleAsync();
+        Assert.True(f.Engine.IsReady("big_pics"));
+        Assert.True(f.Engine.IsReady("small_pics"));               // 30 is all it has
+        Assert.NotEmpty(s.PicturesOf(m.Find(mix.Id)!));
+    }
+
+    [Fact] // А1.4: the sync brings the first 50 of every channel before anything beyond them
+    public async Task TheFirstFiftyOfEveryChannelComeFirst()
+    {
+        var (f, t, _, _) = Phone(t => { foreach (var c in new[] { "a_pics", "b_pics", "c_pics", "d_pics" }) Channel(t, c, 120); }, ["a_pics", "b_pics", "c_pics", "d_pics"]);
+        await using var _f = f;
+        await Run(f, t);
+        List<string> order;
+        lock (t.Downloads) order = [.. t.Downloads];
+        var firstBeyond = order.FindIndex(k => int.Parse(k.Split('/')[1]) <= 120 - WallpaperEngine.ReadyPictures);
+        Assert.True(firstBeyond >= 4 * WallpaperEngine.ReadyPictures, $"the 51st of a channel came {firstBeyond}th");
+        Assert.All(new[] { "a_pics", "b_pics", "c_pics", "d_pics" }, c => Assert.Equal(120, Here(f, c)));
+    }
+
+    [Fact] // А1.6: new posts push the oldest beyond 500 out of the index and the cache — not the ones kept by hand
+    public async Task OlderPicturesBeyondTheLimitGoExceptTheKeptOnes()
+    {
+        var (f, t, s, m) = Phone(t => Channel(t, "big_pics", 500), ["big_pics"]);
+        await using var _f = f;
+        await Run(f, t);
+        var oldest = f.Engine.KnownImages("big_pics").OrderBy(i => i.MessageId).ToList();
+        var (_, mix) = m.Create("Picked", null, auto: false, pictures: [oldest[0]]); // picked by hand: stays
+        Assert.NotNull(mix);
+        // 20 new posts.
+        t.Post("big_pics", Enumerable.Range(501, 20).Select(i => MultiTelegram.Img("big_pics", i) with { Width = 1080, Height = 1920 }).ToArray());
+        foreach (var i in Enumerable.Range(501, 20)) t.Channels["big_pics"].Messages.Add(i);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        var known = f.Engine.KnownImages("big_pics");
+        Assert.Contains(known, i => i.Key == oldest[0].Key);
+        Assert.True(File.Exists(Path.Combine(f.Paths.CacheDir, oldest[0].CacheFileName)));
+        Assert.DoesNotContain(known, i => i.Key == oldest[1].Key);         // gone from the index…
+        Assert.False(File.Exists(Path.Combine(f.Paths.CacheDir, oldest[1].CacheFileName))); // …and the cache
+        Assert.Equal(WallpaperEngine.ChannelPictures + 1, known.Count);   // 500 counted + the kept one
+        Assert.Equal(20, Here(f, "big_pics") - (WallpaperEngine.ChannelPictures + 1 - 20));
+    }
+
+    [Fact] // А1.9: the downloads leave the free-space reserve; the state says why
+    public async Task TheDownloadsStopAtTheFreeSpaceReserve()
+    {
+        long free = WallpaperEngine.FreeSpaceReserve + 120 * 1000; // room for ~120 files of 1000 bytes
+        var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 400), ["big_pics"], f => f.Engine.FreeSpace = () => free - f.Engine.KnownImages("big_pics").Count(i => File.Exists(Path.Combine(f.Paths.CacheDir, i.CacheFileName))) * 1000L);
+        await using var _f = f;
+        await Run(f, t);
+        Assert.InRange(Here(f, "big_pics"), 100, 121);
+        Assert.Equal(FillState.LowSpace, f.Engine.Fill.State);
+    }
+
+    [Fact] // А1.13 + RC032 П1: a channel's first 50 come on mobile data; the rest waits for Wi-Fi
+    public async Task OnMobileDataOnlyTheFirstFiftyCome()
+    {
+        var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 300), ["big_pics"], f => f.Engine.AutoSyncAllowedProbe = () => false);
+        await using var _f = f;
+        Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { SyncNetwork = SyncNetwork.WifiOnly }));
+        await Run(f, t);
+        Assert.True(f.Engine.IsReady("big_pics"));
+        Assert.Equal(WallpaperEngine.ReadyPictures, Here(f, "big_pics"));
+        Assert.Equal(FillState.WaitingWifi, f.Engine.Fill.State);
+    }
+
+    [Fact] // А2.1 (п. 31): a connection cut during a download — that file is tried again, the sync goes on
+    public async Task ACutDownloadIsTriedAgainAndTheSyncGoesOn()
+    {
+        var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 60), ["big_pics"]);
+        await using var _f = f;
+        var cut = 0;
+        t.FailDownload = i => i.MessageId == 55 && Interlocked.Increment(ref cut) == 1 ? new TelegramConnectionException("cut") : null;
+        await Run(f, t);
+        Assert.Equal(1, cut > 0 ? 1 : 0);
+        Assert.Equal(60, Here(f, "big_pics"));
+        Assert.True(f.Engine.IsReady("big_pics"));
+        Assert.NotNull(f.Engine.Status.LastSync);                       // the sync completed (no backoff)
+    }
+
+    [Fact] // review 0.3.2 (HIGH): a deleted post is asked for once — it leaves the index and does not hold the channel's readiness
+    public async Task AGonePostIsNotAskedForAgain()
+    {
+        var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 80), ["big_pics"]);
+        await using var _f = f;
+        var tries = 0;
+        t.FailDownload = i => i.MessageId == 75 ? (Interlocked.Increment(ref tries) > 0 ? new ImageGoneException(i) : null) : null;
+        await Run(f, t);
+        await f.Engine.TickAsync();
+        await f.Engine.DeepTask;
+        Assert.Equal(1, tries);
+        Assert.DoesNotContain(f.Engine.KnownImages("big_pics"), i => i.MessageId == 75);
+        Assert.True(f.Engine.IsReady("big_pics"));
+        Assert.Equal(79, Here(f, "big_pics"));
+    }
+
+    [Fact] // review 0.3.2 (MED): a lower limit and the downloads never push out a picture picked by hand
+    public async Task AFullCacheKeepsThePicturesPickedByHand()
+    {
+        const long big = 100L << 20; // sparse files: the cache counts their lengths
+        var (f, t, _, m) = Phone(t =>
+        {
+            t.Post("big_pics", Enumerable.Range(1, 15).Select(i => MultiTelegram.Img("big_pics", i, size: big) with { Width = 1080, Height = 1920 }).ToArray());
+            foreach (var i in Enumerable.Range(1, 15)) t.Channels["big_pics"].Messages.Add(i);
+        }, ["big_pics"]);
+        await using var _f = f;
+        await Run(f, t);
+        Assert.Equal(15, Here(f, "big_pics"));
+        var picked = f.Engine.KnownImages("big_pics").OrderBy(i => i.MessageId).First();
+        Assert.NotNull(m.Create("Picked", null, auto: false, pictures: [picked]).Mix);
+        Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { CacheLimitGb = 1 }));      // 1.5 GB over 1 GB
+        await f.Engine.EvictTask;
+        t.Post("big_pics", Enumerable.Range(16, 3).Select(i => MultiTelegram.Img("big_pics", i, size: big) with { Width = 1080, Height = 1920 }).ToArray());
+        foreach (var i in Enumerable.Range(16, 3)) t.Channels["big_pics"].Messages.Add(i);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        Assert.True(File.Exists(Path.Combine(f.Paths.CacheDir, picked.CacheFileName)));       // the oldest, picked: still here
+        Assert.True(Here(f, "big_pics") < 18);                                                  // others did make room
+    }
+}

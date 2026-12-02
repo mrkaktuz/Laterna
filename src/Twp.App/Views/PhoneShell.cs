@@ -170,6 +170,21 @@ public sealed class PhoneShell : UserControl
     /// <summary>The tour's layer (tests).</summary>
     internal Canvas TourLayer => _tourLayer;
 
+    private double _tourTop;
+
+    /// <summary>
+    /// 0.3.2 (HANDOFF 18.2): the room the tour's card takes at the top — the page (its bar too) and a bottom sheet start
+    /// under it, so the card never covers a sheet's or a form's part. 0: none.
+    /// </summary>
+    public double TourTop
+    {
+        get => _tourTop;
+        set { if (Math.Abs(_tourTop - value) < 0.5) return; _tourTop = Math.Max(0, value); ApplyInsets(); }
+    }
+
+    /// <summary>The keyboard is open now (the tour's card folds into one line).</summary>
+    internal bool KeyboardOpen => _keyboard > 0;
+
     /// <summary>0.3.1: no bottom bar at all (the first load, the tour's start).</summary>
     public bool NavSuppressed
     {
@@ -324,7 +339,9 @@ public sealed class PhoneShell : UserControl
     }
 
     /// <summary>
-    /// Another tab: its stack as it was left (or its root). The active one again: back to its root and its top.
+    /// Another tab: its root page (as it was left — scrolled, with its state). The active one again: back to its root
+    /// and its top. 0.3.2 (owner's note 0.3.1-dev п. 27): the pages opened in a tab close when it is left — coming
+    /// back shows the list of channels / mixes, not the channel or the mix it was on.
     /// </summary>
     public void SwitchTab(NavTab tab)
     {
@@ -337,6 +354,12 @@ public sealed class PhoneShell : UserControl
         }
         CloseModal();
         ModalBack = null;
+        while (_stack.Count > 1)
+        {
+            var top = _stack[^1];
+            _stack.RemoveAt(_stack.Count - 1);
+            top.Closed?.Invoke();
+        }
         _tabStacks[Tab] = [.. _stack];
         _stack.Clear();
         if (_tabStacks.Remove(tab, out var saved) && saved.Count > 0) _stack.AddRange(saved);
@@ -645,8 +668,8 @@ public sealed class PhoneShell : UserControl
     private void ApplyInsets()
     {
         LogInsets();
-        _bar.Padding = new Thickness(4 + _safe.Left, _safe.Top, 4 + _safe.Right, 0);
-        _host.Margin = new Thickness(_safe.Left, 0, _safe.Right, 0);
+        _bar.Padding = new Thickness(4 + _safe.Left, _safe.Top + _tourTop, 4 + _safe.Right, 0);
+        _host.Margin = new Thickness(_safe.Left, _bar.IsVisible ? 0 : _tourTop, _safe.Right, 0);
         UpdateNav();
         _nav.Padding = new Thickness(_safe.Left, 0, _safe.Right, _safe.Bottom);
         Top?.BottomInset?.Invoke(_nav.IsVisible ? 0 : BottomInset);
@@ -656,7 +679,7 @@ public sealed class PhoneShell : UserControl
             // A bottom sheet (17c) reaches the bottom edge; its own content stays above the navigation bar.
             if (scrim.Child is Border { } sheet && sheet.Classes.Contains("sheet"))
             {
-                scrim.Padding = new Thickness(_safe.Left, _safe.Top, _safe.Right, 0);
+                scrim.Padding = new Thickness(_safe.Left, _safe.Top + _tourTop, _safe.Right, 0);
                 if (!_sheetPadding.TryGetValue(sheet, out var box)) _sheetPadding.Add(sheet, box = new System.Runtime.CompilerServices.StrongBox<Thickness>(sheet.Padding));
                 var basePadding = box.Value;
                 sheet.Padding = new Thickness(basePadding.Left, basePadding.Top, basePadding.Right, basePadding.Bottom + BottomInset);

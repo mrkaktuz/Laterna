@@ -169,6 +169,20 @@ public sealed class ImageIndex
 
     private static string Short(string caption) => caption.Length <= MaxCaption ? caption : caption[..MaxCaption];
 
+    /// <summary>
+    /// 0.3.2: removes these images (by key) from a channel's index; the bookmark of the oldest scanned post moves up to
+    /// <paramref name="oldestKept"/> (older posts are not in the index any more: the gallery reads them from the network).
+    /// </summary>
+    public void RemoveImages(string channel, ISet<string> keys, int oldestKept)
+    {
+        lock (_lock)
+        {
+            if (Find(channel) is not { } c) return;
+            c.Images.RemoveAll(i => keys.Contains(i.Key));
+            if (c.OldestScannedId < oldestKept) { c.OldestScannedId = oldestKept; c.ReachedStart = false; }
+        }
+    }
+
     /// <summary>Forgets everything known about a channel (its username now belongs to another channel).</summary>
     public void Reset(string channel, long channelId)
     {

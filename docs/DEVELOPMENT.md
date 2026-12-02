@@ -591,6 +591,34 @@ Rotation: random order without repeats until every image was shown once; a new r
 - The filter strip (`FilterStrip`, 32n): «Колір ▾» (the colour sheet), «Орієнтація ▾» (`PhoneUi.ShowOrientationMenu`)
   and, on a channel's page and «Вибрати», «Альбоми / Кожна»; a mix's page has the first two only.
 
+### Downloads ahead on Android (0.3.2)
+
+- `WallpaperEngine.Fill.cs`: with `Wanted` set (a phone), `DownloadOrder` = what the screens want, then the first
+  `ReadyPictures` (50) of every channel's index, then (background) the rest up to `ChannelPictures` (500) — each part
+  with the channels in turn, newest first; `Fitting` keeps that order within the cache limit (10 GB by default).
+- The sync downloads the first two parts (`AutoSyncAllowed` is true while a channel is not ready, so the first load and
+  the tour work on mobile data); the deep run (`RunDeepAsync`) calls `FillSomeAsync` between its rounds of pages:
+  `FillBatch` files at a time, only under the network rule as set (`StrictSyncAllowed`), never below
+  `FreeSpaceReserve` (1 GB) free, stopping on FLOOD like the index. `Fill` (`FillStatus`) is what the banner shows.
+- `IsReady(channel)`: its first 50 (or all, when it has fewer and its index is complete) are in the cache and made into
+  masters; sticky until the channel is removed or reset. `Screens.PicturesOf` takes only ready channels; the UI greys
+  out the others in a rule and «Вибрати».
+- `TrimChannel` / `TrimAll`: beyond 500 the oldest leave the index (`ImageIndex.RemoveImages`, the bookmark moves up)
+  and the cache (`ImageCache.Remove`, with derived files and the masters record); `KeptPictures` (picked by hand, a
+  screen's history and single picture) are never removed and stay beyond the count.
+- `DownloadOneAsync` tries a file twice when the connection drops (`DownloadAttempts`), then lets the sync back off.
+- `Downloaded` (engine event) → `Screens.FirstIfNoneAsync`: a screen on mixes without a picture gets its first at once.
+- `UiWatchdog` (App): a background thread posts to the UI every second; a block over 2 s is logged with the page and
+  the engine's state once the UI answers. `AppController` coalesces `StatusChanged` to at most one UI update a second.
+- Android master copies: JPEG and lossy WebP at `AndroidMasterCopy.LossyQuality` (95), PNG / lossless as they are.
+- A post that is gone (or a file too large) is not asked for again in the app's run (`_unfetchable`): a gone post leaves
+  the index, and neither holds a channel's readiness. A phone never reads older posts than its 500 (`NeedsOlder`),
+  and the files of `KeptPictures` (and each screen's planned next) are never evicted by the downloads.
+- A broken Telegram client (`WTelegramSource.IsPoison`: the library's session JSON writer failed, or the session's
+  store was closed under it) raises `Broken`; `AppController.RenewSourceAsync` opens the saved session again in a new
+  client, moves the engine to it and closes the old one (at most once a minute; a later break is put off, a failure
+  tried again in a minute). `ChannelProblem.Failed` shows «Не вдалося оновити — спробую ще» (Warn), no tab badge.
+
 ### Updates on Android (stage 3, I5)
 
 - The same `Updater` and `GitHubReleaseFeed` as on Windows, platform `"android"`, **`downloads: false`**: `Pick` takes the

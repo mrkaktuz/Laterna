@@ -14,7 +14,7 @@ namespace Twp.Core.Engine;
 public sealed partial class WallpaperEngine
 {
     /// <summary>The pictures a channel's deep index aims for (the newest ones).</summary>
-    public const int DeepIndexImages = 1000;
+    public const int DeepIndexImages = ChannelPictures; // 0.3.2: 500 (was 1000)
     /// <summary>The posts a channel's deep index reads at most (a channel with few pictures does not eat the budget).</summary>
     public const int DeepIndexPosts = 3000;
     /// <summary>Posts per deep request (one getHistory).</summary>
@@ -98,7 +98,7 @@ public sealed partial class WallpaperEngine
     /// </summary>
     private void StartDeep(bool afterSync = true)
     {
-        if (DeepPending().Count == 0) return;
+        if (DeepPending().Count == 0 && !FillPending()) return;
         lock (_gate)
         {
             if (_disposed || _syncing || _deepRunning || _source is null || !_authorized || !_network) return;
@@ -131,10 +131,13 @@ public sealed partial class WallpaperEngine
         {
             var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // failed in this run: the next sync tells
             var refs = new Dictionary<string, ChannelRef>(StringComparer.OrdinalIgnoreCase);
+            var kept = (KeptPictures?.Invoke() ?? []).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
             while (true)
             {
                 var pending = DeepPending().Where(c => !skip.Contains(c)).ToList();
-                if (pending.Count == 0) break;
+                // 0.3.2 (п. 34): between the rounds of pages, the channels' pictures are downloaded (FillBatch at a time).
+                var filling = FillPending() && await FillSomeAsync(source, ct);
+                if (pending.Count == 0 && !filling) break;
                 // Channels in turn, one page each: every channel's gallery fills at the same time.
                 foreach (var name in pending)
                 {
@@ -156,6 +159,8 @@ public sealed partial class WallpaperEngine
                         _index.Merge(name, page.Images);
                         if (page.OldestId > 0 && page.OldestId < idx.OldestScannedId) idx.OldestScannedId = page.OldestId;
                         if (page.ReachedStart || page.OldestId == 0) idx.ReachedStart = true;
+                        if (TrimChannel(name, kept) > 0) RebuildRotation();
+                        FillChanged();
                     }
                     catch (Exception ex) when (ex is ContentProtectedException or ChannelNotFoundException)
                     {

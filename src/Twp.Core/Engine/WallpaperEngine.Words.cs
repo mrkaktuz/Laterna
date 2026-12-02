@@ -66,6 +66,14 @@ public sealed partial class WallpaperEngine
     /// <summary>The channel's words and tags (3+ letters, not numbers), by the number of posts with them.</summary>
     internal IReadOnlyList<WordHint> WordsOf(string channel)
     {
+        // 0.3.2 (owner's note 0.3.1-dev п. 32б): two asks at once (the rule's rows) worked a channel out twice — one at a time.
+        lock (_wordLocks.GetOrAdd(channel.ToLowerInvariant(), _ => new object())) return WordsOfCore(channel);
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> _wordLocks = new(StringComparer.Ordinal);
+
+    private IReadOnlyList<WordHint> WordsOfCore(string channel)
+    {
         var images = _index.Images(channel);
         var version = images.Count == 0 ? 0 : HashCode.Combine(images.Count, images[0].MessageId, images[^1].MessageId);
         lock (_wordsGate) if (_words.TryGetValue(channel, out var known) && known.Version == version) return known.Words;

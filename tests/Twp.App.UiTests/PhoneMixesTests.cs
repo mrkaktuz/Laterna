@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Twp.App.Views;
@@ -53,6 +54,69 @@ public class PhoneMixesTests
         view.Go(1);
         Assert.Equal(1, view.Index);
         Assert.Empty(app.Host.Screens!.PlanOf(ScreenKind.Home).Mode == ScreenMode.Single ? ["set"] : Array.Empty<string>()); // looking sets nothing
+        Stop(app, win);
+    });
+
+    [Fact] // owner's note 0.3.1-dev п. 27: leaving a tab closes what was opened in it — coming back shows its list
+    public void ComingBackToATabShowsItsList() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Started(dir);
+        ui.ShowMix("new");
+        Settle();
+        Assert.Equal(2, ui.Shell.Depth);
+        Assert.NotNull(ui.MixPage);
+        ui.Shell.SwitchTab(NavTab.Channels);
+        Settle();
+        Assert.Null(ui.MixPage);                                            // the mix's page closed (let go of what it held)
+        ui.Shell.SwitchTab(NavTab.Mixes);
+        Settle();
+        Assert.Equal(1, ui.Shell.Depth);
+        Assert.NotNull(Find<Button>(ui.MixesTab!, "Mix_new"));
+        Stop(app, win);
+    });
+
+    /// <summary>A finger's tap at a control's centre (a touch pointer is never "over" anything).</summary>
+    private static void Tap(Avalonia.Controls.Window win, Control target, Control stage, int holdMs = 0)
+    {
+        var at = new Avalonia.Rect(target.Bounds.Size).TransformToAABB(target.TransformToVisual(win)!.Value).Center;
+        var pointer = new Avalonia.Input.Pointer(Avalonia.Input.Pointer.GetNextFreeId(), Avalonia.Input.PointerType.Touch, true);
+        stage.RaiseEvent(new Avalonia.Input.PointerPressedEventArgs(stage, pointer, win, at, 0,
+            new Avalonia.Input.PointerPointProperties(Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PointerUpdateKind.LeftButtonPressed), Avalonia.Input.KeyModifiers.None)
+            { RoutedEvent = Avalonia.Input.InputElement.PointerPressedEvent });
+        if (holdMs > 0) { var until = DateTime.UtcNow.AddMilliseconds(holdMs); while (DateTime.UtcNow < until) { Ui.Pump(); Thread.Sleep(20); } }
+        stage.RaiseEvent(new Avalonia.Input.PointerReleasedEventArgs(stage, pointer, win, at, 0,
+            new Avalonia.Input.PointerPointProperties(Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PointerUpdateKind.LeftButtonReleased), Avalonia.Input.KeyModifiers.None, Avalonia.Input.MouseButton.Left)
+            { RoutedEvent = Avalonia.Input.InputElement.PointerReleasedEvent });
+        Ui.Pump();
+    }
+
+    [Fact] // owner's note 0.3.1-dev п. 26: on a phone a finger's tap on a side moves, on the middle one (or holding it) opens the whole screen
+    public void TheViewAnswersAFingerByWhereItTouches() => OnPhone(dir =>
+    {
+        var (app, ui, win) = Started(dir);
+        ui.ShowMix("new");
+        Settle();
+        Click(ui.MixPage!.GetVisualDescendants().OfType<Button>().Where(b => b.Name?.StartsWith("Tile_") == true).Skip(1).First());
+        var view = ui.MixView!;
+        Settle();
+        var stage = Find<Grid>(view, "ViewerStage");
+        var opened = new List<string>();
+        view.WholeScreenRequested += i => opened.Add(i.Key);
+        Assert.Equal(1, view.Index);
+        Tap(win, Find<Control>(view, "ViewerNext"), stage);
+        Assert.Equal(2, view.Index);
+        Tap(win, Find<Control>(view, "ViewerPrev"), stage);
+        Tap(win, Find<Control>(view, "ViewerPrev"), stage);
+        Assert.Equal(0, view.Index);
+        Assert.Empty(opened);
+        var depth = ui.Shell.Depth;
+        void Close() { Wait.Until(() => ui.Shell.Depth > depth, 10); ui.Shell.GoBack(); Settle(); Assert.Equal(depth, ui.Shell.Depth); }
+        Tap(win, Find<Control>(view, "ViewerCurrent"), stage);
+        Assert.Equal([view.Current!.Key], opened);
+        Close();                                                            // the whole screen opened
+        Tap(win, Find<Control>(view, "ViewerCurrent"), stage, holdMs: 700); // the hold opens it once (not again on release)
+        Assert.Equal(2, opened.Count);
+        Close();
         Stop(app, win);
     });
 

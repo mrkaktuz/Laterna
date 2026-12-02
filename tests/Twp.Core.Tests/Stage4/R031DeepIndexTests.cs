@@ -7,7 +7,7 @@ using Twp.Core.Tests.Stage2;
 
 namespace Twp.Core.Tests.Stage4;
 
-/// <summary>0.3.1 (RC031 1.1, Е2): the deep index — up to 1000 pictures a channel, paced, resumable, the gallery and hints from it.</summary>
+/// <summary>0.3.1 (RC031 1.1, Е2): the deep index — up to 1000 (0.3.2: 500) pictures a channel, paced, resumable, the gallery and hints from it.</summary>
 public class R031DeepIndexTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -93,7 +93,7 @@ public class R031DeepIndexTests
         EngineFixture? fixture = null;
         var (f, t) = await Synced(["a_pics", "b_pics", "c_pics"], t =>
         {
-            foreach (var c in new[] { "a_pics", "b_pics", "c_pics" }) Channel(t, c, 3000, i => i % 3 == 0);
+            foreach (var c in new[] { "a_pics", "b_pics", "c_pics" }) Channel(t, c, 3000, i => i % 6 == 0); // 500 pictures in 3000 posts: 30 pages each
             t.OnHistory = (_, _, before) => { if (before > 0) lock (times) times.Add(fixture!.Clock.UtcNow); };
         }, f => fixture = f);
         await using var _ = f;
@@ -224,7 +224,7 @@ public class R031DeepIndexTests
         var (f, t) = await Synced(["a_pics", "b_pics"], t =>
         {
             var ids = Enumerable.Range(1, 2500).Where(ThreeOfFive).OrderDescending().ToList();
-            deepId = ids[899]; // the 900th picture from the top: only the deep index reaches it
+            deepId = ids[449]; // the 450th picture from the top: only the deep index reaches it
             Channel(t, "a_pics", 2500, ThreeOfFive, i => i == deepId ? "зорепад над морем" : "");
             Channel(t, "b_pics", 300, _ => true, i => i is 10 or 20 ? "зорепад" : "");
         });
@@ -249,14 +249,14 @@ public class R031DeepIndexTests
                 Channel(t, n, 1000, _ => true, _ => string.Join(' ', Enumerable.Range(0, 12).Select(_ => vocabulary[r.Next(vocabulary.Length)])) + " #шпалери");
         });
         await using var _ = f;
-        Assert.All(names, n => Assert.Equal(1000, f.Engine.KnownImages(n).Count));
+        Assert.All(names, n => Assert.Equal(WallpaperEngine.DeepIndexImages, f.Engine.KnownImages(n).Count));
         var watch = Stopwatch.StartNew();
         var hints = f.Engine.WordHints(names, "", []);
         var all = names.SelectMany(f.Engine.KnownImages).ToList();
         var shown = all.Where(i => i.Width > i.Height && f.Engine.ColorOf(i) is null).Count();
         watch.Stop();
         Assert.NotEmpty(hints);
-        Assert.Equal(10_000, shown);
+        Assert.Equal(10 * WallpaperEngine.DeepIndexImages, shown);
         // Е2.9: ≤ 200 ms on a developer's machine; shared CI runners (a slow macOS VM measured 1.2 s) get room.
         var ceiling = Environment.GetEnvironmentVariable("CI") is { Length: > 0 } ? 2000 : 200;
         Assert.True(watch.ElapsedMilliseconds <= ceiling, $"{watch.ElapsedMilliseconds} ms (ceiling {ceiling})");
@@ -348,11 +348,11 @@ public class R031DeepIndexTests
         var caption = string.Join(' ', Enumerable.Repeat("довгийпідпис", 300)); // ≈ 3900 characters
         var (f, t) = await Synced(names, t => { foreach (var n in names) Channel(t, n, 1000, _ => true, _ => caption); });
         await using var _ = f;
-        Assert.All(names, n => Assert.Equal(1000, f.Engine.KnownImages(n).Count));
+        Assert.All(names, n => Assert.Equal(WallpaperEngine.DeepIndexImages, f.Engine.KnownImages(n).Count));
         Assert.All(f.Engine.KnownImages(names[0]), i => Assert.True(i.Caption.Length <= ImageIndex.MaxCaption));
         Assert.True(new FileInfo(f.Paths.IndexFile).Length < ImageIndex.MaxBytes, $"{new FileInfo(f.Paths.IndexFile).Length} bytes");
         await f.RestartAsync();
-        Assert.All(names, n => Assert.Equal(1000, f.Engine.KnownImages(n).Count));
+        Assert.All(names, n => Assert.Equal(WallpaperEngine.DeepIndexImages, f.Engine.KnownImages(n).Count));
     }
 
     [Fact] // В10 + Е8: «Нові шпалери» counts only posts newer than the last sync — not a first scan, not the deep index

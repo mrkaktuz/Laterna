@@ -34,6 +34,9 @@ public sealed partial class WallpaperEngine
 
     private readonly ConcurrentQueue<string> _masterQueue = new();
     private readonly ConcurrentDictionary<string, byte> _masterQueued = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Files waiting for their master copy (the UI watchdog's line).</summary>
+    public int MastersQueued => _masterQueued.Count;
     private Task _masterTask = Task.CompletedTask;
     private readonly Lock _masterGate = new();
     private MasterStore? _masters;

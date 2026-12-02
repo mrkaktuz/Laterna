@@ -39,13 +39,17 @@ internal sealed class FilterStrip : Grid
             // Review: plain segment buttons (a RadioButton drew its own circle and grew past 44).
             _albumsOn = Segment("ViewAlbums", "alb.albums", true);
             _albumsOff = Segment("ViewEach", "alb.each", false);
-            var line = new Border { Width = 1 };
+            // 0.3.2 (owner's note 0.3.1-dev п. 24, HANDOFF 18.7): 36 high with its 1 px frame, the radius half of it; the
+            // segments 44×34 round only their outer corners (17), so the chosen one's fill stays inside the frame.
+            var line = new Border { Name = "ViewToggleLine", Width = 1, Height = 34 };
             line[!Border.BackgroundProperty] = line.GetResourceObservable("Border").ToBinding();
             var seg = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto") };
             Grid.SetColumn(line, 1);
             Grid.SetColumn(_albumsOff, 2);
+            _albumsOn.CornerRadius = new CornerRadius(17, 0, 0, 17);
+            _albumsOff.CornerRadius = new CornerRadius(0, 17, 17, 0);
             seg.Children.AddRange([_albumsOn, line, _albumsOff]);
-            var frame = new Border { Name = "ViewToggle", CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), ClipToBounds = true, Child = seg,
+            var frame = new Border { Name = "ViewToggle", Height = 36, CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), Child = seg,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
             frame[!Border.BorderBrushProperty] = frame.GetResourceObservable("BorderStrong").ToBinding();
             _viewFrame = frame;
@@ -111,7 +115,7 @@ internal sealed class FilterStrip : Grid
 
     private Button Segment(string name, string key, bool on)
     {
-        var b = new Button { Name = name, Width = 44, Height = 36, MinHeight = 0, MinWidth = 0, Padding = default, CornerRadius = default, BorderThickness = default,
+        var b = new Button { Name = name, Width = 44, Height = 34, MinHeight = 0, MinWidth = 0, Padding = default, CornerRadius = default, BorderThickness = default,
             Classes = { "free-content" }, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
         Avalonia.Automation.AutomationProperties.SetName(b, T.Get(key));
         ToolTip.SetTip(b, T.Get(key));

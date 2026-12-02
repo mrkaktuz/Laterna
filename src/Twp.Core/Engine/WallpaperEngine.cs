@@ -46,6 +46,12 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// from a channel's first scan or the deep index (the phone's «Нові шпалери»).
     /// </summary>
     public event Action<IReadOnlyDictionary<string, int>>? NewPictures;
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 19): a wanted picture is in the cache now (the screens put their first one at once,
+    /// instead of at the next scheduled change). Raised off the UI thread.
+    /// </summary>
+    public event Action<ChannelImage>? Downloaded;
     private readonly RotationQueue _rotation;
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _changeLock = new(1, 1);
@@ -294,6 +300,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     private bool AutoSyncAllowed()
     {
         if (Settings.SyncNetwork == SyncNetwork.Any) return true; // I7: any network, mobile data included
+        // 0.3.2 (п. 34, RC032 П1): a channel's first pictures come on any network (the first load, a channel added in the
+        // tour); the rest of the background waits for the rule (FillSomeAsync).
+        if (AnyChannelWaiting()) return true;
         try { return AutoSyncAllowedProbe?.Invoke() ?? true; }
         catch (Exception ex) when (ex is not OutOfMemoryException) { return true; }
     }
@@ -679,6 +688,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             sourceChanged = !old.SameSource(valid.Settings);
             _settings = valid;
             if (sourceChanged) { _protected = _notFound = _nothingFound = false; _channelProblems.Clear(); }
+            // 0.3.2: a channel removed is not "ready" any more (added again later, it waits for its pictures again).
+            _readyChannels.RemoveWhere(c => !valid.Settings.AllChannels.Contains(c, StringComparer.OrdinalIgnoreCase));
+            _fillAllHere = false;
         }
         RebuildRotation();
         // A new position or target: the wallpaper on screen is set again with it (no step to the next one, the interval
@@ -690,10 +702,18 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             lock (_gate) wanted = _selection;
             var keep = wanted.Select(i => i.CacheFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var protect = CurrentFileName();
+            // 0.3.2 (review): on a phone what fits the new limit (in the downloads' order) stays, and the pictures kept by
+            // hand or by a screen are never removed — only the rest goes.
+            var phone = Wanted is not null;
+            if (phone)
+            {
+                keep = Fitting(DownloadOrder(wanted, withRest: true), valid.Settings.CacheLimitBytes).Select(i => i.CacheFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                keep.UnionWith(KeptNames());
+            }
             // Deleting files can take a while: not on the caller's (UI) thread.
             _evictTask = Task.Run(() =>
             {
-                try { _cache.Evict(valid.Settings.CacheLimitBytes, keep, protect); RebuildRotation(); Raise(); }
+                try { _cache.Evict(valid.Settings.CacheLimitBytes, keep, protect, onlyUnkept: phone); RebuildRotation(); FillChanged(); Raise(); }
                 catch (Exception ex) { AppLog.Error("Eviction failed", ex); }
             });
         }
@@ -861,6 +881,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 .Select(i => i.CacheFileName).ToHashSet(StringComparer.Ordinal));
             // 0.3.1 (Н3): the index of a channel removed from the list goes too (its captions are not kept for nothing).
             if (_index.Keep(valid.Settings.AllChannels) > 0) _index.Save();
+            // 0.3.2 (п. 34): every channel keeps its newest ChannelPictures (an index of 0.3.1 had up to 1000).
+            TrimAll();
+            FillChanged();
             completed = true;
             Dictionary<string, int> fresh;
             lock (_gate) fresh = new(_newThisSync, StringComparer.OrdinalIgnoreCase);
@@ -935,6 +958,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (known.ChannelId != 0 || known.NewestScannedId != 0)
                 AppLog.Warn($"@{channel.Username} now belongs to another channel (or the index has no id); its index is reset.");
             _index.Reset(channel.Username, channel.Id);
+            lock (_gate) _readyChannels.Remove(channel.Username);
         }
         await ScanAsync(source, channel, valid, ct);
         _index.Save();
@@ -1020,7 +1044,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         }
     }
 
-    private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => Wanted is not null && NeedsOlderPosts is { } needs ? needs(idx.Channel, idx.Images)
+    // 0.3.2 (review): a phone keeps a channel's newest ChannelPictures — never reads older ones only to trim them again.
+    private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => Wanted is not null && NeedsOlderPosts is { } needs
+        ? idx.Images.Count < ChannelPictures && needs(idx.Channel, idx.Images)
         : valid.RuleOf(idx.Channel).Rule is var rule ? rule.Mode switch
     {
         SourceMode.Latest => ImageSelector.Select(idx.Images, valid, _blacklist).Count < rule.LatestCount,
@@ -1037,9 +1063,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         var current = Current;
         long used = current is not null && _cache.Has(current) ? new FileInfo(_cache.PathOf(current)).Length : 0;
         var result = new List<ChannelImage>();
-        // Several channels share the cache: take their images in turn (1st of each, 2nd of each…), so a busy channel
-        // does not crowd out the others when the limit is tight.
-        foreach (var i in ImageSelector.Interleaved(wanted))
+        // The order is DownloadOrder's (several channels share the cache: their images in turn, so a busy channel does not
+        // crowd out the others when the limit is tight).
+        foreach (var i in wanted)
         {
             if (i.IsTooLarge) continue;
             if (current is not null && i.Key == current.Key) { result.Add(i); continue; }
@@ -1068,13 +1094,19 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             limit = _settings.Settings.CacheLimitBytes;
         }
         if (_cache.IsUnsafe) return true; // logged once by the cache
-        var fitting = Fitting(wanted, limit);
+        // 0.3.2 (owner's decision 0.3.1-dev п. 34): on a phone the sync also downloads the first pictures of every channel
+        // (a channel can be used once they are here); the rest of each channel comes in the background (FillSomeAsync).
+        // What the screens want goes first. The files kept from eviction are all of it that fits the cache.
+        var order = DownloadOrder(wanted, withRest: false);
+        var all = Wanted is null ? order : DownloadOrder(wanted, withRest: true);
+        var fitting = Fitting(order, limit);
         if (fitting.Count == 0 && wanted.Count > 0)
         {
             lock (_gate) _nothingFound = true; // every wanted file is over 100 MB or the limit
             AppLog.Warn("None of the wanted images fits the size limits.");
         }
-        var keep = fitting.Select(i => i.CacheFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var keep = (ReferenceEquals(all, order) ? fitting : Fitting(all, limit)).Select(i => i.CacheFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (Wanted is not null) keep.UnionWith(KeptNames()); // review 0.3.2: picked by hand / a screen's pictures are never pushed out
         // П11: how many files each channel still has to download in this sync (0: it is done at once).
         var todo = fitting.Where(i => !_cache.Has(i) || NeedsOriginal(i)).GroupBy(i => i.Channel, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
         var doneBy = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -1085,7 +1117,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         var total = _cache.TotalBytes();
         var downloaded = 0;
         var wantedKeys = wanted.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
-        if (fitting.Count < wanted.Count) AppLog.Info($"Cache limit: {fitting.Count} of {wanted.Count} wanted images fit.");
+        if (fitting.Count < order.Count) AppLog.Info($"Cache limit: {fitting.Count} of {order.Count} wanted images fit.");
 
         foreach (var image in fitting)
         {
@@ -1093,6 +1125,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             lock (_gate)
                 if (!_network || _source != source || !_authorized) return false; // offline / signed out meanwhile
             if (_cache.Has(image) && !NeedsOriginal(image)) continue; // 0.3.1: a master for a smaller screen gets its original again
+            if (LowOnSpace(image)) { lock (_gate) _fillProblem = FillState.LowSpace; break; }
 
             // Make room by removing files that are no longer wanted (never the ones that fit, never the one on screen).
             if (total + image.Size > limit)
@@ -1101,40 +1134,19 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 total = _cache.TotalBytes();
             }
 
-            string? part = null;
-            try
-            {
-                var (fs, partPath) = _cache.CreatePart(image);
-                part = partPath;
-                lock (_gate) _downloading = new Downloading(image.Key, image.Channel, 0, image.Size);
-                var progress = new SyncProgressReport(this, image);
-                await using (fs)
-                    await source.DownloadAsync(image, fs, progress, ct);
-                _cache.Commit(part, image);
-                MasterLater(image.CacheFileName); // 0.3.1: the original becomes a master copy soon
-            }
-            catch (Exception ex) when (ex is ImageGoneException or ImageTooLargeException)
-            {
-                AppLog.Warn($"Skipped {image.Channel}/{image.MessageId}: {ex.GetType().Name}.");
-                continue;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && !NetworkErrors.IsNetwork(ex))
-            {
-                AppLog.Warn($"Could not store {image.Channel}/{image.MessageId} ({ex.GetType().Name}); skipped.");
-                continue;
-            }
+            bool stored;
+            try { stored = await DownloadOneAsync(source, image, ct); }
             finally
             {
-                if (part is not null) TryDelete(part);
                 lock (_gate)
                 {
-                    _downloading = null;
                     // П11: one more of this channel's files is done (stored or skipped).
                     doneBy[image.Channel] = doneBy.GetValueOrDefault(image.Channel) + 1;
                     if (_progress.TryGetValue(image.Channel, out var cp) && cp.Step == SyncStep.Loading)
                         _progress[image.Channel] = doneBy[image.Channel] >= cp.Total ? Finished(cp) : cp with { Done = doneBy[image.Channel], Current = 0 };
                 }
             }
+            if (!stored) continue;
 
             total += image.Size;
             downloaded++;
@@ -1147,13 +1159,80 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (first || downloaded <= 3 || downloaded % 10 == 0) RebuildRotation();
             // First wallpaper of this selection (first start, or the channel/mode changed) as soon as a file is here.
             if (first) await ChangeAsync(onlyIfDue: false, "first");
-            Raise();
+            AfterDownload(image);
         }
         RebuildRotation();
         long finalLimit;
         lock (_gate) finalLimit = Math.Min(limit, _settings.Settings.CacheLimitBytes); // lowered meanwhile?
-        _cache.Evict(finalLimit, keep, CurrentFileName());
+        // 0.3.2 (review): on a phone what is kept (what fits, picked by hand, a screen's) is never removed to make room.
+        _cache.Evict(finalLimit, keep, CurrentFileName(), onlyUnkept: Wanted is not null);
         return true;
+    }
+
+    /// <summary>
+    /// One file into the cache (a part file committed when whole; the master copy made soon after). False when the post
+    /// is gone, too large or the file could not be stored — the caller goes on with the next one.
+    /// </summary>
+    private async Task<bool> DownloadOneAsync(ITelegramSource source, ChannelImage image, CancellationToken ct)
+    {
+        // 0.3.2 (owner's note 0.3.1-dev п. 31): a dropped connection to a file's data centre is common on a phone — the file
+        // is tried once more before the whole sync gives up (and waits minutes).
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return await DownloadOnceAsync(source, image, ct); }
+            catch (Exception ex) when (attempt < DownloadAttempts && NetworkErrors.IsNetwork(ex) && !ct.IsCancellationRequested)
+            {
+                lock (_gate) if (!_network || _source != source) throw;
+                AppLog.Warn($"A download was cut ({ex.GetType().Name}); trying it again.");
+                await DeepWait(DownloadRetryWait, ct);
+            }
+        }
+    }
+
+    /// <summary>A file is tried this many times when the connection drops.</summary>
+    internal const int DownloadAttempts = 2;
+    internal static readonly TimeSpan DownloadRetryWait = TimeSpan.FromSeconds(3);
+
+    private async Task<bool> DownloadOnceAsync(ITelegramSource source, ChannelImage image, CancellationToken ct)
+    {
+        string? part = null;
+        try
+        {
+            var (fs, partPath) = _cache.CreatePart(image);
+            part = partPath;
+            lock (_gate) _downloading = new Downloading(image.Key, image.Channel, 0, image.Size);
+            var progress = new SyncProgressReport(this, image);
+            await using (fs)
+                await source.DownloadAsync(image, fs, progress, ct);
+            _cache.Commit(part, image);
+            MasterLater(image.CacheFileName); // 0.3.1: the original becomes a master copy soon
+            return true;
+        }
+        catch (Exception ex) when (ex is ImageGoneException or ImageTooLargeException)
+        {
+            AppLog.Warn($"Skipped {image.Channel}/{image.MessageId}: {ex.GetType().Name}.");
+            Unfetchable(image, gone: ex is ImageGoneException);
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && !NetworkErrors.IsNetwork(ex))
+        {
+            AppLog.Warn($"Could not store {image.Channel}/{image.MessageId} ({ex.GetType().Name}); skipped.");
+            Unfetchable(image, gone: false); // review 0.3.2: not downloaded again and again in this run
+            return false;
+        }
+        finally
+        {
+            if (part is not null) TryDelete(part);
+            lock (_gate) _downloading = null;
+        }
+    }
+
+    /// <summary>A file is in the cache: the screens hear of it (their first picture), the pages follow.</summary>
+    private void AfterDownload(ChannelImage image)
+    {
+        try { Downloaded?.Invoke(image); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"A download's listener failed ({ex.GetType().Name})."); }
+        Raise();
     }
 
     private string? CurrentFileName() => Current?.CacheFileName;

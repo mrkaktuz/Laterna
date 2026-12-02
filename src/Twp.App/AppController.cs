@@ -55,7 +55,7 @@ public sealed class AppController : IAsyncDisposable
             if (File.Exists(host.Paths.ApiKeysFile)) AppLog.Info("keys.dat ignored in this build (own API keys are off).");
         }
         Telegram = host.TelegramFor(CurrentKeys);
-        Engine.StatusChanged += _ => Dispatcher.UIThread.Post(UpdateUi);
+        Engine.StatusChanged += _ => { if (Interlocked.Exchange(ref _uiPosted, 1) == 0) Dispatcher.UIThread.Post(ThrottledUpdateUi); };
         try { Motion.Scale = host.AnimationScale(); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Animation scale not read ({ex.GetType().Name})."); }
         Motion.StopSpinners(Avalonia.Application.Current?.Styles);
@@ -246,6 +246,35 @@ public sealed class AppController : IAsyncDisposable
     }
 
     private bool _started;
+
+    /// <summary>Tests: the pages are on (a harness that builds them without <see cref="StartAsync"/>).</summary>
+    internal void MarkStartedForTests() => _started = true;
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 30): the engine raises a change for every file and every page of the index —
+    /// the pages follow it at most once per <see cref="UiInterval"/> (the first change at once, the last one never lost).
+    /// </summary>
+    internal static TimeSpan UiInterval { get; set; } = TimeSpan.FromSeconds(1);
+    private int _uiPosted;
+    private long _uiLast = long.MinValue / 2;
+    private bool _uiTrailing;
+
+    private void ThrottledUpdateUi()
+    {
+        Volatile.Write(ref _uiPosted, 0);
+        if (_uiTrailing) return; // the trailing update is planned
+        var since = Environment.TickCount64 - _uiLast;
+        var wait = (long)UiInterval.TotalMilliseconds - since;
+        if (wait <= 0) { _uiLast = Environment.TickCount64; UpdateUi(); return; }
+        // A delay, not a DispatcherTimer (it does not tick in a headless session).
+        _uiTrailing = true;
+        _ = Task.Delay(TimeSpan.FromMilliseconds(wait)).ContinueWith(_ => Dispatcher.UIThread.Post(() =>
+        {
+            _uiTrailing = false;
+            _uiLast = Environment.TickCount64;
+            UpdateUi();
+        }), TaskScheduler.Default);
+    }
 
     internal void UpdateUi()
     {
@@ -557,12 +586,14 @@ public sealed class AppController : IAsyncDisposable
             {
                 _session = session0;
                 _source = source0;
+                Watch(source0);
                 return true;
             }
             session = new SecureSessionStream(pending ? _host.Paths.PendingSessionFile : _host.Paths.SessionFile, _host.Protector);
             var source = new WTelegramSource(Telegram!, session);
             _session = session;
             _source = source;
+            if (!pending) Watch(source);
             return true;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -575,6 +606,68 @@ public sealed class AppController : IAsyncDisposable
             return false;
         }
     }
+
+    /// <summary>
+    /// 0.3.2 (owner's note 0.3.1-dev п. 36): a client that cannot save its session any more is replaced by a new one on
+    /// the saved session (what a restart of the app did by hand) — at most once a minute.
+    /// </summary>
+    private void Watch(WTelegramSource source) => source.Broken += () => Dispatcher.UIThread.Post(() => _ = RenewSourceAsync(source));
+
+    private DateTime _renewedAt = DateTime.MinValue;
+    private bool _renewing;
+
+    private async Task RenewSourceAsync(WTelegramSource broken)
+    {
+        if (_disposed || _renewing || !ReferenceEquals(_source, broken)) return;
+        // Review: at most once a minute — a second break within it is put off (not dropped), so it is never left dead.
+        var wait = _renewedAt + TimeSpan.FromMinutes(1) - DateTime.UtcNow;
+        _renewing = true;
+        try
+        {
+            if (wait > TimeSpan.Zero) await Task.Delay(wait);
+            if (_disposed || !ReferenceEquals(_source, broken) || SigningOut) return;
+            _renewedAt = DateTime.UtcNow;
+            // The new client first (on the session file as last saved), then the engine moves to it, then the broken one
+            // goes; the old one stays the app's own until then (a sign-out meanwhile still signs it out).
+            var (session, source) = await Task.Run(() =>
+            {
+                var store = new SecureSessionStream(_host.Paths.SessionFile, _host.Protector);
+                if (store.LoadFailed) { store.Dispose(); return ((SecureSessionStream?)null, (WTelegramSource?)null); }
+                try { return (store, new WTelegramSource(Telegram!, store)); }
+                catch { store.Dispose(); throw; }
+            });
+            if (source is null || session is null || _disposed || SigningOut || !ReferenceEquals(_source, broken))
+            {
+                if (source is not null) await source.DisposeAsync();
+                session?.Dispose();
+                if (source is null) { AppLog.Warn("A new Telegram client could not be made; trying again in a minute."); RetryRenew(broken); }
+                return;
+            }
+            var oldSession = _session;
+            _source = source;
+            _session = session;
+            Watch(source);
+            Engine.SetSource(source);
+            AppLog.Info("A new Telegram client is made on the saved session.");
+            try { await broken.DisposeAsync(); } catch (Exception ex) { AppLog.Warn($"Client dispose failed: {ex.GetType().Name}"); }
+            oldSession?.Dispose();
+            UpdateUi();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Warn($"A new Telegram client could not be made ({ex.GetType().Name}); trying again in a minute.");
+            RetryRenew(broken);
+        }
+        finally
+        {
+            _renewing = false;
+            // Review: the new one broke while this was finishing — its one Broken was put aside; go again.
+            if (_source is WTelegramSource now && !ReferenceEquals(now, broken) && now.IsBroken) RetryRenew(now);
+        }
+    }
+
+    private void RetryRenew(WTelegramSource broken) =>
+        _ = Task.Delay(TimeSpan.FromMinutes(1)).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = RenewSourceAsync(broken)), TaskScheduler.Default);
 
     private async Task DisposeSourceAsync(bool deleteSession)
     {

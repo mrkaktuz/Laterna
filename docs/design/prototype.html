@@ -834,6 +834,7 @@ p.group-note{margin:0 0 16px;color:var(--muted);max-width:760px}
 <script src="strings.js"></script>
 <script src="rc14.js"></script>
 <script src="rc031.js"></script>
+<script src="rc032.js"></script>
 <script>
 let LANG = 'uk';
 const CH = 'vizualhub';
@@ -2035,6 +2036,7 @@ function tourLayout() {
     const top = r.top - P0.top - b - pad, left = Math.max(4, r.left - P0.left - b - pad), w = Math.min(P0.width - 2 * b - 8, r.width + 2 * pad), hh = Math.min(rh + 2 * pad, P0.bottom - r.top - 40);
     Object.assign(h.style, { top: top + 'px', left: left + 'px', width: w + 'px', height: hh + 'px', borderRadius: circ ? '50%' : '20px' });
     const tip = pf.querySelector('.ttip');
+    if (!tip || tip.dataset.pos === 'top') return; /* 0.3.2: картка вгорі екрана стоїть сама */
     if (tip.dataset.pos === 'below') tip.style.top = (top + hh + 14) + 'px';
     else tip.style.bottom = (P0.bottom - P0.top - top + 14 - 2 * b) + 'px';
   });
@@ -2521,6 +2523,7 @@ function render() {
   </div>
   ${g31()}
   ${g32()}
+  ${g33()}
   <h2 class="group">rc.9: історія (не верстати)</h2>
   <p class="group-note">Діалоги «Не зберігати зміни?» і «Зберегти» з rc.10 зникли (розд. 12, Д8д).</p>
   <div class="grid">
@@ -2531,6 +2534,7 @@ function render() {
   document.getElementById('root').innerHTML = html;
   playerLayout();
   tourLayout();
+  layout33();
 }
 function sw(id, attr, fn) {
   document.getElementById(id).addEventListener('click', e => {

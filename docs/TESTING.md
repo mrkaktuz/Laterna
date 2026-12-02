@@ -303,6 +303,43 @@ Storage → Clear data):
    themselves. Back to "Wi-Fi only": the note comes back as in step 12.
 
 
+## 0.3.2-dev — run (Android, ≤ 30 min)
+
+Two passes: **A** — a clean install (uninstall first; note the time the first load takes, Wi-Fi or mobile data);
+**B** — 0.3.2-dev over 0.3.1-dev by the self-update (if a second phone or before A).
+
+**A. Clean install**
+1. Sign in. "Getting Laterna ready": each channel with "N of 50" and a thin bar, then "done"; under the bar "Channels
+   ready: K of M · size"; the text says the rest downloads in the background. No «Перша шпалера» page anywhere.
+2. The tour starts when every channel is ready (or cannot be read). «Пропустити тур» is whole (not «Пропу»).
+3. Every step's card first says what this is and why, then what to tap. Step 1: after adding vizualhub the card shows
+   "Taking the first pictures from @vizualhub: N of 50" with a bar, then **Next**. The card never jumps to a corner.
+4. In «Нова добірка» (steps 2, 3) no keyboard opens; the card is above the sheet, open, and covers nothing of it; the
+   text names the button as it reads («Далі» / «Вибрати картинки»). Tap the name field: the card folds into one line
+   while the keyboard is open.
+5. The rule, «Вибрати», «Спосіб установки», «Головний екран», «Екран блокування»: the card is at the top, open, with its
+   list; the page / sheet starts under it. Home must be "every hour" (the list says so); the lock screen's text names an
+   interval different from Home's.
+6. After step 5 both screens get a picture by themselves (no «▷|»); until then the card says «Готую першу картинку…»
+   without "next at".
+7. A banner "Downloading pictures · N of M · @channel" on Wallpapers, Channels and Mixes; × hides it until the download
+   ends (or a restart). On mobile data with "Wi-Fi only": "Waiting for Wi-Fi".
+8. A channel's page while downloading: no freezes; the view shows a sharp picture; a tap on a side picture moves, a tap
+   or a hold on the middle opens the whole screen. Albums: hold two albums → the choosing bar shows them; switch to
+   «Кожна» → the same ticks; × clears.
+9. Channel → Mixes tab → Channels tab: the list, not the channel. The albums toggle's frame is round; the
+   "not downloaded" arrow is centred; the filter shows once.
+10. Settings → Diagnostics → **Start from scratch** → **Skip the tour** → @vizualhub is not added (only a new install's
+    skipped tour adds it). If anything froze: **Save log** (a line "The UI did not answer for N s (…)").
+
+**Not covered by the automatic tests — check these by hand:** a channel's page while pictures download (no freeze, steps
+8); the view of a picture not downloaded yet (sharp after a moment, an indicator meanwhile); albums → «Кожна» keeps the
+choice (step 8); the tour's card never jumps (step 3).
+
+**B. Over 0.3.1-dev**
+1. Data stay; each channel's index is 500 (older pictures removed); the cache limit stays as it was (change it in
+   Settings if wanted); the background download starts on Wi-Fi.
+
 ## 0.3.1-dev — run (Android)
 
 Two passes: **A** — a clean install (uninstall Laterna first); **B** — 0.3.1-dev over 0.3.0-dev (do not uninstall).

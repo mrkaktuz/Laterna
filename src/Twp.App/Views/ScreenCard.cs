@@ -18,6 +18,9 @@ public sealed class ScreenCard : Border
     /// <summary>What the card shows (31a–31e).</summary>
     public enum CardState { NotSet, Mixes, Paused, Empty, Single, LikeHome, Off }
 
+    /// <summary>0.3.2: the screen follows mixes but its first picture is not here yet («Готую першу картинку…»).</summary>
+    internal bool Preparing { get; private set; }
+
     private readonly ScreensView _view;
     private readonly ScreenKind _screen;
     private readonly Button _change = new() { Name = "ChangeButton", Classes = { "ghost" }, MinHeight = 44, Width = double.NaN, Padding = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -162,7 +165,9 @@ public sealed class ScreenCard : Border
         var mode = plan.Mode;
         var homePlan = screens.PlanOf(ScreenKind.Home);
         var mixPlan = mode == ScreenMode.LikeHome ? homePlan : plan;
-        var empty = mode == ScreenMode.Mixes && mixPlan.MixIds.Select(_view.Mixes.Find).All(m => m is null || screens.PicturesOf(m).Count == 0);
+        // 0.3.2: a channel still getting its first pictures — the mix is not empty, it is coming («Готую першу картинку…»).
+        var coming = mode == ScreenMode.Mixes && current is null && _view.App.Engine.Settings.AllChannels.Any(c => !_view.App.Engine.IsReady(c));
+        var empty = mode == ScreenMode.Mixes && !coming && mixPlan.MixIds.Select(_view.Mixes.Find).All(m => m is null || screens.PicturesOf(m).Count == 0);
         State = mode switch
         {
             ScreenMode.None => CardState.NotSet,
@@ -184,6 +189,8 @@ public sealed class ScreenCard : Border
             _ => current,
         };
         var path = _view.PathOf(shown);
+        // 0.3.2 (owner's note 0.3.1-dev пп. 19, 23; HANDOFF 18.8): set up, the first picture still coming.
+        Preparing = State == CardState.Mixes && shown is null && !External;
         if (State is CardState.NotSet or CardState.Off || path is null || External) ShowPlaceholder(State == CardState.NotSet);
         else ShowPicture(path);
         _bodyGrid.ColumnDefinitions = new ColumnDefinitions("Auto,*");
@@ -213,7 +220,7 @@ public sealed class ScreenCard : Border
                 _line1.Text = _view.NamesOf(plan.MixIds);
                 // The parts never break inside: a line breaks only after " · ".
                 var parts = new List<string> { T.Every(plan.IntervalMinutes), T.Get(plan.Order == QueueOrder.Newest ? "ord.newS" : "ord.randomS") };
-                if (screens.NextAt(_screen) is { } at)
+                if (!Preparing && screens.NextAt(_screen) is { } at)
                 {
                     var time = at < _view.Now ? _view.Now : at;
                     parts.Add(T.Get("scr.nextAt", ("time", T.Time(time))));
@@ -301,6 +308,22 @@ public sealed class ScreenCard : Border
         var icon = _view.Icon(External ? "Icon.info" : _screen == ScreenKind.Home ? "Icon.phone" : "Icon.lock", notSet ? 16 : 24, "Muted");
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         var content = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { icon } };
+        if (Preparing)
+        {
+            // HANDOFF 18.8: no dashes, a loader and «Готую першу картинку…».
+            var loader = _view.Icon("Icon.loader", 16, "Accent");
+            loader.HorizontalAlignment = HorizontalAlignment.Center;
+            loader.Classes.Add("spin");
+            var prep = new TextBlock { Name = "CardPreparing", Text = T.Get("scr.prep"), FontSize = 12, LineHeight = 16, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0) };
+            prep[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+            var box = new Border { Name = "CardPlaceholder", Width = w, Height = h, CornerRadius = new CornerRadius(14),
+                Child = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { loader, prep } } };
+            box[!Border.BackgroundProperty] = this.GetResourceObservable("Surface2").ToBinding();
+            _placeholder = box;
+            _thumbSlot.Content = box;
+            _thumbSlot.VerticalAlignment = VerticalAlignment.Top;
+            return;
+        }
         if (!notSet)
         {
             var label = new TextBlock { Text = State == CardState.Off ? T.Get("src.off") : External ? "" : T.Get("src.notSet"), FontSize = 12, LineHeight = 16, TextAlignment = TextAlignment.Center,
