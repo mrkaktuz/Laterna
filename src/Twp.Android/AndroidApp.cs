@@ -38,6 +38,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         engine.MasterNeed = AndroidWallpaperSetter.DisplaySize;
         engine.MastersHeld = () => host.TourRunning?.Invoke() == true;
         Notifications(engine, host);
+        Platform.DownloadNotice.Start(this, engine); // 0.3.5 (п. 4): the download in the shade
         // 0.3.0: the rotation job runs at the shortest interval of the screens that follow mixes.
         BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
         engine.SettingsApplied += _ => BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
@@ -97,7 +98,8 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         var version = build.Split('+')[0];
         var release = global::Android.OS.Build.VERSION.Release;
         var api = (int)global::Android.OS.Build.VERSION.SdkInt;
-        AppLog.Info($"Start Laterna {build} on Android {release} (API {api}).");
+        AppLog.Detail = AppLog.DetailFor(build); // 0.3.5: dev — everything, beta — events, stable — the needed and errors
+        AppLog.Key($"Start Laterna {build} on Android {release} (API {api}); log: {AppLog.Detail.ToString().ToLowerInvariant()}.");
         // A phone: portrait images and at least 15 minutes by default (owner's decision 26.11.2026).
         TwpSettings.PlatformOrientation = ImageOrientation.Portrait;
         TwpSettings.PlatformMinInterval = 15;

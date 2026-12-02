@@ -25,6 +25,7 @@ public sealed class RuleView : UserControl
     private readonly TextBlock _found = new() { Name = "RuleFound", FontSize = 13, LineHeight = 18, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly Button _create = new() { Name = "RuleCreate", Classes = { "primary" }, MinHeight = 44 };
     private readonly Border _footer;
+    private readonly Grid _liveHint = MixUi.Hint("RuleLiveHint", T.Get("rule.liveHint"), new Thickness(0, 0, 0, 8));
     private readonly StackPanel _chips = new() { Name = "RuleChannelChips" };
     private readonly TextBlock _noChans = new() { Name = "RuleNoChans", FontSize = 12, LineHeight = 16, IsVisible = false };
     private readonly StackPanel _newestPanel = new();
@@ -61,7 +62,9 @@ public sealed class RuleView : UserControl
         Grid.SetColumn(_create, 1);
         _create.IsVisible = creating;
         footGrid.Children.AddRange([_found, _create]);
-        _footer = new Border { Name = "RuleFooter", BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 10), Child = footGrid, MinHeight = 56 };
+        _footer = new Border { Name = "RuleFooter", BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 10), Child = new StackPanel { Children = { _liveHint, footGrid } }, MinHeight = 56 };
+        // 0.3.5 (HANDOFF 19): editing has no «Зберегти» — every change applies at once.
+        _liveHint.IsVisible = !creating && Valid;
         _footer[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         _footer[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
         var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
@@ -112,6 +115,7 @@ public sealed class RuleView : UserControl
         Dirty = true;
         _noChans.IsVisible = !Valid;
         _create.IsEnabled = Valid;
+        _liveHint.IsVisible = !_creating && Valid;
         if (now) { _debounce.Stop(); Apply(); }
         else { _debounce.Stop(); _debounce.Start(); }
     }
@@ -246,6 +250,7 @@ public sealed class RuleView : UserControl
         BuildPerRows();
         _noChans.IsVisible = !Valid;
         _create.IsEnabled = Valid;
+        _liveHint.IsVisible = !_creating && Valid;
     }
 
     private void BuildPerRows()

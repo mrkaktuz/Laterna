@@ -43,7 +43,7 @@ internal sealed class PickView : UserControl
         var hintText = MixUi.Muted(T.Get("pick.hint"));
         Grid.SetColumn(hintText, 1);
         _hint.Children.AddRange([MixUi.Icon("Icon.info", 16, "Muted"), hintText]);
-        _hint.IsVisible = _picked.Count == 0;
+        _hint.IsVisible = true; // 0.3.5 (owner): the tips stay
         _done.Content = T.Get("pick.done");
         _done.Click += (_, _) => DoneRequested?.Invoke(_picked.Chosen);
         var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
@@ -155,7 +155,6 @@ internal sealed class PickView : UserControl
             _sum.Text = T.Get("pick.sum", ("n", n), ("m", byChannel.Count));
             _sum[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
         }
-        if (n > 0) _hint.IsVisible = false;
         _chips.Children.Clear();
         foreach (var c in _channels) _chips.Children.Add(Chip(c, byChannel.GetValueOrDefault(c)));
     }

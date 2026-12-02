@@ -86,6 +86,8 @@ public sealed class PhoneShell : UserControl
     public PhoneShell()
     {
         Name = "PhoneShell";
+        // 0.3.5 (owner): a dev build logs every tap — what was tapped (its name, never its text) and on which page.
+        if (Twp.Core.AppLog.Verbose) AddHandler(PointerReleasedEvent, (_, e) => LogTap(e), RoutingStrategies.Tunnel, handledEventsToo: true);
         this[!BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         _back = new Button { Name = "PageBack", Classes = { "ghost" }, Width = 44, Height = 44, Padding = default,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
@@ -623,6 +625,22 @@ public sealed class PhoneShell : UserControl
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
         if (GoBack()) e.Handled = true;
+    }
+
+    private void LogTap(PointerReleasedEventArgs e)
+    {
+        try
+        {
+            string? name = null, type = null;
+            for (var v = e.Source as Visual; v is not null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
+            {
+                type ??= v.GetType().Name;
+                if (v is Control { Name: { Length: > 0 } n } c && c is not PhoneShell) { name = n; type = c.GetType().Name; break; }
+            }
+            var where = _modal.IsVisible ? "sheet" : Top?.Content?.GetType().Name ?? "-";
+            Twp.Core.AppLog.Debug($"Tap: {name ?? "?"} ({type ?? "?"}) on {where}.");
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }
     }
 
     private string? _loggedInsets;

@@ -60,9 +60,12 @@ internal sealed partial class PhoneUi
         [System.Text.Json.Serialization.JsonPropertyName("step")] public int Step { get; set; }
         /// <summary>0.3.2 (п. 35): the tour of a new install (not «Пройти тур знову» / «Почати з нуля»).</summary>
         [System.Text.Json.Serialization.JsonPropertyName("fresh")] public bool Fresh { get; set; }
+        /// <summary>0.3.5 (owner's note 0.3.4-dev п. 3): the mixes there before «Пройти тур знову» — they do not count.</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("before")] public List<string>? Before { get; set; }
     }
 
     private bool _tourFresh;
+    private HashSet<string> _tourBefore = [];
 
     private void LoadTour()
     {
@@ -78,7 +81,7 @@ internal sealed partial class PhoneUi
         }
         try
         {
-            if (File.Exists(Tour31File) && JsonSerializer.Deserialize<TourState>(File.ReadAllText(Tour31File)) is { } s && s.Step is >= 0 and <= Tour31Steps) { _tour31 = s.Step; _tourFresh = s.Fresh; }
+            if (File.Exists(Tour31File) && JsonSerializer.Deserialize<TourState>(File.ReadAllText(Tour31File)) is { } s && s.Step is >= 0 and <= Tour31Steps) { _tour31 = s.Step; _tourFresh = s.Fresh; _tourBefore = [.. s.Before ?? []]; }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { AppLog.Warn($"Tour state not read ({ex.GetType().Name})."); }
     }
@@ -93,7 +96,7 @@ internal sealed partial class PhoneUi
             {
                 // Never half a file (a killed write would lose the tour): a temp file moved into place.
                 var tmp = Tour31File + ".tmp";
-                File.WriteAllBytes(tmp, JsonSerializer.SerializeToUtf8Bytes(new TourState { Step = step.Value, Fresh = _tourFresh }));
+                File.WriteAllBytes(tmp, JsonSerializer.SerializeToUtf8Bytes(new TourState { Step = step.Value, Fresh = _tourFresh, Before = _tourBefore.Count > 0 ? [.. _tourBefore] : null }));
                 File.Move(tmp, Tour31File, overwrite: true);
             }
         }
@@ -186,6 +189,9 @@ internal sealed partial class PhoneUi
         _firstShownAt = null;
         _firstStartNow = false;
         _tourFresh = false;
+        // 0.3.5 (owner's note 0.3.4-dev п. 3): the mixes made in an earlier tour do not count — a repeat makes its own,
+        // or every step was skipped as done.
+        _tourBefore = [.. MixesOrThrow.All.Select(m => m.Id)];
         SaveTour(step);
         StartTour31();
     }
@@ -251,7 +257,7 @@ internal sealed partial class PhoneUi
 
     private static List<string> BwErrors(MixRule r) => [.. BwChecks(r).Where(c => !c.Ok).Select(c => c.Error)];
 
-    private Mix? BwMix => MixesOrThrow.All.FirstOrDefault(m => m.Auto && m.Rule is { } r && BwRule(r));
+    private Mix? BwMix => MixesOrThrow.All.FirstOrDefault(m => m.Auto && m.Rule is { } r && BwRule(r) && !_tourBefore.Contains(m.Id));
 
     private static List<(string Key, bool Ok, string Error)> PickChecks(IReadOnlyList<ChannelImage> picked)
     {
@@ -265,20 +271,21 @@ internal sealed partial class PhoneUi
         ];
     }
 
-    private Mix? PickMix => MixesOrThrow.All.FirstOrDefault(m => !m.Auto && m.Manual.Count > 0 && PickChecks(m.Manual).All(c => c.Ok));
+    private Mix? PickMix => MixesOrThrow.All.FirstOrDefault(m => !m.Auto && m.Manual.Count > 0 && PickChecks(m.Manual).All(c => c.Ok) && !_tourBefore.Contains(m.Id));
 
     private List<(string Key, bool Ok, string Error)> ScreenChecks(ScreenKind s, ScreenMode mode, IReadOnlyList<string> mixes, QueueOrder order, int interval)
     {
         var list = new List<(string, bool, string)> { ("tr.c.what", mode == ScreenMode.Mixes, T.Get("tr.e.what")) };
         if (s == ScreenKind.Home)
         {
-            list.Add(("tr.c.oneH", mixes.Count == 1, T.Get("tr.e.one")));
+            // 0.3.5 (п. 3): the tour's own mix (step 3), not any one.
+            list.Add(("tr.c.tourMix", mixes.Count == 1 && mixes[0] == PickMix?.Id, T.Get("tr.e.tourMix", ("name", PickMix?.Name ?? PickName))));
             list.Add(("tr.c.ordH", order == QueueOrder.Random, T.Get("tr.e.ordH"))); // 0.3.3 (п. 12): the text names «Випадково»
             list.Add(("tr.c.intH", interval == 60, T.Get("tr.e.intH"))); // 0.3.2 (пп. 18а, 21а): the text names "every hour"
             return list;
         }
         var home = ScreensOrThrow.PlanOf(ScreenKind.Home);
-        list.Add(("tr.c.one", mixes.Count == 1 && !(home.MixIds.Count == 1 && home.MixIds[0] == mixes[0]), mixes.Count != 1 ? T.Get("tr.e.one") : T.Get("tr.e.sameMix")));
+        list.Add(("tr.c.tourMix", mixes.Count == 1 && mixes[0] == BwMix?.Id, T.Get("tr.e.tourMix", ("name", BwMix?.Name ?? BwName)))); // step 2's (so not Home's)
         list.Add(("tr.c.ord", order != home.Order, T.Get("tr.e.sameOrd")));
         list.Add(("tr.c.int", interval != home.IntervalMinutes, T.Get("tr.e.sameInt", ("every", IntervalText(home.IntervalMinutes)))));
         return list;
@@ -286,7 +293,11 @@ internal sealed partial class PhoneUi
 
     private static string IntervalText(int minutes) => minutes % 60 == 0 ? T.Plural("every.hour", minutes / 60) : T.Plural("every.min", minutes);
 
-    private bool HomeOk() => ScreensOrThrow.PlanOf(ScreenKind.Home) is { Mode: ScreenMode.Mixes } p && p.MixIds.Count == 1 && p.IntervalMinutes == 60 && p.Order == QueueOrder.Random;
+    private bool HomeOk()
+    {
+        var p = ScreensOrThrow.PlanOf(ScreenKind.Home);
+        return ScreenChecks(ScreenKind.Home, p.Mode, p.MixIds, p.Order, p.IntervalMinutes).All(c => c.Item2);
+    }
 
     private bool LockOk()
     {
@@ -421,7 +432,7 @@ internal sealed partial class PhoneUi
             {
                 if (BwMix is not null) { Next(3); return null; }
                 TourNewMix = (FreeName(BwName), false);
-                TourNewMixCheck = pick => { if (pick) { _tourError = T.Get("tr.s2c", ("button", LabelOf("NewMixGo", T.Get("new.next")))); TourTick(); } return !pick; };
+                TourNewMixCheck = pick => { if (pick) TourError("tr.e.kindNew", T.Get("tr.e.kindNew")); return !pick; };
                 TourRuleCheck = r => TourCheck(BwChecks(r));
                 if (RulePage is { } rule && shell.Top?.Content == rule)
                     return shell.ModalOpen ? null : new Scene("2form", CardKind.Top, "RuleCreate", title, T.Get("tr.s2d", ("button", T.Get("new.create"))), BwChecks(rule.Current), T.Get("new.create"));
@@ -434,7 +445,7 @@ internal sealed partial class PhoneUi
             {
                 if (PickMix is not null) { Next(4); return null; }
                 TourNewMix = (FreeName(PickName), true);
-                TourNewMixCheck = pick => { if (!pick) { _tourError = T.Get("tr.s3b", ("button", LabelOf("NewMixGo", T.Get("new.pickGo")))); TourTick(); } return pick; };
+                TourNewMixCheck = pick => { if (!pick) TourError("tr.e.kindPick", T.Get("tr.e.kindPick")); return pick; };
                 PickDone = v => TourCheck(PickChecks(v.Picked));
                 if (PickPage is { } pick && shell.Top?.Content == pick)
                 {
@@ -501,11 +512,18 @@ internal sealed partial class PhoneUi
     {
         var bad = checks.FirstOrDefault(c => !c.Ok);
         if (bad.Key is null) { _tourError = null; return true; }
-        _tourError = bad.Error;
+        TourError(bad.Key, bad.Error);
+        return false;
+    }
+
+    /// <summary>A wrong action on a tour card: the card opens with the error (red, its own text — never the card's).</summary>
+    private void TourError(string key, string error)
+    {
+        _tourError = error;
         _tourFolded = false;
         _tourScene = null; // draw again
+        AppLog.Info($"Tour step {_tour31}: not yet ({key}).");
         Avalonia.Threading.Dispatcher.UIThread.Post(TourTick);
-        return false;
     }
 
     // ---- drawing ----------------------------------------------------------------------------------------------------
@@ -524,7 +542,8 @@ internal sealed partial class PhoneUi
     {
         var size = Shell.Bounds.Size;
         if (scene is null || size.Width <= 0) { Shell.SetTour(null); Shell.TourTop = 0; Tour31Card = null; Tour31Target = null; _tourScene = null; return; }
-        if (scene.Id != _tourSceneId) { _tourSceneId = scene.Id; _tourFolded = false; }
+        // 0.3.5 (a tester's note): an error belongs to the card it was made on — the next card of the step starts clean.
+        if (scene.Id != _tourSceneId) { _tourSceneId = scene.Id; _tourFolded = false; _tourError = null; AppLog.Debug($"Tour card {scene.Id}."); }
         if (scene.Kind != CardKind.Top) Shell.TourTop = 0;
         var target = scene.Target is { } t ? Find(t) : null;
         if (target is not null && scene.Kind == CardKind.Float) target.BringIntoView();
@@ -631,7 +650,8 @@ internal sealed partial class PhoneUi
 
     private Border Card(double width, Control child, string name)
     {
-        var card = new Border { Name = name, Width = width, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Child = child,
+        var card = new Border { Name = name, Width = Math.Max(1, width), // 0.3.5: the window comes back as 1×1 for a moment (a tester's log: -31)
+            CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Child = child,
             BoxShadow = BoxShadows.Parse("0 8 24 0 #33000000") };
         card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = card.GetResourceObservable(Shell.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? "BorderStrong" : "Border").ToBinding();

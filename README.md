@@ -138,7 +138,8 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   beta or dev (Diagnostics). Turn checking off in **Settings → Check for updates**.
 - **Notifications** (0.3.1): «New wallpapers» after the channels bring new posts and «New versions» — local, with no
   server. Laterna asks for the permission only from its card or a switch in the settings; turn them off there or in
-  Android's settings.
+  Android's settings. While pictures download in the background (0.3.5), a quiet ongoing notification shows the
+  progress — this is how Android lets the download go on when Laterna is not on the screen.
 - **Pictures on the phone** (0.3.1): a big picture is kept as a copy scaled to your screen (nothing your screen can show is
   lost; 0.3.2: JPEG at quality 95, PNG stays PNG), so the cache holds more — up to 10 channels × 500 pictures, roughly
   5–10 GB; the cache limit is 10 GB on a new install (0.3.2; an existing one keeps its own) and the downloads always

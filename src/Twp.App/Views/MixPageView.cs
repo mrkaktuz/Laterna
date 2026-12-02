@@ -164,6 +164,8 @@ public sealed class MixPageView : UserControl
         var countRow = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), ItemSpacing = 8, LineSpacing = 4, Children = { countText } };
         if (MixUi.ScreenChip(_screens, mix.Id) is { } chip) countRow.Children.Add(chip);
         _top.Children.Add(countRow);
+        // 0.3.5 (HANDOFF 19): a picture is removed in its view («Ще»), the grid has no menu.
+        if (all.Count > 0) _top.Children.Add(MixUi.Hint("MixRemoveHint", T.Get("mix.removeHint"), new Thickness(0, 8, 0, 0)));
         if (_filters is null)
         {
             _filters = BuildFilters();

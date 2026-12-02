@@ -232,6 +232,43 @@ public sealed class Screens
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// 0.3.5 (a tester's note on 0.3.4-dev): a picture taken out of a mix by hand. A screen that follows that mix and no
+    /// longer gets the picture from any of its mixes drops it from its "Back" history, and moves on now if it shows it
+    /// (it stayed the wallpaper and came back with "Back"). A screen that still gets it from another mix keeps it.
+    /// </summary>
+    public async Task PictureLeftMixAsync(string mixId, string key)
+    {
+        var screens = new[] { ScreenKind.Home, ScreenKind.Lock }.Where(s => MixIdsOf(s).Contains(mixId)).ToList();
+        // Outside the gate: the mixes' pictures are worked out from the engine.
+        screens.RemoveAll(s => MixIdsOf(s).Select(_mixes.Find).OfType<Mix>().Any(m => PicturesOf(m).Any(i => i.Key == key)));
+        if (screens.Count == 0) return;
+        var move = new List<ScreenKind>();
+        lock (_gate)
+            foreach (var s in screens)
+            {
+                var d = Data(s);
+                if (d.Queue.PlannedKey == key) d.Queue.PlannedKey = d.Queue.PlannedMix = null;
+                if (d.Current?.Key == key)
+                {
+                    move.Add(s);
+                    if (d.Cursor >= 0 && d.Cursor < d.History.Count - 1) d.History.RemoveRange(d.Cursor + 1, d.History.Count - d.Cursor - 1);
+                }
+            }
+        Save();
+        foreach (var s in move) await NextAsync(s);
+        lock (_gate)
+            foreach (var d in screens.Select(Data))
+                for (var i = d.History.Count - 1; i >= 0; i--)
+                    if (d.History[i].Key == key && d.Current?.Key != key)
+                    {
+                        d.History.RemoveAt(i);
+                        if (d.Cursor >= i) d.Cursor--;
+                    }
+        Save();
+        Changed?.Invoke();
+    }
+
     /// <summary>Which screens follow a mix now (the lock screen "like home" follows the home screen's).</summary>
     public (bool Home, bool Lock) Using(string mixId)
     {

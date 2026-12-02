@@ -143,7 +143,7 @@ public class PhoneMixesTests
         Assert.Equal(WallpaperFit.Stretch, screens.PlanOf(ScreenKind.Home).SingleFit);
         Assert.Equal(["new"], screens.MixesBefore(ScreenKind.Home));
         Wait.Until(() => ui.Shell.ToastForTests == T.Get("put.doneHome"), 5);
-        Assert.False(view.HintShown);                                       // the hint goes after the first "Set"
+        Assert.True(view.HintShown);                                        // 0.3.5 (owner): the tip stays after "Set"
         // The lock screen: no warning when it follows nothing.
         screens.SetMode(ScreenKind.Lock, ScreenMode.Off);
         Click(Find<Button>(view, "ViewerSet"));

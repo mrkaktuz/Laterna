@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- 0.3.5 (dev, Android): the notes of the 0.3.4-dev run and a tester's. The download in the background is also an
+  ongoing notification in the shade («Докачую картинки», N of M · @channel, a bar; a quiet channel of its own) — a
+  dataSync foreground service, so Android keeps the process while pictures come; it starts with the app on screen
+  and stops when the download ends or waits (Wi-Fi, space); Android 15 limits it to 6 h a day. A client made for a
+  sign-in is watched too: when it broke, no new one was made and every request failed until a restart («cannot show
+  the pictures»). A repeat tour («Пройти тур знову») counts only the mixes it makes («Чорно-білі 2», «Вибрані 2») —
+  it no longer skips its steps — and step 5 wants the tour's own mixes. The tour's errors have their own text (no
+  longer the card's) and go with the card. A picture taken out of a mix a screen follows leaves the screen (it moves
+  on) and its "Back". The new mix sheet keeps «Що брати» while the keyboard is open. The tips stay (no «Показати
+  підказки знову») and there are six more (Wallpaper, Channels, Mixes, a mix's page, a rule, Pick). The screen cards
+  say «Добірка: …». The log follows the build — dev: everything and every tap (a name, never typed text) and the
+  connection events; beta: the app's events; stable: the start, warnings and errors — up to 50 MB (two files of
+  25 MB), saved as a stream. A tour card is never narrower than 1 px (the window comes back as 1×1 for a moment).
+  Not reviewed by the team (owner's call: speed).
 - 0.3.4 (dev, Android): more notes of the 0.3.2/0.3.3 run. A cut file transfer no longer resets the whole Telegram
   client (that cut every other transfer too) — only the file is tried again, and a sync goes on past a file cut twice
   (it gives up only when files are cut one after another); the log says when Android's default network changes (Wi-Fi /

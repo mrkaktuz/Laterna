@@ -38,6 +38,13 @@ public sealed partial class WTelegramSource : ITelegramSource
         // Library log: warnings and errors only, through our redacting log. Never write to console.
         Helpers.Log = (level, message) =>
         {
+            // 0.3.5: a dev build also keeps the library's info lines (connects, disconnects, DC moves — the cuts are
+            // looked for); never its debug lines (every request).
+            if (level == 2 && AppLog.Verbose && !LibraryLogThrottle.ShouldSkip(message, DateTime.UtcNow))
+            {
+                AppLog.Debug("mtproto: " + RedactLibraryMessage(WithoutStackTrace(message)));
+                return;
+            }
             if (level < 3) return;
             // Routine protocol events the library reports as warnings.
             if (message.Contains("Server salt has changed", StringComparison.Ordinal)) return;

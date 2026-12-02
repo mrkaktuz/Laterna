@@ -19,7 +19,7 @@ internal sealed partial class PhoneUi
     {
         var size = TopLevel.GetTopLevel(Shell)?.ClientSize ?? Shell.Bounds.Size;
         var r = anchor.TransformToVisual(Shell) is { } m ? new Rect(anchor.Bounds.Size).TransformToAABB(m) : new Rect(size.Width / 2, size.Height / 2, 0, 0);
-        var card = new Border { Name = name, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Width = Math.Min(width, size.Width - 16), ClipToBounds = true,
+        var card = new Border { Name = name, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Width = Math.Max(1, Math.Min(width, size.Width - 16)), ClipToBounds = true,
             BoxShadow = BoxShadows.Parse("0 8 24 0 #33000000"), Child = items };
         card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();

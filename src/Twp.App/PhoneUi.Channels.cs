@@ -28,8 +28,6 @@ internal sealed partial class PhoneUi
     /// <summary>"Add from channels" of a static mix: the next channel page opens choosing, with this mix ticked in the sheet.</summary>
     private string? _addTarget;
 
-    private string SelectHintMarker => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_app.Host.Paths.TourFile)!, "select-hint.done");
-
     private PhonePage ChannelsTabPage()
     {
         var view = new ChannelsView(_app, ScreensOrThrow, MixesOrThrow);
@@ -65,7 +63,7 @@ internal sealed partial class PhoneUi
     {
         var screens = ScreensOrThrow;
         var mixes = MixesOrThrow;
-        var view = new ChannelMixPageView(_app, screens, mixes, channel, hint: !File.Exists(SelectHintMarker));
+        var view = new ChannelMixPageView(_app, screens, mixes, channel, hint: true /* 0.3.5 (owner): the tips stay */);
         _channelPage = view; // 0.3.1: its «Індексую…» line follows the engine
         ChannelMix = view;
         var gallery = view.Gallery;
@@ -83,11 +81,6 @@ internal sealed partial class PhoneUi
         {
             Shell.RefreshBar();
             if (!on) _addTarget = null; // "Add from channels" ends with the choice (added or left)
-            if (on && !File.Exists(SelectHintMarker))
-            {
-                try { File.WriteAllBytes(SelectHintMarker, []); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Hint marker not written ({ex.GetType().Name})."); }
-            }
         };
         view.SelectionMenuRequested += anchor => ShowSelectionMenu(view, anchor);
         view.Strip.ColorsRequested += () => ShowColorSheet(view.Strip.Colors, view.Strip.SetColors);

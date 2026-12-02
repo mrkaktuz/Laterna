@@ -560,6 +560,9 @@ public sealed class AppController : IAsyncDisposable
         {
             AppLog.Warn($"Session not saved as signed in ({ex.GetType().Name}); a new sign-in may be needed after a restart.");
         }
+        // 0.3.5 (a tester's log 02.12): a client made for the sign-in was not watched — when it broke, no new one was
+        // made and every call failed until the app was restarted («не може відобразити картинки»).
+        Watch(source);
         Engine.SetSource(source);
         Phone?.ShowHome();
         UpdateUi();

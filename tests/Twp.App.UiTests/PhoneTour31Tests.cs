@@ -183,7 +183,7 @@ public class PhoneTour31Tests
         Tick(ui, () => ui.Tour31Target == ui.ScreensTab?.LockCard.ChangeButton);
         Click(ui.ScreensTab!.LockCard.ChangeButton);
         Change(ScreenKind.Lock, picked.Id, QueueOrder.Newest, 180);
-        Assert.Equal(T.Get("tr.e.sameMix"), ui.Tour31Error);               // the same mix as home: not saved
+        Assert.Equal(T.Get("tr.e.tourMix", ("name", app.Host.Mixes!.All.Single(m => m.Auto).Name)), ui.Tour31Error); // home's mix: not saved
         Assert.NotEqual(ScreenMode.Mixes, app.Host.Screens!.PlanOf(ScreenKind.Lock).Mode);
         var bw = app.Host.Mixes!.All.Single(m => m.Auto).Id;
         Change(ScreenKind.Lock, bw, QueueOrder.Random, 180);
@@ -220,6 +220,33 @@ public class PhoneTour31Tests
         Assert.Equal(3, ui2.Tour31Step);
         Assert.Contains(TwpSettings.TourChannel, app2.Engine.Settings.AllChannels);
         Assert.Single(app2.Host.Mixes!.All);
+        Stop(app2, win2);
+    });
+
+    [Fact] // 0.3.5 (owner's note 0.3.4-dev п. 3): a repeat tour does not count the mixes made before — step 2 is not skipped
+    public void ARepeatTourMakesItsOwnMixes() => OnPhone(dir =>
+    {
+        var (app, ui, win, _) = NewInstall(dir);
+        Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourMain"), 40);
+        Click(TourButton(ui, "TourMain"));
+        Step1(app, ui);
+        Step2(app, ui);
+        Assert.Equal(3, ui.Tour31Step);
+        ui.Shell.SwitchTab(NavTab.Wallpapers);
+        ui.Shell.PopToRoot();
+        ui.RestartTour(2);
+        Tick(ui, () => ui.Tour31Target?.Name is "NavMixes" or "MixAdd");
+        Assert.Equal(2, ui.Tour31Step);                                     // «Чорно-білі» of the first tour does not count
+        Stop(app, win);
+        var app2 = Fakes.Controller(dir, screens: true);                    // and after a restart of the app
+        var (_, ui2, win2) = PhoneStateTests.Phone(dir, 360, 800, controller: app2);
+        ui2.ShowHome();
+        Tick(ui2, () => ui2.Tour31Target?.Name is "NavMixes" or "MixAdd");
+        Assert.Equal(2, ui2.Tour31Step);
+        Click(Find<Button>(ui2.Shell, "NavMixes"));
+        Tick(ui2, () => ui2.Tour31Target?.Name == "MixAdd");
+        Click(Find<Button>(ui2.Shell, "MixAdd"));
+        Assert.Equal(T.Get("tr.nameBw") + " 2", Find<TextBox>(ui2.SheetForTests!, "NewMixName").Text);
         Stop(app2, win2);
     });
 

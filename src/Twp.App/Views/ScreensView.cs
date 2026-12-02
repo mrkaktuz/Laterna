@@ -21,6 +21,7 @@ public sealed class ScreensView : UserControl
     private readonly Screens _screens;
     private readonly MixStore _mixes;
     private readonly StackPanel _body = new() { Name = "ScreensBody", Margin = new Thickness(16, 4, 16, 16) };
+    private readonly Grid _tapHint = MixUi.Hint("ScreensTapHint", T.Get("scr.tapHint"), new Thickness(4, 12, 4, 0));
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _banners = new() { Name = "Banners", Spacing = 12 };
     // 0.3.1 (32t): the notifications' offer card, set by the page (once).
@@ -49,7 +50,7 @@ public sealed class ScreensView : UserControl
         _home = new ScreenCard(this, ScreenKind.Home);
         _lock = new ScreenCard(this, ScreenKind.Lock);
         _intro = BuildIntro();
-        _body.Children.AddRange([_banners, _offer, _intro, _home, _lock]);
+        _body.Children.AddRange([_banners, _offer, _intro, _home, _lock, _tapHint]);
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Content = _scroll;
         _screens.Changed += OnChanged;
@@ -139,6 +140,8 @@ public sealed class ScreensView : UserControl
         UpdateIntro(sync);
         _home.Update();
         _lock.Update();
+        // 0.3.5 (HANDOFF 19): a thumbnail opens the screen's pictures (it does not look like a button).
+        _tapHint.IsVisible = !_intro.IsVisible && (_home.HasPicture || _lock.HasPicture);
     }
 
     internal DateTimeOffset Now => NowForTests ?? DateTimeOffset.Now;

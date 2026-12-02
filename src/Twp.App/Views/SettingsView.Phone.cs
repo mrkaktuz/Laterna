@@ -327,7 +327,6 @@ public partial class SettingsView
     internal bool DiagnosticsShown => _diagnostics?.IsVisible == true;
 
     /// <summary>0.3.0 (31u2): "Show tips again" — the tour, the view's hint and the choosing hint come back.</summary>
-    public event Action? HintsRequested;
 
     // ---- 0.3.1 (В10, 32s1, 32t2): «Сповіщення» — two switches; off in Android → off here with a way to its settings ----
 
@@ -473,29 +472,15 @@ public partial class SettingsView
 
     private Border HintsCard()
     {
-        var text = new TextBlock { Text = T.Get("gs.hints"), FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
-        text[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
-        var icon = new LineIcon { Size = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        icon[!LineIcon.DataProperty] = this.GetResourceObservable("Icon.help").ToBinding();
-        icon[!LineIcon.ForegroundProperty] = this.GetResourceObservable("Text").ToBinding();
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        Grid.SetColumn(text, 1);
-        grid.Children.AddRange([icon, text]);
-        var b = new Button { Name = "ShowHints", Content = grid, MinHeight = 52, Padding = new Thickness(16, 0), Background = Avalonia.Media.Brushes.Transparent,
-            BorderThickness = default, CornerRadius = default, HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
-        Avalonia.Automation.AutomationProperties.SetName(b, T.Get("gs.hints"));
-        b.Click += (_, _) => HintsRequested?.Invoke();
-        // 0.3.1 (32s1): «Пройти тур знову» first; off with 19+ mixes (the tour makes two).
+        // 0.3.1 (32s1): «Пройти тур знову»; off with 19+ mixes (the tour makes two). 0.3.5 (owner): «Показати підказки знову»
+        // is gone — the tips stay always.
         var count = _app.Host.Mixes?.All.Count ?? 0;
         var full = count >= Twp.Core.Mixes.Mix.MaxCustom - 1;
         var tour = Row("TourAgain", "Icon.route", T.Get("gs.tour"), "Text", full ? T.Get("gs.tourFull", ("n", count)) : null, () => TourRequested?.Invoke());
         tour.IsEnabled = !full;
         if (full) tour.Opacity = 0.5;
-        var line = new Border { Height = 1 };
-        line[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
         var card = new Border { Name = "HintsCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true,
-            Child = new StackPanel { Children = { tour, line, b } } };
+            Child = new StackPanel { Children = { tour } } };
         card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
         return card;

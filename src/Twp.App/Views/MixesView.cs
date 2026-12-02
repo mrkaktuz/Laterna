@@ -150,6 +150,17 @@ internal static class MixUi
 
     public static TextBlock Muted(string text, double size = 12, double line = 16) =>
         new() { Text = text, FontSize = size, LineHeight = line, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } };
+
+    /// <summary>0.3.5 (HANDOFF 19): a tip that stays — info 16 + 12/16 Muted, no frame.</summary>
+    public static Grid Hint(string name, string text, Thickness margin)
+    {
+        var t = Muted(text);
+        t.Name = name + "Text";
+        Grid.SetColumn(t, 1);
+        var g = new Grid { Name = name, ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8, Margin = margin };
+        g.Children.AddRange([Icon("Icon.info", 16, "Muted"), t]);
+        return g;
+    }
 }
 
 /// <summary>0.3.0 (Д11б, Д; 31k): the "Mixes" tab — the built-in ones, then the person's own, and "New mix".</summary>
@@ -171,7 +182,8 @@ public sealed class MixesView : UserControl
         var card = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), ClipToBounds = true, Child = _rows };
         card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();
-        _body = new StackPanel { Margin = new Thickness(16, 4, 16, 16), Children = { card } };
+        // 0.3.5 (HANDOFF 19): where a mix goes on a screen (its page has no such action).
+        _body = new StackPanel { Margin = new Thickness(16, 4, 16, 16), Children = { card, MixUi.Hint("MixPutHint", T.Get("mix.putHint"), new Thickness(4, 12, 4, 0)) } };
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Content = _scroll;
         _mixes.Changed += OnChanged;

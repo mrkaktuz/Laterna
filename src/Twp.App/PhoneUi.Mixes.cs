@@ -218,13 +218,8 @@ internal sealed partial class PhoneUi
         go.Content = label;
         var sheet = Sheet("NewMixSheet", T.Get("new.title"), content, foot);
         SheetForTests = sheet;
-        // The keyboard covers the half of the screen: the choices go while it is open (31k3).
-        if (TopLevel.GetTopLevel(Shell)?.InputPane is { } pane)
-        {
-            void OnPane(object? s, Avalonia.Controls.Platform.InputPaneStateEventArgs e) => how.IsVisible = e.NewState != Avalonia.Controls.Platform.InputPaneState.Open;
-            pane.StateChanged += OnPane;
-            sheet.DetachedFromVisualTree += (_, _) => pane.StateChanged -= OnPane;
-        }
+        // 0.3.5 (owner's note 0.3.4-dev п. 1): the choices no longer go while the keyboard is open (31k3 hid them — it
+        // looked as if the sheet had no settings). The sheet stands above the keyboard; what does not fit scrolls.
         Shell.ModalBack = () => { CloseSheet(); return true; };
         Shell.ShowModal(sheet, CloseSheet);
         // 0.3.2 (owner's note 0.3.1-dev пп. 8, 11): in the tour the name is filled in — no keyboard over «Що брати».
@@ -493,11 +488,9 @@ internal sealed partial class PhoneUi
 
     // ---- the view of a mix (31n) --------------------------------------------------------------------------------
 
-    private string ViewHintMarker => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_app.Host.Paths.TourFile)!, "view-hint.done");
-
     internal void ShowMixViewer(Mix? mix, IReadOnlyList<ChannelImage> pictures, int index, string? title = null)
     {
-        var view = new MixViewer(_app, mix, pictures, index) { HintShown = !File.Exists(ViewHintMarker) };
+        var view = new MixViewer(_app, mix, pictures, index) { HintShown = true } /* 0.3.5 (owner): the tips stay */;
         MixView = view;
         view.SetRequested += image => ShowPut(image, view.Mix?.Fit ?? WallpaperFit.Fill,
             view.Mix is { } m ? T.Get("put.fitHelp", ("name", MixUi.NameOf(m))) : T.Get("put.fitHelpCh"), view);
@@ -620,12 +613,6 @@ internal sealed partial class PhoneUi
         if (!ok) { Shell.ShowToast(T.Get("put.fail")); return; }
         AppLog.Info($"Picture set from a mix's view ({string.Join(" + ", targets).ToLowerInvariant()}).");
         Shell.ShowToast(T.Get(targets.Length == 2 ? "put.doneBoth" : targets[0] == ScreenKind.Home ? "put.doneHome" : "put.doneLock"));
-        if (!File.Exists(ViewHintMarker))
-        {
-            try { File.WriteAllBytes(ViewHintMarker, []); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Hint marker not written ({ex.GetType().Name})."); }
-            if (view is not null) view.HintShown = false;
-        }
         _screensView?.Update();
     }
 
@@ -721,6 +708,7 @@ internal sealed partial class PhoneUi
                 var wasManual = mixes.Find(mix.Id)?.Manual.Any(i => i.Key == image.Key) == true;
                 mixes.Take(mix.Id, [image]);
                 view.Replace(ScreensOrThrow.PicturesOf(mixes.Find(mix.Id) ?? mix));
+                _ = ScreensOrThrow.PictureLeftMixAsync(mix.Id, image.Key); // 0.3.5: not the wallpaper, not in "Back" any more
                 Shell.ShowToast(T.Get("view.removed", ("name", MixUi.NameOf(mix))), T.Get("view.undo"), () =>
                 {
                     // Back as it was: added by hand again, or given by the rule again (not added by hand).

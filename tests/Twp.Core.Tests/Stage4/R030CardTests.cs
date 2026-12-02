@@ -158,6 +158,29 @@ public class R030CardTests
         Assert.Equal("new", s.CurrentMixOf(ScreenKind.Home));
     }
 
+    [Fact] // 0.3.5 (a tester's note): a picture taken out of the mix a screen follows — not the wallpaper, not in "Back"
+    public async Task APictureTakenOutOfTheMixLeavesTheScreen()
+    {
+        var (f, s, m) = await Ready();
+        await using var _f = f;
+        s.FollowMixes(ScreenKind.Home, ["new"], 30, QueueOrder.Newest);
+        await f.SyncAsync();
+        await s.ChangeIfDueAsync();
+        Assert.True(await s.NextAsync(ScreenKind.Home));
+        Assert.True(await s.NextAsync(ScreenKind.Home));
+        var middle = s.PeekPrevious(ScreenKind.Home)!;
+        var shown = s.CurrentOf(ScreenKind.Home)!;
+        m.Take("new", [middle]);
+        await s.PictureLeftMixAsync("new", middle.Key);                     // not shown: only out of the history
+        Assert.Equal(shown.Key, s.CurrentOf(ScreenKind.Home)!.Key);
+        Assert.NotEqual(middle.Key, s.PeekPrevious(ScreenKind.Home)?.Key);
+        m.Take("new", [shown]);
+        await s.PictureLeftMixAsync("new", shown.Key);                      // shown: the screen moves on
+        Assert.NotEqual(shown.Key, s.CurrentOf(ScreenKind.Home)!.Key);
+        for (var i = 0; i < 5 && await s.BackAsync(ScreenKind.Home); i++)
+            Assert.DoesNotContain(s.CurrentOf(ScreenKind.Home)!.Key, new[] { shown.Key, middle.Key });
+    }
+
     [Fact] // 31m7: a mix's way of placing changed — the picture a screen took from it is put again at once
     public async Task ANewWayOfPlacingIsAppliedAtOnce()
     {

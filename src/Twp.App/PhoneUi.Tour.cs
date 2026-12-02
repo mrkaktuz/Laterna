@@ -73,18 +73,6 @@ internal sealed partial class PhoneUi
             Avalonia.Threading.DispatcherPriority.Background);
     }
 
-    /// <summary>0.3.0 (31u2): "Show tips again" — the tour of the tabs (when "Wallpapers" opens next), the view's and the choosing hints.</summary>
-    internal void ShowHintsAgain()
-    {
-        var dir = System.IO.Path.GetDirectoryName(_app.Host.Paths.TourFile)!;
-        foreach (var name in new[] { "view-hint.done", "select-hint.done" }) // 0.3.1: the tabs' tour is the whole tour now (Settings → «Пройти тур знову»)
-        {
-            try { File.Delete(System.IO.Path.Combine(dir, name)); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Twp.Core.AppLog.Warn($"Hint marker not removed ({ex.GetType().Name})."); }
-        }
-        Shell.ShowToast(T.Get("gs.hintsDone"));
-    }
-
     private void Place(string key, int step, int total, Control target, bool round, bool above, Action? next, Action close)
     {
         var size = TopLevel.GetTopLevel(Shell)?.ClientSize ?? Shell.Bounds.Size;
@@ -128,7 +116,7 @@ internal sealed partial class PhoneUi
         Grid.SetColumn(dots, 1);
         Grid.SetColumn(nextButton, 2);
         buttons.Children.AddRange([skip, dots, nextButton]);
-        var card = new Border { Name = "TourCard", CornerRadius = new CornerRadius(16), Padding = new Thickness(16, 16, 8, 8), Width = size.Width - 32, BorderThickness = new Thickness(1),
+        var card = new Border { Name = "TourCard", CornerRadius = new CornerRadius(16), Padding = new Thickness(16, 16, 8, 8), Width = Math.Max(1, size.Width - 32), BorderThickness = new Thickness(1),
             Child = new StackPanel { Children = { head, body, buttons } } };
         card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();

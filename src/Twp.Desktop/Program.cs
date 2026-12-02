@@ -55,7 +55,8 @@ internal static class Program
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
         // Full version for the log (e.g. 0.0.1-test.12+commit), so a test build can be told apart.
         var build = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? version;
-        AppLog.Info($"Start Laterna {build} on {Environment.OSVersion.VersionString}.");
+        AppLog.Detail = AppLog.DetailFor(build); // 0.3.5
+        AppLog.Key($"Start Laterna {build} on {Environment.OSVersion.VersionString}; log: {AppLog.Detail.ToString().ToLowerInvariant()}.");
         // A new installation (no settings.json yet, or a damaged one) starts with the default channel list (I8 Ф3); an
         // existing file, also one of 0.1.0 without "channels", keeps its own channels.
         var settings = new SettingsStore(paths.SettingsFile).LoadOrCreate();

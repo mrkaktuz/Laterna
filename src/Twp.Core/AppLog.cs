@@ -7,7 +7,8 @@ public static partial class AppLog
 {
     private static readonly Lock Gate = new();
     private static string? _file;
-    private const long MaxBytes = 2 * 1024 * 1024;
+    // 0.3.5 (owner): up to 50 MB in all — the current file and the previous one, 25 MB each (a dev build logs every tap).
+    private const long MaxBytes = 25L * 1024 * 1024;
 
     public static void Init(string logDir)
     {
@@ -15,7 +16,32 @@ public static partial class AppLog
         _file = Path.Combine(logDir, "laterna.log");
     }
 
-    public static void Info(string message) => Write("INFO", message);
+    /// <summary>
+    /// 0.3.5 (owner, 02.12): how much the log keeps follows the build — a dev build everything (every tap, the library's
+    /// connection events, the tour's cards), a beta / rc the app's events, a stable one only what is needed (the start
+    /// line) and the warnings and errors.
+    /// </summary>
+    public static LogDetail Detail { get; set; } = LogDetail.Beta;
+
+    /// <summary>The detail for a version: "-dev" → Dev, any other pre-release ("-beta", "-rc") → Beta, else Stable.</summary>
+    public static LogDetail DetailFor(string version)
+    {
+        var v = version.Split('+')[0];
+        return v.Contains("-dev", StringComparison.OrdinalIgnoreCase) ? LogDetail.Dev : v.Contains('-') ? LogDetail.Beta : LogDetail.Stable;
+    }
+
+    /// <summary>Dev builds: the detail (taps, the library's info lines) is wanted.</summary>
+    public static bool Verbose => Detail == LogDetail.Dev;
+
+    /// <summary>An app event (not in a stable build's log).</summary>
+    public static void Info(string message) { if (Detail >= LogDetail.Beta) Write("INFO", message); }
+
+    /// <summary>A line every build keeps (the start, the version).</summary>
+    public static void Key(string message) => Write("INFO", message);
+
+    /// <summary>Dev builds only: taps, the tour's cards, the library's info.</summary>
+    public static void Debug(string message) { if (Detail == LogDetail.Dev) Write("DEBUG", message); }
+
     public static void Warn(string message) => Write("WARN", message);
     public static void Error(string message, Exception? ex = null) =>
         Write("ERROR", ex is null ? message : $"{message}: {ex.GetType().Name}: {ex.Message}");
@@ -69,6 +95,49 @@ public static partial class AppLog
         }
     }
 
+    /// <summary>
+    /// 0.3.5: "Save log" for files up to 50 MB — the previous file then the current one, streamed into
+    /// <paramref name="target"/> (never one string in memory). The files are opened under the gate and read after it, up
+    /// to their length then: logging goes on meanwhile, a rotation does not cut the copy.
+    /// </summary>
+    public static async Task CopyToAsync(Stream target, CancellationToken ct = default)
+    {
+        var file = _file;
+        if (file is null) return;
+        var open = new List<(FileStream Stream, long Length)>();
+        try
+        {
+            lock (Gate)
+                foreach (var f in new[] { file + ".1", file })
+                {
+                    try
+                    {
+                        if (!File.Exists(f)) continue;
+                        var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        open.Add((fs, fs.Length));
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            var buffer = new byte[81920];
+            foreach (var (fs, length) in open)
+            {
+                var left = length;
+                while (left > 0)
+                {
+                    var n = await fs.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, left)), ct);
+                    if (n <= 0) break;
+                    await target.WriteAsync(buffer.AsMemory(0, n), ct);
+                    left -= n;
+                }
+            }
+        }
+        finally
+        {
+            foreach (var (fs, _) in open) await fs.DisposeAsync();
+        }
+    }
+
     private static void Write(string level, string message)
     {
         var file = _file;
@@ -87,3 +156,6 @@ public static partial class AppLog
         }
     }
 }
+
+/// <summary>0.3.5: how much the log keeps (<see cref="AppLog.Detail"/>).</summary>
+public enum LogDetail { Stable, Beta, Dev }

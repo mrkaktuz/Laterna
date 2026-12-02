@@ -22,6 +22,7 @@ public sealed class ChannelsView : UserControl
     private readonly MixStore _mixes;
     private readonly StackPanel _rows = new() { Name = "ChannelRows" };
     private readonly StackPanel _body;
+    private readonly Grid _bgHint = MixUi.Hint("ChannelsBgHint", "", new Thickness(4, 12, 4, 0));
     private readonly ScrollViewer _scroll;
     private readonly TextBlock _status = new() { Name = "ChannelsStatus", FontSize = 13, LineHeight = 18, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly LineIcon _spinner = new() { Size = 16, VerticalAlignment = VerticalAlignment.Center, Classes = { "spin" } };
@@ -55,7 +56,7 @@ public sealed class ChannelsView : UserControl
         var card = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), ClipToBounds = true, Child = _rows };
         card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();
-        _body = new StackPanel { Margin = new Thickness(16, 0, 16, 16), Children = { statusRow, card } };
+        _body = new StackPanel { Margin = new Thickness(16, 0, 16, 16), Children = { statusRow, card, _bgHint } };
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Content = _scroll;
         _mixes.Changed += OnChanged;
@@ -173,6 +174,11 @@ public sealed class ChannelsView : UserControl
         _status.Text = sync ? T.Get("set.statusSync") : st.LastSync is { } ls ? T.Get("set.statusTime", ("time", T.Time(ls))) : "";
         _refresh.IsEnabled = !sync && st.State is EngineState.Ok or EngineState.Empty or EngineState.Sync;
         var channels = _app.Engine.Settings.AllChannels;
+        // 0.3.5 (HANDOFF 19): the channels update by themselves (no need to tap «Оновити» every time).
+        var set = _app.Engine.Settings;
+        _bgHint.IsVisible = channels.Count > 0;
+        if (_bgHint.Children[1] is TextBlock bg)
+            bg.Text = T.Get(set.SyncNetwork == Twp.Core.Settings.SyncNetwork.WifiOnly ? "ch.bgHint" : "ch.bgHintAny", ("h", set.SyncHours));
         var counts = AllInMixes(_screens, _mixes, channels);
         // 0.3.2 (owner's note 0.3.1-dev п. 6): the index line changes with every page of the deep index — it is updated
         // in its row; the rows are made again only when something else changed (a new row had no place yet, and the

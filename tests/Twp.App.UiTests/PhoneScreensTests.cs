@@ -177,7 +177,7 @@ public class PhoneScreensTests
         Stop(app, win);
     });
 
-    [Fact] // 31u, 31u2, 31u3: no "Wallpapers" group; "Show tips again"; the update channel in Diagnostics
+    [Fact] // 31u, 31u3: no "Wallpapers" group; no "Show tips again" (0.3.5); the update channel in Diagnostics
     public void TheSettingsOfTheScreens() => OnPhone(dir =>
     {
         var feed = new NoReleases();
@@ -193,8 +193,7 @@ public class PhoneScreensTests
         Settle();
         Assert.DoesNotContain(settings.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("gs.wall") && t.IsEffectivelyVisible);
         Assert.False(ui.Shell.NavShown);
-        Click(Find<Button>(settings, "ShowHints"));
-        Assert.Equal(T.Get("gs.hintsDone"), ui.Shell.ToastForTests);
+        Assert.DoesNotContain(settings.GetVisualDescendants().OfType<Button>(), b => b.Name == "ShowHints"); // 0.3.5: the tips stay
         settings.ShowDiagnostics();
         Settle();
         Assert.True(Find<RadioButton>(settings, "UpdCh_dev").IsChecked);   // the build's own

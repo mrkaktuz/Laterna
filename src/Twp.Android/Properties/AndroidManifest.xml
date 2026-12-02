@@ -11,4 +11,7 @@
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <!-- 0.3.1: local notifications (new version / new wallpapers), asked only in context (the offer card or a switch). -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- 0.3.5: the background download as an ongoing notification (a dataSync foreground service, only while pictures come) -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 </manifest>

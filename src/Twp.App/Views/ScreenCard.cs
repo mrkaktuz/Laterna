@@ -21,6 +21,9 @@ public sealed class ScreenCard : Border
     /// <summary>0.3.2: the screen follows mixes but its first picture is not here yet («Готую першу картинку…»).</summary>
     internal bool Preparing { get; private set; }
 
+    /// <summary>0.3.5: the card shows a picture (a tap on it opens the view).</summary>
+    internal bool HasPicture { get; private set; }
+
     private readonly ScreensView _view;
     private readonly ScreenKind _screen;
     private readonly Button _change = new() { Name = "ChangeButton", Classes = { "ghost" }, MinHeight = 44, Width = double.NaN, Padding = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -122,7 +125,20 @@ public sealed class ScreenCard : Border
 
     internal bool? ExternalForTests { get; set; }
 
-    internal string Line1 => _line1.Text ?? "";
+    /// <summary>
+    /// 0.3.5 (owner's note 0.3.4-dev п. 10): «Добірка: Чорно-білі» — what the name is (Muted, regular), then the name.
+    /// </summary>
+    private void MixLine(IReadOnlyList<string> mixIds)
+    {
+        var names = _view.NamesOf(mixIds);
+        _line1Plain = names;
+        var label = new Avalonia.Controls.Documents.Run(T.Get(mixIds.Count > 1 ? "scr.mixesLabel" : "scr.mixLabel") + " ") { FontWeight = FontWeight.Normal };
+        label[!Avalonia.Controls.Documents.TextElement.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+        _line1.Inlines = [label, new Avalonia.Controls.Documents.Run(names)];
+    }
+
+    internal string Line1 => _line1Plain ?? _line1.Text ?? "";
+    private string? _line1Plain;
     internal string Line2 => _line2Text.Text ?? "";
     internal int UpNextShown => _upNext.IsVisible ? _next.Count(n => n.IsVisible) : 0;
     internal bool NextEnabled => _nextButton.IsEnabled;
@@ -191,8 +207,9 @@ public sealed class ScreenCard : Border
         var path = _view.PathOf(shown);
         // 0.3.2 (owner's note 0.3.1-dev пп. 19, 23; HANDOFF 18.8): set up, the first picture still coming.
         Preparing = State == CardState.Mixes && shown is null && !External;
-        if (State is CardState.NotSet or CardState.Off || path is null || External) ShowPlaceholder(State == CardState.NotSet);
-        else ShowPicture(path);
+        HasPicture = !(State is CardState.NotSet or CardState.Off || path is null || External);
+        if (!HasPicture) ShowPlaceholder(State == CardState.NotSet);
+        else ShowPicture(path!);
         _bodyGrid.ColumnDefinitions = new ColumnDefinitions("Auto,*");
         _bodyGrid.VerticalAlignment = VerticalAlignment.Top;
         _right.VerticalAlignment = State == CardState.NotSet ? VerticalAlignment.Center : VerticalAlignment.Top;
@@ -200,6 +217,8 @@ public sealed class ScreenCard : Border
         // The lines.
         _line2Text[!TextBlock.ForegroundProperty] = this.GetResourceObservable(State == CardState.Empty ? "Warn" : "Muted").ToBinding();
         string? icon = null;
+        _line1Plain = null;
+        _line1.Inlines = null;
         switch (State)
         {
             case CardState.NotSet: _line1.Text = T.Get("src.notSet"); _line2Text.Text = T.Get("src.notSetHelp"); break;
@@ -207,17 +226,17 @@ public sealed class ScreenCard : Border
             case CardState.Single: _line1.Text = T.Get("src.one"); _line2Text.Text = T.Get("src.oneHelp"); break;
             case CardState.LikeHome: _line1.Text = T.Get("src.same"); _line2Text.Text = T.Get("src.sameHelp"); break;
             case CardState.Empty:
-                _line1.Text = _view.NamesOf(plan.MixIds);
+                MixLine(plan.MixIds);
                 _line2Text.Text = T.Get(plan.MixIds.Count > 1 ? "src.emptyN" : "src.empty");
                 icon = "Icon.warn";
                 break;
             case CardState.Paused:
-                _line1.Text = _view.NamesOf(plan.MixIds);
+                MixLine(plan.MixIds);
                 _line2Text.Text = T.Get("player.paused");
                 icon = "Icon.pause";
                 break;
             default:
-                _line1.Text = _view.NamesOf(plan.MixIds);
+                MixLine(plan.MixIds);
                 // The parts never break inside: a line breaks only after " · ".
                 var parts = new List<string> { T.Every(plan.IntervalMinutes), T.Get(plan.Order == QueueOrder.Newest ? "ord.newS" : "ord.randomS") };
                 if (!Preparing && screens.NextAt(_screen) is { } at)

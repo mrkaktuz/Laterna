@@ -497,7 +497,6 @@ internal sealed partial class PhoneUi
         var taps = 0;
         var lastTap = DateTime.MinValue;
         view.SaveLogRequested += () => _ = SaveLogAsync();
-        view.HintsRequested += ShowHintsAgain;
         // 0.3.1: the tour again (32s2), and «Почати з нуля» (32s4).
         view.TourRequested += () => ShowConfirm(T.Get("gs.tourT"), T.Get("gs.tourB"), T.Get("set.cancel"), T.Get("tr.start"), danger: false, () =>
         {
@@ -584,9 +583,8 @@ internal sealed partial class PhoneUi
             if (target is null) return;
             await using (target)
             {
-                var text = await Task.Run(Twp.Core.AppLog.Snapshot);
-                await using var writer = new StreamWriter(target, new System.Text.UTF8Encoding(false));
-                await writer.WriteAsync(text);
+                // 0.3.5: up to 50 MB — streamed, not read into memory as one text.
+                await Task.Run(() => Twp.Core.AppLog.CopyToAsync(target));
             }
             Twp.Core.AppLog.Info("Log saved by the user.");
             Shell.ShowToast(T.Get("set.logSaved"));

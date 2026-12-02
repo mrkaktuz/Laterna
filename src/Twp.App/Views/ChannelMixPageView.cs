@@ -61,7 +61,7 @@ public sealed class ChannelMixPageView : UserControl
         var hintText = MixUi.Muted(T.Get("chp.selHint"));
         Grid.SetColumn(hintText, 1);
         _hint.Children.AddRange([MixUi.Icon("Icon.info", 16, "Muted"), hintText]);
-        _hint.IsVisible = hint;
+        _hint.IsVisible = _hintWanted = hint;
         // 0.3.1 (32n): «Колір ▾ | Орієнтація ▾ | Альбоми / Кожна».
         Strip = new FilterStrip(albums: true);
         Strip.Changed += () =>
@@ -110,7 +110,7 @@ public sealed class ChannelMixPageView : UserControl
         {
             _selBarHost.IsVisible = _footer.IsVisible = on;
             _info.IsVisible = !on;
-            if (on) _hint.IsVisible = false;
+            _hint.IsVisible = !on && _hintWanted; // 0.3.5: back once the choosing ends (the tips stay)
             SelectionChanged?.Invoke(on);
             UpdateSelection();
         };
@@ -128,6 +128,7 @@ public sealed class ChannelMixPageView : UserControl
     internal FilterStrip Strip { get; }
     public bool Selecting => Gallery.Local?.Active == true;
     internal bool HintShown => _hint.IsVisible;
+    private readonly bool _hintWanted;
 
     public event Action<string>? DeleteRequested;
 
