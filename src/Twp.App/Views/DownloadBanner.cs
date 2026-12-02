@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -48,10 +49,15 @@ internal sealed class DownloadBanner : Border
         Grid.SetColumn(_hide, 2);
         grid.Children.AddRange([_icon, texts, _hide]);
         Child = grid;
+        // 0.3.4 (owner's note 0.3.2-dev п. 20): a tap explains what is going on.
+        PointerReleased += (_, e) => { if (e.Source is Visual v && !v.GetSelfAndVisualAncestors().Contains(_hide)) InfoRequested?.Invoke(); };
         Avalonia.Automation.AutomationProperties.SetLiveSetting(this, Avalonia.Automation.AutomationLiveSetting.Off);
         IsVisible = false;
         Update();
     }
+
+    /// <summary>The banner was tapped: the page shows what the download is and why.</summary>
+    public event Action? InfoRequested;
 
     public void Update()
     {

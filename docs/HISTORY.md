@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- 0.3.4 (dev, Android): more notes of the 0.3.2/0.3.3 run. A cut file transfer no longer resets the whole Telegram
+  client (that cut every other transfer too) — only the file is tried again, and a sync goes on past a file cut twice
+  (it gives up only when files are cut one after another); the log says when Android's default network changes (Wi-Fi /
+  mobile, metered, validated, VPN), and such a change lets the background download look again at once. The tour: the
+  card over a sheet stays open while typing; a channel getting its first pictures cannot be opened through the dimming;
+  a page the step does not lead to is closed (no dead end on a channel's page); Home's order «Випадково» is checked. The
+  first load shows the channels' photos (asked once each channel is read). The download banner says «downloading» while
+  a new channel's first pictures come, «waiting for Wi-Fi» only when nothing comes; a tap on it explains what it is. The
+  gallery follows the engine at most once a second (tiles blinked); the view shows its pictures again after the whole
+  screen; inside an open album there is no «Альбоми / Кожна». Not reviewed by the team (owner's call: speed).
 - 0.3.3 (dev, Android): the notes of the 0.3.2-dev run, quickly. The first load takes two channels (@wallpapers,
   @androidwalls) and 25 pictures of each — the smaller of their newest 50 first (a channel of large originals held it
   for many minutes); a channel is ready once they are downloaded (the master copies come after); after two minutes

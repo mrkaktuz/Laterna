@@ -97,6 +97,8 @@ internal sealed class PickView : UserControl
         {
             g = new GalleryView(_app, phone: true, onlyChannel: channel) { Local = _picked, KeepSelecting = true, HasStrip = true };
             g.PicksChanged += () => { Update(); PicksChanged?.Invoke(); };
+            var gallery = g;
+            gallery.AlbumChanged += () => { if (Gallery == gallery) Strip.ShowViewToggle(!gallery.AlbumOpen); };
             _galleries[channel] = g;
             var opened = false;
             g.AttachedToVisualTree += (_, _) =>
@@ -110,6 +112,7 @@ internal sealed class PickView : UserControl
         }
         Active = channel;
         ApplyFilters();
+        Strip.ShowViewToggle(!g.AlbumOpen);
         _grid.Content = g;
         Update();
         // The active chip in view.

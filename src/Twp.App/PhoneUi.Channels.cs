@@ -77,6 +77,7 @@ internal sealed partial class PhoneUi
         gallery.ModalClosed += () => { Shell.ModalBack = null; Shell.CloseModal(); };
         gallery.BarChanged += Shell.RefreshBar;
         gallery.AlbumChanged += Shell.RefreshBar;
+        gallery.AlbumChanged += () => view.Strip.ShowViewToggle(!gallery.AlbumOpen);
         gallery.TileTapped += (image, tile) => ShowPictureMenu(view, image, tile);
         view.SelectionChanged += on =>
         {

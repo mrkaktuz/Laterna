@@ -95,6 +95,11 @@ internal sealed partial class PhoneUi
     private DownloadBanner NewDownloadBanner(NavTab tab)
     {
         var b = new DownloadBanner(_app.Engine, () => _tour31 is not null);
+        b.InfoRequested += () => ShowConfirm(T.Get("dl.infoT"), T.Get("dl.infoB"), T.Get("dl.infoOk"), T.Get("dl.hide"), danger: false, () =>
+        {
+            DownloadBanner.Hidden = true;
+            foreach (var x in _downloadBanners.Values) x.Update();
+        });
         _downloadBanners[tab] = b;
         return b;
     }

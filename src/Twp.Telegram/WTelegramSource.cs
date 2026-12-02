@@ -298,14 +298,14 @@ public sealed partial class WTelegramSource : ITelegramSource
             var thumb = TlMapping.LargestThumb(doc) ?? throw new ImageGoneException(image);
             try
             {
-                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), t => transfer = t), ct);
+                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), t => transfer = t), ct, file: true);
             }
             catch (TelegramRequestException ex) when (ex.Error.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal))
             {
                 destination.SetLength(0);
                 doc = await GetDocumentAsync(image, refresh: true, ct);
                 thumb = TlMapping.LargestThumb(doc) ?? throw new ImageGoneException(image);
-                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), t => transfer = t), ct);
+                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), t => transfer = t), ct, file: true);
             }
         }
         finally
@@ -461,7 +461,11 @@ public sealed partial class WTelegramSource : ITelegramSource
     /// Runs a call with a timeout. A FLOOD_WAIT longer than the client's auto-wait becomes
     /// <see cref="FloodWaitException"/>; network failures and timeouts mark the connection for reset.
     /// </summary>
-    private async Task<T> Rpc<T>(Func<Task<T>> call, CancellationToken ct, TimeSpan? timeout = null)
+    /// <param name="file">
+    /// 0.3.4 (owner's notes 0.3.2-dev пп. 6, 19): a file's transfer runs on another data centre's connection — when it is
+    /// cut, only it is tried again; the whole client is not reset (that cut every other transfer too).
+    /// </param>
+    private async Task<T> Rpc<T>(Func<Task<T>> call, CancellationToken ct, TimeSpan? timeout = null, bool file = false)
     {
         await ConnectAsync(ct);
         Task<T>? task = null;
@@ -492,7 +496,7 @@ public sealed partial class WTelegramSource : ITelegramSource
         }
         catch (Exception ex) when (ConnectionFailure.Is(ex, ct))
         {
-            _broken = true;
+            if (!file) _broken = true;
             // Callers see a Core type, never the MTProto library's exceptions.
             throw new TelegramConnectionException($"Telegram connection failed ({ex.GetType().Name}).", ex);
         }
@@ -515,11 +519,10 @@ public sealed partial class WTelegramSource : ITelegramSource
         };
         try
         {
-            await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, (PhotoSizeBase?)null, cb), started), idle.Token, Timeout.InfiniteTimeSpan);
+            await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, (PhotoSizeBase?)null, cb), started), idle.Token, Timeout.InfiniteTimeSpan, file: true);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            _broken = true;
             throw new TelegramConnectionException($"Download stalled for {DownloadIdleTimeout.TotalSeconds:0} s.", new TimeoutException());
         }
     }

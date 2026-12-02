@@ -79,6 +79,10 @@ public sealed class MixViewer : UserControl
             };
         }
         AttachedToVisualTree += (_, _) => Fade();
+        // 0.3.3 (owner's note 0.3.2-dev п. 16): back from the whole screen the pictures were empty — a picture lets go of
+        // its bitmap when its page leaves the screen; it shows it again when the page comes back.
+        var attachedOnce = false;
+        AttachedToVisualTree += (_, _) => { if (attachedOnce) { _bgKey = null; Update(); } attachedOnce = true; };
         ActualThemeVariantChanged += (_, _) => Fade();
         _bgLayer.Child = new Panel { Children = { _bgImage, fade } };
         Content = new Panel { Children = { _bgLayer, new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };

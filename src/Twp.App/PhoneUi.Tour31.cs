@@ -273,6 +273,7 @@ internal sealed partial class PhoneUi
         if (s == ScreenKind.Home)
         {
             list.Add(("tr.c.oneH", mixes.Count == 1, T.Get("tr.e.one")));
+            list.Add(("tr.c.ordH", order == QueueOrder.Random, T.Get("tr.e.ordH"))); // 0.3.3 (п. 12): the text names «Випадково»
             list.Add(("tr.c.intH", interval == 60, T.Get("tr.e.intH"))); // 0.3.2 (пп. 18а, 21а): the text names "every hour"
             return list;
         }
@@ -285,7 +286,7 @@ internal sealed partial class PhoneUi
 
     private static string IntervalText(int minutes) => minutes % 60 == 0 ? T.Plural("every.hour", minutes / 60) : T.Plural("every.min", minutes);
 
-    private bool HomeOk() => ScreensOrThrow.PlanOf(ScreenKind.Home) is { Mode: ScreenMode.Mixes } p && p.MixIds.Count == 1 && p.IntervalMinutes == 60;
+    private bool HomeOk() => ScreensOrThrow.PlanOf(ScreenKind.Home) is { Mode: ScreenMode.Mixes } p && p.MixIds.Count == 1 && p.IntervalMinutes == 60 && p.Order == QueueOrder.Random;
 
     private bool LockOk()
     {
@@ -344,7 +345,11 @@ internal sealed partial class PhoneUi
         // (or cannot be read: it does not hold the others), and shows at least 1.5 s (no blink).
         var problems = _app.Engine.Status.ChannelProblems;
         var ready = channels.Count(c => _app.Engine.IsReady(c) || problems.ContainsKey(c));
-        if (_firstShownAt is null) { _firstShownAt = DateTime.UtcNow; FetchAvatarsForFirstLoad(channels); }
+        _firstShownAt ??= DateTime.UtcNow;
+        // A channel's photo is known only once the sync has read the channel (owner's note 0.3.3-dev п. 7): each one is
+        // fetched right after that.
+        var photoless = channels.Where(c => _app.Engine.Scanned(c) && _app.Engine.StoredAvatar(c) is null && _avatarAsked.Add(c)).ToList();
+        if (photoless.Count > 0) FetchAvatarsForFirstLoad(photoless);
         if (!_firstStartNow && (ready < channels.Count || channels.Count == 0 || DateTime.UtcNow - _firstShownAt < TimeSpan.FromSeconds(FirstLoadAtLeastSeconds)))
         {
             // Review: drawn again when what it shows changes (the channels' states, what is here, an error).
@@ -374,6 +379,20 @@ internal sealed partial class PhoneUi
     {
         var shell = Shell;
         var title = T.Get($"tr.s{step}T");
+        // 0.3.3 (owner's note 0.3.2-dev п. 10): a page the step does not lead to (a channel opened while it got ready) is
+        // closed — there is no "Back" in the tour, and its target (a tab) was hidden under it.
+        if (!shell.ModalOpen && shell.Depth > 1)
+        {
+            var top = shell.Top?.Content;
+            var expected = step switch
+            {
+                2 => RulePage is { } r && top == r,
+                // 3 → 4: the picked mix is made while «Обрати» is still on top (its page comes right after).
+                3 or 4 => (PickPage is { } pk && top == pk) || (MixPage is { } mp && top == mp),
+                _ => false,
+            };
+            if (!expected) shell.PopToRoot();
+        }
         // A sheet the tour does not lead (a confirmation, the mix picker, a colour sheet): the tour steps aside.
         var sheet = shell.ModalOpen ? SheetForTests?.Name : null;
         switch (step)
@@ -547,7 +566,9 @@ internal sealed partial class PhoneUi
             case CardKind.Float:
             {
                 Rect? hole = rect?.Inflate(4).Intersect(new Rect(size).Deflate(2));
-                parts.Add(Dim(size, hole));
+                // 0.3.3 (owner's note 0.3.2-dev п. 9): while a channel gets its first pictures it is shown, not opened —
+                // the dimming has no hole to tap through (the ring still marks it).
+                parts.Add(Dim(size, scene.Id == "1wait" ? null : hole));
                 if (hole is { } h) parts.Add(Ring(h));
                 var card = StepCard(scene, step, size, pinned: false);
                 parts.Add(card);
@@ -649,13 +670,16 @@ internal sealed partial class PhoneUi
     {
         var stack = new StackPanel { Margin = new Thickness(16, 6, 12, 14) };
         // 0.3.2 (HANDOFF 18.2): open on entry; one line while the keyboard is open or when the person folded it.
-        var collapsed = pinned && (_tourFolded || Shell.KeyboardOpen) && _tourError is null;
+        // 0.3.3 (owner's note 0.3.2-dev п. 8): open while typing too (the field is above the keyboard, the card above the
+        // sheet); folded only when the person folds it.
+        var collapsed = pinned && _tourFolded && _tourError is null;
         var left = scene.Checks?.Count(c => !c.Ok) ?? 0;
         if (collapsed)
         {
             // 32d2: one row — the step's name, "Step n of 6 · Left: n" (or all set), and the chevron to open the list.
             var name = new TextBlock { Text = scene.Title, FontSize = 14, LineHeight = 20, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            var sub = MixUi.Muted(T.Get("tr.step", ("n", step), ("total", Tour31Steps)) + " · " + (left == 0 ? T.Get("tr.allOk", ("button", scene.Action ?? "")) : T.Get("tr.left", ("n", left))));
+            // A step without a list says only where it is (not "all set — tap «»").
+            var sub = MixUi.Muted(T.Get("tr.step", ("n", step), ("total", Tour31Steps)) + (scene.Checks is null ? "" : " · " + (left == 0 ? T.Get("tr.allOk", ("button", scene.Action ?? "")) : T.Get("tr.left", ("n", left)))));
             var open = new Button { Name = "TourExpand", Classes = { "ghost" }, Width = 44, Height = 44, Content = MixUi.Icon("Icon.chevU", 20, "Text") };
             Avalonia.Automation.AutomationProperties.SetName(open, T.Get("tr.expand"));
             open.Click += (_, _) => { _tourFolded = false; _tourScene = null; TourTick(); };
@@ -795,6 +819,7 @@ internal sealed partial class PhoneUi
     // ---- the first load (32a–32a4) ----------------------------------------------------------------------------------
 
     private DateTime? _firstShownAt;
+    private readonly HashSet<string> _avatarAsked = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>0.3.3: «Почати зараз» was tapped — the tour starts, the rest downloads in the background.</summary>
     private bool _firstStartNow;

@@ -67,6 +67,9 @@ internal sealed class FilterStrip : Grid
     /// <summary>Albums as one tile (the default where there is the toggle).</summary>
     public bool Albums => _albumsOn is not null && _albums;
 
+    /// <summary>0.3.3 (owner's note 0.3.2-dev п. 18): inside an open album the «Альбоми / Кожна» toggle has nothing to do.</summary>
+    public void ShowViewToggle(bool on) { if (_viewFrame is not null) _viewFrame.IsVisible = on; }
+
     /// <summary>«Альбоми» (true) or «Кожна окремо».</summary>
     public void SetAlbums(bool on)
     {

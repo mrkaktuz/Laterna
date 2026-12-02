@@ -143,6 +143,8 @@ public sealed partial class WallpaperEngine
                 if (_source is null || !_authorized || !_network) return new(_fillTotal > _fillDone ? FillState.Offline : FillState.Done, null, _fillDone, _fillTotal, null);
                 var flood = _floodUntil is { } f && f > _clock.UtcNow ? f : (DateTimeOffset?)null;
                 if (flood is not null && _fillTotal > _fillDone) return new(FillState.Flood, _fillChannel, _fillDone, _fillTotal, flood);
+                // 0.3.4 (п. 14): a file coming now (a new channel's first ones come on any network) — downloading, not waiting.
+                if (_downloading is { } now && _fillProblem is FillState.WaitingWifi) return new(FillState.Running, now.Channel, _fillDone, _fillTotal, null);
                 if (_fillProblem is { } p) return new(p, _fillChannel, _fillDone, _fillTotal, null);
                 if (_fillTotal <= _fillDone) return new(FillState.Done, null, _fillDone, _fillTotal, null);
                 return new(_fillRunning ? FillState.Running : FillState.Waiting, _fillChannel, _fillDone, _fillTotal, null);
@@ -195,6 +197,7 @@ public sealed partial class WallpaperEngine
             var keep = fitting.Select(i => i.CacheFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             keep.UnionWith(KeptNames());
             var stored = false;
+            var cut = 0;
             foreach (var image in missing.Take(FillBatch))
             {
                 ct.ThrowIfCancellationRequested();
@@ -206,7 +209,14 @@ public sealed partial class WallpaperEngine
                 }
                 if (LowOnSpace(image)) { lock (_gate) _fillProblem = FillState.LowSpace; Raise(); return false; }
                 if (_cache.TotalBytes() + image.Size > limit) _cache.Evict(limit - image.Size, keep, CurrentFileName(), onlyUnkept: true);
-                if (await DownloadOneAsync(source, image, ct)) { stored = true; lock (_gate) _fillDone++; AfterDownload(image); }
+                bool ok;
+                try { ok = await DownloadOneAsync(source, image, ct); cut = 0; }
+                catch (Exception ex) when (NetworkErrors.IsNetwork(ex) && ++cut < FilesCutInRow && !ct.IsCancellationRequested)
+                {
+                    AppLog.Warn($"Download of {image.Channel}/{image.MessageId} cut again; the next one is tried.");
+                    continue; // it comes back in the next round
+                }
+                if (ok) { stored = true; lock (_gate) _fillDone++; AfterDownload(image); }
                 else lock (_gate) _fillTotal--;
             }
             // A batch that stored nothing (all gone / not storable — each now left out) ends the round; the next tick goes on.
@@ -259,7 +269,21 @@ public sealed partial class WallpaperEngine
     }
 
     private DateTimeOffset? _fillLookedAt;
-    internal static readonly TimeSpan FillLookAgain = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan FillLookAgain = TimeSpan.FromMinutes(1); // 0.3.4: was 5 (п. 13)
+
+    /// <summary>
+    /// 0.3.4: the platform says the network changed (metered or not, another network) — a background download held back
+    /// for Wi-Fi looks again now, not minutes later.
+    /// </summary>
+    public void NetworkRuleMayHaveChanged()
+    {
+        lock (_gate)
+        {
+            _fillLookedAt = null;
+            if (_fillProblem == FillState.WaitingWifi) _fillProblem = null;
+        }
+        Raise();
+    }
 
     /// <summary>The free bytes on the cache's disk (null: unknown) — the first load's warning.</summary>
     public long? FreeBytes() => (FreeSpace ?? DiskFree)();

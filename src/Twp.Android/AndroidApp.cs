@@ -32,6 +32,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         var engine = AppHost.Current.Engine;
         var host = AppHost.Current;
         engine.AutoSyncAllowedProbe = () => !host.NetworkMetered();
+        Platform.NetworkWatch.Start(this, engine.NetworkRuleMayHaveChanged);
         // 0.3.1 (В7): originals become master copies for this screen; the old cache waits while the tour runs.
         engine.MakeMaster = Platform.AndroidMasterCopy.Make;
         engine.MasterNeed = AndroidWallpaperSetter.DisplaySize;

@@ -1629,7 +1629,24 @@ public partial class GalleryView : UserControl
         else WaitBanner.IsVisible = false;
     }
 
-    private void OnStatus(EngineStatus status) => Dispatcher.UIThread.Post(() =>
+    // 0.3.3 (owner's note 0.3.2-dev п. 15): the engine raises a change for every file (and every chunk of it) — the
+    // tiles blinked; the gallery follows it at most once a second (the last change is never lost).
+    private int _statusPosted;
+    private long _statusLast = long.MinValue / 2;
+
+    private void OnStatus(EngineStatus status)
+    {
+        if (Interlocked.Exchange(ref _statusPosted, 1) == 1) return;
+        var wait = Math.Max(0, 1000 - (Environment.TickCount64 - Interlocked.Read(ref _statusLast)));
+        _ = Task.Delay(TimeSpan.FromMilliseconds(wait)).ContinueWith(_ =>
+        {
+            Volatile.Write(ref _statusPosted, 0);
+            Interlocked.Exchange(ref _statusLast, Environment.TickCount64);
+            ApplyStatus(_app.Engine.Status);
+        }, TaskScheduler.Default);
+    }
+
+    private void ApplyStatus(EngineStatus status) => Dispatcher.UIThread.Post(() =>
     {
         if (!IsVisible) return;
         var wasOffline = _offline;

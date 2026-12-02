@@ -1119,6 +1119,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         var wantedKeys = wanted.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         if (fitting.Count < order.Count) AppLog.Info($"Cache limit: {fitting.Count} of {order.Count} wanted images fit.");
 
+        var cut = 0;
         foreach (var image in fitting)
         {
             ct.ThrowIfCancellationRequested();
@@ -1135,7 +1136,14 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             }
 
             bool stored;
-            try { stored = await DownloadOneAsync(source, image, ct); }
+            try { stored = await DownloadOneAsync(source, image, ct); cut = 0; }
+            catch (Exception ex) when (NetworkErrors.IsNetwork(ex) && ++cut < FilesCutInRow && !ct.IsCancellationRequested)
+            {
+                // 0.3.4 (owner's notes 0.3.2-dev пп. 6, 19): one file cut twice — the next one is tried (it comes back
+                // in the next round); a sync gives up only when files are cut one after another.
+                AppLog.Warn($"Download of {image.Channel}/{image.MessageId} cut again; the next one is tried.");
+                stored = false;
+            }
             finally
             {
                 lock (_gate)
@@ -1188,6 +1196,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             }
         }
     }
+
+    /// <summary>Files cut one after another before a sync gives up (the network is really down then).</summary>
+    internal const int FilesCutInRow = 3;
 
     /// <summary>A file is tried this many times when the connection drops.</summary>
     internal const int DownloadAttempts = 2;

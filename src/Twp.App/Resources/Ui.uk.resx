@@ -163,6 +163,9 @@
   <data name="dl_cacheFull" xml:space="preserve"><value>Кеш заповнено ({limit} ГБ) — завантаження зупинено</value></data>
   <data name="dl_flood" xml:space="preserve"><value>Telegram просить зачекати — продовжу о {time}</value></data>
   <data name="dl_hide" xml:space="preserve"><value>Сховати</value></data>
+  <data name="dl_infoB" xml:space="preserve"><value>Laterna заздалегідь завантажує до 500 найновіших картинок із кожного вашого каналу й зберігає їх під ваш екран — так перегляд і добірки працюють швидко й без розмитих мініатюр. Канал можна брати в добірки вже з перших 25 картинок; решта докачується у фоні. Завантаження йде лише через нелімітний Wi-Fi (якщо в налаштуваннях не вибрано «Будь-яка мережа») і зупиняється, коли кеш досягне ліміту або на телефоні лишиться менше 1 ГБ вільного місця. «Сховати» лише прибирає банер — завантаження триває.</value></data>
+  <data name="dl_infoOk" xml:space="preserve"><value>Зрозуміло</value></data>
+  <data name="dl_infoT" xml:space="preserve"><value>Що докачується</value></data>
   <data name="dl_name" xml:space="preserve"><value>Докачую картинки: {n} з {total}</value></data>
   <data name="dl_prog" xml:space="preserve"><value>{n} з {total} · @{channel}</value></data>
   <data name="dl_space" xml:space="preserve"><value>Мало місця — завантаження зупинено</value></data>
@@ -827,6 +830,7 @@
   <data name="tr_c_one" xml:space="preserve"><value>Інша добірка, ніж на головному</value></data>
   <data name="tr_c_oneH" xml:space="preserve"><value>Вибрано одну добірку</value></data>
   <data name="tr_c_ord" xml:space="preserve"><value>Інший порядок, ніж на головному</value></data>
+  <data name="tr_c_ordH" xml:space="preserve"><value>Порядок — випадково</value></data>
   <data name="tr_c_pick2" xml:space="preserve"><value>З двох каналів або більше</value></data>
   <data name="tr_c_pick3" xml:space="preserve"><value>Щонайменше 3 картинки</value></data>
   <data name="tr_c_pickPort" xml:space="preserve"><value>Лише вертикальні</value></data>
@@ -840,6 +844,7 @@
   <data name="tr_e_intH" xml:space="preserve"><value>«Як часто»: виберіть «1 год».</value></data>
   <data name="tr_e_n5" xml:space="preserve"><value>«Скільки з кожного каналу»: має бути 5.</value></data>
   <data name="tr_e_one" xml:space="preserve"><value>«Добірки»: тут потрібна одна.</value></data>
+  <data name="tr_e_ordH" xml:space="preserve"><value>«Порядок»: виберіть «Випадково».</value></data>
   <data name="tr_e_pick2" xml:space="preserve"><value>Усі вибрані з одного каналу — додайте з іншого.</value></data>
   <data name="tr_e_pick3" xml:space="preserve"><value>Вибрано {n} — треба щонайменше 3.</value></data>
   <data name="tr_e_pickLand" xml:space="preserve"><value>Серед вибраних є горизонтальні: {n}. Зніміть їх.</value></data>
