@@ -60,7 +60,7 @@ crashed() {
   # Review: the whole log, like dump_log (a cut dump could lose the FATAL line and a crash pass for a success).
   # A dump cut with exit code 0 (API 35) ends in the middle of a line: read again then too.
   for _ in 1 2 3; do adb logcat -d > "$out/logcat-$1.txt" && [ "$(tail -c 1 "$out/logcat-$1.txt" | od -An -c | tr -d ' ')" = '\n' ] && break; sleep 2; done
-  grep -E "AndroidRuntime: Process: $pkg|FATAL EXCEPTION.*|Unhandled Exception" "$out/logcat-$1.txt" | grep -qE "$pkg|\( *$pid\)| $pid " 
+  grep -E "AndroidRuntime: Process: $pkg|FATAL EXCEPTION.*|Unhandled Exception" "$out/logcat-$1.txt" | grep -E "$pkg|\( *$pid\)| $pid " >/dev/null # not -q: pipefail
 }
 # The system theme changes with the page open (I1.6): redrawn, no crash, the same process.
 adb logcat -c
@@ -204,7 +204,7 @@ python3 -I -c "import struct,sys; d=open(sys.argv[1],'rb').read(24); w,h=struct.
 # Stage 5 (T1, review): a cold start with the phone held in landscape. The manifest asks for no orientation (a resource
 # there is read without the screen's width — a tablet asked for portrait), the code asks for portrait before the window;
 # the system's starting window may still be landscape for a moment (the compromise in DEVELOPMENT.md) — the first frame
-# and the events are kept as facts, the app must end in portrait, in one process.
+# and the events are kept as facts, the app must end in portrait without a crash.
 adb shell am force-stop "$pkg"; sleep 2
 adb logcat -c; adb logcat -b events -c || true
 adb shell am start -W -n "$pkg/yydev.laterna.MainActivity" > "$out/phone-cold-start.txt" || true; sleep 1

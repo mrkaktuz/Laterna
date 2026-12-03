@@ -21,6 +21,8 @@ field() { displays; local v; v=$(grep -m1 -oE "$1=ROTATION_[0-9]+" "$out/.displa
 facts() { displays; grep -E "mCurrentRotation|mUserRotation|init=|cur=|app=" "$out/.displays.txt" > "$out/$1-window.txt" || true; }
 size() { python3 -I -c "import struct,sys; d=open(sys.argv[1],'rb').read(24); w,h=struct.unpack('>II',d[16:24]); print(w,h)" "$1" 2>/dev/null || echo "0 0"; }
 wide() { read -r w h <<<"$(size "$1")"; [ "$w" -gt "$h" ]; }
+# Review: a missing or broken screenshot gives 0x0 — no proof either way.
+shot() { read -r w h <<<"$(size "$1")"; [ "$w" -gt 0 ] && [ "$h" -gt 0 ] || { echo "no screenshot: $(basename "$1")"; exit 1; }; }
 # The whole log (a dump cut by adb ends in the middle of a line: read again then), kept before every "logcat -c".
 keep_log() { for _ in 1 2 3; do adb logcat -d > "$out/logcat-$1.txt" && [ "$(tail -c 1 "$out/logcat-$1.txt" | od -An -c | tr -d ' ')" = '\n' ] && break; sleep 2; done; }
 : > "$out/.pids"
@@ -45,7 +47,10 @@ adb shell am force-stop "$pkg"; sleep 2
 # T1: opened in portrait, turned to landscape.
 rotate "$port"
 adb logcat -c
-adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 12
+# CI 04.12: "monkey" unlocked the rotation (USER_ROTATION_FREE — its one event may be a turn, which thaws the lock), and
+# the display followed the emulator's sensor; the app is started as the launcher does, and the lock is set again after it.
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$pkg/yydev.laterna.MainActivity" >/dev/null || true
+rotate "$port"; sleep 8
 for _ in $(seq 1 15); do adb logcat -d | grep -q "Laterna *: Login self-check" && break; sleep 2; done
 adb exec-out screencap -p > "$out/app-portrait.png" || true; facts app-portrait; u0=$(field mUserRotation)
 pid0=$(note_pid); keep_log start
@@ -68,9 +73,10 @@ adb exec-out screencap -p > "$out/home-landscape.png" || true; facts home-landsc
 rotate 0
 adb shell dumpsys wallpaper | tr -d '\r' > "$out/wallpaper.txt" || true
 note_pid >/dev/null; keep_log end
-# Verdicts. A crash in any step (review: the log is cleared between steps — each step's log is kept and read).
+# Verdicts. A crash in any step (review: the log is cleared between steps — each step's log is kept and read; no
+# "grep -q" after a pipe: under pipefail its early exit could cut the pipe and hide a crash).
 pidre=$(tr ' ' '\n' < "$out/.pids" | grep -E '^[0-9]+$' | sort -u | paste -sd'|' - || true)
-if cat "$out"/logcat-*.txt | grep -E "AndroidRuntime: Process: $pkg|FATAL EXCEPTION|Unhandled Exception" | grep -qE "$pkg|^[0-9-]+ [0-9:.]+ +(${pidre:-none}) "; then
+if cat "$out"/logcat-*.txt | grep -E "AndroidRuntime: Process: $pkg|FATAL EXCEPTION|Unhandled Exception" | grep -E "$pkg|^[0-9-]+ [0-9:.]+ +(${pidre:-none}) " >/dev/null; then
   echo "crash"; cat "$out"/logcat-*.txt | grep -E "AndroidRuntime: Process: $pkg|FATAL EXCEPTION|Unhandled Exception" | head -5; exit 1
 fi
 [ -n "$probe" ] && echo "$probe" | grep -q "Tablet probe ok" || { echo "no 'Tablet probe ok'"; exit 1; }
@@ -79,6 +85,7 @@ echo "user rotation: $u0 → $u1"
 [ "$u0" != "?" ] && [ "$u1" != "?" ] || { echo "no mUserRotation in this Android's dumpsys: the turn is not known"; exit 1; }
 [ "$u0" != "$u1" ] || { echo "the emulator did not turn ($u0)"; exit 1; }
 echo "app: portrait $(size "$out/app-portrait.png" | tr ' ' x), landscape $(size "$out/app-landscape.png" | tr ' ' x); cold: first $(size "$out/cold-first.png" | tr ' ' x), later $(size "$out/cold-later.png" | tr ' ' x)"
+for f in app-portrait app-landscape cold-first cold-later; do shot "$out/$f.png"; done
 ! wide "$out/app-portrait.png" && wide "$out/app-landscape.png" || { echo "the tablet app did not turn"; exit 1; }
 [ "$pid0" = "$pid1" ] && [ "$pid0" != none ] || { echo "the turn did not keep the process ($pid0 → $pid1)"; exit 1; }
 if grep -q "Laterna *: .*Activity created again" "$out/logcat-turn.txt"; then echo "a turn made the activity again"; exit 1; fi

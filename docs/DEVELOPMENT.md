@@ -786,7 +786,8 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   portrait). Phones are mostly held upright; a tablet held in landscape is the common case. Not tried:
   `screenOrientation="behind"` (follows the launcher, which differs between makers).
 - **Turning an emulator:** `adb shell cmd window user-rotation lock N` (the window manager's lock); `settings put system
-  user_rotation` alone left the tablet emulator at ROTATION_0. A tablet's natural position may be landscape
+  user_rotation` alone left the tablet emulator at ROTATION_0; `monkey` (a start "as the launcher") unlocks the
+  rotation — its one event may be a turn — so the tablet script starts the app with `am start` and locks again after it. A tablet's natural position may be landscape
   (`pixel_tablet`: 2560×1600 at rotation 0), so `tools/android-tablet.sh` takes landscape and portrait from the display's
   size at rotation 0. Its verdicts come after every fact is kept: the lock took (`mUserRotation`, else the emulator is at
   fault); no crash in any step (each step's log is kept before the next `logcat -c`); the app in portrait, then in
