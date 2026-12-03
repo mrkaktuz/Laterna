@@ -219,7 +219,7 @@ internal static class SelfChecks
     /// then a probe picture (four coloured quarters, a frame, 1600×1000) set once with "Fill" on both screens; the smoke
     /// script takes the home screen in portrait and in landscape after it (does the system keep the middle?).
     /// </summary>
-    public static async Task TabletProbeAsync(Context context)
+    public static async Task TabletProbeAsync(Context context, string way = "app")
     {
         string result;
         var file = Path.Combine(AppHost.Current.Paths.Root, "selfcheck-tablet-probe.png");
@@ -231,29 +231,70 @@ internal static class SelfChecks
             var facts = $"sw {c.SmallestScreenWidthDp} dp, window {c.ScreenWidthDp}x{c.ScreenHeightDp} dp, display {m.WidthPixels}x{m.HeightPixels} px, density {m.Density:0.##}, "
                 + $"desired {wm.DesiredMinimumWidth}x{wm.DesiredMinimumHeight}, orientation {c.Orientation}, requested {MainActivity.Current?.RequestedOrientation}, "
                 + $"manifest {Manifest(context)}";
-            using (var bmp = global::Android.Graphics.Bitmap.CreateBitmap(1600, 1000, global::Android.Graphics.Bitmap.Config.Argb8888!)!)
+            // T2: a coded grid, 2400×1000 (wider than the screen either way): 12 columns × 5 rows of 200 px, the colour is
+            // the place — red 20 + 20·column, green 20 + 40·row, blue 200 — so a screenshot tells which part of the picture
+            // each position shows and at what scale (tools/android-tablet.sh reads it).
+            using (var bmp = ProbeGrid())
             {
-                var canvas = new global::Android.Graphics.Canvas(bmp);
-                var paint = new global::Android.Graphics.Paint();
-                foreach (var (x, y, color) in new[] { (0, 0, global::Android.Graphics.Color.Red), (800, 0, global::Android.Graphics.Color.Green), (0, 500, global::Android.Graphics.Color.Blue), (800, 500, global::Android.Graphics.Color.Yellow) })
-                {
-                    paint.Color = color;
-                    canvas.DrawRect(x, y, x + 800, y + 500, paint);
-                }
-                paint.Color = global::Android.Graphics.Color.White;
-                paint.SetStyle(global::Android.Graphics.Paint.Style.Stroke);
-                paint.StrokeWidth = 24;
-                canvas.DrawRect(12, 12, 1588, 988, paint);
                 await using var fs = File.Create(file);
                 bmp.Compress(global::Android.Graphics.Bitmap.CompressFormat.Png!, 100, fs);
             }
-            if (AppHost.Current.Wallpaper is AndroidWallpaperSetter setter) setter.Fit = Twp.Core.Settings.WallpaperFit.Fill;
-            await AppHost.Current.Wallpaper.SetAsync(file, WallpaperScreen.Both);
-            result = $"ok ({facts})";
+            switch (way)
+            {
+                case "whole": // the whole picture, no crop hint
+                    await using (var s = File.OpenRead(file)) wm.SetStream(s, null, false, WallpaperManagerFlags.System | WallpaperManagerFlags.Lock);
+                    break;
+                case "cover": // T2 plan: cut to at most the screen's landscape proportions, scaled to cover a square of the longer side
+                {
+                    var b = WindowBounds(context);
+                    int l = Math.Max(b.W, b.H), sh = Math.Min(b.W, b.H);
+                    using var src = global::Android.Graphics.BitmapFactory.DecodeFile(file)!;
+                    var maxAspect = (double)l / sh;
+                    int cw = src.Width, ch = src.Height;
+                    if ((double)cw / ch > maxAspect) cw = (int)Math.Round(ch * maxAspect);
+                    else if ((double)ch / cw > maxAspect) ch = (int)Math.Round(cw * maxAspect);
+                    var scale = Math.Max((float)l / cw, (float)l / ch);
+                    using var matrix = new global::Android.Graphics.Matrix();
+                    matrix.SetScale(scale, scale);
+                    using var cut = global::Android.Graphics.Bitmap.CreateBitmap(src, (src.Width - cw) / 2, (src.Height - ch) / 2, cw, ch, matrix, true)!;
+                    using var jpeg = new MemoryStream();
+                    cut.Compress(global::Android.Graphics.Bitmap.CompressFormat.Jpeg!, 95, jpeg);
+                    jpeg.Position = 0;
+                    wm.SetStream(jpeg, null, false, WallpaperManagerFlags.System | WallpaperManagerFlags.Lock);
+                    facts += $", cover {cut.Width}x{cut.Height}";
+                    break;
+                }
+                default: // "app": as the app sets it now (Fill)
+                    if (AppHost.Current.Wallpaper is AndroidWallpaperSetter setter) setter.Fit = Twp.Core.Settings.WallpaperFit.Fill;
+                    await AppHost.Current.Wallpaper.SetAsync(file, WallpaperScreen.Both);
+                    break;
+            }
+            result = $"ok ({way}; {facts})";
         }
-        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        catch (Exception ex) { result = $"failed ({way}; {ex.GetType().Name})"; }
         finally { try { File.Delete(file); } catch (Exception) { } }
         Log($"Tablet probe {result}");
+    }
+
+    private static global::Android.Graphics.Bitmap ProbeGrid()
+    {
+        var bmp = global::Android.Graphics.Bitmap.CreateBitmap(2400, 1000, global::Android.Graphics.Bitmap.Config.Argb8888!)!;
+        var canvas = new global::Android.Graphics.Canvas(bmp);
+        using var paint = new global::Android.Graphics.Paint();
+        for (var col = 0; col < 12; col++)
+            for (var row = 0; row < 5; row++)
+            {
+                paint.Color = global::Android.Graphics.Color.Rgb(20 + 20 * col, 20 + 40 * row, 200);
+                canvas.DrawRect(col * 200, row * 200, col * 200 + 200, row * 200 + 200, paint);
+            }
+        return bmp;
+    }
+
+    private static (int W, int H) WindowBounds(Context context)
+    {
+        var wmgr = global::Android.Runtime.Extensions.JavaCast<global::Android.Views.IWindowManager>(context.GetSystemService(Context.WindowService))!;
+        var r = wmgr.MaximumWindowMetrics.Bounds;
+        return (r.Width(), r.Height());
     }
 
     /// <summary>

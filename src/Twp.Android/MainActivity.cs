@@ -144,7 +144,9 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         if (selfTest == "seed") _ = Task.Run(Platform.SelfChecks.SeedAsync);
         if (selfTest == "jobs") _ = Task.Run(() => Platform.SelfChecks.JobsReplace(this));
         if (selfTest == "gallery") _ = Task.Run(Platform.SelfChecks.GalleryAsync);
-        if (selfTest == "tablet") _ = Task.Run(() => Platform.SelfChecks.TabletProbeAsync(this));
+        var probe = intent?.GetStringExtra("laterna.probe"); // T2: how a picture set one way shows in both positions
+        intent?.RemoveExtra("laterna.probe");
+        if (selfTest == "tablet") _ = Task.Run(() => Platform.SelfChecks.TabletProbeAsync(this, probe ?? "app"));
         if (selfTest is "keepalive" or "keepalive-off") _ = Task.Run(() => Platform.SelfChecks.KeepAliveAsync(this, selfTest == "keepalive"));
 #endif
     }

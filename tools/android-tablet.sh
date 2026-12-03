@@ -70,6 +70,23 @@ rotate "$port"
 adb exec-out screencap -p > "$out/home-portrait.png" || true; facts home-portrait
 rotate "$land"
 adb exec-out screencap -p > "$out/home-landscape.png" || true; facts home-landscape
+# T2: the probe's grid set three ways — "app" (as the app does now: the probe above), "whole" (the picture, no crop hint),
+# "cover" (the plan: cut to at most the landscape proportions, scaled to cover a square of the longer side) — and the home
+# screen read in both positions: which part of the picture, at what scale (facts in grid.txt, no verdict).
+python3 -I tools/probe-grid.py "$out/home-portrait.png" "app portrait" >> "$out/grid.txt" 2>&1 || true
+python3 -I tools/probe-grid.py "$out/home-landscape.png" "app landscape" >> "$out/grid.txt" 2>&1 || true
+for way in whole cover; do
+  adb logcat -c
+  adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest tablet --es laterna.probe "$way" >/dev/null
+  for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Tablet probe" && break; sleep 2; done
+  adb logcat -d | grep -E "Laterna *: Tablet probe" | tail -1 >> "$out/grid.txt" || true
+  adb shell input keyevent KEYCODE_HOME; sleep 3
+  rotate "$port"; adb exec-out screencap -p > "$out/home-$way-portrait.png" || true
+  rotate "$land"; adb exec-out screencap -p > "$out/home-$way-landscape.png" || true
+  python3 -I tools/probe-grid.py "$out/home-$way-portrait.png" "$way portrait" >> "$out/grid.txt" 2>&1 || true
+  python3 -I tools/probe-grid.py "$out/home-$way-landscape.png" "$way landscape" >> "$out/grid.txt" 2>&1 || true
+done
+cat "$out/grid.txt"
 rotate 0
 adb shell dumpsys wallpaper | tr -d '\r' > "$out/wallpaper.txt" || true
 note_pid >/dev/null; keep_log end
