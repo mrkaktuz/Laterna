@@ -234,7 +234,7 @@ internal static class SelfChecks
             // T2: a coded grid, 2400×1000 (wider than the screen either way): 12 columns × 5 rows of 200 px, the colour is
             // the place — red 20 + 20·column, green 20 + 40·row, blue 200 — so a screenshot tells which part of the picture
             // each position shows and at what scale (tools/android-tablet.sh reads it).
-            using (var bmp = ProbeGrid())
+            using (var bmp = ProbeGrid(tall: way == "app-tall"))
             {
                 await using var fs = File.Create(file);
                 bmp.Compress(global::Android.Graphics.Bitmap.CompressFormat.Png!, 100, fs);
@@ -264,7 +264,7 @@ internal static class SelfChecks
                     facts += $", cover {cut.Width}x{cut.Height}";
                     break;
                 }
-                default: // "app": as the app sets it now (Fill)
+                default: // "app" / "app-tall": as the app sets it (Fill)
                     if (AppHost.Current.Wallpaper is AndroidWallpaperSetter setter) setter.Fit = Twp.Core.Settings.WallpaperFit.Fill;
                     await AppHost.Current.Wallpaper.SetAsync(file, WallpaperScreen.Both);
                     break;
@@ -276,16 +276,18 @@ internal static class SelfChecks
         Log($"Tablet probe {result}");
     }
 
-    private static global::Android.Graphics.Bitmap ProbeGrid()
+    /// <summary>The grid: 12 steps of 200 px along the long side (red), 5 along the short (green); tall — turned (T2a).</summary>
+    private static global::Android.Graphics.Bitmap ProbeGrid(bool tall)
     {
-        var bmp = global::Android.Graphics.Bitmap.CreateBitmap(2400, 1000, global::Android.Graphics.Bitmap.Config.Argb8888!)!;
+        var bmp = global::Android.Graphics.Bitmap.CreateBitmap(tall ? 1000 : 2400, tall ? 2400 : 1000, global::Android.Graphics.Bitmap.Config.Argb8888!)!;
         var canvas = new global::Android.Graphics.Canvas(bmp);
         using var paint = new global::Android.Graphics.Paint();
-        for (var col = 0; col < 12; col++)
-            for (var row = 0; row < 5; row++)
+        for (var a = 0; a < 12; a++)
+            for (var b = 0; b < 5; b++)
             {
-                paint.Color = global::Android.Graphics.Color.Rgb(20 + 20 * col, 20 + 40 * row, 200);
-                canvas.DrawRect(col * 200, row * 200, col * 200 + 200, row * 200 + 200, paint);
+                paint.Color = global::Android.Graphics.Color.Rgb(20 + 20 * a, 20 + 40 * b, 200);
+                int x = (tall ? b : a) * 200, y = (tall ? a : b) * 200;
+                canvas.DrawRect(x, y, x + 200, y + 200, paint);
             }
         return bmp;
     }

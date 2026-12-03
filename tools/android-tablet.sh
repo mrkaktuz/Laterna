@@ -70,21 +70,43 @@ rotate "$port"
 adb exec-out screencap -p > "$out/home-portrait.png" || true; facts home-portrait
 rotate "$land"
 adb exec-out screencap -p > "$out/home-landscape.png" || true; facts home-landscape
-# T2: the probe's grid set three ways — "app" (as the app does now: the probe above), "whole" (the picture, no crop hint),
-# "cover" (the plan: cut to at most the landscape proportions, scaled to cover a square of the longer side) — and the home
-# screen read in both positions: which part of the picture, at what scale (facts in grid.txt, no verdict).
-python3 -I tools/probe-grid.py "$out/home-portrait.png" "app portrait" >> "$out/grid.txt" 2>&1 || true
-python3 -I tools/probe-grid.py "$out/home-landscape.png" "app landscape" >> "$out/grid.txt" 2>&1 || true
-for way in whole cover; do
+# T2a.1–3: the grid (wide 2400x1000 and tall 1000x2400) set by the app ("Fill") in each position: that position shows the
+# middle at true proportions (a verdict below); the other one after a turn — facts (what option A shows; T2b may change it).
+python3 -I tools/probe-grid.py "$out/home-portrait.png" "first probe, home portrait" >> "$out/grid.txt" 2>&1 || true
+python3 -I tools/probe-grid.py "$out/home-landscape.png" "first probe, home landscape" >> "$out/grid.txt" 2>&1 || true
+: > "$out/.grid-failed"
+for grid in wide tall; do
+  for at in portrait landscape; do
+    if [ "$at" = portrait ]; then here=$port; there=$land; else here=$land; there=$port; fi
+    way=app; flag=""; [ "$grid" = tall ] && { way=app-tall; flag=--tall; }
+    rotate "$here"
+    adb logcat -c
+    adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest tablet --es laterna.probe "$way" >/dev/null
+    for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Tablet probe" && break; sleep 2; done
+    adb logcat -d | grep -E "Laterna *: Tablet probe|Wallpaper prepared|Wallpaper set" | cut -c1-200 >> "$out/grid.txt" || true
+    adb shell input keyevent KEYCODE_HOME; sleep 3
+    adb exec-out screencap -p > "$out/set-$grid-$at.png" || true
+    python3 -I tools/probe-grid.py "$out/set-$grid-$at.png" "$grid set in $at, shown in $at" $flag --centred >> "$out/grid.txt" 2>&1 || echo "$grid set in $at" >> "$out/.grid-failed"
+    rotate "$there"; adb exec-out screencap -p > "$out/set-$grid-$at-turned.png" || true
+    python3 -I tools/probe-grid.py "$out/set-$grid-$at-turned.png" "$grid set in $at, turned" $flag >> "$out/grid.txt" 2>&1 || true
+  done
+done
+# T2a.8: a 6000x3990 PNG set in each position (the wallpaper self-check), the process's peak PSS while it runs.
+for at in landscape portrait; do
+  if [ "$at" = portrait ]; then rotate "$port"; else rotate "$land"; fi
   adb logcat -c
-  adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest tablet --es laterna.probe "$way" >/dev/null
-  for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Tablet probe" && break; sleep 2; done
-  adb logcat -d | grep -E "Laterna *: Tablet probe" | tail -1 >> "$out/grid.txt" || true
-  adb shell input keyevent KEYCODE_HOME; sleep 3
-  rotate "$port"; adb exec-out screencap -p > "$out/home-$way-portrait.png" || true
-  rotate "$land"; adb exec-out screencap -p > "$out/home-$way-landscape.png" || true
-  python3 -I tools/probe-grid.py "$out/home-$way-portrait.png" "$way portrait" >> "$out/grid.txt" 2>&1 || true
-  python3 -I tools/probe-grid.py "$out/home-$way-landscape.png" "$way landscape" >> "$out/grid.txt" 2>&1 || true
+  adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest wallpaper >/dev/null
+  peak=0
+  for _ in $(seq 1 120); do
+    kb=$(adb shell dumpsys meminfo "$pkg" 2>/dev/null | tr -d '\r' | grep -m1 -E "TOTAL PSS:|^ *TOTAL " | grep -oE "[0-9]+" | head -1 || true)
+    [ -n "$kb" ] && [ "$kb" -gt "$peak" ] && peak=$kb
+    adb logcat -d | grep -q "Laterna *: Wallpaper self-check" && break
+    sleep 1
+  done
+  line=$(adb logcat -d | grep -E "Laterna *: Wallpaper self-check" | tail -1 | cut -c1-240 || true)
+  echo "wallpaper self-check in $at: peak PSS $((peak / 1024)) MB; ${line:-no self-check line}" >> "$out/grid.txt"
+  echo "$at $peak ${line:-none}" >> "$out/.memory"
+  note_pid >/dev/null; keep_log "wallpaper-$at"
 done
 cat "$out/grid.txt"
 rotate 0
@@ -112,5 +134,11 @@ if grep -E "wm_set_requested_orientation: \[[0-9]+,$pkg/" "$out/cold-events.txt"
 # turn the display anyway — the app's own request is read from the probe.
 echo "$probe" | grep -q "requested Unspecified" || { echo "the tablet asks for an orientation"; exit 1; }
 echo "$probe" | grep -q "manifest Unspecified" || { echo "the manifest asks for an orientation"; exit 1; }
-rm -f "$out/.displays" "$out/.displays.txt" "$out/.pids"
+# T2a.1: the position a picture is set in shows its middle, wide and tall; T2a.8: no OutOfMemory, peak PSS ≤ 450 MB.
+if [ -s "$out/.grid-failed" ]; then echo "not the middle of the picture where it was set:"; cat "$out/.grid-failed"; exit 1; fi
+while read -r at kb line; do
+  case "$line" in *"self-check ok"*) ;; *) echo "wallpaper self-check in $at: $line"; exit 1;; esac
+  [ "${kb:-0}" -le $((450 * 1024)) ] || { echo "peak PSS $((kb / 1024)) MB in $at (over 450)"; exit 1; }
+done < "$out/.memory"
+rm -f "$out/.displays" "$out/.displays.txt" "$out/.pids" "$out/.grid-failed" "$out/.memory"
 echo "tablet ok: pid $pid1"

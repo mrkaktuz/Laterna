@@ -309,13 +309,46 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     }
 
     /// <summary>
-    /// The display in pixels, portrait (the app is portrait-only; a background change while another app is in landscape
-    /// must not lay a portrait wallpaper out for a landscape screen — review rc.12).
+    /// The frame a wallpaper is made for (<see cref="Twp.Core.Platform.ScreenClass.WallpaperFrame"/>): a phone — its
+    /// display upright, as before (the app's metrics, so its ready files and masters keep their size); a tablet — the
+    /// whole display as it is now (stage 5, T2).
     /// </summary>
     internal static (int W, int H) DisplaySize()
     {
         var m = global::Android.App.Application.Context.Resources!.DisplayMetrics!;
-        return (Math.Min(m.WidthPixels, m.HeightPixels), Math.Max(m.WidthPixels, m.HeightPixels));
+        if (Tablet(out var w, out var h)) return Twp.Core.Platform.ScreenClass.WallpaperFrame(w, h, tablet: true);
+        return Twp.Core.Platform.ScreenClass.WallpaperFrame(m.WidthPixels, m.HeightPixels, tablet: false);
+    }
+
+    /// <summary>T2: what master copies cover — a phone its display, a tablet a square of the longer side (both positions).</summary>
+    internal static (int W, int H) MasterSize()
+    {
+        if (Tablet(out var w, out var h)) return Twp.Core.Platform.ScreenClass.MasterNeed(w, h, tablet: true);
+        return DisplaySize();
+    }
+
+    /// <summary>
+    /// A tablet (the display's shorter side ≥ 600 dp), with the whole display's size now — from the display itself, not
+    /// a window (the work runs in the background too, with no activity). False: a phone, or the display not known.
+    /// </summary>
+    internal static bool Tablet(out int width, out int height)
+    {
+        width = height = 0;
+        try
+        {
+            var context = global::Android.App.Application.Context;
+            var dm = (global::Android.Hardware.Display.DisplayManager?)context.GetSystemService(global::Android.Content.Context.DisplayService);
+            var display = dm?.GetDisplay(global::Android.Views.Display.DefaultDisplay);
+            if (display is null) return false;
+            var size = new global::Android.Graphics.Point();
+#pragma warning disable CA1422 // GetRealSize: the whole display, rotation included; its replacement needs a window context
+            display.GetRealSize(size);
+#pragma warning restore CA1422
+            width = size.X; height = size.Y;
+            var density = context.Resources!.DisplayMetrics!.Density;
+            return Twp.Core.Platform.ScreenClass.IsTablet(Twp.Core.Platform.ScreenClass.ShorterSideDp(width, height, density));
+        }
+        catch (Java.Lang.Exception) { return false; }
     }
 
     /// <summary>

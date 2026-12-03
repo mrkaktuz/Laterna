@@ -397,7 +397,8 @@ Rotation: random order without repeats until every image was shown once; a new r
   channels: counts added up). `index.json` is written compact (no indentation, letters unescaped). A channel removed
   from the list loses its index after the next sync; the gallery or a look at a channel not in the list creates no entry.
 - **Master copies** (0.3.1, `WallpaperEngine.Masters.cs`, Android `Platform/AndroidMasterCopy.cs`): after a download
-  (sync or the zoomed view) the original is replaced by a copy scaled down to cover the display (portrait) in "Fill" —
+  (sync or the zoomed view) the original is replaced by a copy scaled down to cover the display (portrait; a tablet —
+  a square of the longer side, both positions, `ScreenClass.MasterNeed`, stage 5 T2) in "Fill" —
   same format (JPEG 100, PNG with transparency, WebP 100), the EXIF turn applied; not bigger than needed, a BMP, a
   format that cannot be written the same way, or out of memory → the original stays. The copy is written as a
   `.part` and moved over the original (`ImageCache.CommitFile`), so an interruption leaves one or the other; leftovers
@@ -471,8 +472,11 @@ Rotation: random order without repeats until every image was shown once; a new r
   system decodes in its own process) with a crop hint of the middle (`Downscale.CenterCrop`, rc.12: without it a wide
   picture started at its left edge); decoded ones (rc.11/12) are cut to the middle, scaled to just cover the display
   (`Downscale.CoverSize`) and handed over as a JPEG 95 by `SetStream` (a picture with transparency, or a refused JPEG:
-  `SetBitmap`, the system's PNG). The display is taken portrait (min, max of `DisplayMetrics`): a background change while
-  another app is in landscape lays it out the same. `Fit` decodes by `Downscale.FitSampleSize` (the picture inside the
+  `SetBitmap`, the system's PNG). A phone's display is taken portrait (min, max of `DisplayMetrics`): a background change
+  while another app is in landscape lays it out the same. A tablet's is the whole display as it is now
+  (`Display.GetRealSize`, `ScreenClass.WallpaperFrame`, stage 5 T2): Android 14–16 keep one picture cut once by the
+  hint and show a wider one from its left edge (the T2 grid probe, `tools/probe-grid.py` in the tablet CI job), so only
+  the position it is set in is shown right; ready files are per position (their name carries the size). `Fit` decodes by `Downscale.FitSampleSize` (the picture inside the
   display) and draws a display-sized frame: a 1/32 copy of the middle stretched back (the blur), black 40 %, the
   picture fitted; `Stretch` scales to the display; OutOfMemoryError there → as `Fill`. `allowBackup: false`; id 0, a
   failed decode or any Java `Throwable` = IOException.

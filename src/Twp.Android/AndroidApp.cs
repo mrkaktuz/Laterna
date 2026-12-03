@@ -35,7 +35,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         Platform.NetworkWatch.Start(this, engine.NetworkRuleMayHaveChanged);
         // 0.3.1 (В7): originals become master copies for this screen; the old cache waits while the tour runs.
         engine.MakeMaster = Platform.AndroidMasterCopy.Make;
-        engine.MasterNeed = AndroidWallpaperSetter.DisplaySize;
+        engine.MasterNeed = AndroidWallpaperSetter.MasterSize; // T2: a tablet — a square of the longer side
         engine.MastersHeld = () => host.TourRunning?.Invoke() == true;
         Notifications(engine, host);
         Platform.DownloadNotice.Start(this, engine); // 0.3.5 (п. 4): the download in the shade
