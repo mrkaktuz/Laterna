@@ -68,6 +68,13 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
     {
+        // 0.3.6 (emulators API 34–36): "Back" finishes the activity, and a start right after it makes a new one before the
+        // old one is destroyed; the one shared UI was still in the old one's view and the app crashed. The old one lets it go.
+        if (Current is { } old && old != this)
+        {
+            old.Content = null;
+            Twp.Core.AppLog.Info("The UI moves from an activity that is being closed.");
+        }
         Current = this;
         // rc.13 (В0): a recreated activity (a wallpaper change re-tints the system's colours) is told apart in the log.
         if (savedInstanceState is not null) Twp.Core.AppLog.Info("Activity created again (a configuration change).");

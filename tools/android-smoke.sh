@@ -132,10 +132,10 @@ grep -q "KeepAliveService" "$out/services.txt" && grep -q "isForeground=true" "$
 grep -qE "tag=.*RotationAlarmReceiver" "$out/alarms.txt" || { echo "no rotation alarm is planned"; exit 1; }
 grep -q "KeepAliveService" "$out/services-after.txt" && grep -q "isForeground=true" "$out/services-after.txt" || { echo "the keep-alive service went after the screen was off and on"; exit 1; }
 if crashed keepalive; then echo "crash with the keep-alive service"; exit 1; fi
-# One shared UI: "Back" and a start — at once (what the system makes of the two is its order: kept in the artifacts, an open
-# question on API 34–36) and after half a second (a person's pace: there the app must be on screen). First the process and a
-# crash, then the focus.
-back_start() { # name, the pause between Back and the start, whether the app must be on screen without another start
+# One shared UI: "Back" and a start — at once (the new activity is made before the old one is destroyed: it crashed on API
+# 34–36) and after half a second (a person's pace). The app must be on screen both times, without another start. First the
+# process and a crash, then the focus; the system's events are kept in the artifacts.
+back_start() { # name, the pause between Back and the start
   adb logcat -c
   adb logcat -b events -c || true
   adb shell "input keyevent KEYCODE_BACK; sleep $2; am start -n $pkg/yydev.laterna.MainActivity" >/dev/null; sleep 5
@@ -143,18 +143,12 @@ back_start() { # name, the pause between Back and the start, whether the app mus
   adb shell dumpsys activity activities | tr -d '\r' > "$out/activities-$1.txt" || true
   if crashed "$1"; then echo "crash after Back and a start ($1)"; exit 1; fi
   [ "$(adb shell pidof "$pkg" | tr -d '\r' || true)" = "$pid" ] || { echo "the app ended or restarted after Back and a start ($1)"; exit 1; }
-  if ! focused; then
-    echo "note: Laterna is not on screen after Back and a start ($1)"
-    [ "$3" = no ] || { echo "it must be"; exit 1; }
-    adb shell am start -n "$pkg/yydev.laterna.MainActivity" >/dev/null; sleep 3
-  fi
-  take_focus
-  if crashed "$1-after"; then echo "crash when opened again ($1)"; exit 1; fi
+  take_focus || { echo "Laterna is not on screen after Back and a start ($1)"; exit 1; }
 }
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" >/dev/null; sleep 3
 take_focus
-back_start at-once 0 no
-back_start half-second 0.5 yes
+back_start at-once 0
+back_start half-second 0.5
 adb logcat -c
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest keepalive-off >/dev/null
 for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Keep alive off self-check" && break; sleep 2; done
