@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <!-- Stage 5 (T1): the activity's orientation before its window is there — a phone: portrait (1). -->
-  <integer name="laterna_orientation">1</integer>
-</resources>

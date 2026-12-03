@@ -777,11 +777,14 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   tablet a tablet). Decided at the start and at every configuration change (a foldable opened or closed); logged as
   "Device class: phone|tablet (display N dp, window M dp)".
 - **Orientation:** the activity is declared whole in `Properties/AndroidManifest.xml` (not by `[Activity]`, which would
-  replace nothing a template declares): `android:screenOrientation="@integer/laterna_orientation"` — `values` portrait,
-  `values-sw600dp` unspecified — so it is known before the window; the code sets `RequestedOrientation` only when it
-  differs (a phone portrait, a tablet the system's, the rotation lock included). Open: whether the system resolves that
-  resource with the screen's width (the probe logs "manifest …"; else a tablet started in landscape shows a portrait
-  frame first).
+  replace nothing a template declares), with no `screenOrientation`: the system resolves a manifest resource without the
+  screen's width (CI 03.12: `@integer` from `values` / `values-sw600dp` gave a tablet started in landscape a portrait
+  request for its first ~2 s). The code asks before the window (`OnCreate`, before `base`) and at every configuration
+  change, only when it differs: a phone portrait, a tablet the system's (the rotation lock included).
+- **Turning an emulator:** `adb shell cmd window user-rotation lock N` (the window manager's lock); `settings put system
+  user_rotation` alone left the tablet emulator at ROTATION_0. A tablet's natural position may be landscape
+  (`pixel_tablet`: 2560×1600 at rotation 0), so `tools/android-tablet.sh` compares the two positions (the sides swap)
+  and first checks that the display turned at all.
 - **No new activity on a turn:** `configChanges` include `orientation|screenSize|screenLayout|smallestScreenSize`; a turn,
   a split screen or a foldable only changes the window's size and the shared UI is laid out again (headless:
   `TabletT1Tests` — the tab, the page stack, a sheet and its text, choosing with ticks, a question, a step of the tour

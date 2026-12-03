@@ -257,8 +257,8 @@ internal static class SelfChecks
     }
 
     /// <summary>
-    /// The orientation the system took from the manifest (review: an @integer resolved once, at install — with no screen
-    /// width — would give the phone's even on a tablet).
+    /// The orientation the system took from the manifest. CI 03.12: an @integer from values / values-sw600dp gave a tablet
+    /// the phone's portrait (resolved without the screen's width); the manifest now asks none — "Unspecified" everywhere.
     /// </summary>
     private static string Manifest(Context context)
     {

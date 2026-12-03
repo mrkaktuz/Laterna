@@ -4,11 +4,12 @@
     <!-- 0.3.6: «Працювати постійно» (off by default) — keeps the process so the wallpapers change on time and after an
          unlock; no other foreground-service type fits a wallpaper schedule, hence specialUse with its subtype. -->
     <!-- Stage 5 (T1, review): the one activity is declared here, whole (a template's element replaces what [Activity]
-         would make): its orientation is known before the window — values / values-sw600dp (a phone portrait, a tablet the
-         system's); the code keeps it right on a foldable. A turn, a split screen or a foldable changes the window, not
+         would make). No screenOrientation here: the system reads a manifest resource without the screen's width (CI: a tablet
+         started in landscape asked for portrait), so the code asks for it before the window — a phone portrait, a tablet the
+         system's, a foldable kept right on every change. A turn, a split screen or a foldable changes the window, not
          the activity. singleTask: one shared UI lives in one activity (0.3.6). -->
     <activity android:name="yydev.laterna.MainActivity" android:exported="true" android:icon="@mipmap/icon" android:theme="@style/TwpTheme"
-              android:launchMode="singleTask" android:screenOrientation="@integer/laterna_orientation"
+              android:launchMode="singleTask"
               android:configChanges="density|orientation|screenSize|uiMode|screenLayout|smallestScreenSize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

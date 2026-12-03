@@ -4,8 +4,7 @@
 
 On the owner's tablet (Android 14) with a test APK of the `stage5-tablets` work, or on an emulator with the profile
 `pixel_tablet` (`tools/android-tablet.sh <apk> <out>` takes the facts by itself):
-1. Open Laterna holding the tablet in landscape: it opens in landscape (a portrait frame first is the open question of
-   the plan — note it).
+1. Open Laterna holding the tablet in landscape: it opens in landscape, with no portrait frame first (note one if seen).
 2. Turn it: the app turns within a second; the tab, an open page or sheet and typed text stay.
 3. Lock the rotation in the shade and turn: the app does not turn.
 4. A split screen with another app, then full screen again: no jump to portrait and back.

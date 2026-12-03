@@ -97,7 +97,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         if (_tablet == tablet) return;
         _tablet = tablet;
         var wanted = tablet ? ScreenOrientation.Unspecified : ScreenOrientation.Portrait;
-        if (RequestedOrientation != wanted) RequestedOrientation = wanted; // the manifest's (by the resource) is mostly right already
+        if (RequestedOrientation != wanted) RequestedOrientation = wanted; // the manifest asks for none (a tablet: nothing to change)
         Twp.Core.AppLog.Info($"Device class: {(tablet ? "tablet" : "phone")} (display {sw} dp, window {c?.SmallestScreenWidthDp} dp).");
     }
 
