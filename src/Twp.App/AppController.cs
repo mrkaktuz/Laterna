@@ -555,7 +555,7 @@ public sealed class AppController : IAsyncDisposable
     {
         if (source != _source) return;
         // Only now the session file becomes "the" session (an unfinished QR sign-in leaves only the pending file).
-        try { _session?.Promote(_host.Paths.SessionFile); }
+        try { _session?.Promote(_host.Paths.SessionFile); _sessionFile = _host.Paths.SessionFile; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
             AppLog.Warn($"Session not saved as signed in ({ex.GetType().Name}); a new sign-in may be needed after a restart.");
@@ -563,6 +563,8 @@ public sealed class AppController : IAsyncDisposable
         // 0.3.5 (a tester's log 02.12): a client made for the sign-in was not watched — when it broke, no new one was
         // made and every call failed until the app was restarted («не може відобразити картинки»).
         Watch(source);
+        // Review (Khrystia): broken already during the sign-in (its one Broken went to nobody) — replace it now.
+        if (source.IsBroken) Dispatcher.UIThread.Post(() => _ = RenewSourceAsync(source));
         Engine.SetSource(source);
         Phone?.ShowHome();
         UpdateUi();
@@ -589,10 +591,12 @@ public sealed class AppController : IAsyncDisposable
             {
                 _session = session0;
                 _source = source0;
+                _sessionFile = _host.Paths.SessionFile; // review (Khrystia): not an earlier sign-in's pending file
                 Watch(source0);
                 return true;
             }
             session = new SecureSessionStream(pending ? _host.Paths.PendingSessionFile : _host.Paths.SessionFile, _host.Protector);
+            _sessionFile = pending ? _host.Paths.PendingSessionFile : _host.Paths.SessionFile;
             var source = new WTelegramSource(Telegram!, session);
             _session = session;
             _source = source;
@@ -617,6 +621,9 @@ public sealed class AppController : IAsyncDisposable
     private void Watch(WTelegramSource source) => source.Broken += () => Dispatcher.UIThread.Post(() => _ = RenewSourceAsync(source));
 
     private DateTime _renewedAt = DateTime.MinValue;
+
+    /// <summary>The file of the current session (the pending one until a sign-in is promoted).</summary>
+    private string? _sessionFile;
     private bool _renewing;
 
     private async Task RenewSourceAsync(WTelegramSource broken)
@@ -634,7 +641,8 @@ public sealed class AppController : IAsyncDisposable
             // goes; the old one stays the app's own until then (a sign-out meanwhile still signs it out).
             var (session, source) = await Task.Run(() =>
             {
-                var store = new SecureSessionStream(_host.Paths.SessionFile, _host.Protector);
+                // Review (Khrystia): the file the live session is in (a sign-in whose promotion failed is still pending).
+                var store = new SecureSessionStream(_sessionFile ?? _host.Paths.SessionFile, _host.Protector);
                 if (store.LoadFailed) { store.Dispose(); return ((SecureSessionStream?)null, (WTelegramSource?)null); }
                 try { return (store, new WTelegramSource(Telegram!, store)); }
                 catch { store.Dispose(); throw; }

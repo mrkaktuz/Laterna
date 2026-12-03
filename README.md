@@ -12,7 +12,7 @@ not the compressed previews.
 | Platform | Status |
 |---|---|
 | Windows 11 / 10 (22H2), x64 | 0.1.0 (checked by hand on Windows 11; Windows 10 only in CI) |
-| Android 15+ | planned |
+| Android 13+ | planned |
 | iOS (two latest versions) | research (iOS does not let apps set wallpapers directly) |
 
 ## How it works
@@ -79,7 +79,7 @@ Limits of 0.2.0: Windows only; channels that restrict saving content are skipped
 
 ## Android (in development, stage 3)
 
-Laterna for Android 15+ is being built: test builds only so far; from the first release the APK is in the releases too.
+Laterna for Android 13+ is being built: test builds only so far; from the first release the APK is in the releases too.
 
 - **First start:** enter your phone number with the country code (the code of your SIM's country is filled in). Telegram
   sends a sign-in code — usually to the Telegram app on your phone or computer, sometimes by SMS or e-mail (Telegram
@@ -140,6 +140,10 @@ Laterna for Android 15+ is being built: test builds only so far; from the first 
   server. Laterna asks for the permission only from its card or a switch in the settings; turn them off there or in
   Android's settings. While pictures download in the background (0.3.5), a quiet ongoing notification shows the
   progress — this is how Android lets the download go on when Laterna is not on the screen.
+- **Background work** (0.3.6): Android holds back background work of an app that is not opened for a while — the
+  wallpapers then change late. Laterna also sets an alarm Android lets go off in deep sleep. If the wallpapers still
+  change late: **Settings → Background work → No battery limits** (Android's own dialog), or **Keep running** (off by
+  default) — Laterna stays active with a quiet notification and changes the wallpaper on time and right after an unlock.
 - **Pictures on the phone** (0.3.1): a big picture is kept as a copy scaled to your screen (nothing your screen can show is
   lost; 0.3.2: JPEG at quality 95, PNG stays PNG), so the cache holds more — up to 10 channels × 500 pictures, roughly
   5–10 GB; the cache limit is 10 GB on a new install (0.3.2; an existing one keeps its own) and the downloads always

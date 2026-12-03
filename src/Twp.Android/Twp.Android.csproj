@@ -6,7 +6,7 @@
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-android</TargetFramework>
-    <SupportedOSPlatformVersion>35</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion>33</SupportedOSPlatformVersion> <!-- 0.3.6 (owner, 03.12): Android 13+ (was 15) -->
     <OutputType>Exe</OutputType>
     <RootNamespace>Twp.Android</RootNamespace>
     <AssemblyName>Laterna</AssemblyName>

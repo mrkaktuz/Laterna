@@ -75,27 +75,6 @@ public static partial class AppLog
     }
 
     /// <summary>
-    /// rc.10 "Save log": the previous file then the current one, as one text (both already redacted when written). Empty
-    /// when there is no log yet.
-    /// </summary>
-    public static string Snapshot()
-    {
-        var file = _file;
-        if (file is null) return "";
-        lock (Gate)
-        {
-            var sb = new System.Text.StringBuilder();
-            foreach (var f in new[] { file + ".1", file })
-            {
-                try { if (File.Exists(f)) sb.Append(File.ReadAllText(f)); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-            return sb.ToString();
-        }
-    }
-
-    /// <summary>
     /// 0.3.5: "Save log" for files up to 50 MB — the previous file then the current one, streamed into
     /// <paramref name="target"/> (never one string in memory). The files are opened under the gate and read after it, up
     /// to their length then: logging goes on meanwhile, a rotation does not cut the copy.

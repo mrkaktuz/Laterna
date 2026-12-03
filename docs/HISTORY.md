@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- 0.3.6 (beta, Android): background work and Android 13. The owner's log showed no wallpaper change from 23:53 to
+  06:09: Android held the periodic job back (the app's standby bucket, Doze). Now also an alarm Android may let go off in
+  Doze (`setAndAllowWhileIdle`) at the screens' next change asks for an expedited job; it is set again after each
+  change and after a reboot or an update (a boot receiver); a change that is due but did not happen is tried again in
+  15 min. Settings → «Робота у фоні»: «Без обмежень батареї» (Android's own dialog) and «Працювати постійно» (off by
+  default; a specialUse foreground service with a quiet notification — the wallpapers change on time and at once after
+  an unlock, the download's progress goes into the same notification). The screen's signals leave nothing in the log
+  unless a wallpaper changes. The cuts of the Telegram connections come ~5 s after the app goes to the background
+  (Android cuts its network) — not the Wi-Fi. Android 13 or newer (was 15; the emulators of CI: 33–36). A client that
+  broke during the sign-in is replaced; a sign-in whose session could not be promoted is renewed from its own file. A
+  tour error stays on the card it is first shown on (a race of 0.3.5). Taps in a dev log name the control, not its
+  template's part. The library's lines that could name the account are never logged. Reviewed: Khrystia (changes
+  made), Natasha (PRIVACY: OK with conditions — done).
 - 0.3.5 (dev, Android): the notes of the 0.3.4-dev run and a tester's. The download in the background is also an
   ongoing notification in the shade («Докачую картинки», N of M · @channel, a bar; a quiet channel of its own) — a
   dataSync foreground service, so Android keeps the process while pictures come; it starts with the app on screen

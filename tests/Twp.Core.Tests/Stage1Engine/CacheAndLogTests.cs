@@ -153,3 +153,47 @@ public class EngineLogTests
         Assert.Equal(s, AppLog.Redact(s));
     }
 }
+
+/// <summary>0.3.5–0.3.6 (Khrystia's review): the log's detail by build, its levels, and "Save log" as a stream.</summary>
+[Collection("AppLog")]
+public class AppLogDetailTests
+{
+    [Theory]
+    [InlineData("0.3.6-dev", LogDetail.Dev)]
+    [InlineData("0.3.6-dev+abc123", LogDetail.Dev)]
+    [InlineData("0.3.6-beta", LogDetail.Beta)]
+    [InlineData("0.2.0-rc.13", LogDetail.Beta)]
+    [InlineData("0.2.0-test.42+abc", LogDetail.Beta)]
+    [InlineData("0.3.6", LogDetail.Stable)]
+    [InlineData("0.3.6+abc123", LogDetail.Stable)]
+    public void TheDetailFollowsTheVersion(string version, LogDetail detail) => Assert.Equal(detail, AppLog.DetailFor(version));
+
+    [Fact]
+    public async Task EachLevelKeepsItsLinesAndTheCopyHasBothFiles()
+    {
+        var dir = Directory.CreateTempSubdirectory("laterna-log");
+        var before = AppLog.Detail;
+        try
+        {
+            AppLog.Init(dir.FullName);
+            File.WriteAllText(Path.Combine(dir.FullName, "laterna.log.1"), "older line\n");
+            AppLog.Detail = LogDetail.Stable;
+            AppLog.Info("stable-info"); AppLog.Debug("stable-debug"); AppLog.Key("stable-key"); AppLog.Warn("stable-warn");
+            AppLog.Detail = LogDetail.Beta;
+            AppLog.Info("beta-info"); AppLog.Debug("beta-debug");
+            AppLog.Detail = LogDetail.Dev;
+            AppLog.Debug("dev-debug");
+            using var copy = new MemoryStream();
+            await AppLog.CopyToAsync(copy, TestContext.Current.CancellationToken);
+            var text = System.Text.Encoding.UTF8.GetString(copy.ToArray());
+            Assert.StartsWith("older line", text);                       // the previous file first
+            foreach (var kept in new[] { "stable-key", "stable-warn", "beta-info", "dev-debug" }) Assert.Contains(kept, text);
+            foreach (var left in new[] { "stable-info", "stable-debug", "beta-debug" }) Assert.DoesNotContain(left, text);
+        }
+        finally
+        {
+            AppLog.Detail = before;
+            dir.Delete(true);
+        }
+    }
+}

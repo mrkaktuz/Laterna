@@ -53,6 +53,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnResume();
         Resumed = true;
         Twp.App.AppForeground.Set(true);
+        Platform.KeepAlive.Apply(this); // 0.3.6: «Працювати постійно» starts only with the app on screen
     }
 
     protected override void OnPause()

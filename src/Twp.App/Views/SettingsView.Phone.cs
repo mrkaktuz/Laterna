@@ -220,6 +220,7 @@ public partial class SettingsView
         if (screens) content.Children.Add(Group("gs.dl", first: true, sync, NetworkSection, cache, StorageLabel(), StorageCard()));
         else content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
         if (screens && _app.Host.AskNotifications is not null) content.Children.Add(Group("gs.nt", first: false, NotificationsCard()));
+        if (screens && _app.Host.AskBatteryUnrestricted is not null) content.Children.Add(Group("gs.bg", first: false, BackgroundCard()));
         if (screens) content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, HintsCard(), aboutList));
         else content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, aboutList));
         content.Children.Add(_diagnostics = DiagnosticsGroup());
@@ -326,7 +327,6 @@ public partial class SettingsView
 
     internal bool DiagnosticsShown => _diagnostics?.IsVisible == true;
 
-    /// <summary>0.3.0 (31u2): "Show tips again" — the tour, the view's hint and the choosing hint come back.</summary>
 
     // ---- 0.3.1 (В10, 32s1, 32t2): «Сповіщення» — two switches; off in Android → off here with a way to its settings ----
 
@@ -385,6 +385,65 @@ public partial class SettingsView
             panel.Children.Add(open);
         }
         return panel;
+    }
+
+    // ---- 0.3.6 (owner, 03.12): «Робота у фоні» — Android's battery limits off (no notification), and «Працювати постійно» ----
+
+    private StackPanel BackgroundCard()
+    {
+        var host = _app.Host;
+        var free = host.BatteryUnrestricted?.Invoke() == true;
+        TextBlock Title(string text) => new() { Text = text, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        TextBlock Help(string text)
+        {
+            var h = new TextBlock { Text = text, FontSize = 12, LineHeight = 16, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            h[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
+            return h;
+        }
+        // 1. The battery: once allowed, Android does not hold back the jobs — nothing in the shade.
+        var batteryTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Title(T.Get("bg.battery")), Help(T.Get(free ? "bg.batteryOn" : "bg.batteryHelp")) } };
+        Control battery;
+        if (free)
+            battery = new Border { Name = "BatteryRow", MinHeight = 56, Padding = new Thickness(16, 6), Child = batteryTexts };
+        else
+        {
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+            var ext = MixUi.Icon("Icon.ext", 16, "Muted");
+            Grid.SetColumn(ext, 1);
+            grid.Children.AddRange([batteryTexts, ext]);
+            var b = new Button { Name = "BatteryRow", Content = grid, MinHeight = 56, Padding = new Thickness(16, 6), Background = Avalonia.Media.Brushes.Transparent,
+                BorderThickness = default, CornerRadius = default, HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+            Avalonia.Automation.AutomationProperties.SetName(b, T.Get("bg.battery"));
+            b.Click += (_, _) => host.AskBatteryUnrestricted?.Invoke();
+            battery = b;
+        }
+        // 2. «Працювати постійно»: off by default; the help says when to turn it on.
+        var sw = new ToggleSwitch { Name = "KeepAlive", IsChecked = _app.Engine.Settings.KeepAlive, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(sw, T.Get("bg.keep"));
+        sw.IsCheckedChanged += (_, _) =>
+        {
+            var on = sw.IsChecked == true;
+            // Its notification needs the permission (without it Android runs the service with no notification shown).
+            if (on && host.NotificationsAllowed?.Invoke() == false && host.NotificationsRefused?.Invoke() != true) host.AskNotifications?.Invoke();
+            _ = Task.Run(async () =>
+            {
+                await NotifyGate.WaitAsync();
+                try { _app.Engine.ApplySettings(_app.Engine.Settings with { KeepAlive = on }); }
+                finally { NotifyGate.Release(); }
+            });
+        };
+        var keepTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Title(T.Get("bg.keep")), Help(T.Get("bg.keepHelp")) } };
+        var keep = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, MinHeight = 56, Margin = new Thickness(16, 6) };
+        Grid.SetColumn(sw, 1);
+        keep.Children.AddRange([keepTexts, sw]);
+        var line = new Border { Height = 1 };
+        line[!Border.BackgroundProperty] = this.GetResourceObservable("Border").ToBinding();
+        var card = new Border { Name = "BackgroundCard", CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true,
+            Child = new StackPanel { Children = { battery, line, keep } } };
+        card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
+        return new StackPanel { Children = { card } };
     }
 
     // ---- 0.3.1 (E9, 32s): «Місце на телефоні» — the pictures (with a bar against the limit), the index, «Очистити кеш» ----

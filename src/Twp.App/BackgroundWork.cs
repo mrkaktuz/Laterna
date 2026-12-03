@@ -29,18 +29,30 @@ public static class BackgroundWork
     }
 
     /// <summary>The rotation job: one change if due, from the cache only.</summary>
-    public static async Task<bool> RotateAsync(AppHost host, TimeSpan? early = null)
+    // 0.3.6: the job, the alarm's job and «Працювати постійно» may come at once — one change, not two.
+    private static readonly SemaphoreSlim RotateGate = new(1, 1);
+
+    /// <param name="quiet">0.3.6 (Natasha, data minimisation): a check started by the screen (on, unlocked) is logged only
+    /// when a wallpaper changes — the log does not note when the phone was used.</param>
+    public static async Task<bool> RotateAsync(AppHost host, TimeSpan? early = null, bool quiet = false)
+    {
+        await RotateGate.WaitAsync();
+        try { return await RotateOnceAsync(host, early, quiet); }
+        finally { RotateGate.Release(); }
+    }
+
+    private static async Task<bool> RotateOnceAsync(AppHost host, TimeSpan? early, bool quiet)
     {
         var engine = host.Engine;
         if (host.Screens is { } screens)
         {
             // 0.3.0: each screen whose interval passed changes once.
             var due = await screens.ChangeIfDueAsync(early ?? Early(SchedulingSettings(host)));
-            AppLog.Info($"Background rotation: {(due ? "changed" : "not due")}.");
+            if (due || !quiet) AppLog.Info($"Background rotation: {(due ? "changed" : "not due")}.");
             return due;
         }
         var changed = await engine.RotateIfDueAsync(early ?? Early(engine.Settings));
-        AppLog.Info($"Background rotation: {(changed ? "changed" : engine.IsPaused ? "paused" : "not due")}.");
+        if (changed || !quiet) AppLog.Info($"Background rotation: {(changed ? "changed" : engine.IsPaused ? "paused" : "not due")}.");
         return changed;
     }
 

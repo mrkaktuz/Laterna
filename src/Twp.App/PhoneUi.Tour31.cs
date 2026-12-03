@@ -35,6 +35,7 @@ internal sealed partial class PhoneUi
     private bool _tourFolded;
     private string? _tourSceneId;
     private string? _tourError;
+    private string? _tourErrorScene;
     private string? _tourScene;
     private string? _tourDialog; // "skip" / "again" over the tour
 
@@ -215,7 +216,7 @@ internal sealed partial class PhoneUi
         var fresh = TwpSettings.ForNewInstall() with
         {
             Language = now.Language, Theme = now.Theme, SyncNetwork = now.SyncNetwork, SyncHours = now.SyncHours, CacheLimitGb = now.CacheLimitGb,
-            AutoUpdate = now.AutoUpdate, NotifyNew = now.NotifyNew, NotifyUpdates = now.NotifyUpdates,
+            AutoUpdate = now.AutoUpdate, NotifyNew = now.NotifyNew, NotifyUpdates = now.NotifyUpdates, KeepAlive = now.KeepAlive,
         };
         await Task.Run(() => _app.Engine.ApplySettings(fresh));
         await Task.Run(() => _app.Engine.ClearCache([]));
@@ -520,6 +521,7 @@ internal sealed partial class PhoneUi
     private void TourError(string key, string error)
     {
         _tourError = error;
+        _tourErrorScene = null; // bound to the card it is shown on next
         _tourFolded = false;
         _tourScene = null; // draw again
         AppLog.Info($"Tour step {_tour31}: not yet ({key}).");
@@ -543,7 +545,16 @@ internal sealed partial class PhoneUi
         var size = Shell.Bounds.Size;
         if (scene is null || size.Width <= 0) { Shell.SetTour(null); Shell.TourTop = 0; Tour31Card = null; Tour31Target = null; _tourScene = null; return; }
         // 0.3.5 (a tester's note): an error belongs to the card it was made on — the next card of the step starts clean.
-        if (scene.Id != _tourSceneId) { _tourSceneId = scene.Id; _tourFolded = false; _tourError = null; AppLog.Debug($"Tour card {scene.Id}."); }
+        // An error belongs to the card it was first shown on (not the one it was made on: the card may change in the
+        // same moment — a sheet made again); another card later starts clean.
+        if (scene.Id != _tourSceneId)
+        {
+            _tourSceneId = scene.Id;
+            _tourFolded = false;
+            if (_tourError is not null && _tourErrorScene is not null && _tourErrorScene != scene.Id) { _tourError = null; _tourErrorScene = null; }
+            AppLog.Debug($"Tour card {scene.Id}.");
+        }
+        if (_tourError is not null) _tourErrorScene ??= scene.Id;
         if (scene.Kind != CardKind.Top) Shell.TourTop = 0;
         var target = scene.Target is { } t ? Find(t) : null;
         if (target is not null && scene.Kind == CardKind.Float) target.BringIntoView();

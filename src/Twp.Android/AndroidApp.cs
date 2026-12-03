@@ -39,10 +39,13 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         engine.MastersHeld = () => host.TourRunning?.Invoke() == true;
         Notifications(engine, host);
         Platform.DownloadNotice.Start(this, engine); // 0.3.5 (п. 4): the download in the shade
+        // 0.3.6: the alarm at the screens' next change (re-armed on every change), «Працювати постійно» as set.
+        Platform.BackgroundBoost.ArmRotation(this);
+        engine.SettingsApplied += _ => Platform.KeepAlive.Apply(this);
         // 0.3.0: the rotation job runs at the shortest interval of the screens that follow mixes.
         BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
         engine.SettingsApplied += _ => BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
-        if (host.Screens is { } screens) screens.Changed += () => BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host));
+        if (host.Screens is { } screens) screens.Changed += () => { BackgroundJobs.Schedule(this, BackgroundWork.SchedulingSettings(host)); Platform.BackgroundBoost.ArmRotation(this); };
 #if TWP_TEST_APK
         SelfChecks.Jobs(this, engine.Settings);
 #endif
@@ -123,6 +126,8 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
             NotificationsRefused = () => Platform.AndroidNotifications.Refused(context),
             AskNotifications = () => Platform.AndroidNotifications.Ask(context),
             OpenNotificationSettings = () => Platform.AndroidNotifications.OpenSettings(context),
+            BatteryUnrestricted = () => Platform.BackgroundBoost.Unrestricted(context),
+            AskBatteryUnrestricted = () => Platform.BackgroundBoost.AskUnrestricted(context),
             SaveToGallery = (path, name, mime) => Task.Run(() => Platform.AndroidGallery.Save(context, path, name, mime)),
             AnimationScale = () => global::Android.Provider.Settings.Global.GetFloat(context.ContentResolver, global::Android.Provider.Settings.Global.AnimatorDurationScale, 1f),
             Protector = new KeystoreProtector(),

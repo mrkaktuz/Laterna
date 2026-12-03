@@ -40,7 +40,7 @@ public sealed partial class WTelegramSource : ITelegramSource
         {
             // 0.3.5: a dev build also keeps the library's info lines (connects, disconnects, DC moves — the cuts are
             // looked for); never its debug lines (every request).
-            if (level == 2 && AppLog.Verbose && !LibraryLogThrottle.ShouldSkip(message, DateTime.UtcNow))
+            if (level == 2 && AppLog.Verbose && !NamesTheAccount(message) && !LibraryLogThrottle.ShouldSkip(message, DateTime.UtcNow))
             {
                 AppLog.Debug("mtproto: " + RedactLibraryMessage(WithoutStackTrace(message)));
                 return;
@@ -53,6 +53,14 @@ public sealed partial class WTelegramSource : ITelegramSource
             AppLog.Warn("mtproto: " + RedactLibraryMessage(WithoutStackTrace(message)));
         };
     }
+
+    /// <summary>
+    /// 0.3.6 (Natasha, PRIVACY П10.2): the library's info lines after a sign-in may name the account ("Connected as …",
+    /// "User …") — never in the log, whatever the build.
+    /// </summary>
+    internal static bool NamesTheAccount(string message) =>
+        message.Contains("Connected as", StringComparison.OrdinalIgnoreCase) || message.Contains("as user", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("User ", StringComparison.Ordinal) || message.Contains("@", StringComparison.Ordinal);
 
     /// <summary>
     /// The library appends full stack traces to routine connection errors (network gone): keep the error lines,

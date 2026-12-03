@@ -85,6 +85,7 @@ public sealed class SettingsStore(string path)
             AutoUpdate = named.Contains("autoUpdate") ? s.AutoUpdate : d.AutoUpdate,
             NotifyNew = named.Contains("notifyNew") ? s.NotifyNew : d.NotifyNew,
             NotifyUpdates = named.Contains("notifyUpdates") ? s.NotifyUpdates : d.NotifyUpdates,
+            KeepAlive = named.Contains("keepAlive") && s.KeepAlive, // 0.3.6: missing — off
         };
     }
 

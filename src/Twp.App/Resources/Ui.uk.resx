@@ -39,6 +39,11 @@
   <data name="app_noKeys" xml:space="preserve"><value>У цій збірці немає ключів Telegram API. Скористайтеся офіційною збіркою {app}.</value></data>
   <data name="app_tagline" xml:space="preserve"><value>неофіційні шпалери з Telegram-каналів</value></data>
   <data name="app_unofficial" xml:space="preserve"><value>Неофіційний застосунок, не пов’язаний з Telegram. Працює через Telegram API.</value></data>
+  <data name="bg_battery" xml:space="preserve"><value>Без обмежень батареї</value></data>
+  <data name="bg_batteryHelp" xml:space="preserve"><value>Android не відкладатиме зміну шпалер і завантаження у фоні. Допомагає, якщо шпалери міняються не вчасно.</value></data>
+  <data name="bg_batteryOn" xml:space="preserve"><value>Дозволено — Android не відкладає роботу Laterna у фоні.</value></data>
+  <data name="bg_keep" xml:space="preserve"><value>Працювати постійно</value></data>
+  <data name="bg_keepHelp" xml:space="preserve"><value>Laterna лишається активною з тихим сповіщенням у шторці: шпалери міняються вчасно і одразу після розблокування. Увімкніть, якщо шпалери не змінюються у фоні.</value></data>
   <data name="ch_add" xml:space="preserve"><value>Додати канал</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>Публічний канал. Спершу беру з нього 10 нових вертикальних — змінити можна потім.</value></data>
   <data name="ch_bgHint" xml:space="preserve"><value>Канали оновлюються самі раз на {h} год, коли є Wi-Fi</value></data>
@@ -289,6 +294,7 @@
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Оригінал не завантажився — показую мініатюру.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Допис {post} · {date}</value></data>
   <data name="gs_app" xml:space="preserve"><value>Застосунок</value></data>
+  <data name="gs_bg" xml:space="preserve"><value>Робота у фоні</value></data>
   <data name="gs_clear" xml:space="preserve"><value>Очистити кеш</value></data>
   <data name="gs_clearB" xml:space="preserve"><value>Звільню {size}. Картинки на екранах і наступні в черзі лишаться, решта докачається, коли знадобиться. Індекс не чіпаю.</value></data>
   <data name="gs_clearOk" xml:space="preserve"><value>Очистити</value></data>
@@ -456,6 +462,7 @@
   <data name="new_takeWordHelp" xml:space="preserve"><value>Картинки з вашими словами в підписі</value></data>
   <data name="new_title" xml:space="preserve"><value>Нова добірка</value></data>
   <data name="nt_chDlDesc" xml:space="preserve"><value>Поки Laterna докачує картинки з каналів у фоні</value></data>
+  <data name="nt_chKeepDesc" xml:space="preserve"><value>Сповіщення, поки увімкнено «Працювати постійно»</value></data>
   <data name="nt_chNewDesc" xml:space="preserve"><value>Коли у ваших каналах з’являються нові картинки</value></data>
   <data name="nt_chUpdDesc" xml:space="preserve"><value>Коли виходить нова версія Laterna</value></data>
   <data name="nt_chans_one" xml:space="preserve"><value>{n} каналі</value></data>
@@ -463,6 +470,9 @@
   <data name="nt_chans_many" xml:space="preserve"><value>{n} каналах</value></data>
   <data name="nt_chans_other" xml:space="preserve"><value>{n} каналах</value></data>
   <data name="nt_dl" xml:space="preserve"><value>Докачування картинок</value></data>
+  <data name="nt_keep" xml:space="preserve"><value>Постійна робота</value></data>
+  <data name="nt_keepText" xml:space="preserve"><value>Шпалери міняються за розкладом</value></data>
+  <data name="nt_keepTitle" xml:space="preserve"><value>Laterna працює</value></data>
   <data name="nt_new" xml:space="preserve"><value>Нові шпалери</value></data>
   <data name="nt_newBody_one" xml:space="preserve"><value>+{n} нова в {chans}</value></data>
   <data name="nt_newBody_few" xml:space="preserve"><value>+{n} нові в {chans}</value></data>

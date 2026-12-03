@@ -87,3 +87,15 @@ public class LibraryStackTraceTests
             WTelegramSource.RedactLibraryMessage(WTelegramSource.WithoutStackTrace("A password is needed. h\r\n   at A.B()")));
     }
 }
+
+/// <summary>0.3.6 (PRIVACY П10.2): the library's info lines that name the account never reach a dev build's log.</summary>
+public class LibraryLogAccountTests
+{
+    [Theory]
+    [InlineData("Connected as User 12345678 Somebody (@someone)", true)]
+    [InlineData("Logged-in as user Somebody", true)]
+    [InlineData("Connected to DC 2... default_p2p_contacts, revoke_pm_inbox", false)]
+    [InlineData("Requested connection to DC -4...", false)]
+    public void LinesNamingTheAccountAreLeftOut(string line, bool left) =>
+        Assert.Equal(left, WTelegramSource.NamesTheAccount(line));
+}

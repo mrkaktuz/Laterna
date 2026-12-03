@@ -39,6 +39,11 @@
   <data name="app_noKeys" xml:space="preserve"><value>This build has no Telegram API keys. Please use an official {app} build.</value></data>
   <data name="app_tagline" xml:space="preserve"><value>unofficial app: wallpapers from Telegram channels</value></data>
   <data name="app_unofficial" xml:space="preserve"><value>Unofficial app, not affiliated with Telegram. Works via the Telegram API.</value></data>
+  <data name="bg_battery" xml:space="preserve"><value>No battery limits</value></data>
+  <data name="bg_batteryHelp" xml:space="preserve"><value>Android won’t hold back wallpaper changes and downloads in the background. Helps if the wallpapers change late.</value></data>
+  <data name="bg_batteryOn" xml:space="preserve"><value>Allowed — Android doesn’t hold back Laterna in the background.</value></data>
+  <data name="bg_keep" xml:space="preserve"><value>Keep running</value></data>
+  <data name="bg_keepHelp" xml:space="preserve"><value>Laterna stays active with a quiet notification in the shade: wallpapers change on time and right after you unlock. Turn on if the wallpapers don’t change in the background.</value></data>
   <data name="ch_add" xml:space="preserve"><value>Add channel</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>A public channel. I start with its 10 latest portrait pictures — you can change that later.</value></data>
   <data name="ch_bgHint" xml:space="preserve"><value>Channels update by themselves every {h} h on Wi-Fi</value></data>
@@ -289,6 +294,7 @@
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Couldn’t load the original — showing the thumbnail.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Post {post} · {date}</value></data>
   <data name="gs_app" xml:space="preserve"><value>App</value></data>
+  <data name="gs_bg" xml:space="preserve"><value>Background work</value></data>
   <data name="gs_clear" xml:space="preserve"><value>Clear cache</value></data>
   <data name="gs_clearB" xml:space="preserve"><value>Frees {size}. Pictures on the screens and the next ones stay; the rest downloads again when needed. The index stays.</value></data>
   <data name="gs_clearOk" xml:space="preserve"><value>Clear</value></data>
@@ -456,6 +462,7 @@
   <data name="new_takeWordHelp" xml:space="preserve"><value>Pictures with your words in the caption</value></data>
   <data name="new_title" xml:space="preserve"><value>New mix</value></data>
   <data name="nt_chDlDesc" xml:space="preserve"><value>While Laterna downloads pictures from your channels in the background</value></data>
+  <data name="nt_chKeepDesc" xml:space="preserve"><value>Shown while “Keep running” is on</value></data>
   <data name="nt_chNewDesc" xml:space="preserve"><value>When your channels get new pictures</value></data>
   <data name="nt_chUpdDesc" xml:space="preserve"><value>When a new Laterna version is out</value></data>
   <data name="nt_chans_one" xml:space="preserve"><value>{n} channel</value></data>
@@ -463,6 +470,9 @@
   <data name="nt_chans_many" xml:space="preserve"><value>{n} channels</value></data>
   <data name="nt_chans_other" xml:space="preserve"><value>{n} channels</value></data>
   <data name="nt_dl" xml:space="preserve"><value>Picture downloads</value></data>
+  <data name="nt_keep" xml:space="preserve"><value>Keep running</value></data>
+  <data name="nt_keepText" xml:space="preserve"><value>Wallpapers change on schedule</value></data>
+  <data name="nt_keepTitle" xml:space="preserve"><value>Laterna is running</value></data>
   <data name="nt_new" xml:space="preserve"><value>New wallpapers</value></data>
   <data name="nt_newBody_one" xml:space="preserve"><value>+{n} new in {chans}</value></data>
   <data name="nt_newBody_few" xml:space="preserve"><value>+{n} new in {chans}</value></data>

@@ -152,6 +152,13 @@ public sealed record TwpSettings
     public bool NotifyUpdates { get; init; } = true;
 
     /// <summary>
+    /// 0.3.6 (owner, 03.12): «Працювати постійно» (Android) — a foreground service with a notification keeps the process,
+    /// so the wallpapers change on time and at once after an unlock. Off by default (the notification annoys); the help
+    /// says to turn it on when the wallpapers do not change in the background.
+    /// </summary>
+    public bool KeepAlive { get; init; }
+
+    /// <summary>
     /// Stage 4 (I1): a channel's own source (mode and parameters), by channel name; a channel without one, or a field
     /// left null, takes the common values above. Windows edits only the common values and clears these (one setting
     /// for every channel); the phone's channel page writes them.

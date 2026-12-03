@@ -57,6 +57,13 @@ internal static class DownloadNotice
             var wanted = Wanted(f);
             if (f.State == FillState.Done) _timedOut = false; // the next download may run again
             var running = DownloadService.Current is not null;
+            // 0.3.6: «Працювати постійно» is on — the progress goes into its notification, no second one.
+            if (KeepAliveService.Current is { } keep)
+            {
+                if (running) Stop();
+                keep.Show(wanted ? Text(f) : null, wanted ? (f.Done, f.Total) : null);
+                return;
+            }
             if (!wanted)
             {
                 if (running) Stop();
@@ -117,14 +124,16 @@ internal static class DownloadNotice
         return Build(context, f);
     }
 
+    private static string Text(FillStatus f) => f.State switch
+    {
+        FillState.Flood => T.Get("dl.flood", ("time", f.Until is { } u ? T.Time(u) : "")),
+        _ when f.Channel is null => T.Get("dl.name", ("n", f.Done), ("total", f.Total)),
+        _ => T.Get("dl.prog", ("n", f.Done), ("total", f.Total), ("channel", f.Channel)),
+    };
+
     private static Notification Build(Context context, FillStatus f)
     {
-        var text = f.State switch
-        {
-            FillState.Flood => T.Get("dl.flood", ("time", f.Until is { } u ? T.Time(u) : "")),
-            _ when f.Channel is null => T.Get("dl.name", ("n", f.Done), ("total", f.Total)),
-            _ => T.Get("dl.prog", ("n", f.Done), ("total", f.Total), ("channel", f.Channel)),
-        };
+        var text = Text(f);
         var intent = new Intent(context, typeof(MainActivity));
         intent.SetFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop | ActivityFlags.SingleTop);
         intent.PutExtra("laterna.open", "wallpapers");

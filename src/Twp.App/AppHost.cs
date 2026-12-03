@@ -88,6 +88,12 @@ public sealed class AppHost
     /// <summary>0.3.1 (В10): Android's page of this app's notifications.</summary>
     public Action? OpenNotificationSettings { get; init; }
 
+    /// <summary>0.3.6: Android does not hold back the app's background work (battery optimisation off for it).</summary>
+    public Func<bool>? BatteryUnrestricted { get; init; }
+
+    /// <summary>0.3.6: asks Android (its own dialog) to stop holding back the app's background work.</summary>
+    public Action? AskBatteryUnrestricted { get; init; }
+
     /// <summary>0.3.1: the tour is running (the old cache's master copies wait; set by the phone's pages).</summary>
     public Func<bool>? TourRunning { get; set; }
     /// <summary>Puts the downloaded version in place and starts it (true: the app should quit now).</summary>

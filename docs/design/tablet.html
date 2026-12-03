@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laterna — планшети</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="strings.js"></script>
+<style>
+/* Етап 5: схеми розкладки для планшета (HANDOFF розд. 20). Кадри в dp, показ у масштабі 0.5. */
+:root{--bg:#F6F4F0;--surface:#FFFFFF;--surface2:#EFECE6;--border:#DDD8CF;--bstrong:#8C857A;--text:#1E1C19;--muted:#625D55;--accent:#A8431A;--onaccent:#fff;--soft:#F8E7DE;--danger:#B3261E;--page:#E9E5DE}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#191816;--surface:#24221F;--surface2:#2E2B27;--border:#3D3A35;--bstrong:#8E877C;--text:#F2EFEA;--muted:#ABA59B;--accent:#F2915F;--onaccent:#1E1C19;--soft:#3A2A21;--danger:#FF8A80;--page:#0F0E0D}}
+:root[data-theme="dark"]{--bg:#191816;--surface:#24221F;--surface2:#2E2B27;--border:#3D3A35;--bstrong:#8E877C;--text:#F2EFEA;--muted:#ABA59B;--accent:#F2915F;--onaccent:#1E1C19;--soft:#3A2A21;--danger:#FF8A80;--page:#0F0E0D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:14px/20px Inter,system-ui,sans-serif;padding:24px 16px 48px}
+h1{font-size:20px;line-height:28px;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 20px;max-width:760px}
+.bar{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.bar button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--bstrong);background:var(--surface);color:var(--text);font:500 14px Inter,sans-serif;cursor:pointer}
+.grid{display:flex;flex-wrap:wrap;gap:32px 28px;align-items:flex-start}
+figure{margin:0;max-width:100%}
+figcaption{font-size:12px;line-height:16px;color:var(--muted);margin-top:8px;max-width:640px}
+figcaption b{color:var(--text);font-weight:600}
+.wrap{overflow:auto;max-width:calc(100vw - 32px)}
+.frame{zoom:.5;background:var(--bg);border:2px solid var(--bstrong);border-radius:28px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:24px;flex:none}
+.body{flex:1;display:flex;min-height:0}
+/* rail */
+.rail{width:80px;flex:none;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;justify-content:center;gap:12px;align-items:center;position:relative}
+.ri{width:80px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:12px;line-height:16px;font-weight:500}
+.ri .pill{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;position:relative}
+.ri.on .pill{background:var(--soft);color:var(--accent)}
+.ri.on{color:var(--text);font-weight:600}
+.ri .dot{position:absolute;right:8px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--danger);border:2px solid var(--surface)}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.content{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.col{width:100%;max-width:640px;margin:0 auto;padding:0 16px}
+.hdr{height:56px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;flex:none}
+.hdr .sp{flex:1}
+.mark{width:28px;height:28px;border-radius:8px;background:var(--accent)}
+.gear{width:44px;height:44px;display:grid;place-items:center;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.sc{padding:0 4px 14px 14px;margin-bottom:12px}
+.sc .t{height:48px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.sc .t .ch{margin-left:auto;color:var(--accent);font-weight:500;font-size:14px;padding:0 12px}
+.sc .t svg{color:var(--accent)}
+.sc .b{display:flex;gap:14px;padding-right:10px}
+.sc.v .b{flex-direction:column}
+.thumb{border-radius:14px;background:linear-gradient(160deg,#C9773F,#5B3A6B 60%,#1F2A44);box-shadow:0 6px 20px rgba(0,0,0,.22);flex:none;position:relative;overflow:hidden}
+.thumb .clock{position:absolute;left:0;right:0;text-align:center;color:#fff;font-weight:500;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.thumb .apps{position:absolute;left:10%;right:10%;display:grid;gap:6%}
+.thumb .apps i{display:block;aspect-ratio:1;border-radius:30%;background:rgba(255,255,255,.34)}
+.info{flex:1;min-width:0}
+.info .n{font-weight:600}
+.info .m{font-size:12px;line-height:16px;color:var(--muted);margin-top:2px}
+.nx{display:flex;gap:6px;margin:10px 0 6px;align-items:center;font-size:12px;color:var(--muted)}
+.nx i{display:block;border-radius:5px;background:linear-gradient(160deg,#7E8F6A,#2D3B2C)}
+.btns{display:flex;gap:4px}
+.btns span{width:44px;height:44px;border:1px solid var(--border);border-radius:8px;display:grid;place-items:center;color:var(--text)}
+.hint{display:flex;gap:8px;font-size:12px;line-height:16px;color:var(--muted);margin:4px 0 12px}
+/* list-detail */
+.list{flex:none;border-right:1px solid var(--border);display:flex;flex-direction:column;padding:0 12px}
+.row{min-height:72px;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:0}
+.row.sel{background:var(--soft);border-radius:12px;border-bottom-color:transparent}
+.av{width:40px;height:40px;border-radius:50%;flex:none;background:linear-gradient(160deg,#B8863B,#6B3D2A)}
+.row .n{font-weight:600}
+.row .m{font-size:12px;line-height:16px;color:var(--muted)}
+.detail{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 16px}
+.strip{display:flex;gap:8px;margin:4px 0 12px}
+.strip span{height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--border);display:flex;align-items:center;font-size:13px;color:var(--text)}
+.strip span.on{background:var(--soft);border-color:var(--accent)}
+.tiles{display:grid;gap:4px}
+.tiles i{display:block;aspect-ratio:1;border-radius:6px;background:var(--surface2)}
+.tiles i:nth-child(3n+1){background:linear-gradient(160deg,#C9773F,#5B3A6B)}
+.tiles i:nth-child(5n+2){background:linear-gradient(160deg,#7E8F6A,#2D3B2C)}
+.tiles i:nth-child(7n+3){background:linear-gradient(160deg,#5D6E8C,#1F2A44)}
+.note{position:absolute;background:var(--accent);color:var(--onaccent);font:600 22px/28px Inter,sans-serif;padding:4px 12px;border-radius:8px}
+/* viewer */
+.player{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:16px;position:relative;background:linear-gradient(160deg,rgba(201,119,63,.25),rgba(31,42,68,.35))}
+.pf{border-radius:16px;background:linear-gradient(160deg,#C9773F,#5B3A6B 60%,#1F2A44)}
+.pf.s{opacity:.55}
+.acts{width:360px;flex:none;padding:24px;display:flex;flex-direction:column;gap:12px;justify-content:center;border-left:1px solid var(--border);background:var(--bg)}
+.primary{height:48px;border-radius:8px;background:var(--accent);color:var(--onaccent);display:flex;align-items:center;justify-content:center;font-weight:500;gap:8px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.three span{height:56px;border-radius:12px;border:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:16px;font-weight:500}
+/* scrim, sheet, tour */
+.scrim{position:absolute;inset:0;background:rgba(10,9,8,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:640px;background:var(--surface);border-radius:16px 16px 0 0;padding:8px 24px 24px}
+.grab{width:32px;height:4px;border-radius:2px;background:var(--bstrong);margin:4px auto 16px}
+.radio{min-height:52px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+.radio .o{width:20px;height:20px;border-radius:50%;border:2px solid var(--bstrong);flex:none}
+.radio .o.on{border:6px solid var(--accent)}
+.sbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.sbtns span{height:44px;padding:0 20px;border-radius:8px;display:flex;align-items:center;font-weight:500}
+.sbtns .g{border:1px solid var(--bstrong)}
+.sbtns .p{background:var(--accent);color:var(--onaccent)}
+.tscrim{position:absolute;inset:0;background:rgba(10,9,8,.66)}
+.hole{position:absolute;border-radius:20px;box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,9,8,.66)}
+.tcard{position:absolute;width:400px;background:var(--surface);border-radius:16px;padding:6px 12px 14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.3)}
+.tcard .top{height:44px;display:flex;align-items:center;font-size:12px;color:var(--muted)}
+.tcard .ttl{font-weight:600;font-size:16px;line-height:22px}
+.tcard .w{color:var(--muted);margin-top:4px}
+.tcard .a{margin-top:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tcard{border:1px solid var(--bstrong)}}
+:root[data-theme="dark"] .tcard{border:1px solid var(--bstrong)}
+</style>
+</head>
+<body>
+<h1>Laterna — планшети (етап 5)</h1>
+<p class="lead">Схеми лише того, що змінюється від ширини вікна. Кадри в dp, показані в масштабі 0.5. Правила й пороги — HANDOFF.md, розділ 20.</p>
+<div class="bar"><button id="lang">EN</button><button id="theme">Тема</button></div>
+<div class="grid" id="g"></div>
+<script>
+const S = window.STR || {};
+let L = 'uk';
+const t = k => (S[k] && S[k][L]) || k;
+const P = {
+  wall:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  layers:'<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  phone:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  prev:'<path d="m15 18-6-6 6-6"/>', next:'<path d="m9 18 6-6-6-6"/>', pause:'<path d="M9 5v14M15 5v14"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', save:'<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>', more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'
+};
+const ic = (n, s = 24) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${P[n]}</svg>`;
+const rail = (on, dot) => `<div class="rail">${[['chans','at'],['wall','wall'],['mixes','layers']].map(([k,i]) =>
+  `<div class="ri ${k===on?'on':''}"><div class="pill">${ic(i)}${k==='chans'&&dot?'<span class="dot"></span>':''}</div>${t('nav.'+k)}</div>`).join('')}</div>`;
+const frame = (w, h, inner) => `<div class="wrap"><div class="frame" style="width:${w}px;height:${h}px"><div class="status"></div><div class="body">${inner}</div></div></div>`;
+
+// Мініатюра екрана: пропорції самого екрана в поточній орієнтації (r = W/H).
+function thumb(w, h, kind) {
+  const m = Math.min(w, h);
+  if (kind === 'lock') return `<div class="thumb" style="width:${w}px;height:${h}px"><div class="clock" style="top:${h*0.18}px;font-size:${m*0.24}px;line-height:1">09:41</div><div class="clock" style="top:${h*0.18+m*0.27}px;font-size:${m*0.075}px">${L==='uk'?'Чт, 3 грудня':'Thu, Dec 3'}</div></div>`;
+  const cols = w > h ? 7 : 5;
+  return `<div class="thumb" style="width:${w}px;height:${h}px"><div class="apps" style="top:12%;grid-template-columns:repeat(${cols},1fr)">${'<i></i>'.repeat(cols*2)}</div><div class="apps" style="bottom:5%;left:22%;right:22%;grid-template-columns:repeat(6,1fr)">${'<i></i>'.repeat(6)}</div></div>`;
+}
+function screenCard(kind, tw, th, vertical) {
+  const land = tw > th, mw = land ? 64 : 40, mh = land ? 40 : 64;
+  return `<div class="card sc ${vertical?'v':''}"><div class="t">${ic(kind==='home'?'phone':'lock')}${t(kind==='home'?'scr.home':'scr.lock')}<span class="ch">${t('scr.change')}</span></div>
+  <div class="b">${thumb(tw, th, kind)}<div class="info"><div class="n">${kind==='home'?(L==='uk'?'Вибране':'Favourites'):(L==='uk'?'Чорно-білі':'Black & white')}</div>
+  <div class="m">${kind==='home'?(L==='uk'?'Щогодини · випадково · о 10:00':'Hourly · random · at 10:00'):(L==='uk'?'Кожні 3 год · новіші · о 12:00':'Every 3 h · newest · at 12:00')}</div>
+  <div class="nx">${L==='uk'?'Далі:':'Next:'}${`<i style="width:${mw}px;height:${mh}px"></i>`.repeat(3)}</div>
+  <div class="btns"><span>${ic('prev',20)}</span><span>${ic('pause',20)}</span><span>${ic('next',20)}</span></div></div></div></div>`;
+}
+const head = (title, logo) => `<div class="hdr">${logo?'<span class="mark"></span>':''}${title}<span class="sp"></span><span class="gear">${ic('gear')}</span></div>`;
+const tiles = n => `<div class="tiles" style="grid-template-columns:repeat(${n},1fr)">${'<i></i>'.repeat(n*4)}</div>`;
+const cols = P => Math.max(3, Math.min(8, Math.floor((P - 32 + 4) / 144)));
+const chanRows = sel => ['vizualhub','artstation_ua','minimal_walls','nightcity'].map((c,i) =>
+  `<div class="row ${i===sel?'sel':''}"><span class="av"></span><div><div class="n">${c}</div><div class="m">@${c}</div><div class="m">${L==='uk'?'24 картинки в 3 добірках':'24 pictures in 3 mixes'}</div></div></div>`).join('');
+
+function render() {
+  const F = [];
+  // T1: 800×1280, вертикально, M — рейка, одна колонка 640, мініатюри 0.625
+  { const r = 800/1280, th = 280, tw = Math.round(th*r);
+    F.push([800,1280, rail('wall') + `<div class="content"><div class="col">${head(t('app.name'), true)}${screenCard('home', tw, th)}${screenCard('lock', tw, th)}
+      <div class="hint">${ic('info',16)}${t('scr.tapHint')}</div></div></div>`,
+      '<b>T1 · 800×1280, «Шпалери», M.</b> Рейка 80 замість нижньої панелі. Одна колонка до 640 по центру. Мініатюра має пропорції екрана 800:1280, висота 280.']); }
+  // T2: 1280×800, альбомна, L — дві картки поруч, мініатюри 1.6, картка вертикальна
+  { const r = 1280/800, inner = 1072/2 - 8 - 28, tw = Math.round(Math.min(inner, 240*r)), th = Math.round(tw / r);
+    F.push([1280,800, rail('wall') + `<div class="content"><div class="col" style="max-width:1104px">${head(t('app.name'), true)}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">${screenCard('home', tw, th, true)}${screenCard('lock', tw, th, true)}</div>
+      <div class="hint">${ic('info',16)}${t('scr.tapHint')}</div></div></div>`,
+      '<b>T2 · 1280×800, «Шпалери», E/L.</b> Картки поруч (ширина ≥ 840). Альбомна мініатюра → картка вертикальна: мініатюра зверху, інформація під нею; «Далі:» — мініатюри 64×40.']); }
+  // T3: 1280×800 канали list-detail
+  { const pane = 1280-80-400;
+    F.push([1280,800, rail('chans', true) + `<div class="list" style="width:400px">${head(t('nav.chans'))}<div class="card" style="padding:4px">${chanRows(0)}</div></div>
+      <div class="detail">${head('vizualhub')}<div class="strip"><span>${L==='uk'?'Колір':'Colour'}</span><span class="on">${L==='uk'?'Усі':'All'}</span><span>${L==='uk'?'Вертикальні':'Portrait'}</span><span>${L==='uk'?'Горизонтальні':'Landscape'}</span></div>${tiles(cols(pane))}</div>`,
+      `<b>T3 · 1280×800, «Канали», E/L.</b> Список 400 + сторінка каналу поруч (без стрілки «Назад»). Вибраний рядок — тло AccentSoft. Сітка: панель ${pane} → ${cols(pane)} колонок.`]); }
+  // T4: 800×1280 канали M — сторінка каналу в стеку, сітка ширша
+  { const pane = 800-80;
+    F.push([800,1280, rail('chans') + `<div class="content"><div style="padding:0 16px">${head('← vizualhub')}<div class="strip"><span>${L==='uk'?'Колір':'Colour'}</span><span class="on">${L==='uk'?'Усі':'All'}</span></div>${tiles(cols(pane))}</div></div>`,
+      `<b>T4 · 800×1280, сторінка каналу, M.</b> Як на телефоні: список і сторінка в стеку. Галерею не обмежую 640 — сітка на всю панель ${pane} → ${cols(pane)} колонки.`]); }
+  // T5: перегляд добірки 1280×800 — плеєр ліворуч, дії праворуч
+  { const ph = 800-24-56-32-48, r = 1280/800; let cw = Math.min(ph*r, (1280-80-360)*0.6); const ch = cw/r, sw = cw*0.35, sh = ch*0.35;
+    F.push([1280,800, rail('mixes') + `<div class="content"><div style="padding:0 16px">${head('← '+(L==='uk'?'Вибране':'Favourites'))}</div><div style="flex:1;display:flex;min-height:0">
+      <div class="player"><div class="pf s" style="width:${sw}px;height:${sh}px"></div><div class="pf" style="width:${cw}px;height:${ch}px"></div><div class="pf s" style="width:${sw}px;height:${sh}px"></div></div>
+      <div class="acts"><div class="hint" style="margin:0">${ic('info',16)}${t('view.hint')}</div><div class="primary">${ic('wall',16)}${t('view.set')}</div>
+      <div class="three"><span>${ic('plus')}${t('view.toMix')}</span><span>${ic('save')}${t('view.save')}</span><span>${ic('more')}${t('view.more')}</span></div></div></div></div>`,
+      '<b>T5 · 1280×800, перегляд добірки, альбомна.</b> Плеєр ліворуч, колонка дій 360 праворуч. Кадр має пропорції екрана; список добірок прихований, рейка лишається.']); }
+  // T6: аркуш 1280×800
+  F.push([1280,800, rail('wall') + `<div class="content"><div class="col" style="max-width:1104px">${head(t('app.name'), true)}</div></div>
+    <div class="scrim"><div class="sheet"><div class="grab"></div><div style="font:600 18px/24px Inter,sans-serif;margin-bottom:12px">${t('scr.lock')}</div>
+    ${['src.coll','src.one','src.same','src.off'].map((k,i)=>`<div class="radio"><span class="o ${i===0?'on':''}"></span>${t(k)}</div>`).join('')}
+    <div class="sbtns"><span class="g">${t('set.cancel')}</span><span class="p">${t('chg.done')}</span></div></div></div>`,
+    '<b>T6 · аркуш «Змінити», ширина ≥ 600.</b> Лишається аркушем знизу, але до 640 завширшки й по центру. Затемнення накриває й рейку.']);
+  // T7: тур, ціль — вкладка на рейці
+  F.push([1280,800, rail('wall') + `<div class="content"><div class="col" style="max-width:1104px">${head(t('app.name'), true)}</div></div>
+    <div class="hole" style="left:8px;top:${24+ (800-24)/2 + 32 + 12 - 4}px;width:64px;height:72px"></div>
+    <div class="tcard" style="left:${80+12}px;top:${24+(800-24)/2 + 76 - 90}px"><div class="top">${t('tr.step').replace('{n}','2').replace('{total}','6')}</div>
+    <div class="ttl">${L==='uk'?'Добірки':'Mixes'}</div><div class="w">${t('tr.s2W')}</div><div class="a">${t('tr.s2a')}</div></div>`,
+    '<b>T7 · тур, ціль на рейці.</b> Отвір навколо пункту рейки; плаваюча картка праворуч від нього (12), по центру отвору по вертикалі, ширина до 400.']);
+  document.getElementById('g').innerHTML = F.map(([w,h,inner,cap]) => `<figure>${frame(w,h,inner)}<figcaption>${cap}</figcaption></figure>`).join('');
+}
+document.getElementById('lang').onclick = e => { L = L==='uk'?'en':'uk'; e.target.textContent = L==='uk'?'EN':'UK'; render(); };
+document.getElementById('theme').onclick = () => { const d = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const cur = d.dataset.theme || (dark?'dark':'light'); d.dataset.theme = cur==='dark'?'light':'dark'; };
+render();
+</script>
+</body>
+</html>

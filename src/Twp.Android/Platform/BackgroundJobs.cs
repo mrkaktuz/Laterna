@@ -15,7 +15,7 @@ namespace Twp.Android.Platform;
 /// </summary>
 internal static class BackgroundJobs
 {
-    public const int RotationJob = 1, SyncJob = 2;
+    public const int RotationJob = 1, SyncJob = 2, RotationNowJob = 3; // 3: 0.3.6, the alarm's one-off (expedited) job
 
     /// <summary>
     /// Plans both jobs for these settings. A job already planned the same way is left alone: scheduling it again would
@@ -90,6 +90,7 @@ public sealed class BackgroundJobService : JobService
 #else
                 if (id == BackgroundJobs.RotationJob) await BackgroundWork.RotateAsync(AppHost.Current, Early(this));
 #endif
+                else if (id == BackgroundJobs.RotationNowJob) await BackgroundWork.RotateAsync(AppHost.Current); // 0.3.6: the alarm
                 else if (id == BackgroundJobs.SyncJob)
                 {
                     await BackgroundWork.SyncAsync(AppHost.Current);
@@ -99,7 +100,11 @@ public sealed class BackgroundJobService : JobService
                 }
             }
             catch (Exception ex) { AppLog.Error($"Background job {id} failed", ex); }
-            finally { JobFinished(args, false); } // periodic: the next run comes by itself
+            finally
+            {
+                if (id is BackgroundJobs.RotationJob or BackgroundJobs.RotationNowJob) BackgroundBoost.ArmRotation(this); // 0.3.6: the next alarm
+                JobFinished(args, false); // periodic: the next run comes by itself
+            }
         });
         return true; // still working (on the thread pool)
     }

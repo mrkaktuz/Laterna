@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/icon" android:supportsRtl="true" />
+  <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/icon" android:supportsRtl="true">
+    <!-- 0.3.6: «Працювати постійно» (off by default) — keeps the process so the wallpapers change on time and after an
+         unlock; no other foreground-service type fits a wallpaper schedule, hence specialUse with its subtype. -->
+    <service android:name="yydev.laterna.KeepAliveService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Changes the wallpaper on the person's schedule and right after an unlock; turned on by the person in Settings, off by default." />
+    </service>
+  </application>
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <!-- WallpaperManager (a normal permission, granted at install; no storage permission) -->
   <uses-permission android:name="android.permission.SET_WALLPAPER" />
-  <!-- The background jobs are kept over a reboot (JobInfo.setPersisted; a normal permission, no receiver of ours) -->
+  <!-- The background jobs are kept over a reboot (JobInfo.setPersisted; a normal permission); 0.3.6: the boot receiver arms the rotation alarm again and starts «Працювати постійно» if it is on -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <!-- 0.3.0: self-update — the downloaded, checked APK goes to the system's installer ("Install unknown apps" for Laterna) -->
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -14,4 +21,7 @@
   <!-- 0.3.5: the background download as an ongoing notification (a dataSync foreground service, only while pictures come) -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <!-- 0.3.6: «Працювати постійно» (specialUse foreground service) and «Без обмежень батареї» (Android's own dialog) -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 </manifest>
