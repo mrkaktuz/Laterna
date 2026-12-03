@@ -4,13 +4,14 @@ using Avalonia.Android;
 
 namespace Twp.Android;
 
-/// <summary>The one Activity: the shared UI in a single view, portrait only (stage 3).</summary>
-[Activity(Name = "yydev.laterna.MainActivity", Theme = "@style/TwpTheme", Icon = "@mipmap/icon", MainLauncher = true,
-    ScreenOrientation = ScreenOrientation.Portrait,
-    // 0.3.6 (the API 33 emulator): one shared UI can live in one activity only — a second start (a launcher, adb, a
-    // notification) comes to this one (OnNewIntent) instead of making a second activity that took the UI from the first.
-    LaunchMode = LaunchMode.SingleTask,
-    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.Density)]
+/// <summary>
+/// The one Activity: the shared UI in a single view. Stage 5 (T1): a phone keeps portrait (as since stage 3); a tablet —
+/// the smallest width of its display ≥ 600 dp — turns with the system (and keeps the system's rotation lock). Which one is
+/// decided at the start and again at every change of the configuration (a foldable opened or closed).
+/// </summary>
+// Stage 5 (T1): declared whole in Properties/AndroidManifest.xml (the orientation from a resource, which [Activity] cannot
+// give); here only the Java name.
+[global::Android.Runtime.Register("yydev.laterna.MainActivity")]
 public sealed partial class MainActivity : AvaloniaMainActivity
 {
     [System.Text.RegularExpressions.GeneratedRegex("^channel:[A-Za-z0-9_]{1,64}$")]
@@ -72,8 +73,43 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         base.OnPause();
     }
 
+    /// <summary>
+    /// T1: a tablet — the display's shorter side ≥ 600 dp. Review: the display (the largest window it can give), not this
+    /// window — in a split screen or a free window the configuration's smallest width is the window's, and a tablet
+    /// would be taken for a phone (a portrait asked on the way out of the split screen).
+    /// </summary>
+    private int DisplaySmallestDp()
+    {
+        var bounds = WindowManager!.MaximumWindowMetrics.Bounds;
+        var dp = Twp.Core.Platform.ScreenClass.ShorterSideDp(bounds.Width(), bounds.Height(), Resources!.DisplayMetrics!.Density);
+        return dp > 0 ? dp : Resources.Configuration!.SmallestScreenWidthDp;
+    }
+
+    private bool? _tablet;
+
+    /// <summary>A phone keeps portrait, a tablet follows the system (its rotation lock too).</summary>
+    private void ApplyOrientation(global::Android.Content.Res.Configuration? c)
+    {
+        int sw;
+        try { sw = DisplaySmallestDp(); }
+        catch (Java.Lang.Exception) { sw = c?.SmallestScreenWidthDp ?? 0; }
+        var tablet = Twp.Core.Platform.ScreenClass.IsTablet(sw);
+        if (_tablet == tablet) return;
+        _tablet = tablet;
+        var wanted = tablet ? ScreenOrientation.Unspecified : ScreenOrientation.Portrait;
+        if (RequestedOrientation != wanted) RequestedOrientation = wanted; // the manifest's (by the resource) is mostly right already
+        Twp.Core.AppLog.Info($"Device class: {(tablet ? "tablet" : "phone")} (display {sw} dp, window {c?.SmallestScreenWidthDp} dp).");
+    }
+
+    public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        ApplyOrientation(newConfig);
+    }
+
     protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
     {
+        ApplyOrientation(Resources?.Configuration);
         // 0.3.6 (emulators API 34–36): "Back" finishes the activity, and a start right after it makes a new one before the
         // old one is destroyed; the one shared UI was still in the old one's view and the app crashed. The old one lets it go.
         if (Current is { } old && old != this)
@@ -83,7 +119,13 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         }
         Current = this;
         // rc.13 (В0): a recreated activity (a wallpaper change re-tints the system's colours) is told apart in the log.
-        if (savedInstanceState is not null) Twp.Core.AppLog.Info("Activity created again (a configuration change).");
+        if (savedInstanceState is not null)
+        {
+            Twp.Core.AppLog.Info("Activity created again (a configuration change).");
+#if TWP_TEST_APK
+            global::Android.Util.Log.Info("Laterna", "Activity created again"); // the tablet script reads logcat (T1)
+#endif
+        }
         base.OnCreate(savedInstanceState);
         ApplySecure(); // a recreated activity (multi-window, a configuration change) gets the protection too
         lock (typeof(MainActivity)) _created = true;
@@ -102,6 +144,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         if (selfTest == "seed") _ = Task.Run(Platform.SelfChecks.SeedAsync);
         if (selfTest == "jobs") _ = Task.Run(() => Platform.SelfChecks.JobsReplace(this));
         if (selfTest == "gallery") _ = Task.Run(Platform.SelfChecks.GalleryAsync);
+        if (selfTest == "tablet") _ = Task.Run(() => Platform.SelfChecks.TabletProbeAsync(this));
         if (selfTest is "keepalive" or "keepalive-off") _ = Task.Run(() => Platform.SelfChecks.KeepAliveAsync(this, selfTest == "keepalive"));
 #endif
     }

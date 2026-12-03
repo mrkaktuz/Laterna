@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Stage 5 (T1): a tablet (the smallest width ≥ 600 dp): the system's (unspecified, -1), its rotation lock too. -->
+  <integer name="laterna_orientation">-1</integer>
+</resources>

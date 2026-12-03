@@ -186,4 +186,16 @@ dump_log "$out/logcat-wallpaper.txt" "Wallpaper self-check"
 grep -q "Laterna *: Wallpaper self-check ok" "$out/logcat-wallpaper.txt" || { echo "no 'Wallpaper self-check ok' in logcat"; grep -E "Wallpaper self-check" "$out/logcat-wallpaper.txt"; exit 1; }
 pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 if crashed wallpaper; then echo "crash while setting a huge image"; exit 1; fi
+# Stage 5 (T0.3): a phone stays in portrait when the system turns (Android 16 may ignore the lock only on large screens).
+adb shell am start -n "$pkg/yydev.laterna.MainActivity" >/dev/null; sleep 3
+take_focus
+rot=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 4
+take_focus
+adb exec-out screencap -p > "$out/phone-turned.png" || true
+adb shell settings put system user_rotation 0
+adb shell settings put system accelerometer_rotation "${rot:-1}"
+if crashed turned; then echo "crash after the system turned"; exit 1; fi
+python3 -I -c "import struct,sys; d=open(sys.argv[1],'rb').read(24); w,h=struct.unpack('>II',d[16:24]); print(f'phone turned: {w}x{h}'); sys.exit(0 if h>w else 1)" "$out/phone-turned.png" || { echo "the phone app turned to landscape"; exit 1; }
 echo "smoke ok: pid $pid"

@@ -213,6 +213,64 @@ internal static class SelfChecks
         Log($"{name} self-check {result}");
     }
 
+    /// <summary>
+    /// Intent extra laterna.selftest=tablet (stage 5, T0): the facts of this device in one line — the smallest width and
+    /// the window in dp, the display in px, the density, what the launcher asks for (DesiredMinimum), the orientation —
+    /// then a probe picture (four coloured quarters, a frame, 1600×1000) set once with "Fill" on both screens; the smoke
+    /// script takes the home screen in portrait and in landscape after it (does the system keep the middle?).
+    /// </summary>
+    public static async Task TabletProbeAsync(Context context)
+    {
+        string result;
+        var file = Path.Combine(AppHost.Current.Paths.Root, "selfcheck-tablet-probe.png");
+        try
+        {
+            var c = context.Resources!.Configuration!;
+            var m = context.Resources.DisplayMetrics!;
+            var wm = WallpaperManager.GetInstance(context)!;
+            var facts = $"sw {c.SmallestScreenWidthDp} dp, window {c.ScreenWidthDp}x{c.ScreenHeightDp} dp, display {m.WidthPixels}x{m.HeightPixels} px, density {m.Density:0.##}, "
+                + $"desired {wm.DesiredMinimumWidth}x{wm.DesiredMinimumHeight}, orientation {c.Orientation}, requested {MainActivity.Current?.RequestedOrientation}, "
+                + $"manifest {Manifest(context)}";
+            using (var bmp = global::Android.Graphics.Bitmap.CreateBitmap(1600, 1000, global::Android.Graphics.Bitmap.Config.Argb8888!)!)
+            {
+                var canvas = new global::Android.Graphics.Canvas(bmp);
+                var paint = new global::Android.Graphics.Paint();
+                foreach (var (x, y, color) in new[] { (0, 0, global::Android.Graphics.Color.Red), (800, 0, global::Android.Graphics.Color.Green), (0, 500, global::Android.Graphics.Color.Blue), (800, 500, global::Android.Graphics.Color.Yellow) })
+                {
+                    paint.Color = color;
+                    canvas.DrawRect(x, y, x + 800, y + 500, paint);
+                }
+                paint.Color = global::Android.Graphics.Color.White;
+                paint.SetStyle(global::Android.Graphics.Paint.Style.Stroke);
+                paint.StrokeWidth = 24;
+                canvas.DrawRect(12, 12, 1588, 988, paint);
+                await using var fs = File.Create(file);
+                bmp.Compress(global::Android.Graphics.Bitmap.CompressFormat.Png!, 100, fs);
+            }
+            if (AppHost.Current.Wallpaper is AndroidWallpaperSetter setter) setter.Fit = Twp.Core.Settings.WallpaperFit.Fill;
+            await AppHost.Current.Wallpaper.SetAsync(file, WallpaperScreen.Both);
+            result = $"ok ({facts})";
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        finally { try { File.Delete(file); } catch (Exception) { } }
+        Log($"Tablet probe {result}");
+    }
+
+    /// <summary>
+    /// The orientation the system took from the manifest (review: an @integer resolved once, at install — with no screen
+    /// width — would give the phone's even on a tablet).
+    /// </summary>
+    private static string Manifest(Context context)
+    {
+        try
+        {
+            var info = context.PackageManager!.GetActivityInfo(new ComponentName(context, Java.Lang.Class.FromType(typeof(MainActivity))),
+                global::Android.Content.PM.PackageManager.ComponentInfoFlags.Of(0));
+            return info.ScreenOrientation.ToString();
+        }
+        catch (Java.Lang.Exception ex) { return ex.GetType().Name; }
+    }
+
     /// <summary>Started by the test intent extra laterna.selftest=wallpaper (the smoke script; changes the wallpaper).</summary>
     public static async Task WallpaperAsync(Context context)
     {

@@ -1,5 +1,16 @@
 # Manual testing
 
+## Stage 5 — tablets (T0–T1), by hand
+
+On the owner's tablet (Android 14) with a test APK of the `stage5-tablets` work, or on an emulator with the profile
+`pixel_tablet` (`tools/android-tablet.sh <apk> <out>` takes the facts by itself):
+1. Open Laterna holding the tablet in landscape: it opens in landscape (a portrait frame first is the open question of
+   the plan — note it).
+2. Turn it: the app turns within a second; the tab, an open page or sheet and typed text stay.
+3. Lock the rotation in the shade and turn: the app does not turn.
+4. A split screen with another app, then full screen again: no jump to portrait and back.
+5. On a phone: the app stays in portrait whatever the system does.
+
 Automated tests cover Core, Telegram mapping and UI texts on Linux/Windows/macOS, and the Windows platform code on
 Windows Server 2022/2025. Real desktops (Windows 11; Windows 10 is not available to the owner, CI only) are checked by
 hand with these lists. Build: CI artifact `Laterna-test-win-x64` (Laterna keys built in; start `Laterna.exe` directly), or

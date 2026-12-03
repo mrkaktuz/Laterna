@@ -188,7 +188,12 @@ tests use `NextPreview.Decode` / `NextPreview.Maker` on the session's thread (co
   `X.Y.Z-test.N`) with the badging, 16 KB alignment and marker-keys checks (see "Android build"); a keyed test APK on
   `main` of the private repository (test key if set, else the runner's debug key);
 - Android emulator (tag or manual run of the workflow): smoke start of the test APK on API 33–36
-  (`tools/android-smoke.sh`, screenshot and logcat as artifacts). The release does not wait for it: the draft is
+  (`tools/android-smoke.sh`, screenshot and logcat as artifacts; stage 5: a phone stays in portrait when the system
+  turns). Android tablet (same triggers, profile `pixel_tablet`, API 34, 35, 36; `tools/android-tablet.sh`): the facts for
+  the tablet plan — the app in both positions (it must turn, and a turn must not make the activity again), a cold start
+  in landscape with the system's events, the tablet probe (the display's shorter side, the window, the launcher's
+  DesiredMinimum, the orientation the system took from the manifest; a probe picture set once with "Fill"), the home
+  screen in both positions, `dumpsys wallpaper`; artifacts `android-tablet-N` (3 days). The release does not wait for it: the draft is
   published by hand after it is green;
 - tag `vX.Y.Z[-pre]` → release build with keys (environment `release`; keys checked by `tools/check-keys.ps1`) →
   draft GitHub Release with the zip (Laterna.exe + THIRD-PARTY-NOTICES.txt + LICENSE.txt), its SHA-256 and a build provenance attestation;
@@ -700,7 +705,8 @@ Rotation: random order without repeats until every image was shown once; a new r
 
 ## Android build (stage 3)
 
-`src/Twp.Android` — the Android head: one Activity (`MainActivity`, portrait), the shared UI in a single view
+`src/Twp.Android` — the Android head: one Activity (`MainActivity`; a phone portrait, a tablet turns — see "Phones and
+tablets" below), the shared UI in a single view
 (`ISingleViewApplicationLifetime`), Android 13+ (minSdk 33), target API 36. It is **not** in `Laterna.slnx`: the other
 jobs and hosts would need the Android workload. The shared projects are referenced RID-neutral
 (`GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"`); their RID set (Directory.Build.props) includes
@@ -762,6 +768,24 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   `tools/android-smoke.sh <apk> <out dir>` or `adb install`.
 - a Linux dev machine: JDK and SDK in `~/.local/share/twp-android` (user only), debug builds for a quick compile check (~40–80 s).
   Release builds (trimming) need more memory than the shared server has: CI only. No `/dev/kvm`: no emulator there.
+
+
+### Phones and tablets (stage 5)
+
+- **Device class:** a tablet when the display's shorter side is at least 600 dp (`Twp.Core.Platform.ScreenClass`; on
+  Android the display is `WindowManager.MaximumWindowMetrics`, not the window — a split screen or a free window keeps a
+  tablet a tablet). Decided at the start and at every configuration change (a foldable opened or closed); logged as
+  "Device class: phone|tablet (display N dp, window M dp)".
+- **Orientation:** the activity is declared whole in `Properties/AndroidManifest.xml` (not by `[Activity]`, which would
+  replace nothing a template declares): `android:screenOrientation="@integer/laterna_orientation"` — `values` portrait,
+  `values-sw600dp` unspecified — so it is known before the window; the code sets `RequestedOrientation` only when it
+  differs (a phone portrait, a tablet the system's, the rotation lock included). Open: whether the system resolves that
+  resource with the screen's width (the probe logs "manifest …"; else a tablet started in landscape shows a portrait
+  frame first).
+- **No new activity on a turn:** `configChanges` include `orientation|screenSize|screenLayout|smallestScreenSize`; a turn,
+  a split screen or a foldable only changes the window's size and the shared UI is laid out again (headless:
+  `TabletT1Tests` — the tab, the page stack, a sheet and its text, choosing with ticks, a question, a step of the tour
+  through 1280×800 ↔ 800×1280 ↔ 360×800 and 599 / 600 dp).
 
 ## Generated files
 

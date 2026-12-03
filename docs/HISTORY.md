@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 0.4.0 (in progress, stage 5 — tablets; T0–T1): a tablet (the display's shorter side ≥ 600 dp) turns with the system,
+  a phone keeps portrait; the orientation comes from a resource in the manifest; a turn, a split screen or a foldable
+  does not make the activity again (the state lives through it). CI has a tablet emulator (API 34–36) with a probe of
+  the facts, and checks that a phone stays in portrait.
 - 0.3.7 (beta, Android; the owner's wishes during the 0.3.6-beta run): a tapped «Нові шпалери» opens that channel
   when the new pictures came to one channel, «Канали» when to several (a channel removed meanwhile — «Канали»). After
   the notifications' card, «Шпалери» offers once «Міняти шпалери вчасно?» — «Дозволити» opens Android's dialog for
