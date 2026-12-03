@@ -7,6 +7,9 @@ namespace Twp.Android;
 /// <summary>The one Activity: the shared UI in a single view, portrait only (stage 3).</summary>
 [Activity(Name = "yydev.laterna.MainActivity", Theme = "@style/TwpTheme", Icon = "@mipmap/icon", MainLauncher = true,
     ScreenOrientation = ScreenOrientation.Portrait,
+    // 0.3.6 (the API 33 emulator): one shared UI can live in one activity only — a second start (a launcher, adb, a
+    // notification) comes to this one (OnNewIntent) instead of making a second activity that took the UI from the first.
+    LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.Density)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
@@ -73,9 +76,15 @@ public sealed class MainActivity : AvaloniaMainActivity
         lock (typeof(MainActivity)) _created = true;
         RunStart();
         OpenFrom(Intent);
+        if (savedInstanceState is null) SelfTest(Intent);
+    }
+
+    /// <summary>I3: adb shell am start -n yydev.laterna/yydev.laterna.MainActivity --es laterna.selftest wallpaper (tools/android-smoke.sh).</summary>
+    private void SelfTest(global::Android.Content.Intent? intent)
+    {
 #if TWP_TEST_APK
-        // I3: adb shell am start -n yydev.laterna/yydev.laterna.MainActivity --es laterna.selftest wallpaper (tools/android-smoke.sh)
-        var selfTest = savedInstanceState is null ? Intent?.GetStringExtra("laterna.selftest") : null;
+        var selfTest = intent?.GetStringExtra("laterna.selftest");
+        intent?.RemoveExtra("laterna.selftest");
         if (selfTest == "wallpaper") _ = Task.Run(() => Platform.SelfChecks.WallpaperAsync(this));
         if (selfTest == "seed") _ = Task.Run(Platform.SelfChecks.SeedAsync);
         if (selfTest == "jobs") _ = Task.Run(() => Platform.SelfChecks.JobsReplace(this));
@@ -87,7 +96,9 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnNewIntent(global::Android.Content.Intent? intent)
     {
         base.OnNewIntent(intent);
+        Intent = intent; // the latest start's extras (singleTask)
         OpenFrom(intent);
+        SelfTest(intent); // 0.3.6: a second start of the test APK comes here (singleTask)
     }
 
     private static void OpenFrom(global::Android.Content.Intent? intent)
