@@ -591,13 +591,17 @@ public sealed class PhoneShell : UserControl
     private void OnAttached()
     {
         if (TopLevel.GetTopLevel(this) is not { } top) return;
+        // 0.3.6 (review): the window the shell left (a closing activity's) may still tell its insets, size and keyboard for a
+        // moment — only the window the shell is in now counts.
+        bool Here() => ReferenceEquals(TopLevel.GetTopLevel(this), top);
+        _keyboard = 0; // another window: its keyboard is told by it
         // The page paints under the system bars itself; the insets go to the bar (top) and the footers (bottom).
         TopLevel.SetAutoSafeAreaPadding(this, false);
         TopLevel.SetAutoSafeAreaPadding(top, false);
         if (top.InsetsManager is { } insets)
         {
             insets.DisplayEdgeToEdgePreference = true;
-            insets.SafeAreaChanged += (_, e) => { _safe = e.SafeAreaPadding; ApplyInsets(); };
+            insets.SafeAreaChanged += (_, e) => { if (!Here()) return; _safe = e.SafeAreaPadding; ApplyInsets(); };
             _safe = insets.SafeAreaPadding;
             // rc.11 (the band at the top, from the owner's log): the system gives its insets in pixels and Avalonia divides
             // them by the scaling of that moment. Right after the wallpaper changes, the window comes back for a moment as
@@ -605,12 +609,13 @@ public sealed class PhoneShell : UserControl
             // insets event). The insets are read again whenever the scaling or the window's size changes.
             _readSafe = () => insets.SafeAreaPadding;
         }
-        top.ScalingChanged += (_, _) => RereadInsets();
-        top.PropertyChanged += (_, e) => { if (e.Property == TopLevel.ClientSizeProperty) RereadInsets(); };
+        top.ScalingChanged += (_, _) => { if (Here()) RereadInsets(); };
+        top.PropertyChanged += (_, e) => { if (e.Property == TopLevel.ClientSizeProperty && Here()) RereadInsets(); };
         if (top.InputPane is { } pane)
         {
             pane.StateChanged += (_, e) =>
             {
+                if (!Here()) return;
                 _keyboard = e.NewState == InputPaneState.Open ? e.EndRect.Height : 0;
                 ApplyInsets();
                 // The focused field stays above the keyboard (18c).

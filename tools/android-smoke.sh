@@ -144,6 +144,8 @@ back_start() { # name, the pause between Back and the start
   if crashed "$1"; then echo "crash after Back and a start ($1)"; exit 1; fi
   [ "$(adb shell pidof "$pkg" | tr -d '\r' || true)" = "$pid" ] || { echo "the app ended or restarted after Back and a start ($1)"; exit 1; }
   take_focus || { echo "Laterna is not on screen after Back and a start ($1)"; exit 1; }
+  adb exec-out screencap -p > "$out/screen-$1.png" || true
+  python3 -I "$(dirname "$0")/check_apk.py" screen "$out/screen-$1.png" || { echo "an empty page after Back and a start ($1)"; exit 1; }
 }
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" >/dev/null; sleep 3
 take_focus

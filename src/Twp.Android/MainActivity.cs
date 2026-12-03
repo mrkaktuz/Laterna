@@ -61,8 +61,11 @@ public sealed class MainActivity : AvaloniaMainActivity
 
     protected override void OnPause()
     {
-        Resumed = false;
-        Twp.App.AppForeground.Set(false); // rc.13: no preparing ahead / small copies while nobody looks
+        if (Current == this) // a closing activity's pause is not the new one's
+        {
+            Resumed = false;
+            Twp.App.AppForeground.Set(false); // rc.13: no preparing ahead / small copies while nobody looks
+        }
         base.OnPause();
     }
 
@@ -73,7 +76,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         if (Current is { } old && old != this)
         {
             old.Content = null;
-            Twp.Core.AppLog.Info("The UI moves from an activity that is being closed.");
+            Twp.Core.AppLog.Info($"The UI moves from another activity (closing: {old.IsFinishing}).");
         }
         Current = this;
         // rc.13 (В0): a recreated activity (a wallpaper change re-tints the system's colours) is told apart in the log.
