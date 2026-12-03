@@ -104,14 +104,25 @@ internal sealed partial class PhoneUi
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Tour state not saved ({ex.GetType().Name})."); }
     }
 
+    /// <summary>Tests: the pages' start again (their notification handler, the tour where it was).</summary>
+    internal void RestartPagesForTests() => StartTour31();
+
     /// <summary>After the sign-in: the tour where it was (the timer drives it).</summary>
     private void StartTour31()
     {
-        // A tapped notification (В10): "Wallpapers" (an update's banner is there too).
-        _app.Host.OpenRequested = _ => { if (Shell.TabsOn && _tour31 is null) { Shell.SwitchTab(NavTab.Wallpapers); Shell.PopToRoot(); } };
+        // A tapped notification (В10): "Wallpapers" (an update's banner is there too); 0.3.7: new pictures — their channel
+        // (one) or «Канали» (several).
+        _app.Host.OpenRequested = OpenFromNotification;
         LoadTour();
         _app.Host.TourRunning = () => _tour31 is not null;
-        if (_tour31 is null) { EndTourUi(); return; }
+        if (_tour31 is null)
+        {
+            EndTourUi();
+            // 0.3.7 (QA): a notification tapped while the app was not running — its page now that the pages are here.
+            if (_app.Host.PendingOpen is { } pending) { _app.Host.PendingOpen = null; Avalonia.Threading.Dispatcher.UIThread.Post(() => OpenFromNotification(pending)); }
+            return;
+        }
+        _app.Host.PendingOpen = null; // the tour leads; a tapped notification does not take it elsewhere
         AppLog.Info($"Tour at step {_tour31}.");
         _tourTimer ??= new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(300), Avalonia.Threading.DispatcherPriority.Background, (_, _) => TourTick());
         _tourTimer.Start();
@@ -210,7 +221,8 @@ internal sealed partial class PhoneUi
         screens.SetMode(ScreenKind.Home, ScreenMode.None);
         screens.SetMode(ScreenKind.Lock, ScreenMode.None);
         _app.Engine.ClearHidden();
-        try { File.Delete(NotifyOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // the offer once more, as on a new install
+        try { File.Delete(NotifyOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        try { File.Delete(BatteryOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // 0.3.7: offered again too
         var now = _app.Engine.Settings;
         // Review 0.3.1: the person's own switches stay — above all "Check for updates" (never turned on silently).
         var fresh = TwpSettings.ForNewInstall() with

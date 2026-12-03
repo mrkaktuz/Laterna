@@ -44,6 +44,10 @@
   <data name="bg_batteryOn" xml:space="preserve"><value>Дозволено — Android не відкладає роботу Laterna у фоні.</value></data>
   <data name="bg_keep" xml:space="preserve"><value>Працювати постійно</value></data>
   <data name="bg_keepHelp" xml:space="preserve"><value>Laterna лишається активною з тихим сповіщенням у шторці: шпалери міняються вчасно і одразу після розблокування. Увімкніть, якщо шпалери не змінюються у фоні.</value></data>
+  <data name="bg_offerB" xml:space="preserve"><value>Android відкладає фонову роботу застосунків, які рідко відкривають, — тоді шпалери міняються із запізненням. Дозвольте Laterna працювати без обмежень батареї. Змінити можна в налаштуваннях.</value></data>
+  <data name="bg_offerNo" xml:space="preserve"><value>Не треба</value></data>
+  <data name="bg_offerT" xml:space="preserve"><value>Міняти шпалери вчасно?</value></data>
+  <data name="bg_offerYes" xml:space="preserve"><value>Дозволити</value></data>
   <data name="ch_add" xml:space="preserve"><value>Додати канал</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>Публічний канал. Спершу беру з нього 10 нових вертикальних — змінити можна потім.</value></data>
   <data name="ch_bgHint" xml:space="preserve"><value>Канали оновлюються самі раз на {h} год, коли є Wi-Fi</value></data>

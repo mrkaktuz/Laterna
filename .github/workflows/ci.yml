@@ -47,11 +47,12 @@ jobs:
           TWP_UI_RENDERS: ${{ github.workspace }}/ui-renders
         run: dotnet test --project tests/Twp.App.UiTests -c Release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os == 'Linux' && always()
+        # 0.3.7 (Actions storage: the free 0.5 GB-month counts the public repository too): only when a check failed.
+        if: runner.os == 'Linux' && failure()
         with:
           name: ui-renders
           path: ui-renders/
-          retention-days: 14
+          retention-days: 2
       - name: Generated UI strings and icons are up to date
         if: runner.os == 'Linux'
         run: |
@@ -213,14 +214,14 @@ jobs:
         run: (Get-FileHash publish\Laterna.exe -Algorithm SHA256).Hash.ToLower() + "  Laterna.exe" | Out-File -Encoding ascii publish\Laterna.exe.sha256
       # Test build without keys: run with TWP_API_ID / TWP_API_HASH set (docs/TESTING.md). Not a release.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.os == 'windows-2025'
+        if: matrix.os == 'windows-2025' && (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') # 0.3.7: storage
         with:
           name: Laterna-test-win-x64-nokeys
           path: |
             publish/Laterna.exe
             publish/Laterna.exe.sha256
             publish/THIRD-PARTY-NOTICES.txt
-          retention-days: 7
+          retention-days: 1
       # Owner's test build WITH the Laterna API keys (repository secrets TWP_API_ID / TWP_API_HASH): only for pushes to
       # main of the owner's repository and only while it is private (artifacts of a public repository can be
       # downloaded by anyone). Never for pull requests (incl. forks), tags or other branches. Not a release.
@@ -252,7 +253,7 @@ jobs:
             publish-keys/Laterna.exe
             publish-keys/Laterna.exe.sha256
             publish-keys/THIRD-PARTY-NOTICES.txt
-          retention-days: 7
+          retention-days: 1
 
   # Stage 3: the Android head. Every push: the test APK (debug key, no API keys) and the APK checks; the keyed test
   # APK only for pushes to main of the private owner's repository (as the Windows test build).
@@ -349,10 +350,11 @@ jobs:
           for f in $gen; do grep -q 'Unmask(p, m)' "$f" || { echo "the keys were not built in (stub): $f"; exit 1; }; done
           python3 -I tools/check_apk.py keys out/markers/yydev.laterna.test-Signed.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' # 0.3.7: only the emulators read it (storage)
         with:
           name: Laterna-test-android-nokeys
           path: out/test/yydev.laterna.test-Signed.apk
-          retention-days: 7
+          retention-days: 1
       - name: Test APK with API keys
         id: keyed
         if: >-
@@ -393,7 +395,7 @@ jobs:
           path: |
             out/keyed-final/yydev.laterna.test-Signed.apk
             out/keyed-final/yydev.laterna.test-Signed.apk.sha256
-          retention-days: 7
+          retention-days: 1
 
   # Emulator smoke test (API 33–36; 0.3.6: Android 13+): only for tags and by hand (Actions minutes while the repository is private).
   android-emulator:
@@ -435,7 +437,7 @@ jobs:
         with:
           name: android-smoke-${{ matrix.api }}
           path: smoke-${{ matrix.api }}/
-          retention-days: 14
+          retention-days: 3
 
   # Official builds: only tags vX.Y.Z[-pre] pushed to the owner's repository. Never for pull requests
   # (incl. forks) and never for branches. Keys live in the "release" environment (environment secrets,

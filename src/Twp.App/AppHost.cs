@@ -85,6 +85,27 @@ public sealed class AppHost
     /// <summary>0.3.1 (В10): a notification was tapped — the page it opens ("wallpapers", "update"); set by the pages.</summary>
     public Action<string>? OpenRequested { get; set; }
 
+    /// <summary>
+    /// 0.3.7 (QA): a notification tapped while the app was not running — its page waits here until the pages set
+    /// <see cref="OpenRequested"/> (a cold start: the activity comes before the UI is ready).
+    /// </summary>
+    public string? PendingOpen
+    {
+        // Review: not for long — a tap kept through a sign-in (a new account even) would open a page nobody asked for then.
+        get => _pendingOpen is { } p && Environment.TickCount64 - _pendingAt <= 120_000 ? p : null;
+        set { _pendingOpen = value; _pendingAt = Environment.TickCount64; }
+    }
+
+    private string? _pendingOpen;
+    private long _pendingAt;
+
+    /// <summary>Hands a tapped notification's page to the pages now, or keeps it for them for 2 min (on the UI thread).</summary>
+    public void RequestOpen(string open)
+    {
+        if (OpenRequested is { } open1) { PendingOpen = null; open1(open); }
+        else PendingOpen = open;
+    }
+
     /// <summary>0.3.1 (В10): Android's page of this app's notifications.</summary>
     public Action? OpenNotificationSettings { get; init; }
 

@@ -11,8 +11,11 @@ namespace Twp.Android;
     // notification) comes to this one (OnNewIntent) instead of making a second activity that took the UI from the first.
     LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.Density)]
-public sealed class MainActivity : AvaloniaMainActivity
+public sealed partial class MainActivity : AvaloniaMainActivity
 {
+    [System.Text.RegularExpressions.GeneratedRegex("^channel:[A-Za-z0-9_]{1,64}$")]
+    private static partial System.Text.RegularExpressions.Regex ChannelOpen();
+
     /// <summary>The activity on screen (one at a time), for window flags such as FLAG_SECURE.</summary>
     internal static MainActivity? Current { get; private set; }
 
@@ -115,9 +118,10 @@ public sealed class MainActivity : AvaloniaMainActivity
     private static void OpenFrom(global::Android.Content.Intent? intent)
     {
         var open = intent?.GetStringExtra("laterna.open");
-        if (open is not ("wallpapers" or "update")) return;
+        // 0.3.7: "channels" and "channel:<name>" too (a channel's name: letters, digits, "_"; the page checks it is in the list).
+        if (open is null || open is not ("wallpapers" or "update" or "channels") && !ChannelOpen().IsMatch(open)) return;
         intent!.RemoveExtra("laterna.open");
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => Twp.App.AppHost.Current.OpenRequested?.Invoke(open));
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Twp.App.AppHost.Current.RequestOpen(open)); // 0.3.7: kept for the pages on a cold start
     }
 
     /// <summary>0.3.1 (В10): the answer to POST_NOTIFICATIONS.</summary>

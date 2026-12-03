@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- 0.3.7 (beta, Android; the owner's wishes during the 0.3.6-beta run): a tapped «Нові шпалери» opens that channel
+  when the new pictures came to one channel, «Канали» when to several (a channel removed meanwhile — «Канали»). After
+  the notifications' card, «Шпалери» offers once «Міняти шпалери вчасно?» — «Дозволити» opens Android's dialog for
+  background work without battery limits (as the row in Settings does); «Почати з нуля» offers it again. A notification
+  tapped while Laterna was not running opens its page once the app is up (for 2 min). CI keeps fewer artifacts for less
+  time (the free Actions storage counts the public repository too); the smoke test reads a cut log again. Reviewed
+  (security, QA, privacy policy).
 - 0.3.6 (beta, Android): background work and Android 13. The owner's log showed no wallpaper change from 23:53 to
   06:09: Android held the periodic job back (the app's standby bucket, Doze). Now also an alarm Android may let go off in
   Doze (`setAndAllowWhileIdle`) at the screens' next change asks for an expedited job; it is set again after each

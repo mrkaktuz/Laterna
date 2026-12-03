@@ -44,6 +44,10 @@
   <data name="bg_batteryOn" xml:space="preserve"><value>Allowed — Android doesn’t hold back Laterna in the background.</value></data>
   <data name="bg_keep" xml:space="preserve"><value>Keep running</value></data>
   <data name="bg_keepHelp" xml:space="preserve"><value>Laterna stays active with a quiet notification in the shade: wallpapers change on time and right after you unlock. Turn on if the wallpapers don’t change in the background.</value></data>
+  <data name="bg_offerB" xml:space="preserve"><value>Android holds back the background work of apps you seldom open — then the wallpapers change late. Let Laterna work without battery limits. You can change this in Settings.</value></data>
+  <data name="bg_offerNo" xml:space="preserve"><value>No thanks</value></data>
+  <data name="bg_offerT" xml:space="preserve"><value>Change wallpapers on time?</value></data>
+  <data name="bg_offerYes" xml:space="preserve"><value>Allow</value></data>
   <data name="ch_add" xml:space="preserve"><value>Add channel</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>A public channel. I start with its 10 latest portrait pictures — you can change that later.</value></data>
   <data name="ch_bgHint" xml:space="preserve"><value>Channels update by themselves every {h} h on Wi-Fi</value></data>

@@ -67,7 +67,8 @@ internal static class AndroidNotifications
         var n = byChannel.Values.Sum();
         if (n <= 0 || !Allowed(context)) return;
         var chans = byChannel.Count == 1 ? "@" + byChannel.Keys.First() : T.Plural("nt.chans", byChannel.Count);
-        Post(context, NewChannel, NewId, T.Get("nt.new"), T.Plural("nt.newBody", n, ("chans", chans)), "wallpapers");
+        // 0.3.7 (owner): a tap opens that channel (one) or «Канали» (several).
+        Post(context, NewChannel, NewId, T.Get("nt.new"), T.Plural("nt.newBody", n, ("chans", chans)), byChannel.Count == 1 ? "channel:" + byChannel.Keys.First() : "channels");
     }
 
     /// <summary>«Laterna 0.3.2 — a new version is ready» (once per version; the caller keeps which).</summary>

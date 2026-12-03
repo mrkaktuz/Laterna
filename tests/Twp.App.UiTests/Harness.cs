@@ -48,7 +48,7 @@ internal static class Fakes
     public static AppController Controller(string dir, bool ownKeys = false, ISecretProtector? protector = null,
         Func<Twp.Core.Settings.CustomApiKeys, Twp.Telegram.TelegramOptions?>? telegram = null, Action<bool>? secure = null,
         Action<Uri>? openUrl = null, Twp.Core.Update.Updater? updater = null, bool screens = false,
-        Func<bool>? batteryFree = null, Action? askBattery = null)
+        Func<bool>? batteryFree = null, Action? askBattery = null, Func<bool>? notificationsAllowed = null, Action? askNotifications = null)
     {
         var paths = new AppPaths(dir);
         paths.EnsureCreated();
@@ -70,6 +70,7 @@ internal static class Fakes
             Updater = updater,
             UsesScreens = screens,
             BatteryUnrestricted = batteryFree, AskBatteryUnrestricted = askBattery,
+            NotificationsAllowed = notificationsAllowed, AskNotifications = askNotifications,
         };
         return new AppController(host, () => { });
     }

@@ -67,7 +67,7 @@ internal sealed partial class PhoneUi
     private void UpdateTabs()
     {
         _screensView?.Update();
-        _screensView?.SetOffer(NotifyOfferWanted() ? _notifyOffer ??= NotifyOffer() : null);
+        _screensView?.SetOffer(OfferWanted()); // 0.3.7: the notifications' card, then the battery's
         _channelsView?.Update();
         _channelPage?.UpdateIndex();
         MixPage?.UpdateFromEngine();
@@ -107,6 +107,65 @@ internal sealed partial class PhoneUi
     /// <summary>The banners (tests).</summary>
     internal IReadOnlyDictionary<NavTab, DownloadBanner> DownloadBannersForTests => _downloadBanners;
 
+    /// <summary>A tapped notification: "wallpapers", "update", "channels" or "channel:&lt;name&gt;" (not during the tour).</summary>
+    internal void OpenFromNotification(string open)
+    {
+        if (!Shell.TabsOn || _tour31 is not null) return;
+        if (open == "channels" || open.StartsWith("channel:", StringComparison.Ordinal))
+        {
+            Shell.SwitchTab(NavTab.Channels);
+            Shell.PopToRoot();
+            var name = open.StartsWith("channel:", StringComparison.Ordinal) ? open["channel:".Length..] : null;
+            var known = name is null ? null : _app.Engine.Settings.AllChannels.FirstOrDefault(c => string.Equals(c, name, StringComparison.OrdinalIgnoreCase));
+            if (known is not null) ShowChannel(known); // a channel removed meanwhile: «Канали»
+            return;
+        }
+        Shell.SwitchTab(NavTab.Wallpapers);
+        Shell.PopToRoot();
+    }
+
+    // ---- 0.3.7 (owner): «Працювати без обмежень батареї?» — once, after the notifications' card (as it is) --------------
+
+    private Border? _batteryOffer;
+    private string BatteryOfferMarker => System.IO.Path.Combine(_app.Host.Paths.Root, "battery-offer.done");
+
+    private bool BatteryOfferWanted() =>
+        _app.Host.AskBatteryUnrestricted is not null && !Tour31Running && _app.Engine.Status.LastSync is not null
+        && !NotifyOfferWanted() && !File.Exists(BatteryOfferMarker) && _app.Host.BatteryUnrestricted?.Invoke() != true;
+
+    private Control? OfferWanted() => NotifyOfferWanted() ? _notifyOffer ??= NotifyOffer() : BatteryOfferWanted() ? _batteryOffer ??= BatteryOffer() : null;
+
+    private Border BatteryOffer()
+    {
+        void Done()
+        {
+            try { File.WriteAllBytes(BatteryOfferMarker, []); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            _screensView?.SetOffer(null);
+        }
+        return OfferCard("BatteryOffer", "Icon.clock", T.Get("bg.offerT"), T.Get("bg.offerB"), ("BatteryNo", T.Get("bg.offerNo")), ("BatteryYes", T.Get("bg.offerYes")),
+            no: Done, yes: () => { Done(); AppLog.Info("Battery limits: asked from the card."); _app.Host.AskBatteryUnrestricted?.Invoke(); });
+    }
+
+    /// <summary>A card on «Шпалери» that offers one thing once (32t): an icon and a title, a text, «no» and «yes».</summary>
+    private static Border OfferCard(string name, string icon, string titleText, string bodyText, (string Name, string Text) noButton, (string Name, string Text) yesButton, Action no, Action yes)
+    {
+        var title = new TextBlock { Text = titleText, FontSize = 16, LineHeight = 22, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
+        Grid.SetColumn(title, 1);
+        head.Children.AddRange([MixUi.Icon(icon, 24, "Accent"), title]);
+        var body = new TextBlock { Text = bodyText, FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12), Classes = { "muted" } };
+        var n = new Button { Name = noButton.Name, Content = noButton.Text, MinHeight = 44, Classes = { "outline" } };
+        var y = new Button { Name = yesButton.Name, Content = yesButton.Text, MinHeight = 44, Classes = { "primary" } };
+        n.Click += (_, _) => no();
+        y.Click += (_, _) => yes();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { n, y } };
+        var card = new Border { Name = name, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Padding = new Thickness(16, 12, 16, 16), Margin = new Thickness(0, 0, 0, 12),
+            Child = new StackPanel { Children = { head, body, buttons } } };
+        card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
+        card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();
+        return card;
+    }
+
     // ---- 0.3.1 (В10, 32t): «Сповіщати про нове?» — once, after the tour (or its skip) and the first sync ------------
 
     private Border? _notifyOffer;
@@ -123,26 +182,13 @@ internal sealed partial class PhoneUi
             try { File.WriteAllBytes(NotifyOfferMarker, []); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             _screensView?.SetOffer(null);
         }
-        var title = new TextBlock { Text = T.Get("nt.offerT"), FontSize = 16, LineHeight = 22, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
-        Grid.SetColumn(title, 1);
-        head.Children.AddRange([MixUi.Icon("Icon.bell", 24, "Accent"), title]);
-        var body = new TextBlock { Text = T.Get("nt.offerB"), FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12), Classes = { "muted" } };
-        var no = new Button { Name = "NotifyNo", Content = T.Get("nt.offerNo"), MinHeight = 44, Classes = { "outline" } };
-        var yes = new Button { Name = "NotifyYes", Content = T.Get("nt.offerYes"), MinHeight = 44, Classes = { "primary" } };
-        no.Click += (_, _) => Done();
-        yes.Click += (_, _) =>
-        {
-            Done();
-            _app.Host.NotificationsAnswered = granted => Avalonia.Threading.Dispatcher.UIThread.Post(() => AppLog.Info($"Notifications {(granted ? "allowed" : "refused")}."));
-            _app.Host.AskNotifications?.Invoke();
-        };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, yes } };
-        var card = new Border { Name = "NotifyOffer", CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Padding = new Thickness(16, 12, 16, 16), Margin = new Thickness(0, 0, 0, 12),
-            Child = new StackPanel { Children = { head, body, buttons } } };
-        card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
-        card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();
-        return card;
+        return OfferCard("NotifyOffer", "Icon.bell", T.Get("nt.offerT"), T.Get("nt.offerB"), ("NotifyNo", T.Get("nt.offerNo")), ("NotifyYes", T.Get("nt.offerYes")),
+            no: Done, yes: () =>
+            {
+                Done();
+                _app.Host.NotificationsAnswered = granted => Avalonia.Threading.Dispatcher.UIThread.Post(() => AppLog.Info($"Notifications {(granted ? "allowed" : "refused")}."));
+                _app.Host.AskNotifications?.Invoke();
+            });
     }
 
     private Button Gear()

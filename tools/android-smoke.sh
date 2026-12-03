@@ -47,8 +47,19 @@ if grep -E "671234567|67 123 45 67" "$out/logcat.txt"; then echo "a phone number
 # The first page was drawn: text on the page (system bars aside), not an empty or one-colour frame.
 python3 -I "$(dirname "$0")/check_apk.py" screen "$out/first-page.png"
 
+# The log into a file, whole: adb sometimes ends the dump early (a file of 4096 bytes cut in the middle of a line, API 35) —
+# read again until it exits well and has the line waited for (at most 5 times; a "failed" line stays a failed one).
+dump_log() { # file, the line waited for
+  for _ in 1 2 3 4 5; do
+    if adb logcat -d > "$1" && grep -q "$2" "$1"; then return 0; fi
+    echo "note: the log was not read whole ($(wc -c < "$1") bytes), again"; sleep 2
+  done
+  return 0 # the check after it says what is missing
+}
 crashed() {
-  adb logcat -d > "$out/logcat-$1.txt" || true
+  # Review: the whole log, like dump_log (a cut dump could lose the FATAL line and a crash pass for a success).
+  # A dump cut with exit code 0 (API 35) ends in the middle of a line: read again then too.
+  for _ in 1 2 3; do adb logcat -d > "$out/logcat-$1.txt" && [ "$(tail -c 1 "$out/logcat-$1.txt" | od -An -c | tr -d ' ')" = '\n' ] && break; sleep 2; done
   grep -E "AndroidRuntime: Process: $pkg|FATAL EXCEPTION.*|Unhandled Exception" "$out/logcat-$1.txt" | grep -qE "$pkg|\( *$pid\)| $pid " 
 }
 # The system theme changes with the page open (I1.6): redrawn, no crash, the same process.
@@ -71,14 +82,14 @@ if crashed back; then echo "crash after Back"; exit 1; fi
 adb logcat -c
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest jobs >/dev/null
 for _ in $(seq 1 15); do adb logcat -d | grep -q "Laterna *: Jobs replace self-check" && break; sleep 2; done
-adb logcat -d > "$out/logcat-jobs-replace.txt" || true
+dump_log "$out/logcat-jobs-replace.txt" "Jobs replace self-check"
 grep -q "Laterna *: Jobs replace self-check ok" "$out/logcat-jobs-replace.txt" || { echo "no 'Jobs replace self-check ok' in logcat"; grep -E "Jobs replace self-check" "$out/logcat-jobs-replace.txt"; exit 1; }
 adb shell input keyevent KEYCODE_BACK; sleep 2
 # I3.8: the cache filled from the test stand-in (no account, no network), "Next" within 3 s (test intent).
 adb logcat -c
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest seed >/dev/null
 for _ in $(seq 1 60); do adb logcat -d | grep -q "Laterna *: Seed self-check" && break; sleep 2; done
-adb logcat -d > "$out/logcat-seed.txt" || true
+dump_log "$out/logcat-seed.txt" "Seed self-check"
 grep -q "Laterna *: Seed self-check ok" "$out/logcat-seed.txt" || { echo "no 'Seed self-check ok' in logcat"; grep -E "Seed self-check" "$out/logcat-seed.txt"; exit 1; }
 grep -E "Seed self-check" "$out/logcat-seed.txt" | tail -1 || true
 # I3.4: the app's process gone (Home, then `am kill`; not force-stop, which cancels the jobs as Android's "Force stop"
@@ -90,7 +101,7 @@ sleep 2
 adb logcat -c
 adb shell cmd jobscheduler run -f "$pkg" 1 >/dev/null
 for _ in $(seq 1 60); do adb logcat -d | grep -q "Laterna *: Rotation job:" && break; sleep 2; done
-adb logcat -d > "$out/logcat-rotation.txt" || true
+dump_log "$out/logcat-rotation.txt" "Rotation job:"
 line=$(grep -E "Laterna *: Rotation job:" "$out/logcat-rotation.txt" | tail -1 || true)
 echo "$line"
 echo "$line" | grep -q "Rotation job: changed" || { echo "the rotation job did not change the wallpaper"; exit 1; }
@@ -104,7 +115,7 @@ set -- $ids
 adb logcat -c
 adb shell cmd jobscheduler run -f "$pkg" 2 >/dev/null
 for _ in $(seq 1 15); do adb logcat -d | grep -qE "Laterna *: .*Background sync" && break; sleep 2; done
-adb logcat -d > "$out/logcat-jobs.txt" || true
+dump_log "$out/logcat-jobs.txt" "Background sync"
 grep -qE "Background sync" "$out/logcat-jobs.txt" || { echo "the sync job did not run"; exit 1; }
 pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 if crashed jobs; then echo "crash in a background job"; exit 1; fi
@@ -123,7 +134,7 @@ adb shell input keyevent KEYCODE_WAKEUP; sleep 2
 adb shell wm dismiss-keyguard || true
 sleep 5
 adb shell dumpsys activity services "$pkg" | tr -d '\r' > "$out/services-after.txt" || true
-adb logcat -d > "$out/logcat-keepalive.txt" || true
+dump_log "$out/logcat-keepalive.txt" "Keep alive self-check"
 grep -E "Keep alive self-check" "$out/logcat-keepalive.txt" | tail -1 || true
 grep -q "Laterna *: Keep alive self-check ok" "$out/logcat-keepalive.txt" || { echo "no 'Keep alive self-check ok' in logcat"; exit 1; }
 grep -q "Laterna *: Rotation-now job ran" "$out/logcat-keepalive.txt" || { echo "the alarm's one-off job did not run"; exit 1; }
@@ -154,14 +165,14 @@ back_start half-second 0.5
 adb logcat -c
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest keepalive-off >/dev/null
 for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Keep alive off self-check" && break; sleep 2; done
-adb logcat -d > "$out/logcat-keepalive-off.txt" || true
+dump_log "$out/logcat-keepalive-off.txt" "Keep alive off self-check"
 grep -q "Laterna *: Keep alive off self-check ok" "$out/logcat-keepalive-off.txt" || { echo "no 'Keep alive off self-check ok' in logcat"; grep -E "Keep alive off" "$out/logcat-keepalive-off.txt"; exit 1; }
 adb shell input keyevent KEYCODE_HOME; sleep 1
 # I4.3: the gallery over 1000 previews scrolls to the end, the process under the memory bound, "Back" view → grid → page.
 adb logcat -c
 adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest gallery >/dev/null
 for _ in $(seq 1 150); do adb logcat -d | grep -q "Laterna *: Gallery self-check" && break; sleep 2; done
-adb logcat -d > "$out/logcat-gallery.txt" || true
+dump_log "$out/logcat-gallery.txt" "Gallery self-check"
 grep -E "Gallery self-check" "$out/logcat-gallery.txt" | tail -1 || true
 grep -q "Laterna *: Gallery self-check ok" "$out/logcat-gallery.txt" || { echo "no 'Gallery self-check ok' in logcat"; exit 1; }
 pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
@@ -171,7 +182,7 @@ adb shell input keyevent KEYCODE_HOME; sleep 1
 adb logcat -c
 adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest wallpaper >/dev/null
 for _ in $(seq 1 90); do adb logcat -d | grep -q "Laterna *: Wallpaper self-check" && break; sleep 2; done
-adb logcat -d > "$out/logcat-wallpaper.txt" || true
+dump_log "$out/logcat-wallpaper.txt" "Wallpaper self-check"
 grep -q "Laterna *: Wallpaper self-check ok" "$out/logcat-wallpaper.txt" || { echo "no 'Wallpaper self-check ok' in logcat"; grep -E "Wallpaper self-check" "$out/logcat-wallpaper.txt"; exit 1; }
 pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 if crashed wallpaper; then echo "crash while setting a huge image"; exit 1; fi
