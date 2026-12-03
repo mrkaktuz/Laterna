@@ -187,15 +187,41 @@ grep -q "Laterna *: Wallpaper self-check ok" "$out/logcat-wallpaper.txt" || { ec
 pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 if crashed wallpaper; then echo "crash while setting a huge image"; exit 1; fi
 # Stage 5 (T0.3): a phone stays in portrait when the system turns (Android 16 may ignore the lock only on large screens).
+# The window manager's lock turns an emulator ("settings put user_rotation" alone did not, CI 03.12); review: the check
+# first makes sure the lock took (mUserRotation), else a phone that never turned would pass.
+user_rotation() { adb shell dumpsys window displays > "$out/.displays" 2>/dev/null || true; grep -m1 -oE "mUserRotation=ROTATION_[0-9]+" "$out/.displays" || echo "?"; }
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" >/dev/null; sleep 3
 take_focus
 rot=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
 adb shell settings put system accelerometer_rotation 0
-adb shell cmd window user-rotation lock 1 >/dev/null 2>&1 || adb shell settings put system user_rotation 1; sleep 4 # the settings key alone did not turn an emulator (tablets, CI 03.12)
+adb shell cmd window user-rotation lock 1 >/dev/null 2>&1 || adb shell settings put system user_rotation 1; sleep 4
 take_focus
+turned=$(user_rotation)
 adb exec-out screencap -p > "$out/phone-turned.png" || true
+if crashed turned; then echo "crash after the system turned"; exit 1; fi
+[ "$turned" = "mUserRotation=ROTATION_90" ] || { echo "the emulator did not take the lock ($turned)"; exit 1; }
+python3 -I -c "import struct,sys; d=open(sys.argv[1],'rb').read(24); w,h=struct.unpack('>II',d[16:24]); print(f'phone turned: {w}x{h}'); sys.exit(0 if h>w else 1)" "$out/phone-turned.png" || { echo "the phone app turned to landscape"; exit 1; }
+# Stage 5 (T1, review): a cold start with the phone held in landscape. The manifest asks for no orientation (a resource
+# there is read without the screen's width — a tablet asked for portrait), the code asks for portrait before the window;
+# the system's starting window may still be landscape for a moment (the compromise in DEVELOPMENT.md) — the first frame
+# and the events are kept as facts, the app must end in portrait, in one process.
+adb shell am force-stop "$pkg"; sleep 2
+adb logcat -c; adb logcat -b events -c || true
+adb shell am start -W -n "$pkg/yydev.laterna.MainActivity" > "$out/phone-cold-start.txt" || true; sleep 1
+adb exec-out screencap -p > "$out/phone-cold-first.png" || true
+sleep 8
+take_focus
+adb exec-out screencap -p > "$out/phone-cold-later.png" || true
+adb logcat -b events -d | grep -E "wm_set_requested_orientation|wm_create_activity|wm_restart_activity" > "$out/phone-cold-events.txt" || true
+pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
+if crashed phone-cold; then echo "crash on a cold start in landscape"; exit 1; fi
 adb shell cmd window user-rotation lock 0 >/dev/null 2>&1 || adb shell settings put system user_rotation 0
 adb shell settings put system accelerometer_rotation "${rot:-1}"
-if crashed turned; then echo "crash after the system turned"; exit 1; fi
-python3 -I -c "import struct,sys; d=open(sys.argv[1],'rb').read(24); w,h=struct.unpack('>II',d[16:24]); print(f'phone turned: {w}x{h}'); sys.exit(0 if h>w else 1)" "$out/phone-turned.png" || { echo "the phone app turned to landscape"; exit 1; }
+cat "$out/phone-cold-events.txt"
+python3 -I -c "import struct,sys
+def size(p):
+    d=open(p,'rb').read(24); return struct.unpack('>II',d[16:24])
+(fw,fh),(lw,lh)=size(sys.argv[1]),size(sys.argv[2]); print(f'phone cold in landscape: first {fw}x{fh}, later {lw}x{lh}')
+sys.exit(0 if lh>lw else 1)" "$out/phone-cold-first.png" "$out/phone-cold-later.png" || { echo "a phone started in landscape stayed in landscape"; exit 1; }
+rm -f "$out/.displays"
 echo "smoke ok: pid $pid"

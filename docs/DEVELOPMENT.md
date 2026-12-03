@@ -780,11 +780,20 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   replace nothing a template declares), with no `screenOrientation`: the system resolves a manifest resource without the
   screen's width (CI 03.12: `@integer` from `values` / `values-sw600dp` gave a tablet started in landscape a portrait
   request for its first ~2 s). The code asks before the window (`OnCreate`, before `base`) and at every configuration
-  change, only when it differs: a phone portrait, a tablet the system's (the rotation lock included).
+  change, only when it differs: a phone portrait, a tablet the system's (the rotation lock included). The compromise:
+  a phone started while held in landscape with auto-rotate on may show the system's starting window in landscape for a
+  moment before the portrait (the smoke test keeps that first frame and the events as facts; the app must end in
+  portrait). Phones are mostly held upright; a tablet held in landscape is the common case. Not tried:
+  `screenOrientation="behind"` (follows the launcher, which differs between makers).
 - **Turning an emulator:** `adb shell cmd window user-rotation lock N` (the window manager's lock); `settings put system
   user_rotation` alone left the tablet emulator at ROTATION_0. A tablet's natural position may be landscape
-  (`pixel_tablet`: 2560×1600 at rotation 0), so `tools/android-tablet.sh` compares the two positions (the sides swap)
-  and first checks that the display turned at all.
+  (`pixel_tablet`: 2560×1600 at rotation 0), so `tools/android-tablet.sh` takes landscape and portrait from the display's
+  size at rotation 0. Its verdicts come after every fact is kept: the lock took (`mUserRotation`, else the emulator is at
+  fault); no crash in any step (each step's log is kept before the next `logcat -c`); the app in portrait, then in
+  landscape, in the same process, the activity not made again; a cold start in landscape is landscape from the first frame
+  and asks for no orientation; the probe's `requested` and `manifest` are `Unspecified` (a screenshot is the display: a
+  system that ignores the app's request would turn it anyway). The phone smoke test also checks the lock took before
+  "stays in portrait", and starts the phone cold in landscape.
 - **No new activity on a turn:** `configChanges` include `orientation|screenSize|screenLayout|smallestScreenSize`; a turn,
   a split screen or a foldable only changes the window's size and the shared UI is laid out again (headless:
   `TabletT1Tests` — the tab, the page stack, a sheet and its text, choosing with ticks, a question, a step of the tour

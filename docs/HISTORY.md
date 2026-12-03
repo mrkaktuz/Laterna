@@ -6,8 +6,9 @@
   a phone keeps portrait; the code asks for the orientation before the window (a manifest resource was read without the
   screen's width — a tablet started in landscape asked for portrait first); a turn, a split screen or a foldable
   does not make the activity again (the state lives through it). CI has a tablet emulator (API 34–36) with a probe of
-  the facts (turned by the window manager's lock: the settings key alone did not turn it), and checks that a phone stays
-  in portrait.
+  the facts (turned by the window manager's lock: the settings key alone did not turn it; a crash in any step, the process
+  kept through a turn, a cold start in landscape), and checks that a phone stays in portrait, also when started in
+  landscape (its first frame may be landscape for a moment — a compromise, see DEVELOPMENT).
 - 0.3.7 (beta, Android; the owner's wishes during the 0.3.6-beta run): a tapped «Нові шпалери» opens that channel
   when the new pictures came to one channel, «Канали» when to several (a channel removed meanwhile — «Канали»). After
   the notifications' card, «Шпалери» offers once «Міняти шпалери вчасно?» — «Дозволити» opens Android's dialog for
