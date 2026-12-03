@@ -396,7 +396,7 @@ public partial class SettingsView
         TextBlock Title(string text) => new() { Text = text, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.Medium, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         TextBlock Help(string text)
         {
-            var h = new TextBlock { Text = text, FontSize = 12, LineHeight = 16, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            var h = new TextBlock { Text = text, FontSize = 12, LineHeight = 16, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "may-wrap" } };
             h[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Muted").ToBinding();
             return h;
         }

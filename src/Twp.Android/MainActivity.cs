@@ -89,6 +89,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         if (selfTest == "seed") _ = Task.Run(Platform.SelfChecks.SeedAsync);
         if (selfTest == "jobs") _ = Task.Run(() => Platform.SelfChecks.JobsReplace(this));
         if (selfTest == "gallery") _ = Task.Run(Platform.SelfChecks.GalleryAsync);
+        if (selfTest is "keepalive" or "keepalive-off") _ = Task.Run(() => Platform.SelfChecks.KeepAliveAsync(this, selfTest == "keepalive"));
 #endif
     }
 

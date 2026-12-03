@@ -108,6 +108,43 @@ adb logcat -d > "$out/logcat-jobs.txt" || true
 grep -qE "Background sync" "$out/logcat-jobs.txt" || { echo "the sync job did not run"; exit 1; }
 pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
 if crashed jobs; then echo "crash in a background job"; exit 1; fi
+# 0.3.6: «Працювати постійно» (off by default): the foreground service comes up, the alarm is planned, the alarm's one-off
+# job runs, the screen off and on does not crash it and it stays, then it is turned off and goes.
+adb logcat -c
+adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest keepalive >/dev/null
+for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Keep alive self-check" && break; sleep 2; done
+for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Rotation-now job ran" && break; sleep 2; done
+adb shell dumpsys activity services "$pkg" | tr -d '\r' > "$out/services.txt" || true
+adb shell dumpsys alarm | tr -d '\r' > "$out/alarms.txt" || true
+pid=$(adb shell pidof "$pkg" | tr -d '\r' || true)
+adb shell input keyevent KEYCODE_HOME; sleep 1
+adb shell input keyevent KEYCODE_SLEEP; sleep 3
+adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+adb shell wm dismiss-keyguard || true
+sleep 5
+adb shell dumpsys activity services "$pkg" | tr -d '\r' > "$out/services-after.txt" || true
+adb logcat -d > "$out/logcat-keepalive.txt" || true
+grep -E "Keep alive self-check" "$out/logcat-keepalive.txt" | tail -1 || true
+grep -q "Laterna *: Keep alive self-check ok" "$out/logcat-keepalive.txt" || { echo "no 'Keep alive self-check ok' in logcat"; exit 1; }
+grep -q "Laterna *: Rotation-now job ran" "$out/logcat-keepalive.txt" || { echo "the alarm's one-off job did not run"; exit 1; }
+grep -q "KeepAliveService" "$out/services.txt" && grep -q "isForeground=true" "$out/services.txt" || { echo "the keep-alive service is not in the foreground"; exit 1; }
+# A pending alarm has its "tag=" (the statistics of past ones name the receiver too).
+grep -qE "tag=.*RotationAlarmReceiver" "$out/alarms.txt" || { echo "no rotation alarm is planned"; exit 1; }
+grep -q "KeepAliveService" "$out/services-after.txt" && grep -q "isForeground=true" "$out/services-after.txt" || { echo "the keep-alive service went after the screen was off and on"; exit 1; }
+if crashed keepalive; then echo "crash with the keep-alive service"; exit 1; fi
+# One shared UI: "Back" and a start at once (the process is alive, the old activity may not be gone yet).
+adb logcat -c
+adb shell am start -n "$pkg/yydev.laterna.MainActivity" >/dev/null; sleep 3
+adb shell "input keyevent KEYCODE_BACK; am start -n $pkg/yydev.laterna.MainActivity" >/dev/null; sleep 5
+take_focus
+[ "$(adb shell pidof "$pkg" | tr -d '\r' || true)" = "$pid" ] || { echo "the app ended or restarted after Back and a start at once"; adb logcat -d > "$out/logcat-backstart.txt" || true; exit 1; }
+if crashed backstart; then echo "crash after Back and a start at once"; exit 1; fi
+adb logcat -c
+adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest keepalive-off >/dev/null
+for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Keep alive off self-check" && break; sleep 2; done
+adb logcat -d > "$out/logcat-keepalive-off.txt" || true
+grep -q "Laterna *: Keep alive off self-check ok" "$out/logcat-keepalive-off.txt" || { echo "no 'Keep alive off self-check ok' in logcat"; grep -E "Keep alive off" "$out/logcat-keepalive-off.txt"; exit 1; }
+adb shell input keyevent KEYCODE_HOME; sleep 1
 # I4.3: the gallery over 1000 previews scrolls to the end, the process under the memory bound, "Back" view → grid → page.
 adb logcat -c
 adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest gallery >/dev/null

@@ -304,7 +304,7 @@
   <data name="gs_dl" xml:space="preserve"><value>Downloads</value></data>
   <data name="gs_nt" xml:space="preserve"><value>Notifications</value></data>
   <data name="gs_reset" xml:space="preserve"><value>Start from scratch</value></data>
-  <data name="gs_resetB" xml:space="preserve"><value>All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the four defaults. You stay signed in, then the tour starts.</value></data>
+  <data name="gs_resetB" xml:space="preserve"><value>All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the two defaults. You stay signed in, then the tour starts.</value></data>
   <data name="gs_resetHelp" xml:space="preserve"><value>Like a fresh install, but you stay signed in to Telegram.</value></data>
   <data name="gs_resetT" xml:space="preserve"><value>Start from scratch?</value></data>
   <data name="gs_store" xml:space="preserve"><value>Storage</value></data>

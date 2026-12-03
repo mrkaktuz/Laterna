@@ -563,7 +563,7 @@ public sealed class AppController : IAsyncDisposable
         // 0.3.5 (a tester's log 02.12): a client made for the sign-in was not watched — when it broke, no new one was
         // made and every call failed until the app was restarted («не може відобразити картинки»).
         Watch(source);
-        // Review (Khrystia): broken already during the sign-in (its one Broken went to nobody) — replace it now.
+        // Review: broken already during the sign-in (its one Broken went to nobody) — replace it now.
         if (source.IsBroken) Dispatcher.UIThread.Post(() => _ = RenewSourceAsync(source));
         Engine.SetSource(source);
         Phone?.ShowHome();
@@ -591,7 +591,7 @@ public sealed class AppController : IAsyncDisposable
             {
                 _session = session0;
                 _source = source0;
-                _sessionFile = _host.Paths.SessionFile; // review (Khrystia): not an earlier sign-in's pending file
+                _sessionFile = _host.Paths.SessionFile; // review: not an earlier sign-in's pending file
                 Watch(source0);
                 return true;
             }
@@ -641,7 +641,7 @@ public sealed class AppController : IAsyncDisposable
             // goes; the old one stays the app's own until then (a sign-out meanwhile still signs it out).
             var (session, source) = await Task.Run(() =>
             {
-                // Review (Khrystia): the file the live session is in (a sign-in whose promotion failed is still pending).
+                // Review: the file the live session is in (a sign-in whose promotion failed is still pending).
                 var store = new SecureSessionStream(_sessionFile ?? _host.Paths.SessionFile, _host.Protector);
                 if (store.LoadFailed) { store.Dispose(); return ((SecureSessionStream?)null, (WTelegramSource?)null); }
                 try { return (store, new WTelegramSource(Telegram!, store)); }

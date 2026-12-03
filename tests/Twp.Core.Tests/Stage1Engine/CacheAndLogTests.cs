@@ -154,7 +154,7 @@ public class EngineLogTests
     }
 }
 
-/// <summary>0.3.5–0.3.6 (Khrystia's review): the log's detail by build, its levels, and "Save log" as a stream.</summary>
+/// <summary>0.3.5–0.3.6 (review): the log's detail by build, its levels, and "Save log" as a stream.</summary>
 [Collection("AppLog")]
 public class AppLogDetailTests
 {

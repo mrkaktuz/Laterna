@@ -635,7 +635,7 @@ public sealed class PhoneShell : UserControl
             for (var v = e.Source as Visual; v is not null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
             {
                 type ??= v.GetType().Name;
-                // Review (Khrystia): a template's part (PART_…) says nothing — the control it belongs to does.
+                // Review: a template's part (PART_…) says nothing — the control it belongs to does.
                 if (v is Control { Name: { Length: > 0 } n } c && c is not PhoneShell && c.TemplatedParent is null && !n.StartsWith("PART_", StringComparison.Ordinal)) { name = n; type = c.GetType().Name; break; }
             }
             var where = _modal.IsVisible ? "sheet" : Top?.Content?.GetType().Name ?? "-";

@@ -98,4 +98,20 @@ public class LibraryLogAccountTests
     [InlineData("Requested connection to DC -4...", false)]
     public void LinesNamingTheAccountAreLeftOut(string line, bool left) =>
         Assert.Equal(left, WTelegramSource.NamesTheAccount(line));
+
+    [Theory]
+    [InlineData(1, "2>Sending something", true, null)]
+    [InlineData(2, "Connected to DC 2...", false, null)]
+    [InlineData(2, "Connected to DC 2...", true, "mtproto: Connected to DC 2...")]
+    [InlineData(2, "Connected as User Somebody", true, null)]
+    [InlineData(3, "2>Server salt has changed", true, null)]
+    [InlineData(3, "-2>Alt DC disconnected: Connection shut down", false, "mtproto: -2>Alt DC disconnected: Connection shut down")]
+    [InlineData(3, "2>A code was sent to s***@example.org", false, "mtproto: 2>a line of level 3 left out (it may name the account).")]
+    [InlineData(4, "Logged as user Somebody", false, "mtproto: a line of level 4 left out (it may name the account).")]
+    public void TheLevelsOfTheLibrarysLines(int level, string message, bool verbose, string? line) =>
+        Assert.Equal(line, WTelegramSource.LibraryLine(level, message, verbose));
+
+    [Fact] // a stack frame with a "User " parameter does not hide the whole error
+    public void AStackFrameNamesNobody() =>
+        Assert.Contains("broken", WTelegramSource.LibraryLine(4, "2>Reading is broken\n   at WTelegram.Client.Foo(User user, String name)", false));
 }

@@ -181,6 +181,23 @@ public class R030CardTests
             Assert.DoesNotContain(s.CurrentOf(ScreenKind.Home)!.Key, new[] { shown.Key, middle.Key });
     }
 
+    [Fact] // 0.3.5: taken out of one mix, but another mix of the same screen still gives it — the screen keeps it
+    public async Task APictureAnotherMixStillGivesStays()
+    {
+        var (f, s, m) = await Ready();
+        await using var _f = f;
+        var picture = s.PicturesOf(m.Find("new")!)[0];
+        m.Add("favorites", [picture]);
+        s.FollowMixes(ScreenKind.Home, ["new", "favorites"], 30, QueueOrder.Newest);
+        await f.SyncAsync();
+        await s.ChangeIfDueAsync();
+        for (var i = 0; i < 8 && s.CurrentOf(ScreenKind.Home)?.Key != picture.Key; i++) await s.NextAsync(ScreenKind.Home);
+        Assert.Equal(picture.Key, s.CurrentOf(ScreenKind.Home)!.Key);
+        m.Take("new", [picture]);
+        await s.PictureLeftMixAsync("new", picture.Key);
+        Assert.Equal(picture.Key, s.CurrentOf(ScreenKind.Home)!.Key);
+    }
+
     [Fact] // 31m7: a mix's way of placing changed — the picture a screen took from it is put again at once
     public async Task ANewWayOfPlacingIsAppliedAtOnce()
     {

@@ -143,7 +143,7 @@ public sealed class KeepAliveService : Service
                         if (screens.NextAt(s) is { } at && at - DateTimeOffset.UtcNow < wait) wait = at - DateTimeOffset.UtcNow;
             }
             catch (InvalidOperationException) { }
-            // Review (Khrystia): due already and not done (no picture yet) — not every 5 s; the unlock and the alarm catch up.
+            // Review: due already and not done (no picture yet) — not every 5 s; the unlock and the alarm catch up.
             // A change still ahead by under 5 s waits those 5 s.
             if (wait <= TimeSpan.Zero) wait = BackgroundBoost.Overdue;
             else if (wait < TimeSpan.FromSeconds(5)) wait = TimeSpan.FromSeconds(5);

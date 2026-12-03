@@ -225,7 +225,7 @@ quarter of the icon), not arrows alone — redrawn, rc.4 (private) repeats only 
 
 ## Stage 3 — final run
 
-On a phone with Android 15+ (plus Realme and Xiaomi phones for the vendor shells where marked) with
+On a phone with Android 13+ (plus Realme and Xiaomi phones for the vendor shells where marked) with
 the rc APK from the draft Release. Up to 30 minutes, up to 15 steps; every increment adds its steps here.
 Uninstall any test APK (`yydev.laterna.test`, "Laterna test") only if you want to — it installs next to the release one.
 

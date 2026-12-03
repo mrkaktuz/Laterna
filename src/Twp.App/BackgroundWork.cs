@@ -32,7 +32,7 @@ public static class BackgroundWork
     // 0.3.6: the job, the alarm's job and «Працювати постійно» may come at once — one change, not two.
     private static readonly SemaphoreSlim RotateGate = new(1, 1);
 
-    /// <param name="quiet">0.3.6 (Natasha, data minimisation): a check started by the screen (on, unlocked) is logged only
+    /// <param name="quiet">0.3.6 (data minimisation): a check started by the screen (on, unlocked) is logged only
     /// when a wallpaper changes — the log does not note when the phone was used.</param>
     public static async Task<bool> RotateAsync(AppHost host, TimeSpan? early = null, bool quiet = false)
     {

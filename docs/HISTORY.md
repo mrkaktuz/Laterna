@@ -9,12 +9,13 @@
   15 min. Settings → «Робота у фоні»: «Без обмежень батареї» (Android's own dialog) and «Працювати постійно» (off by
   default; a specialUse foreground service with a quiet notification — the wallpapers change on time and at once after
   an unlock, the download's progress goes into the same notification). The screen's signals leave nothing in the log
-  unless a wallpaper changes. The cuts of the Telegram connections come ~5 s after the app goes to the background
-  (Android cuts its network) — not the Wi-Fi. Android 13 or newer (was 15; the emulators of CI: 33–36). A client that
+  unless a wallpaper changes. The cuts of the Telegram connections: twice in the owner's log they came ~5 s after the
+  background work ended — perhaps Android cutting a background app's network; not confirmed. Android 13 or newer (was 15; the emulators of CI: 33–36). A client that
   broke during the sign-in is replaced; a sign-in whose session could not be promoted is renewed from its own file. A
   tour error stays on the card it is first shown on (a race of 0.3.5). Taps in a dev log name the control, not its
-  template's part. The library's lines that could name the account are never logged. Reviewed: Khrystia (changes
-  made), Natasha (PRIVACY: OK with conditions — done).
+  template's part. One activity (singleTask): on Android 13 a second start made a second activity that took the shared UI
+  from the first, and the app crashed. The smoke test turns «Працювати постійно» on and off. The library's lines that
+  could name the account are left out of the log. Reviewed (security, privacy policy).
 - 0.3.5 (dev, Android): the notes of the 0.3.4-dev run and a tester's. The download in the background is also an
   ongoing notification in the shade («Докачую картинки», N of M · @channel, a bar; a quiet channel of its own) — a
   dataSync foreground service, so Android keeps the process while pictures come; it starts with the app on screen

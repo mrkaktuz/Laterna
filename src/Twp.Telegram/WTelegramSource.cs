@@ -38,24 +38,35 @@ public sealed partial class WTelegramSource : ITelegramSource
         // Library log: warnings and errors only, through our redacting log. Never write to console.
         Helpers.Log = (level, message) =>
         {
-            // 0.3.5: a dev build also keeps the library's info lines (connects, disconnects, DC moves — the cuts are
-            // looked for); never its debug lines (every request).
-            if (level == 2 && AppLog.Verbose && !NamesTheAccount(message) && !LibraryLogThrottle.ShouldSkip(message, DateTime.UtcNow))
-            {
-                AppLog.Debug("mtproto: " + RedactLibraryMessage(WithoutStackTrace(message)));
-                return;
-            }
-            if (level < 3) return;
-            // Routine protocol events the library reports as warnings.
-            if (message.Contains("Server salt has changed", StringComparison.Ordinal)) return;
-            if (message.Contains("Waiting for this QR code login", StringComparison.Ordinal)) return; // every 30 s while the QR is shown
-            if (LibraryLogThrottle.ShouldSkip(message, DateTime.UtcNow)) return;
-            AppLog.Warn("mtproto: " + RedactLibraryMessage(WithoutStackTrace(message)));
+            if (LibraryLine(level, message, AppLog.Verbose) is not { } line || LibraryLogThrottle.ShouldSkip(message, DateTime.UtcNow)) return;
+            if (level == 2) AppLog.Debug(line); else AppLog.Warn(line);
         };
     }
 
     /// <summary>
-    /// 0.3.6 (Natasha, PRIVACY П10.2): the library's info lines after a sign-in may name the account ("Connected as …",
+    /// What of a library's line goes to the log; null — nothing. Its debug lines (every request) never; its info lines
+    /// (connects, disconnects, DC moves) only in a dev build (0.3.5: the cuts are looked for); warnings and errors always.
+    /// A line that may name the account is left out — of a warning a mark stays (its level and DC). The stack is dropped
+    /// before that is asked: a frame like "Foo(User user)" names nobody.
+    /// </summary>
+    internal static string? LibraryLine(int level, string message, bool verbose)
+    {
+        if (level < 2 || level == 2 && !verbose) return null;
+        // Routine protocol events the library reports as warnings.
+        if (level > 2 && (message.Contains("Server salt has changed", StringComparison.Ordinal)
+            || message.Contains("Waiting for this QR code login", StringComparison.Ordinal))) return null; // every 30 s while the QR is shown
+        var text = WithoutStackTrace(message);
+        if (!NamesTheAccount(text)) return "mtproto: " + RedactLibraryMessage(text);
+        if (level == 2) return null;
+        var dc = DcPrefix().Match(text);
+        return $"mtproto: {(dc.Success ? dc.Value : "")}a line of level {level} left out (it may name the account).";
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^-?\d+>")]
+    private static partial System.Text.RegularExpressions.Regex DcPrefix();
+
+    /// <summary>
+    /// 0.3.6 (privacy review): the library's info lines after a sign-in may name the account ("Connected as …",
     /// "User …") — never in the log, whatever the build.
     /// </summary>
     internal static bool NamesTheAccount(string message) =>

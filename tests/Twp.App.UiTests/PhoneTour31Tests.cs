@@ -84,8 +84,17 @@ public class PhoneTour31Tests
         Tick(ui, () => ui.Tour31Target?.Name == "MixAdd");
         Click(Find<Button>(ui.Shell, "MixAdd"));
         Assert.Equal(T.Get("tr.nameBw"), Find<TextBox>(ui.SheetForTests!, "NewMixName").Text);   // the tour filled the name in
+        if (wrongFirst)
+        {
+            // 0.3.5 (a tester's note): the wrong kind — its own error, gone on the next card.
+            Find<RadioButton>(ui.SheetForTests!, "NewMixEmpty").IsChecked = true;
+            Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));
+            Assert.Equal(T.Get("tr.e.kindNew"), ui.Tour31Error);
+            Find<RadioButton>(ui.SheetForTests!, "NewMixRule").IsChecked = true;
+        }
         Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));
         Tick(ui, () => ui.RulePage is not null && ui.Tour31Target?.Name == "RuleCreate");
+        if (wrongFirst) Assert.Null(ui.Tour31Error);
         if (wrongFirst)
         {
             foreach (var (rule, error) in new[] { (Bw(4), "tr.e.n5"), (Land(), "tr.e.port") })

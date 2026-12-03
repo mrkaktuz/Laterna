@@ -90,7 +90,13 @@ public sealed class BackgroundJobService : JobService
 #else
                 if (id == BackgroundJobs.RotationJob) await BackgroundWork.RotateAsync(AppHost.Current, Early(this));
 #endif
-                else if (id == BackgroundJobs.RotationNowJob) await BackgroundWork.RotateAsync(AppHost.Current); // 0.3.6: the alarm
+                else if (id == BackgroundJobs.RotationNowJob) // 0.3.6: the alarm
+                {
+                    await BackgroundWork.RotateAsync(AppHost.Current);
+#if TWP_TEST_APK
+                    global::Android.Util.Log.Info("Laterna", "Rotation-now job ran"); // the smoke test reads logcat
+#endif
+                }
                 else if (id == BackgroundJobs.SyncJob)
                 {
                     await BackgroundWork.SyncAsync(AppHost.Current);

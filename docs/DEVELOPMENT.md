@@ -187,7 +187,7 @@ tests use `NextPreview.Decode` / `NextPreview.Maker` on the session's thread (co
 - Android head (every push, ubuntu-24.04): `tools/check_apk.py selftest`, test APK (`yydev.laterna.test`, versionName
   `X.Y.Z-test.N`) with the badging, 16 KB alignment and marker-keys checks (see "Android build"); a keyed test APK on
   `main` of the private repository (test key if set, else the runner's debug key);
-- Android emulator (tag or manual run of the workflow): smoke start of the test APK on API 35 and 36
+- Android emulator (tag or manual run of the workflow): smoke start of the test APK on API 33–36
   (`tools/android-smoke.sh`, screenshot and logcat as artifacts). The release does not wait for it: the draft is
   published by hand after it is green;
 - tag `vX.Y.Z[-pre]` → release build with keys (environment `release`; keys checked by `tools/check-keys.ps1`) →
@@ -480,7 +480,8 @@ Rotation: random order without repeats until every image was shown once; a new r
   player is open). Log: "Wallpaper prepared in N ms", "Wallpaper set from its ready file in N ms".
 - **Test APK self-checks** (logcat, `tools/android-smoke.sh`): "Jobs self-check ok" at start (verifies only). Activity
   extras: `--es laterna.selftest jobs` — 15 min, then 1 h: exactly one rotation job with that period, then back ("Jobs
-  replace self-check ok"); `seed` fills the cache from `TestSource` (generated noisy PNGs, no network) through the
+  replace self-check ok"); `keepalive` / `keepalive-off` turn «Працювати постійно» on and off (0.3.6: the foreground service,
+  the planned alarm and its one-off job, the screen off and on); `seed` fills the cache from `TestSource` (generated noisy PNGs, no network) through the
   engine's own sync, times "Next" (best of three, ≤ 3 s) and leaves a marker so the next rotation job is due; the smoke test then
   kills the process and forces the rotation job, which logs "Rotation job: changed, wallpaper id A -> B" (and the
   job's process must not log "Pages started" or "Background work scheduled"); `wallpaper` puts a noisy 6000×3990 PNG
@@ -700,7 +701,7 @@ Rotation: random order without repeats until every image was shown once; a new r
 ## Android build (stage 3)
 
 `src/Twp.Android` — the Android head: one Activity (`MainActivity`, portrait), the shared UI in a single view
-(`ISingleViewApplicationLifetime`), Android 15+ (minSdk 35), target API 36. It is **not** in `Laterna.slnx`: the other
+(`ISingleViewApplicationLifetime`), Android 13+ (minSdk 33), target API 36. It is **not** in `Laterna.slnx`: the other
 jobs and hosts would need the Android workload. The shared projects are referenced RID-neutral
 (`GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"`); their RID set (Directory.Build.props) includes
 `android-arm64;android-x64`, the Windows head and its tests keep `win-x64`.
@@ -749,8 +750,8 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   pages); the masked keys — a build with random marker keys and uncompressed assemblies shows no marker as text;
   `selftest` holds the traps.
 - CI: every push — the test APK without keys (artifact `Laterna-test-android-nokeys`) and the checks; push to main of the
-  private repository — the keyed test APK (`Laterna-test-android`); tag or by hand — the emulator smoke test on API 35
-  and 36 (`tools/android-smoke.sh`: installs, starts, alive after 10 s, no crash in logcat, screenshot); tag — the
+  private repository — the keyed test APK (`Laterna-test-android`); tag or by hand — the emulator smoke test on API 33
+  to 36 (`tools/android-smoke.sh`: installs, starts, alive after 10 s, no crash in logcat, screenshot); tag — the
   release APK `Laterna-<version>-android.apk` + `.sha256` in the draft release.
 - Who runs what: a developer — debug builds (`dotnet build src/Twp.Android -c Debug`, a compile check; their APK has no
   assemblies, fast deployment) and, with an emulator or a phone, `dotnet build -t:Run`; CI — every APK anyone installs

@@ -186,6 +186,33 @@ internal static class SelfChecks
         Log($"Rotation job: {(changed ? "changed" : "not due")}, wallpaper id {before} -> {after}");
     }
 
+    /// <summary>
+    /// Intent extra laterna.selftest=keepalive / keepalive-off (0.3.6): «Працювати постійно» is off by default; on — the
+    /// foreground service comes up; the alarm's one-off job is asked for (its own line in logcat says it ran); off — the
+    /// service goes. The smoke script looks at the service and the alarm from outside as well.
+    /// </summary>
+    public static async Task KeepAliveAsync(Context context, bool on)
+    {
+        var name = on ? "Keep alive" : "Keep alive off";
+        string result;
+        try
+        {
+            var engine = AppHost.Current.Engine;
+            for (var i = 0; i < 40 && !MainActivity.Resumed; i++) await Task.Delay(250); // it starts only with the app on screen
+            var before = engine.Settings.KeepAlive;
+            var errors = engine.ApplySettings(engine.Settings with { KeepAlive = on });
+            for (var i = 0; i < 60 && KeepAliveService.Current is null == on; i++) await Task.Delay(250);
+            var running = KeepAliveService.Current is not null;
+            if (on) BackgroundBoost.RunNow(context);
+            result = before == on ? $"failed (it was {(before ? "on" : "off")} already)"
+                : errors.Count > 0 ? "failed (settings not applied)"
+                : running != on ? $"failed (the service is {(running ? "still there" : "not there")})"
+                : "ok";
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        Log($"{name} self-check {result}");
+    }
+
     /// <summary>Started by the test intent extra laterna.selftest=wallpaper (the smoke script; changes the wallpaper).</summary>
     public static async Task WallpaperAsync(Context context)
     {

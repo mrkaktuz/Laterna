@@ -34,10 +34,11 @@ internal static class BackgroundBoost
                 foreach (var s in new[] { ScreenKind.Home, ScreenKind.Lock })
                     if (screens.NextAt(s) is { } at && (next is null || at < next)) next = at;
             if (next is null) { am.Cancel(pending); return; }
-            // Review (Khrystia): a change that is already due and did not happen (no picture downloaded yet, setting it
+            // Review: a change that is already due and did not happen (no picture downloaded yet, setting it
             // failed) is tried again in 15 min — not every 30 s (the alarm runs after each run of the job).
             var now = DateTimeOffset.UtcNow;
-            var when = next.Value <= now.AddSeconds(30) ? now + Overdue : next.Value;
+            // One still ahead goes on time (the alarm not sooner than in 30 s).
+            var when = next.Value <= now ? now + Overdue : next.Value < now.AddSeconds(30) ? now.AddSeconds(30) : next.Value;
             am.SetAndAllowWhileIdle(AlarmType.RtcWakeup, when.ToUnixTimeMilliseconds(), pending);
         }
         catch (Java.Lang.Exception ex) { AppLog.Warn($"Rotation alarm not set ({ex.GetType().Name})."); }

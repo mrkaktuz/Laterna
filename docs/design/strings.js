@@ -924,7 +924,7 @@ window.STR = {
   'gs.reset':            { uk: 'Почати з нуля', en: 'Start from scratch', note: '32s3: рядок у gs.diag (rotate-ccw 20, Danger)' },
   'gs.resetHelp':        { uk: 'Як щойно встановлений застосунок, але вхід у Telegram лишається.', en: 'Like a fresh install, but you stay signed in to Telegram.', note: '32s3: другий рядок' },
   'gs.resetT':           { uk: 'Почати з нуля?', en: 'Start from scratch?', note: '32s4: діалог; set.cancel (фокус) / gs.reset (Danger)' },
-  'gs.resetB':           { uk: 'Зникнуть усі добірки, налаштування екранів, приховані картинки й кеш. Канали повернуться до чотирьох типових. Вхід у Telegram лишиться, далі — тур.', en: 'All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the four defaults. You stay signed in, then the tour starts.', note: '32s4' },
+  'gs.resetB':           { uk: 'Зникнуть усі добірки, налаштування екранів, приховані картинки й кеш. Канали повернуться до двох типових. Вхід у Telegram лишиться, далі — тур.', en: 'All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the two defaults. You stay signed in, then the tour starts.', note: '32s4' },
   'gs.store':            { uk: 'Місце на телефоні', en: 'Storage', note: '32s: заголовок картки в gs.dl (Е9, необов’язково)' },
   'gs.storePics':        { uk: 'Картинки', en: 'Pictures', note: '32s: рядок; значення — set.cacheUsed' },
   'gs.storeIdx':         { uk: 'Індекс', en: 'Index', note: '32s: рядок; значення — gs.storeIdxV' },

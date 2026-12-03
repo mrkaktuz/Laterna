@@ -304,7 +304,7 @@
   <data name="gs_dl" xml:space="preserve"><value>Завантаження</value></data>
   <data name="gs_nt" xml:space="preserve"><value>Сповіщення</value></data>
   <data name="gs_reset" xml:space="preserve"><value>Почати з нуля</value></data>
-  <data name="gs_resetB" xml:space="preserve"><value>Зникнуть усі добірки, налаштування екранів, приховані картинки й кеш. Канали повернуться до чотирьох типових. Вхід у Telegram лишиться, далі — тур.</value></data>
+  <data name="gs_resetB" xml:space="preserve"><value>Зникнуть усі добірки, налаштування екранів, приховані картинки й кеш. Канали повернуться до двох типових. Вхід у Telegram лишиться, далі — тур.</value></data>
   <data name="gs_resetHelp" xml:space="preserve"><value>Як щойно встановлений застосунок, але вхід у Telegram лишається.</value></data>
   <data name="gs_resetT" xml:space="preserve"><value>Почати з нуля?</value></data>
   <data name="gs_store" xml:space="preserve"><value>Місце на телефоні</value></data>

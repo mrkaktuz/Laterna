@@ -12,7 +12,7 @@ not the compressed previews.
 | Platform | Status |
 |---|---|
 | Windows 11 / 10 (22H2), x64 | 0.1.0 (checked by hand on Windows 11; Windows 10 only in CI) |
-| Android 13+ | planned |
+| Android 13+ | beta |
 | iOS (two latest versions) | research (iOS does not let apps set wallpapers directly) |
 
 ## How it works
@@ -79,7 +79,7 @@ Limits of 0.2.0: Windows only; channels that restrict saving content are skipped
 
 ## Android (in development, stage 3)
 
-Laterna for Android 13+ is being built: test builds only so far; from the first release the APK is in the releases too.
+Laterna for Android 13+ is in beta: the APK is in the releases (pre-releases).
 
 - **First start:** enter your phone number with the country code (the code of your SIM's country is filled in). Telegram
   sends a sign-in code — usually to the Telegram app on your phone or computer, sometimes by SMS or e-mail (Telegram
