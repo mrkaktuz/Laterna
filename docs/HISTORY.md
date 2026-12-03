@@ -14,7 +14,8 @@
   broke during the sign-in is replaced; a sign-in whose session could not be promoted is renewed from its own file. A
   tour error stays on the card it is first shown on (a race of 0.3.5). Taps in a dev log name the control, not its
   template's part. One activity (singleTask): on Android 13 a second start made a second activity that took the shared UI
-  from the first, and the app crashed. The smoke test turns «Працювати постійно» on and off. The library's lines that
+  from the first, and the app crashed. The smoke test turns «Працювати постійно» on and off. A picture
+  queued for its master copy just as the previous work ended was left an original until the next one came. The library's lines that
   could name the account are left out of the log. Reviewed (security, privacy policy).
 - 0.3.5 (dev, Android): the notes of the 0.3.4-dev run and a tester's. The download in the background is also an
   ongoing notification in the shade («Докачую картинки», N of M · @channel, a bar; a quiet channel of its own) — a

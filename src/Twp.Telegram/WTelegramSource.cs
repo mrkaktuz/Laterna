@@ -78,7 +78,7 @@ public sealed partial class WTelegramSource : ITelegramSource
     /// drop the "at …" frames.
     /// </summary>
     // A .NET stack frame: indented "at Name.Method(...)" or the async separator line.
-    [System.Text.RegularExpressions.GeneratedRegex(@"^(\s+at \S+\(.*\)|\s*--- End of .*---)", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(\s+at .+\(.*\)|\s*--- End of .*---)", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex StackFrame();
 
     internal static string WithoutStackTrace(string message)

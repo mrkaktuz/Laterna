@@ -38,6 +38,7 @@ public sealed partial class WallpaperEngine
     /// <summary>Files waiting for their master copy (the UI watchdog's line).</summary>
     public int MastersQueued => _masterQueued.Count;
     private Task _masterTask = Task.CompletedTask;
+    private bool _masterRunning; // under _masterGate
     private readonly Lock _masterGate = new();
     private MasterStore? _masters;
 
@@ -131,22 +132,42 @@ public sealed partial class WallpaperEngine
     {
         lock (_masterGate)
         {
-            if (!_masterTask.IsCompleted || _masterQueue.IsEmpty) return;
+            if (_masterRunning || _masterQueue.IsEmpty) return;
+            _masterRunning = true;
             _masterTask = Task.Run(RunMastersAsync);
         }
     }
 
+    /// <summary>
+    /// One run until the queue is really empty. 0.3.6: whether it runs is told by a flag changed under the gate, together
+    /// with the last look at the queue — not by the task's IsCompleted: a file queued after that look but before the task
+    /// was completed was taken by nobody until the next one came (its original stayed in the cache).
+    /// </summary>
     private async Task RunMastersAsync()
     {
-        while (!_cts.IsCancellationRequested && _masterQueue.TryDequeue(out var name))
+        var left = false;
+        try
         {
-            _masterQueued.TryRemove(name, out _);
-            try { MakeOne(name); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Master not made ({ex.GetType().Name})."); }
-            await Task.Yield();
+            while (true)
+            {
+                while (!_cts.IsCancellationRequested && _masterQueue.TryDequeue(out var name))
+                {
+                    _masterQueued.TryRemove(name, out _);
+                    try { MakeOne(name); }
+                    catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Master not made ({ex.GetType().Name})."); }
+                    await Task.Yield();
+                }
+                Masters.Flush();
+                lock (_masterGate)
+                {
+                    if (!_masterQueue.IsEmpty && !_cts.IsCancellationRequested) continue;
+                    _masterRunning = false;
+                    left = true;
+                    return;
+                }
+            }
         }
-        Masters.Flush();
-        lock (_masterGate) if (!_masterQueue.IsEmpty && !_cts.IsCancellationRequested) _masterTask = Task.Run(RunMastersAsync);
+        finally { if (!left) lock (_masterGate) _masterRunning = false; } // out of memory: the next file starts the rest again (this one stays an original)
     }
 
     private void MakeOne(string name)

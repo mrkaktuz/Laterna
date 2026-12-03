@@ -114,4 +114,13 @@ public class LibraryLogAccountTests
     [Fact] // a stack frame with a "User " parameter does not hide the whole error
     public void AStackFrameNamesNobody() =>
         Assert.Contains("broken", WTelegramSource.LibraryLine(4, "2>Reading is broken\n   at WTelegram.Client.Foo(User user, String name)", false));
+
+    [Fact] // a frame of an owner's log (generic arguments, so spaces before the bracket) is a stack frame too
+    public void AFrameWithGenericArgumentsIsDropped()
+    {
+        var line = WTelegramSource.LibraryLine(4, "2>Reading is broken\n   at System.Threading.Tasks.ValueTask`1.ValueTaskSourceAsTask.<>c[[System.Int32, "
+            + "System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].<.cctor>b__4_0(Object state)", false)!;
+        Assert.Contains("broken", line);
+        Assert.DoesNotContain("ValueTaskSourceAsTask", line);
+    }
 }

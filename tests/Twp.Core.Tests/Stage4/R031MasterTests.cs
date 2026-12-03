@@ -110,12 +110,6 @@ public class R031MasterTests
         await f.Engine.WhenIdleAsync();
         await f.Engine.MasterTask;
         Assert.Equal(downloads + 2, t.Downloads.Count);
-        // 0.3.5 (a CI run on Ubuntu): the masters of the downloaded originals may start after MasterTask was read — wait.
-        for (var i = 0; i < 100 && !t.Channels["a_pics"].Images.Values.All(f.Engine.IsMaster); i++)
-        {
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-            await f.Engine.MasterTask;
-        }
         Assert.All(t.Channels["a_pics"].Images.Values, i => Assert.True(f.Engine.IsMaster(i)));
         Assert.Equal(4, f.Engine.MastersMade);
         // The smaller screen again (a foldable folded): nothing goes back and forth.
