@@ -804,7 +804,9 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   step); `tools/probe-grid.py` reads the screenshot (pure Python). The position it was set in, home and lock, must show
   it right: Fill — the middle at proportions 1.00 ± 0.02 and 0.97–1.15 of the cover (the home screen zooms by ~1.10; a
   frame made for the other position shows at 2.5–4.5); Fit — every step in the middle at 0.97–1.15 of the fit;
-  Stretch — every step over the whole screen. A lock screen where the grid is not seen (dimmed) is a fact. The other
+  Stretch — every step over the whole screen. The lock screen (a swipe lock is switched on for it) tints the picture, so
+  it is read by the steps' edges (`--edges`: their spacing is the scale, their phase the middle); one too narrow to read
+  there (Fit in portrait: a strip over the blur) is a fact. The other
   position after a turn is kept as a fact (option A of П7). "Next" (`selftest next` after `seed`) in landscape, again,
   and after a turn: changed, at most one decode each, the time a fact. The wallpaper self-check (a 6000×3990 PNG) runs
   in both positions; the app samples its own PSS every 100 ms (≤ 450 MB). Note: in portrait that picture is decoded at

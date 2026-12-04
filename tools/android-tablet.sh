@@ -77,10 +77,17 @@ adb exec-out screencap -p > "$out/home-landscape.png" || true; facts home-landsc
 python3 -I tools/probe-grid.py "$out/home-portrait.png" "first probe, home portrait" >> "$out/grid.txt" 2>&1 || true
 python3 -I tools/probe-grid.py "$out/home-landscape.png" "first probe, home landscape" >> "$out/grid.txt" 2>&1 || true
 : > "$out/.grid-failed"
-check_grid() { # <png> <label> <size> <mode>; a failure is noted, "no grid seen" on the lock screen is only a fact
+check_grid() { # <png> <label> <size> <mode> [--edges]; a failure is noted; a lock screen too dim to read is a fact
   local res
-  if res=$(python3 -I tools/probe-grid.py "$1" "$2" --size "$3" "$4" 2>&1); then echo "$res" >> "$out/grid.txt"
-  else echo "$res" >> "$out/grid.txt"; case "$2:$res" in *lock*"no grid seen"*) ;; *) echo "$2" >> "$out/.grid-failed";; esac; fi
+  if res=$(python3 -I tools/probe-grid.py "$1" "$2" --size "$3" "$4" ${5:-} 2>&1); then echo "$res" >> "$out/grid.txt"
+  else echo "$res" >> "$out/grid.txt"; case "$2:$res" in *lock*"no grid seen"*|*lock*"too few to read"*) ;; *) echo "$2" >> "$out/.grid-failed";; esac; fi
+}
+# Review (CI 04.12): "Home" right after a start caught the app's closing animation over the home screen — wait for the
+# launcher to have the focus.
+go_home() {
+  adb shell input keyevent KEYCODE_HOME
+  for _ in $(seq 1 10); do adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E "mCurrentFocus=.*[Ll]auncher" >/dev/null && break; sleep 1; done
+  sleep 2
 }
 # The emulator has no lock screen by default (keyguard off): a swipe lock for the lock-screen shots.
 adb shell locksettings set-disabled false >/dev/null 2>&1 || true
@@ -98,15 +105,16 @@ for spec in app:2400x1000:--centred app-tall:1000x2400:--centred app-169:1920x10
     echo "${probe_line:-no probe line} " | cut -c1-160 >> "$out/grid.txt"
     # Review: a set that failed leaves the previous grid on screen — it must not pass for this one.
     case "$probe_line" in "Tablet probe ok ($way;"*) ;; *) echo "$way set in $at: ${probe_line:-no probe line}" >> "$out/.grid-failed";; esac
-    adb shell input keyevent KEYCODE_HOME; sleep 3
+    go_home
     adb exec-out screencap -p > "$out/$way-$at.png" || true
     check_grid "$out/$way-$at.png" "$way set in $at, home" "$size" "$mode"
     adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; sleep 2
     adb exec-out screencap -p > "$out/$way-$at-lock.png" || true
-    kg=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -oiE "(mKeyguardShowing|isKeyguardShowing|keyguardShowing)=[a-z]+" || echo "keyguard ?")
-    check_grid "$out/$way-$at-lock.png" "$way set in $at, lock ($kg)" "$size" "$mode"
+    kg=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -oiE "(mKeyguardShowing|isKeyguardShowing|keyguardShowing)=[a-z]+" | tr -d '()' || echo "keyguard unknown")
+    # The lock screen tints the picture: read by the steps' edges, not their colours.
+    check_grid "$out/$way-$at-lock.png" "$way set in $at, lock, ${kg:-keyguard unknown}" "$size" "$mode" --edges
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true; adb shell input keyevent KEYCODE_MENU; sleep 1
-    adb shell input keyevent KEYCODE_HOME; sleep 1
+    go_home
     rotate "$there"; adb exec-out screencap -p > "$out/$way-$at-turned.png" || true
     python3 -I tools/probe-grid.py "$out/$way-$at-turned.png" "$way set in $at, turned" --size "$size" >> "$out/grid.txt" 2>&1 || true
     note_pid >/dev/null; keep_log "grid-$way-$at" # review: a crash on the turn is read with the other steps' logs

@@ -3,7 +3,7 @@
 the picture is shown and at what scale. The grid (SelfChecks.ProbeGrid): 2400x1000, 12 columns x 5 rows of 200 px; the
 colour is the place: red 20 + 20*(200 px step along the long side), green 20 + 40*(step along the short side), blue 200;
 the tall grid (1000x2400) is the same turned (red along y). Pure Python (no Pillow on every runner).
-Usage: probe-grid.py <screenshot.png> <label> [--size WxH | --tall] [--centred | --whole | --stretch]  ->  one line of
+Usage: probe-grid.py <screenshot.png> <label> [--size WxH | --tall] [--centred | --whole | --stretch] [--edges]  ->  one line of
 facts (the grid 2400x1000 unless --size; --tall = 1000x2400). Exit 1 unless: --centred ("Fill") the middle of the
 picture is shown (the shown part's centre within 5 % of the picture's) at proportions 1.00 +- 0.02; --whole ("Fit")
 every step of the picture is seen, in the middle, at proportions 1.00 +- 0.02; --stretch every step is seen and the
@@ -74,6 +74,70 @@ def edges(values):
     return out
 
 
+def boundaries(values, jump=10, span=4):
+    """Positions where the colour changes (a step's edge) along one line of (r, g, b) — compared over a few pixels, as a
+    scaled picture blurs its edges."""
+    out, run = [], []
+    for i in range(span, len(values)):
+        if sum(abs(a - b) for a, b in zip(values[i], values[i - span])) >= jump:
+            run.append(i)
+        elif run:
+            out.append((run[0] + run[-1]) // 2 - span // 2)
+            run = []
+    return out
+
+
+def edges_mode(rows, bpp, w, h, pw, ph, label, mode):
+    """The lock screen tints the picture: the colours no longer say the place, the steps' edges still do. The spacing of
+    the edges gives the scale; their phase gives which part of the picture is in the middle."""
+    def px(x, y):
+        return rows[y][x * bpp], rows[y][x * bpp + 1], rows[y][x * bpp + 2]
+    xs, ys = [], []
+    for y in range(h // 5, h - h // 5, max(1, h // 40)):
+        xs.append(boundaries([px(x, y) for x in range(w)]))
+    for x in range(w // 5, w - w // 5, max(1, w // 40)):
+        ys.append(boundaries([px(x, y) for y in range(h)]))
+    def regular(lines):
+        # an edge of the grid runs across the whole screen: kept when most lines have it (text and icons do not)
+        counts = {}
+        for line in lines:
+            for p in set(line):
+                for q in range(p - 3, p + 4):
+                    counts[q] = counts.get(q, 0) + 1
+        keep, last = [], -100
+        for p in sorted(q for q, c in counts.items() if c >= 0.5 * len(lines)):
+            if p - last > 8:
+                keep.append(p)
+            last = p
+        # the middle of a run of positions within ±3 is the edge
+        keep = [p + 3 for p in keep]
+        gaps = [b - a for a, b in zip(keep, keep[1:]) if b - a > 40]
+        if not gaps:
+            return 0, []
+        return median(gaps), keep
+    gx, bx = regular(xs); gy, by = regular(ys)
+    if not gx or not gy:
+        print(f"{label}: {w}x{h}, edges: too few to read"); return False
+    fx, fy = gx / 200, gy / 200
+    # the picture's middle on the screen's middle: an edge at w/2 + (200k - pw/2)*fx for some k
+    def phase(bs, size, f, n):
+        offs = [((b - size / 2) / f + n / 2) % 200 for b in bs]
+        offs = [min(o, 200 - o) for o in offs]
+        return median(offs)
+    ox, oy = phase(bx, w, fx, pw), phase(by, h, fy, ph)
+    cover, inside = max(w / pw, h / ph), min(w / pw, h / ph)
+    zoom = fx / (inside if mode == "--whole" else cover)
+    txt = (f"{label}: {w}x{h}, edges: scale {fx:.2f}x{fy:.2f} (proportions {fx / fy:.2f}), {zoom:.2f} of the "
+           f"{'fit' if mode == '--whole' else 'cover'}, middle off by {ox:.0f}, {oy:.0f} px of the picture")
+    middle = ox <= 20 and oy <= 20
+    if mode == "--stretch":
+        ok = middle
+    else:
+        ok = middle and abs(fx / fy - 1) <= 0.02 and 0.97 <= zoom <= 1.15
+    print(txt + (" — right" if ok else ""))
+    return ok
+
+
 def main():
     path, label = sys.argv[1], sys.argv[2]
     centred, whole, stretch = "--centred" in sys.argv, "--whole" in sys.argv, "--stretch" in sys.argv
@@ -83,6 +147,10 @@ def main():
     tall = ph > pw
     na, nb = -(-pw // 200), -(-ph // 200)  # steps along x and y
     w, h, bpp, rows = read_png(path)
+    if "--edges" in sys.argv:  # the lock screen (tinted): by the steps' edges
+        mode = "--whole" if whole else "--stretch" if stretch else "--centred"
+        ok = edges_mode(rows, bpp, w, h, pw, ph, label, mode)
+        sys.exit(0 if ok else 1)
     cols, rws, sx, sy, ex, ey = set(), set(), [], [], [], []
     for y in range(h // 20, h - h // 20, max(1, h // 100)):
         line = [(x, cell(rows, bpp, x, y, tall)) for x in range(w)]
