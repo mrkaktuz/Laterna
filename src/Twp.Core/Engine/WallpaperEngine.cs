@@ -475,7 +475,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         var fit = Settings.Fit;
         var paths = new[] { PeekNext(), PeekPrevious() }.Where(i => i is not null).Select(i => PathOf(i!)).OfType<string>().Distinct().ToList();
         var current = Current is { } c ? PathOf(c) : null;
-        var key = string.Join("|", paths) + "|" + current + "|" + fit;
+        var key = string.Join("|", paths) + "|" + current + "|" + fit + "|" + _wallpaper.FrameKey; // T2a: a turned tablet prepares again
         lock (_gate) { if (key == _preparedFor) return; _preparedFor = key; }
         _wallpaper.Fit = fit; // the same value a change sets before it sets
         // What is made ready for the current, the next and the previous stays; the rest may go (review: the previous one

@@ -142,6 +142,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         intent?.RemoveExtra("laterna.selftest");
         if (selfTest == "wallpaper") _ = Task.Run(() => Platform.SelfChecks.WallpaperAsync(this));
         if (selfTest == "seed") _ = Task.Run(Platform.SelfChecks.SeedAsync);
+        if (selfTest == "next") _ = Task.Run(Platform.SelfChecks.NextAsync);
         if (selfTest == "jobs") _ = Task.Run(() => Platform.SelfChecks.JobsReplace(this));
         if (selfTest == "gallery") _ = Task.Run(Platform.SelfChecks.GalleryAsync);
         var probe = intent?.GetStringExtra("laterna.probe"); // T2: how a picture set one way shows in both positions

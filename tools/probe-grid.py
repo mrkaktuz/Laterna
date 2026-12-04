@@ -3,8 +3,13 @@
 the picture is shown and at what scale. The grid (SelfChecks.ProbeGrid): 2400x1000, 12 columns x 5 rows of 200 px; the
 colour is the place: red 20 + 20*(200 px step along the long side), green 20 + 40*(step along the short side), blue 200;
 the tall grid (1000x2400) is the same turned (red along y). Pure Python (no Pillow on every runner).
-Usage: probe-grid.py <screenshot.png> <label> [--tall] [--centred]  ->  one line of facts; --centred: exit 1 unless the
-middle of the picture is shown (the shown part's centre within 5 % of the picture's) at proportions 1.00 +- 0.02."""
+Usage: probe-grid.py <screenshot.png> <label> [--size WxH | --tall] [--centred | --whole | --stretch]  ->  one line of
+facts (the grid 2400x1000 unless --size; --tall = 1000x2400). Exit 1 unless: --centred ("Fill") the middle of the
+picture is shown (the shown part's centre within 5 % of the picture's) at proportions 1.00 +- 0.02; --whole ("Fit")
+every step of the picture is seen, in the middle, at proportions 1.00 +- 0.02; --stretch every step is seen and the
+picture spans the screen (its edges within 3 %). Review: Fill and Fit check the scale too — 0.97..1.15 of the cover
+(Fill: the larger of screen/picture per side) or of the fit (Fit: the smaller); the home screen zooms its wallpaper by
+about 1.10, while a picture made for the other position shows at about 2.5-4.5 times the cover."""
 import struct
 import sys
 import zlib
@@ -52,7 +57,7 @@ def cell(rows, bpp, x, y, tall=False):
     if abs(b - 200) > 14:
         return None
     a, s = round((r - 20) / 20), round((g - 20) / 40)
-    if not (0 <= a < 12 and 0 <= s < 5) or abs(r - (20 + 20 * a)) > 7 or abs(g - (20 + 40 * s)) > 14:
+    if not (0 <= a < 12 and 0 <= s < 6) or abs(r - (20 + 20 * a)) > 7 or abs(g - (20 + 40 * s)) > 14:
         return None
     return (s, a) if tall else (a, s)
 
@@ -71,24 +76,28 @@ def edges(values):
 
 def main():
     path, label = sys.argv[1], sys.argv[2]
-    tall, centred = "--tall" in sys.argv, "--centred" in sys.argv
-    pw, ph = (1000, 2400) if tall else (2400, 1000)
+    centred, whole, stretch = "--centred" in sys.argv, "--whole" in sys.argv, "--stretch" in sys.argv
+    pw, ph = (1000, 2400) if "--tall" in sys.argv else (2400, 1000)
+    if "--size" in sys.argv:
+        pw, ph = (int(v) for v in sys.argv[sys.argv.index("--size") + 1].split("x"))
+    tall = ph > pw
+    na, nb = -(-pw // 200), -(-ph // 200)  # steps along x and y
     w, h, bpp, rows = read_png(path)
     cols, rws, sx, sy, ex, ey = set(), set(), [], [], [], []
-    for y in range(h // 10, h - h // 10, max(1, h // 24)):
+    for y in range(h // 20, h - h // 20, max(1, h // 100)):
         line = [(x, cell(rows, bpp, x, y, tall)) for x in range(w)]
         for _, c in line:
             if c: cols.add(c[0]); rws.add(c[1])
         e = edges([(x, c[0] if c else None) for x, c in line])
         sx += [(b[0] - a[0]) / 200 for a, b in zip(e, e[1:]) if b[1] == a[1] + 1]
         ex += e
-    for x in range(w // 10, w - w // 10, max(1, w // 24)):
+    for x in range(w // 20, w - w // 20, max(1, w // 100)):
         line = [(y, cell(rows, bpp, x, y, tall)) for y in range(h)]
         e = edges([(y, c[1] if c else None) for y, c in line])
         sy += [(b[0] - a[0]) / 200 for a, b in zip(e, e[1:]) if b[1] == a[1] + 1]
         ey += e
     if not cols:
-        print(f"{label}: {w}x{h}, no grid seen"); sys.exit(1 if centred else 0)
+        print(f"{label}: {w}x{h}, no grid seen"); sys.exit(1 if centred or whole or stretch else 0)
     fx, fy = (median(sx) if sx else 0), (median(sy) if sy else 0)
     txt = f"{label}: {w}x{h}, steps x {min(cols)}..{max(cols)}, y {min(rws)}..{max(rws)}"
     ok = False
@@ -98,11 +107,24 @@ def main():
         cx, cy = (ix0 + ix1) / 2 / pw, (iy0 + iy1) / 2 / ph
         txt += (f", scale {fx:.2f}x{fy:.2f} (proportions {fx / fy:.2f}), picture x {ix0:.0f}..{ix1:.0f} of {pw},"
                 f" y {iy0:.0f}..{iy1:.0f} of {ph}, centre at {cx:.2f}, {cy:.2f}")
-        ok = abs(fx / fy - 1) <= 0.02 and abs(cx - 0.5) <= 0.05 and abs(cy - 0.5) <= 0.05
+        every = cols == set(range(na)) and rws == set(range(nb))
+        true_shape = abs(fx / fy - 1) <= 0.02
+        middle = abs(cx - 0.5) <= 0.05 and abs(cy - 0.5) <= 0.05
+        cover, inside = max(w / pw, h / ph), min(w / pw, h / ph)
+        zoom = fx / (inside if whole else cover)
+        right_scale = 0.97 <= zoom <= 1.15
+        txt += f", {zoom:.2f} of the {'fit' if whole else 'cover'}"
+        if stretch:
+            ok = every and abs(ix0) <= 0.03 * pw and abs(ix1 - pw) <= 0.03 * pw and abs(iy0) <= 0.03 * ph and abs(iy1 - ph) <= 0.03 * ph
+        elif whole:
+            ok = every and true_shape and middle and right_scale
+        else:
+            ok = true_shape and middle and right_scale
+        txt += f", every step {'seen' if every else 'not seen'}"
     else:
         txt += f", scale {fx:.2f}x{fy:.2f} (one step only along an axis)"
-    print(txt + (" — middle" if ok else ""))
-    if centred and not ok:
+    print(txt + ((" — as stretched" if stretch else " — whole" if whole else " — middle") if ok else ""))
+    if (centred or whole or stretch) and not ok:
         sys.exit(1)
 
 

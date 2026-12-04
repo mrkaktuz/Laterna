@@ -51,7 +51,7 @@ adb logcat -c
 # the display followed the emulator's sensor; the app is started as the launcher does, and the lock is set again after it.
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$pkg/yydev.laterna.MainActivity" >/dev/null || true
 rotate "$port"; sleep 8
-for _ in $(seq 1 15); do adb logcat -d | grep -q "Laterna *: Login self-check" && break; sleep 2; done
+for _ in $(seq 1 15); do adb logcat -d | grep "Laterna *: Login self-check" >/dev/null && break; sleep 2; done
 adb exec-out screencap -p > "$out/app-portrait.png" || true; facts app-portrait; u0=$(field mUserRotation)
 pid0=$(note_pid); keep_log start
 adb logcat -c
@@ -62,7 +62,7 @@ adb shell dumpsys activity activities | tr -d '\r' | grep -E "requestedOrientati
 keep_log turn
 adb logcat -c
 adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest tablet >/dev/null
-for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Tablet probe" && break; sleep 2; done
+for _ in $(seq 1 30); do adb logcat -d | grep "Laterna *: Tablet probe" >/dev/null && break; sleep 2; done
 note_pid >/dev/null; keep_log probe
 probe=$(grep -E "Laterna *: Tablet probe" "$out/logcat-probe.txt" | tail -1 || true); echo "${probe:-no probe line}"
 adb shell input keyevent KEYCODE_HOME; sleep 3
@@ -70,44 +70,79 @@ rotate "$port"
 adb exec-out screencap -p > "$out/home-portrait.png" || true; facts home-portrait
 rotate "$land"
 adb exec-out screencap -p > "$out/home-landscape.png" || true; facts home-landscape
-# T2a.1–3: the grid (wide 2400x1000 and tall 1000x2400) set by the app ("Fill") in each position: that position shows the
-# middle at true proportions (a verdict below); the other one after a turn — facts (what option A shows; T2b may change it).
+# T2a.1–3, 7: the grid set by the app in each position — "Fill" for a picture 2400x1000, 1000x2400, 16:9 and 9:16, "Fit"
+# and "Stretch" for 2400x1000. The position it was set in must show it right (Fill: the middle at true proportions; Fit:
+# all of it in the middle; Stretch: all of it over the whole screen), the lock screen too when the grid is seen there (a
+# lock screen that dims the picture is a fact). The other position after a turn — facts (option A of П7).
 python3 -I tools/probe-grid.py "$out/home-portrait.png" "first probe, home portrait" >> "$out/grid.txt" 2>&1 || true
 python3 -I tools/probe-grid.py "$out/home-landscape.png" "first probe, home landscape" >> "$out/grid.txt" 2>&1 || true
 : > "$out/.grid-failed"
-for grid in wide tall; do
+check_grid() { # <png> <label> <size> <mode>; a failure is noted, "no grid seen" on the lock screen is only a fact
+  local res
+  if res=$(python3 -I tools/probe-grid.py "$1" "$2" --size "$3" "$4" 2>&1); then echo "$res" >> "$out/grid.txt"
+  else echo "$res" >> "$out/grid.txt"; case "$2:$res" in *lock*"no grid seen"*) ;; *) echo "$2" >> "$out/.grid-failed";; esac; fi
+}
+for spec in app:2400x1000:--centred app-tall:1000x2400:--centred app-169:1920x1080:--centred app-916:1080x1920:--centred \
+            app-fit:2400x1000:--whole app-stretch:2400x1000:--stretch; do
+  IFS=: read -r way size mode <<<"$spec"
   for at in portrait landscape; do
     if [ "$at" = portrait ]; then here=$port; there=$land; else here=$land; there=$port; fi
-    way=app; flag=""; [ "$grid" = tall ] && { way=app-tall; flag=--tall; }
     rotate "$here"
     adb logcat -c
     adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest tablet --es laterna.probe "$way" >/dev/null
-    for _ in $(seq 1 30); do adb logcat -d | grep -q "Laterna *: Tablet probe" && break; sleep 2; done
-    adb logcat -d | grep -E "Laterna *: Tablet probe|Wallpaper prepared|Wallpaper set" | cut -c1-200 >> "$out/grid.txt" || true
+    for _ in $(seq 1 30); do adb logcat -d | grep "Laterna *: Tablet probe" >/dev/null && break; sleep 2; done
+    keep_log "grid-$way-$at-set"
+    probe_line=$(grep -E "Laterna *: Tablet probe" "$out/logcat-grid-$way-$at-set.txt" | tail -1 | sed 's/.*Laterna *: //' || true)
+    echo "${probe_line:-no probe line} " | cut -c1-160 >> "$out/grid.txt"
+    # Review: a set that failed leaves the previous grid on screen — it must not pass for this one.
+    case "$probe_line" in "Tablet probe ok ($way;"*) ;; *) echo "$way set in $at: ${probe_line:-no probe line}" >> "$out/.grid-failed";; esac
     adb shell input keyevent KEYCODE_HOME; sleep 3
-    adb exec-out screencap -p > "$out/set-$grid-$at.png" || true
-    python3 -I tools/probe-grid.py "$out/set-$grid-$at.png" "$grid set in $at, shown in $at" $flag --centred >> "$out/grid.txt" 2>&1 || echo "$grid set in $at" >> "$out/.grid-failed"
-    rotate "$there"; adb exec-out screencap -p > "$out/set-$grid-$at-turned.png" || true
-    python3 -I tools/probe-grid.py "$out/set-$grid-$at-turned.png" "$grid set in $at, turned" $flag >> "$out/grid.txt" 2>&1 || true
+    adb exec-out screencap -p > "$out/$way-$at.png" || true
+    check_grid "$out/$way-$at.png" "$way set in $at, home" "$size" "$mode"
+    adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+    adb exec-out screencap -p > "$out/$way-$at-lock.png" || true
+    kg=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -oiE "(mKeyguardShowing|isKeyguardShowing|keyguardShowing)=[a-z]+" || echo "keyguard ?")
+    check_grid "$out/$way-$at-lock.png" "$way set in $at, lock ($kg)" "$size" "$mode"
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true; adb shell input keyevent KEYCODE_MENU; sleep 1
+    adb shell input keyevent KEYCODE_HOME; sleep 1
+    rotate "$there"; adb exec-out screencap -p > "$out/$way-$at-turned.png" || true
+    python3 -I tools/probe-grid.py "$out/$way-$at-turned.png" "$way set in $at, turned" --size "$size" >> "$out/grid.txt" 2>&1 || true
+    note_pid >/dev/null; keep_log "grid-$way-$at" # review: a crash on the turn is read with the other steps' logs
   done
 done
-# T2a.8: a 6000x3990 PNG set in each position (the wallpaper self-check), the process's peak PSS while it runs.
+# T2a.6: "Next" through the app's own screens (the test stand-in's pictures, "seed"): in landscape, again in landscape (the
+# next one may be ready for it), then after a turn — the time and the log's decodes ("Wallpaper prepared") and ready sets.
+rotate "$land"
+adb logcat -c
+adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest seed >/dev/null
+for _ in $(seq 1 90); do adb logcat -d | grep "Laterna *: Seed self-check" >/dev/null && break; sleep 2; done
+adb logcat -d | grep -E "Laterna *: Seed self-check" | tail -1 | cut -c1-200 >> "$out/grid.txt" || true
+keep_log seed
+for step in landscape landscape-again portrait; do
+  [ "$step" = portrait ] && rotate "$port"
+  sleep 3; adb logcat -c
+  adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest next >/dev/null
+  for _ in $(seq 1 30); do adb logcat -d | grep "Laterna *: Next self-check" >/dev/null && break; sleep 1; done
+  keep_log "next-$step"
+  line=$(grep -E "Laterna *: Next self-check" "$out/logcat-next-$step.txt" | tail -1 | sed 's/.*Laterna *: //' || true)
+  made=$(grep -c "Wallpaper prepared in" "$out/logcat-next-$step.txt" || true)
+  ready=$(grep -c "Wallpaper set from its ready file" "$out/logcat-next-$step.txt" || true)
+  echo "next in $step: ${line:-no line}; decoded $made, set from a ready file $ready" >> "$out/grid.txt"
+  echo "$step ${made:-0} ${line:-none}" >> "$out/.next"
+  note_pid >/dev/null
+done
+# T2a.8: a 6000x3990 PNG set in each position (the wallpaper self-check); the app samples its own PSS every 100 ms.
 # CI 04.12: the first run in landscape took 12–16 s, the next in portrait 7–8 s, and the first one's activity was made
 # again mid-way (the system's colours follow a new wallpaper): portrait first now, to tell the position from that.
 for at in portrait landscape; do
   if [ "$at" = portrait ]; then rotate "$port"; else rotate "$land"; fi
   adb logcat -c
   adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest wallpaper >/dev/null
-  peak=0
-  for _ in $(seq 1 120); do
-    kb=$(adb shell dumpsys meminfo "$pkg" 2>/dev/null | tr -d '\r' | grep -m1 -E "TOTAL PSS:|^ *TOTAL " | grep -oE "[0-9]+" | head -1 || true)
-    [ -n "$kb" ] && [ "$kb" -gt "$peak" ] && peak=$kb
-    adb logcat -d | grep -q "Laterna *: Wallpaper self-check" && break
-    sleep 1
-  done
-  line=$(adb logcat -d | grep -E "Laterna *: Wallpaper self-check" | tail -1 | cut -c1-240 || true)
-  echo "wallpaper self-check in $at: peak PSS $((peak / 1024)) MB; ${line:-no self-check line}" >> "$out/grid.txt"
-  echo "$at $peak ${line:-none}" >> "$out/.memory"
+  for _ in $(seq 1 120); do adb logcat -d | grep "Laterna *: Wallpaper self-check" >/dev/null && break; sleep 1; done
+  line=$(adb logcat -d | grep -E "Laterna *: Wallpaper self-check" | tail -1 | sed 's/.*Laterna *: //' || true)
+  kb=$(echo "$line" | grep -oE "peak PSS [0-9]+ MB" | grep -oE "[0-9]+" || true)
+  echo "wallpaper self-check in $at: ${line:-no self-check line}" >> "$out/grid.txt"
+  echo "$at $(( ${kb:-0} * 1024 )) ${line:-none}" >> "$out/.memory"
   note_pid >/dev/null; keep_log "wallpaper-$at"
 done
 cat "$out/grid.txt"
@@ -137,10 +172,18 @@ if grep -E "wm_set_requested_orientation: \[[0-9]+,$pkg/" "$out/cold-events.txt"
 echo "$probe" | grep -q "requested Unspecified" || { echo "the tablet asks for an orientation"; exit 1; }
 echo "$probe" | grep -q "manifest Unspecified" || { echo "the manifest asks for an orientation"; exit 1; }
 # T2a.1: the position a picture is set in shows its middle, wide and tall; T2a.8: no OutOfMemory, peak PSS ≤ 450 MB.
-if [ -s "$out/.grid-failed" ]; then echo "not the middle of the picture where it was set:"; cat "$out/.grid-failed"; exit 1; fi
+if [ -s "$out/.grid-failed" ]; then echo "not shown right where it was set:"; cat "$out/.grid-failed"; exit 1; fi
+# T2a.6: every "Next" changed the picture, with at most one decode (a ready file or one made for this position).
+while read -r step made line; do
+  case "$line" in *"self-check ok"*) ;; *) echo "next in $step: $line"; exit 1;; esac
+  [ "${made:-0}" -le 1 ] || { echo "next in $step decoded $made times"; exit 1; }
+done < "$out/.next"
 while read -r at kb line; do
-  case "$line" in *"self-check ok"*) ;; *) echo "wallpaper self-check in $at: $line"; exit 1;; esac
-  [ "${kb:-0}" -le $((450 * 1024)) ] || { echo "peak PSS $((kb / 1024)) MB in $at (over 450)"; exit 1; }
+  # The 10 s of I3.2 is the phone's; on a tablet the time is a fact (T2a.6/8: "in the report, no limit") — a check failed
+  # only by "slowest N s" passes here, any other failure does not.
+  case "$line" in *"self-check ok"*|*"self-check failed (slowest "[0-9]*" s)") ;; *) echo "wallpaper self-check in $at: $line"; exit 1;; esac
+  [ "${kb:-0}" -gt 0 ] || { echo "no peak PSS in $at"; exit 1; }
+  [ "$kb" -le $((450 * 1024)) ] || { echo "peak PSS $((kb / 1024)) MB in $at (over 450)"; exit 1; }
 done < "$out/.memory"
-rm -f "$out/.displays" "$out/.displays.txt" "$out/.pids" "$out/.grid-failed" "$out/.memory"
+rm -f "$out/.displays" "$out/.displays.txt" "$out/.pids" "$out/.grid-failed" "$out/.memory" "$out/.next"
 echo "tablet ok: pid $pid1"

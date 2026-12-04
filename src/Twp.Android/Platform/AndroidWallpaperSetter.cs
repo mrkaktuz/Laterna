@@ -55,13 +55,19 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
 
     public bool SupportsFit => true;
 
+    /// <summary>T2a: the frame ready files are made for now (a tablet's changes with its position).</summary>
+    public string FrameKey { get { var (w, h) = DisplaySize(); return $"{w}x{h}"; } }
+
     public Task SetAsync(string imagePath, WallpaperScreen screen, CancellationToken ct = default) => Task.Run(async () =>
     {
         if (!File.Exists(imagePath)) throw new FileNotFoundException("Wallpaper file not found.", imagePath);
         // rc.13: a heavy picture is set from its ready file (made ahead by PrepareAsync, or now — a prepare already
         // running for it is waited for, never a second decode of the same original).
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        if (await ReadyAsync(imagePath, Placement()).ConfigureAwait(false) is { } ready)
+        // T2a (review): the frame is taken once per set — a tablet turned meanwhile must not get a file named for one
+        // position and made for the other.
+        var frame = DisplaySize();
+        if (await ReadyAsync(imagePath, Placement(), frame).ConfigureAwait(false) is { } ready)
         {
             int readyId = -1;
             try
@@ -95,17 +101,17 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             if (fit is Twp.Core.Settings.WallpaperFit.Fit or Twp.Core.Settings.WallpaperFit.Stretch)
             {
                 // Fit needs the whole picture only as big as it is shown inside the screen (review: 96 MB → 6 MB).
-                var (dw, dh) = DisplaySize();
+                var (dw, dh) = frame;
                 if (fit == Twp.Core.Settings.WallpaperFit.Fit) LastSampleSize = sample = Math.Max(sample, Twp.Core.Engine.Downscale.FitSampleSize(width, height, dw, dh));
                 bitmap = Decode(imagePath, sample) ?? throw new IOException("The image cannot be decoded.");
-                id = SetComposed(ref bitmap, fit, screen);
+                id = SetComposed(ref bitmap, fit, screen, frame);
             }
             else
             {
                 if (sample > 1)
                     bitmap = Decode(imagePath, sample) ?? throw new IOException("The image cannot be decoded.");
                 // allowBackup false: the image is not put into the system's backup of wallpapers either.
-                id = bitmap is not null ? SetScaled(ref bitmap, screen) : SetFile(imagePath, screen, width, height);
+                id = bitmap is not null ? SetScaled(ref bitmap, screen, frame) : SetFile(imagePath, screen, width, height, frame);
             }
         }
         // Java errors too (OutOfMemoryError from the decoder or the system): an IOException, as any refused image.
@@ -128,20 +134,21 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// <summary>Fill / Fit / Stretch (Windows' other ways are Fill here).</summary>
     private Twp.Core.Settings.WallpaperFit Placement() => Fit is Twp.Core.Settings.WallpaperFit.Fit or Twp.Core.Settings.WallpaperFit.Stretch ? Fit : Twp.Core.Settings.WallpaperFit.Fill;
 
-    public Task PrepareAsync(string imagePath, CancellationToken ct = default) => ReadyAsync(imagePath, Placement());
+    public Task PrepareAsync(string imagePath, CancellationToken ct = default) => ReadyAsync(imagePath, Placement(), DisplaySize());
 
     /// <summary>The current, the next and the previous (from the open player): their ready files stay, the others go.</summary>
     public void KeepAround(IReadOnlyCollection<string> imagePaths)
     {
         var fit = Placement();
-        _around = [.. imagePaths.Select(p => ReadyPath(p, fit)).OfType<string>()];
+        var frame = DisplaySize();
+        _around = [.. imagePaths.Select(p => ReadyPath(p, fit, frame)).OfType<string>()];
         Prune();
     }
 
     /// <summary>derived\&lt;original&gt;.ready-&lt;way&gt;-&lt;w&gt;x&lt;h&gt;.jpg: another way or screen is another file.</summary>
-    private static string? ReadyPath(string imagePath, Twp.Core.Settings.WallpaperFit fit)
+    private static string? ReadyPath(string imagePath, Twp.Core.Settings.WallpaperFit fit, (int W, int H) frame)
     {
-        var (dw, dh) = DisplaySize();
+        var (dw, dh) = frame;
         return ImageCache.DerivedFor(imagePath, $"ready-{fit.ToString().ToLowerInvariant()}-{dw}x{dh}.jpg");
     }
 
@@ -160,12 +167,12 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// The ready file (made now unless it is there or being made: then that one is waited for); null — set as before (a
     /// light picture, transparency to keep, or one that failed already this session: never tried twice).
     /// </summary>
-    private Task<string?> ReadyAsync(string imagePath, Twp.Core.Settings.WallpaperFit fit)
+    private Task<string?> ReadyAsync(string imagePath, Twp.Core.Settings.WallpaperFit fit, (int W, int H) frame)
     {
-        if (ReadyPath(imagePath, fit) is not { } ready || !File.Exists(imagePath)) return Task.FromResult<string?>(null);
+        if (ReadyPath(imagePath, fit, frame) is not { } ready || !File.Exists(imagePath)) return Task.FromResult<string?>(null);
         if (File.Exists(ready)) return Task.FromResult<string?>(ready);
         if (_failed.ContainsKey(ready) || !Heavy(imagePath, fit)) return Task.FromResult<string?>(null);
-        var lazy = _preparing.GetOrAdd(ready, r => new Lazy<Task<string?>>(() => Task.Run(() => MakeReadyAsync(imagePath, fit, r)).ContinueWith(t =>
+        var lazy = _preparing.GetOrAdd(ready, r => new Lazy<Task<string?>>(() => Task.Run(() => MakeReadyAsync(imagePath, fit, r, frame)).ContinueWith(t =>
         {
             _preparing.TryRemove(r, out _);
             var made = t.IsCompletedSuccessfully ? t.Result : null;
@@ -175,7 +182,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
         return lazy.Value;
     }
 
-    private async Task<string?> MakeReadyAsync(string imagePath, Twp.Core.Settings.WallpaperFit fit, string ready)
+    private async Task<string?> MakeReadyAsync(string imagePath, Twp.Core.Settings.WallpaperFit fit, string ready, (int W, int H) frame)
     {
         await DecodeGate.WaitAsync().ConfigureAwait(false); // one big decode at a time (memory)
         var tmp = $"{ready}.{Guid.NewGuid():N}.tmp";
@@ -186,7 +193,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             var dir = Directory.CreateDirectory(Path.GetDirectoryName(ready)!);
             if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint) || dir.LinkTarget is not null) return null;
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            bitmap = Render(imagePath, fit);
+            bitmap = Render(imagePath, fit, frame);
             if (bitmap is null) return null; // transparency to keep, or not enough memory: set as before
             using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 if (!bitmap.Compress(global::Android.Graphics.Bitmap.CompressFormat.Jpeg!, 95, fs)) return null;
@@ -214,11 +221,11 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// — composed. Null: transparency to keep (the system's PNG), or not enough memory (then set as before — no ready file
     /// made of a fallback). Decoded by the display's size (review: the launcher's DesiredMinimum asked for 4× the pixels).
     /// </summary>
-    private global::Android.Graphics.Bitmap? Render(string imagePath, Twp.Core.Settings.WallpaperFit fit)
+    private global::Android.Graphics.Bitmap? Render(string imagePath, Twp.Core.Settings.WallpaperFit fit, (int W, int H) frame)
     {
         var bounds = new global::Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
         global::Android.Graphics.BitmapFactory.DecodeFile(imagePath, bounds);
-        var (dw, dh) = DisplaySize();
+        var (dw, dh) = frame;
         var sample = fit == Twp.Core.Settings.WallpaperFit.Fit
             ? Twp.Core.Engine.Downscale.FitSampleSize(bounds.OutWidth, bounds.OutHeight, dw, dh)
             : Twp.Core.Engine.Downscale.SampleSize(bounds.OutWidth, bounds.OutHeight, dw, dh);
@@ -293,17 +300,17 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    private int SetFile(string imagePath, WallpaperScreen screen, int width, int height)
+    private int SetFile(string imagePath, WallpaperScreen screen, int width, int height, (int W, int H) frame)
     {
         using var stream = File.OpenRead(imagePath);
         // rc.12 (RC11 п.4а): "Fill" — the middle of the picture; without a hint the system starts a wide one at its left edge.
-        return _wm.SetStream(stream, CropHint(width, height), false, Flags(screen));
+        return _wm.SetStream(stream, CropHint(width, height, frame), false, Flags(screen));
     }
 
     /// <summary>The middle part at the display's proportions as the system's crop hint; null: all of it is shown anyway.</summary>
-    private static global::Android.Graphics.Rect? CropHint(int width, int height)
+    private static global::Android.Graphics.Rect? CropHint(int width, int height, (int W, int H) frame)
     {
-        var (dw, dh) = DisplaySize();
+        var (dw, dh) = frame;
         var (x, y, w, h) = Twp.Core.Engine.Downscale.CenterCrop(width, height, dw, dh);
         return w <= 0 || h <= 0 || (w == width && h == height) ? null : new global::Android.Graphics.Rect(x, y, x + w, y + h);
     }
@@ -315,23 +322,41 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// </summary>
     internal static (int W, int H) DisplaySize()
     {
-        var m = global::Android.App.Application.Context.Resources!.DisplayMetrics!;
         if (Tablet(out var w, out var h)) return Twp.Core.Platform.ScreenClass.WallpaperFrame(w, h, tablet: true);
+        return PhoneFrame();
+    }
+
+    private static (int W, int H) PhoneFrame()
+    {
+        var m = global::Android.App.Application.Context.Resources!.DisplayMetrics!;
         return Twp.Core.Platform.ScreenClass.WallpaperFrame(m.WidthPixels, m.HeightPixels, tablet: false);
     }
 
     /// <summary>T2: what master copies cover — a phone its display, a tablet a square of the longer side (both positions).</summary>
-    internal static (int W, int H) MasterSize()
-    {
-        if (Tablet(out var w, out var h)) return Twp.Core.Platform.ScreenClass.MasterNeed(w, h, tablet: true);
-        return DisplaySize();
-    }
+    internal static (int W, int H) MasterSize() =>
+        Tablet(out var w, out var h) ? Twp.Core.Platform.ScreenClass.MasterNeed(w, h, tablet: true) : PhoneFrame();
+
+    private static readonly Lock DisplayGate = new();
+    private static long _displayReadAt;
+    private static bool _displayRead;
+    private static (bool Tablet, int W, int H) _display;
 
     /// <summary>
     /// A tablet (the display's shorter side ≥ 600 dp), with the whole display's size now — from the display itself, not
     /// a window (the work runs in the background too, with no activity). False: a phone, or the display not known.
     /// </summary>
     internal static bool Tablet(out int width, out int height)
+    {
+        // Review: asked for every master in a pass (NeedsOriginal) — the display is read at most every half second.
+        var now = Environment.TickCount64;
+        lock (DisplayGate)
+            if (_displayRead && now - _displayReadAt < 500) { (width, height) = (_display.W, _display.H); return _display.Tablet; }
+        var tablet = ReadDisplay(out width, out height);
+        lock (DisplayGate) { _display = (tablet, width, height); _displayReadAt = now; _displayRead = true; }
+        return tablet;
+    }
+
+    private static bool ReadDisplay(out int width, out int height)
     {
         width = height = 0;
         try
@@ -340,7 +365,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             var dm = (global::Android.Hardware.Display.DisplayManager?)context.GetSystemService(global::Android.Content.Context.DisplayService);
             var display = dm?.GetDisplay(global::Android.Views.Display.DefaultDisplay);
             if (display is null) return false;
-            var size = new global::Android.Graphics.Point();
+            using var size = new global::Android.Graphics.Point();
 #pragma warning disable CA1422 // GetRealSize: the whole display, rotation included; its replacement needs a window context
             display.GetRealSize(size);
 #pragma warning restore CA1422
@@ -355,15 +380,15 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// rc.11: a decoded large image goes to the system scaled to the screen and as a JPEG. SetBitmap stores it as a PNG,
     /// which took 5 s for a 1894×4096 picture (the owner's log); a JPEG of the screen's size is a fraction of that.
     /// </summary>
-    private int SetScaled(ref global::Android.Graphics.Bitmap? bitmap, WallpaperScreen screen)
+    private int SetScaled(ref global::Android.Graphics.Bitmap? bitmap, WallpaperScreen screen, (int W, int H) frame)
     {
         var source = bitmap!;
         // A picture with transparency keeps it (a JPEG has none): as before, the system's PNG (the middle by the hint).
-        if (source.HasAlpha) return _wm.SetBitmap(source, CropHint(source.Width, source.Height), false, Flags(screen));
+        if (source.HasAlpha) return _wm.SetBitmap(source, CropHint(source.Width, source.Height, frame), false, Flags(screen));
         try
         {
             // rc.12 (RC11 п.4а): "Fill" — the middle at the display's proportions, scaled to just cover the display.
-            var (dw, dh) = DisplaySize();
+            var (dw, dh) = frame;
             var (x, y, cw, ch) = Twp.Core.Engine.Downscale.CenterCrop(source.Width, source.Height, dw, dh);
             var (w, h) = Twp.Core.Engine.Downscale.CoverSize(cw, ch, dw, dh);
             if (x != 0 || y != 0 || w != source.Width || h != source.Height)
@@ -384,17 +409,17 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
         // Not enough memory for the copy, or the system refused the JPEG: as before (the bitmap itself).
         catch (Java.Lang.Throwable ex) { AppLog.Info($"Wallpaper as a JPEG not set ({ex.GetType().Name}); as a bitmap."); }
         catch (OutOfMemoryException) { }
-        return _wm.SetBitmap(source, CropHint(source.Width, source.Height), false, Flags(screen));
+        return _wm.SetBitmap(source, CropHint(source.Width, source.Height, frame), false, Flags(screen));
     }
 
     /// <summary>
     /// Fit: the whole picture in the middle over a blurred, darkened copy of it that fills the screen; Stretch: the whole
     /// picture pulled to the screen's size. Made at the display's size and handed over as a JPEG (nothing left to crop).
     /// </summary>
-    private int SetComposed(ref global::Android.Graphics.Bitmap? bitmap, Twp.Core.Settings.WallpaperFit fit, WallpaperScreen screen)
+    private int SetComposed(ref global::Android.Graphics.Bitmap? bitmap, Twp.Core.Settings.WallpaperFit fit, WallpaperScreen screen, (int W, int H) frame)
     {
         var source = bitmap!;
-        var (dw, dh) = DisplaySize();
+        var (dw, dh) = frame;
         global::Android.Graphics.Bitmap? result = null;
         try
         {
@@ -405,7 +430,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             // Not enough memory for the screen-sized picture: as "Fill" (review rc.12).
             if (result is not null && !ReferenceEquals(result, source)) { result.Recycle(); result.Dispose(); }
             AppLog.Info($"Wallpaper {fit} not made (OutOfMemoryError); set as Fill.");
-            return SetScaled(ref bitmap, screen);
+            return SetScaled(ref bitmap, screen, frame);
         }
         if (!ReferenceEquals(result, source)) { source.Recycle(); source.Dispose(); bitmap = source = result; }
         // A stretched picture with transparency keeps it (a JPEG has none): the system's PNG, as before.

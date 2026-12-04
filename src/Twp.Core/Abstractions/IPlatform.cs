@@ -41,6 +41,12 @@ public interface IWallpaperSetter
     Task PrepareAsync(string imagePath, CancellationToken ct = default) => Task.CompletedTask;
 
     /// <summary>
+    /// Stage 5 (T2a): the frame ready files are made for now ("WxH"; a tablet's changes with its position) — a turn makes
+    /// the pictures around ready again. Empty: one frame only (Windows).
+    /// </summary>
+    string FrameKey => "";
+
+    /// <summary>
     /// rc.13 (review): the images around now — the current, the next, the previous; what was made ready for others may go.
     /// </summary>
     void KeepAround(IReadOnlyCollection<string> imagePaths) { }

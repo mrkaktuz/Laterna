@@ -399,7 +399,7 @@ Rotation: random order without repeats until every image was shown once; a new r
 - **Master copies** (0.3.1, `WallpaperEngine.Masters.cs`, Android `Platform/AndroidMasterCopy.cs`): after a download
   (sync or the zoomed view) the original is replaced by a copy scaled down to cover the display (portrait; a tablet —
   a square of the longer side, both positions, `ScreenClass.MasterNeed`, stage 5 T2) in "Fill" —
-  same format (JPEG 100, PNG with transparency, WebP 100), the EXIF turn applied; not bigger than needed, a BMP, a
+  same format (JPEG 95 since 0.3.2, PNG with transparency, WebP 100), the EXIF turn applied; not bigger than needed, a BMP, a
   format that cannot be written the same way, or out of memory → the original stays. The copy is written as a
   `.part` and moved over the original (`ImageCache.CommitFile`), so an interruption leaves one or the other; leftovers
   go at start. One at a time in the background. `masters.json` (`AppPaths.MastersFile`) keeps per file: master or
@@ -799,6 +799,19 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   and asks for no orientation; the probe's `requested` and `manifest` are `Unspecified` (a screenshot is the display: a
   system that ignores the app's request would turn it anyway). The phone smoke test also checks the lock took before
   "stays in portrait", and starts the phone cold in landscape.
+- **Wallpaper on a tablet in CI (T2a):** the probe's coded grid (`SelfChecks.ProbeGrid`: 2400×1000, 1000×2400, 16:9,
+  9:16 with "Fill"; 2400×1000 with "Fit" and "Stretch") is set by the app in each position (a set that failed fails the
+  step); `tools/probe-grid.py` reads the screenshot (pure Python). The position it was set in, home and lock, must show
+  it right: Fill — the middle at proportions 1.00 ± 0.02 and 0.97–1.15 of the cover (the home screen zooms by ~1.10; a
+  frame made for the other position shows at 2.5–4.5); Fit — every step in the middle at 0.97–1.15 of the fit;
+  Stretch — every step over the whole screen. A lock screen where the grid is not seen (dimmed) is a fact. The other
+  position after a turn is kept as a fact (option A of П7). "Next" (`selftest next` after `seed`) in landscape, again,
+  and after a turn: changed, at most one decode each, the time a fact. The wallpaper self-check (a 6000×3990 PNG) runs
+  in both positions; the app samples its own PSS every 100 ms (≤ 450 MB). Note: in portrait that picture is decoded at
+  1/1 and handed to the system as it is (`SetFile`, the system decodes it in its own process), so the PSS there says
+  little; the app's own decode is in landscape (1/2). Its 10 s limit is the phone's (I3.2) — on a tablet the time is a
+  fact. Ready files and the prepared-ahead key carry the frame (`IWallpaperSetter.FrameKey`): a turned tablet with the
+  player open prepares the pictures around again.
 - **No new activity on a turn:** `configChanges` include `orientation|screenSize|screenLayout|smallestScreenSize`; a turn,
   a split screen or a foldable only changes the window's size and the shared UI is laid out again (headless:
   `TabletT1Tests` — the tab, the page stack, a sheet and its text, choosing with ticks, a question, a step of the tour

@@ -234,7 +234,8 @@ internal static class SelfChecks
             // T2: a coded grid, 2400×1000 (wider than the screen either way): 12 columns × 5 rows of 200 px, the colour is
             // the place — red 20 + 20·column, green 20 + 40·row, blue 200 — so a screenshot tells which part of the picture
             // each position shows and at what scale (tools/android-tablet.sh reads it).
-            using (var bmp = ProbeGrid(tall: way == "app-tall"))
+            var (gw, gh) = way switch { "app-tall" => (1000, 2400), "app-169" => (1920, 1080), "app-916" => (1080, 1920), _ => (2400, 1000) };
+            using (var bmp = ProbeGrid(gw, gh))
             {
                 await using var fs = File.Create(file);
                 bmp.Compress(global::Android.Graphics.Bitmap.CompressFormat.Png!, 100, fs);
@@ -264,9 +265,11 @@ internal static class SelfChecks
                     facts += $", cover {cut.Width}x{cut.Height}";
                     break;
                 }
-                default: // "app" / "app-tall": as the app sets it (Fill)
-                    if (AppHost.Current.Wallpaper is AndroidWallpaperSetter setter) setter.Fit = Twp.Core.Settings.WallpaperFit.Fill;
-                    await AppHost.Current.Wallpaper.SetAsync(file, WallpaperScreen.Both);
+                default: // "app", "app-tall", "app-169", "app-916" — Fill; "app-fit", "app-stretch": as the app sets it (T2a)
+                    var fit = way switch { "app-fit" => Twp.Core.Settings.WallpaperFit.Fit, "app-stretch" => Twp.Core.Settings.WallpaperFit.Stretch, _ => Twp.Core.Settings.WallpaperFit.Fill };
+                    if (AppHost.Current.Wallpaper is AndroidWallpaperSetter setter) setter.Fit = fit;
+                    try { await AppHost.Current.Wallpaper.SetAsync(file, WallpaperScreen.Both); }
+                    finally { if (AppHost.Current.Wallpaper is AndroidWallpaperSetter back) back.Fit = Twp.Core.Settings.WallpaperFit.Fill; }
                     break;
             }
             result = $"ok ({way}; {facts})";
@@ -276,20 +279,43 @@ internal static class SelfChecks
         Log($"Tablet probe {result}");
     }
 
-    /// <summary>The grid: 12 steps of 200 px along the long side (red), 5 along the short (green); tall — turned (T2a).</summary>
-    private static global::Android.Graphics.Bitmap ProbeGrid(bool tall)
+    /// <summary>
+    /// The grid (T2a): steps of 200 px — red 20 + 20·step along the long side (≤ 12 steps), green 20 + 40·step along the
+    /// short side (≤ 6), blue 200; a tall one is the same turned. Read back by tools/probe-grid.py.
+    /// </summary>
+    private static global::Android.Graphics.Bitmap ProbeGrid(int width, int height)
     {
-        var bmp = global::Android.Graphics.Bitmap.CreateBitmap(tall ? 1000 : 2400, tall ? 2400 : 1000, global::Android.Graphics.Bitmap.Config.Argb8888!)!;
+        var bmp = global::Android.Graphics.Bitmap.CreateBitmap(width, height, global::Android.Graphics.Bitmap.Config.Argb8888!)!;
         var canvas = new global::Android.Graphics.Canvas(bmp);
         using var paint = new global::Android.Graphics.Paint();
-        for (var a = 0; a < 12; a++)
-            for (var b = 0; b < 5; b++)
+        var tall = height > width;
+        for (var x = 0; x < width; x += 200)
+            for (var y = 0; y < height; y += 200)
             {
+                int a = (tall ? y : x) / 200, b = (tall ? x : y) / 200;
                 paint.Color = global::Android.Graphics.Color.Rgb(20 + 20 * a, 20 + 40 * b, 200);
-                int x = (tall ? b : a) * 200, y = (tall ? a : b) * 200;
                 canvas.DrawRect(x, y, x + 200, y + 200, paint);
             }
         return bmp;
+    }
+
+    /// <summary>
+    /// Intent extra laterna.selftest=next (T2a.6, after "seed"): one "Next" on the home screen, timed; the tablet script
+    /// reads the log around it (a ready file used, or a decode) in each position.
+    /// </summary>
+    public static async Task NextAsync()
+    {
+        string result;
+        try
+        {
+            var screens = AppHost.Current.Screens ?? throw new InvalidOperationException("no screens");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var changed = await screens.NextAsync(Twp.Core.Mixes.ScreenKind.Home);
+            clock.Stop();
+            result = changed ? $"ok ({clock.Elapsed.TotalSeconds:0.00} s)" : "failed (not changed)";
+        }
+        catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
+        Log($"Next self-check {result}");
     }
 
     private static (int W, int H) WindowBounds(Context context)
@@ -327,6 +353,18 @@ internal static class SelfChecks
             var wm = WallpaperManager.GetInstance(context)!;
             var failures = new List<string>();
             var slowest = TimeSpan.Zero;
+            // T2a.8 (review): the peak PSS sampled every 100 ms while the pictures are set (a dumpsys from outside takes
+            // about a second and misses a decode's peak).
+            long peakKb = 0;
+            using var sampling = new CancellationTokenSource();
+            var sampler = Task.Run(async () =>
+            {
+                while (!sampling.IsCancellationRequested)
+                {
+                    peakKb = Math.Max(peakKb, global::Android.OS.Debug.Pss);
+                    try { await Task.Delay(100, sampling.Token); } catch (OperationCanceledException) { }
+                }
+            });
             // I3.1: "Home" changes the home screen and leaves the lock screen, "Lock" the other way round, "Both"
             // both. A lock screen that mirrored the home one (id −1) gets the old home image moved to it by the system:
             // a new id, the same picture — not a change by Laterna.
@@ -346,10 +384,13 @@ internal static class SelfChecks
                 if (screen == WallpaperScreen.Home && lockChanged) failures.Add("Home: lock changed");
                 if (host.Wallpaper.CurrentPath() != file) failures.Add($"{screen}: not recognised as ours");
             }
+            sampling.Cancel();
+            await sampler;
             if (slowest > TimeSpan.FromSeconds(10)) failures.Add($"slowest {slowest.TotalSeconds:0.0} s");                // I3.2
             var size = new FileInfo(file).Length / 1024.0 / 1024;
             var sample = (host.Wallpaper as AndroidWallpaperSetter)?.LastSampleSize ?? 0;
-            result = failures.Count == 0 ? $"ok (6000×3990 PNG {size:0} MB, decoded at 1/{sample}, slowest {slowest.TotalSeconds:0.0} s)" : $"failed ({string.Join("; ", failures)})";
+            var peak = $"peak PSS {peakKb / 1024} MB";
+            result = failures.Count == 0 ? $"ok (6000×3990 PNG {size:0} MB, decoded at 1/{sample}, slowest {slowest.TotalSeconds:0.0} s, {peak})" : $"failed ({string.Join("; ", failures)}; {peak})";
         }
         catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
         finally
