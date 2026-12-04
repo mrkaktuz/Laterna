@@ -74,7 +74,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             {
                 using var fs = File.OpenRead(ready);
                 readyId = _wm.SetStream(fs, null, false, Flags(screen));
-                if (readyId > 0) _lastUsed = ready;
+                if (readyId > 0) { _lastUsed = ready; Interlocked.Increment(ref ReadySets); }
             }
             catch (Java.Lang.Throwable ex) { throw new IOException($"WallpaperManager refused the image ({ex.GetType().Name}).", ex); }
             catch (IOException) { } // gone meanwhile (another screen or way): set as before, below
@@ -125,6 +125,8 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     // ---- rc.13: wallpapers ready for the screen ---------------------------------------------------------------------
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<string?>>> _preparing = new(StringComparer.Ordinal);
+    /// <summary>Ready files made and sets from a ready file, in this process (the test APK's "next" check, T2a.6).</summary>
+    internal static int ReadyMade, ReadySets;
     /// <summary>One big decode at a time in the process (memory): the player's ready files, a heavy set, a master copy (0.3.1).</summary>
     internal static readonly SemaphoreSlim DecodeGate = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _failed = new(StringComparer.Ordinal);
@@ -198,6 +200,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
             using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 if (!bitmap.Compress(global::Android.Graphics.Bitmap.CompressFormat.Jpeg!, 95, fs)) return null;
             File.Move(tmp, ready, overwrite: true);
+            Interlocked.Increment(ref ReadyMade);
             AppLog.Info($"Wallpaper prepared in {watch.ElapsedMilliseconds} ms.");
             Prune();
             return ready;

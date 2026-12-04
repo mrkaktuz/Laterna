@@ -7,7 +7,7 @@ Usage: probe-grid.py <screenshot.png> <label> [--size WxH | --tall] [--centred |
 facts (the grid 2400x1000 unless --size; --tall = 1000x2400). Exit 1 unless: --centred ("Fill") the middle of the
 picture is shown (the shown part's centre within 5 % of the picture's) at proportions 1.00 +- 0.02; --whole ("Fit")
 every step of the picture is seen, in the middle, at proportions 1.00 +- 0.02; --stretch every step is seen and the
-picture spans the screen (its edges within 3 %). Review: Fill and Fit check the scale too — 0.97..1.15 of the cover
+picture spans the screen (its edges within 7 %: the home screen's zoom cuts about 5 % at each). Review: Fill and Fit check the scale too — 0.97..1.15 of the cover
 (Fill: the larger of screen/picture per side) or of the fit (Fit: the smaller); the home screen zooms its wallpaper by
 about 1.10, while a picture made for the other position shows at about 2.5-4.5 times the cover."""
 import struct
@@ -107,7 +107,7 @@ def main():
         cx, cy = (ix0 + ix1) / 2 / pw, (iy0 + iy1) / 2 / ph
         txt += (f", scale {fx:.2f}x{fy:.2f} (proportions {fx / fy:.2f}), picture x {ix0:.0f}..{ix1:.0f} of {pw},"
                 f" y {iy0:.0f}..{iy1:.0f} of {ph}, centre at {cx:.2f}, {cy:.2f}")
-        every = cols == set(range(na)) and rws == set(range(nb))
+        every = set(range(na)) <= cols and set(range(nb)) <= rws  # a stray reading (an icon) may add one
         true_shape = abs(fx / fy - 1) <= 0.02
         middle = abs(cx - 0.5) <= 0.05 and abs(cy - 0.5) <= 0.05
         cover, inside = max(w / pw, h / ph), min(w / pw, h / ph)
@@ -115,7 +115,8 @@ def main():
         right_scale = 0.97 <= zoom <= 1.15
         txt += f", {zoom:.2f} of the {'fit' if whole else 'cover'}"
         if stretch:
-            ok = every and abs(ix0) <= 0.03 * pw and abs(ix1 - pw) <= 0.03 * pw and abs(iy0) <= 0.03 * ph and abs(iy1 - ph) <= 0.03 * ph
+            # the home screen's own zoom (~1.10) cuts about 5 % at each edge
+            ok = every and all(abs(v) <= 0.07 * n for v, n in ((ix0, pw), (ix1 - pw, pw), (iy0, ph), (iy1 - ph, ph)))
         elif whole:
             ok = every and true_shape and middle and right_scale
         else:

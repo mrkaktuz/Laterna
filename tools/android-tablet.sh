@@ -82,6 +82,8 @@ check_grid() { # <png> <label> <size> <mode>; a failure is noted, "no grid seen"
   if res=$(python3 -I tools/probe-grid.py "$1" "$2" --size "$3" "$4" 2>&1); then echo "$res" >> "$out/grid.txt"
   else echo "$res" >> "$out/grid.txt"; case "$2:$res" in *lock*"no grid seen"*) ;; *) echo "$2" >> "$out/.grid-failed";; esac; fi
 }
+# The emulator has no lock screen by default (keyguard off): a swipe lock for the lock-screen shots.
+adb shell locksettings set-disabled false >/dev/null 2>&1 || true
 for spec in app:2400x1000:--centred app-tall:1000x2400:--centred app-169:1920x1080:--centred app-916:1080x1920:--centred \
             app-fit:2400x1000:--whole app-stretch:2400x1000:--stretch; do
   IFS=: read -r way size mode <<<"$spec"
@@ -124,11 +126,11 @@ for step in landscape landscape-again portrait; do
   adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest next >/dev/null
   for _ in $(seq 1 30); do adb logcat -d | grep "Laterna *: Next self-check" >/dev/null && break; sleep 1; done
   keep_log "next-$step"
+  # The app's own counts (its log is a file, not logcat): "decoded N" — ready files made during this Next.
   line=$(grep -E "Laterna *: Next self-check" "$out/logcat-next-$step.txt" | tail -1 | sed 's/.*Laterna *: //' || true)
-  made=$(grep -c "Wallpaper prepared in" "$out/logcat-next-$step.txt" || true)
-  ready=$(grep -c "Wallpaper set from its ready file" "$out/logcat-next-$step.txt" || true)
-  echo "next in $step: ${line:-no line}; decoded $made, set from a ready file $ready" >> "$out/grid.txt"
-  echo "$step ${made:-0} ${line:-none}" >> "$out/.next"
+  made=$(echo "$line" | grep -oE "decoded [0-9]+" | grep -oE "[0-9]+" || true)
+  echo "next in $step: ${line:-no line}" >> "$out/grid.txt"
+  echo "$step ${made:-x} ${line:-none}" >> "$out/.next"
   note_pid >/dev/null
 done
 # T2a.8: a 6000x3990 PNG set in each position (the wallpaper self-check); the app samples its own PSS every 100 ms.
@@ -176,12 +178,13 @@ if [ -s "$out/.grid-failed" ]; then echo "not shown right where it was set:"; ca
 # T2a.6: every "Next" changed the picture, with at most one decode (a ready file or one made for this position).
 while read -r step made line; do
   case "$line" in *"self-check ok"*) ;; *) echo "next in $step: $line"; exit 1;; esac
-  [ "${made:-0}" -le 1 ] || { echo "next in $step decoded $made times"; exit 1; }
+  case "$made" in ''|*[!0-9]*) echo "next in $step: no count of decodes"; exit 1;; esac
+  [ "$made" -le 1 ] || { echo "next in $step decoded $made times"; exit 1; }
 done < "$out/.next"
 while read -r at kb line; do
   # The 10 s of I3.2 is the phone's; on a tablet the time is a fact (T2a.6/8: "in the report, no limit") — a check failed
   # only by "slowest N s" passes here, any other failure does not.
-  case "$line" in *"self-check ok"*|*"self-check failed (slowest "[0-9]*" s)") ;; *) echo "wallpaper self-check in $at: $line"; exit 1;; esac
+  echo "$line" | grep -Eq 'self-check (ok|failed \(slowest [0-9.]+ s; peak PSS [0-9]+ MB\)$)' || { echo "wallpaper self-check in $at: $line"; exit 1; }
   [ "${kb:-0}" -gt 0 ] || { echo "no peak PSS in $at"; exit 1; }
   [ "$kb" -le $((450 * 1024)) ] || { echo "peak PSS $((kb / 1024)) MB in $at (over 450)"; exit 1; }
 done < "$out/.memory"

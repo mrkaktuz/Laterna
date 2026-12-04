@@ -309,10 +309,12 @@ internal static class SelfChecks
         try
         {
             var screens = AppHost.Current.Screens ?? throw new InvalidOperationException("no screens");
+            int made = AndroidWallpaperSetter.ReadyMade, sets = AndroidWallpaperSetter.ReadySets;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var changed = await screens.NextAsync(Twp.Core.Mixes.ScreenKind.Home);
             clock.Stop();
-            result = changed ? $"ok ({clock.Elapsed.TotalSeconds:0.00} s)" : "failed (not changed)";
+            var counts = $"decoded {AndroidWallpaperSetter.ReadyMade - made}, set from a ready file {AndroidWallpaperSetter.ReadySets - sets}, frame {AndroidWallpaperSetter.DisplaySize().W}x{AndroidWallpaperSetter.DisplaySize().H}";
+            result = changed ? $"ok ({clock.Elapsed.TotalSeconds:0.00} s; {counts})" : $"failed (not changed; {counts})";
         }
         catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
         Log($"Next self-check {result}");
