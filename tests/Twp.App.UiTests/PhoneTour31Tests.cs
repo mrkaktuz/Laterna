@@ -10,8 +10,20 @@ using static Twp.App.UiTests.PhoneScreensTests;
 namespace Twp.App.UiTests;
 
 /// <summary>0.3.1 (RC031 Е6): the first load and the tour of a new install — the whole path, wrong forms, a restart.</summary>
-public class PhoneTour31Tests
+public class PhoneTour31Tests : IDisposable
 {
+    // Stage 5 (T3): the tour follows the platform's orientation — these are a phone's (portrait), as the Android head
+    // sets it; a tablet's test sets landscape itself. The UI tests run one at a time (one collection).
+    private readonly ImageOrientation _platform = TwpSettings.PlatformOrientation;
+
+    public PhoneTour31Tests() => TwpSettings.PlatformOrientation = ImageOrientation.Portrait;
+
+    public void Dispose()
+    {
+        TwpSettings.PlatformOrientation = _platform;
+        GC.SuppressFinalize(this);
+    }
+
     private const string A = "asichakdesign", B = "wallpapers";
 
     /// <summary>A new install (no mixes, I7's marker), two channels of 30 posts (6 portrait), the tour on.</summary>
@@ -116,6 +128,55 @@ public class PhoneTour31Tests
         Tick(ui, () => ui.Tour31Step == 3);
         Assert.Single(app.Host.Mixes!.All);
     }
+
+    [Fact] // Stage 5 / T3.3: a tablet's tour asks for landscape — step 2 «Горизонтальні», step 3 landscape from any channel
+    public void ATabletsTourAsksForLandscape() => OnPhone(dir =>
+    {
+        TwpSettings.PlatformOrientation = ImageOrientation.Landscape;      // a tablet (restored by Dispose)
+        var (app, ui, win, tg) = NewInstall(dir);
+        Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourMain"), 40);
+        Click(TourButton(ui, "TourMain"));
+        Tick(ui, () => ui.Tour31Step == 1);
+        Step1(app, ui);
+        // Step 2: «Вертикальні» is the wrong one now, with the tablet's text; «Горизонтальні» goes on.
+        Tick(ui, () => ui.Tour31Target?.Name == "NavMixes");
+        Click(Find<Button>(ui.Shell, "NavMixes"));
+        Tick(ui, () => ui.Tour31Target?.Name == "MixAdd");
+        Click(Find<Button>(ui.Shell, "MixAdd"));
+        Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));
+        Tick(ui, () => ui.RulePage is not null && ui.Tour31Target?.Name == "RuleCreate");
+        Assert.Equal(ImageOrientation.Landscape, ui.RulePage!.Current.Orientation);     // T3.1: a new rule — the platform's
+        ui.RulePage!.SetForTests(Bw());
+        Click(Find<Button>(ui.Shell, "RuleCreate"));
+        Assert.Equal(T.Get("tr.e.land"), ui.Tour31Error);
+        Assert.Empty(app.Host.Mixes!.All);
+        ui.RulePage!.SetForTests(Land());
+        Click(Find<Button>(ui.Shell, "RuleCreate"));
+        Tick(ui, () => ui.Tour31Step == 3);
+        // Step 3: a portrait one is the wrong one; three landscape from one channel are enough (the starting channels have
+        // few landscape pictures — CI 04.12, the tour's risk in the plan).
+        Tick(ui, () => ui.Tour31Target?.Name is "NavMixes" or "MixAdd");
+        Click(Find<Button>(ui.Shell, "NavMixes"));
+        Tick(ui, () => ui.Tour31Target?.Name == "MixAdd");
+        Click(Find<Button>(ui.Shell, "MixAdd"));
+        Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));
+        Tick(ui, () => ui.PickPage is not null && ui.Tour31Target?.Name == "PickDone");
+        Assert.Contains(ui.Shell.TourLayer.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.StartsWith(T.Get("tr.s3c1"), StringComparison.Ordinal) == true);
+        ui.PickPage!.PickForTests([.. new[] { 1, 2, 3 }.Select(i => GalleryTelegram.Img(A, i)), GalleryTelegram.Img(A, 5)]);
+        Click(Find<Button>(ui.Shell, "PickDone"));
+        Assert.Equal(T.Get("tr.e.pickPort", ("n", 1)), ui.Tour31Error);
+        var pick = ui.PickPage!;
+        ui.Shell.Close(ui.Shell.Top!);
+        Tick(ui, () => ui.Tour31Target?.Name is "NavMixes" or "MixAdd");
+        Click(Find<Button>(ui.Shell, "NavMixes"));
+        Click(Find<Button>(ui.Shell, "MixAdd"));
+        Click(Find<Button>(ui.SheetForTests!, "NewMixGo"));
+        Tick(ui, () => ui.PickPage is not null && ui.PickPage != pick);
+        ui.PickPage!.PickForTests([.. new[] { 1, 2, 3 }.Select(i => GalleryTelegram.Img(A, i))]);
+        Click(Find<Button>(ui.Shell, "PickDone"));
+        Tick(ui, () => ui.Tour31Step == 4);
+        win.Close();
+    });
 
     [Fact] // Е6.1–Е6.3: the first load without the bar; the tour 1 → 6 by its targets only; wrong forms save nothing
     public void TheTourLeadsThroughTheWholeApp() => OnPhone(dir =>

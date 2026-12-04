@@ -10,7 +10,9 @@
   kept through a turn, a cold start in landscape), and checks that a phone stays in portrait, also when started in
   landscape (its first frame may be landscape for a moment — a compromise, see DEVELOPMENT). T2 (in progress): masters on
   a tablet cover a square of the longer side (both positions); a tablet's wallpaper is made for its position at the time
-  (a grid probe in CI showed Android 14–16 keep one picture and show a wider one from its left edge).
+  (a grid probe in CI showed Android 14–16 keep one picture and show a wider one from its left edge). T3: what is new on a
+  tablet takes landscape pictures (a channel, a mix's rule, a new installation's set); the tour on a tablet asks for
+  landscape (three from any channel — the starting channels have few).
 - 0.3.7 (beta, Android; the owner's wishes during the 0.3.6-beta run): a tapped «Нові шпалери» opens that channel
   when the new pictures came to one channel, «Канали» when to several (a channel removed meanwhile — «Канали»). After
   the notifications' card, «Шпалери» offers once «Міняти шпалери вчасно?» — «Дозволити» opens Android's dialog for

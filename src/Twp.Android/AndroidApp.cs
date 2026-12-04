@@ -103,8 +103,10 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         var api = (int)global::Android.OS.Build.VERSION.SdkInt;
         AppLog.Detail = AppLog.DetailFor(build); // 0.3.5: dev — everything, beta — events, stable — the needed and errors
         AppLog.Key($"Start Laterna {build} on Android {release} (API {api}); log: {AppLog.Detail.ToString().ToLowerInvariant()}.");
-        // A phone: portrait images and at least 15 minutes by default (owner's decision 26.11.2026).
-        TwpSettings.PlatformOrientation = ImageOrientation.Portrait;
+        // A phone: portrait images and at least 15 minutes by default (owner's decision 26.11.2026). Stage 5 (T3, П2): a
+        // tablet — landscape, for what is new only (a channel, a rule, a new installation's set); kept up to date by the
+        // activity when the device class changes (a foldable opened or closed).
+        TwpSettings.PlatformOrientation = AndroidWallpaperSetter.Tablet(out _, out _, fresh: true) ? ImageOrientation.Landscape : ImageOrientation.Portrait;
         TwpSettings.PlatformMinInterval = 15;
         // I7: a new installation (no settings yet) asks before the first wallpaper; an update from rc.7 does not.
         FirstChoice.MarkIfNewInstall(paths);

@@ -262,7 +262,8 @@ internal sealed partial class PhoneUi
         [
             ("tr.c.allCh", r.AllChannels, T.Get("tr.e.chans")),
             ("tr.c.n5", r.Take == MixTake.Latest && r.Count == 5, T.Get("tr.e.n5")),
-            ("tr.c.port", r.Orientation == ImageOrientation.Portrait, T.Get("tr.e.port")),
+            // Stage 5 (T3): the platform's orientation — a phone portrait, a tablet landscape.
+            (Landscape ? "tr.c.land" : "tr.c.port", r.Orientation == TwpSettings.PlatformOrientation, T.Get(Landscape ? "tr.e.land" : "tr.e.port")),
             ("tr.c.bw", r.Colors.Count == 1 && r.Colors[0] == ColorTag.Mono, T.Get("tr.e.bw")),
             ("tr.c.skip1", off == 1, off == 0 ? T.Get("tr.e.skip0") : T.Get("tr.e.skip2", ("n", off))),
         ];
@@ -272,16 +273,21 @@ internal sealed partial class PhoneUi
 
     private Mix? BwMix => MixesOrThrow.All.FirstOrDefault(m => m.Auto && m.Rule is { } r && BwRule(r) && !_tourBefore.Contains(m.Id));
 
+    /// <summary>Stage 5 (T3): the tour of a tablet asks for landscape pictures (the platform's orientation).</summary>
+    private static bool Landscape => TwpSettings.PlatformOrientation == ImageOrientation.Landscape;
+
     private static List<(string Key, bool Ok, string Error)> PickChecks(IReadOnlyList<ChannelImage> picked)
     {
-        var land = picked.Count(i => !ImageClassifier.Fits(i.Target, ImageOrientation.Portrait));
+        var wrong = picked.Count(i => !ImageClassifier.Fits(i.Target, TwpSettings.PlatformOrientation));
         var channels = picked.Select(i => i.Channel).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        return
-        [
-            ("tr.c.pick3", picked.Count >= 3, T.Get("tr.e.pick3", ("n", picked.Count))),
-            ("tr.c.pick2", channels >= 2, T.Get("tr.e.pick2")),
-            ("tr.c.pickPort", picked.Count > 0 && land == 0, T.Get("tr.e.pickLand", ("n", land))),
-        ];
+        var list = new List<(string, bool, string)> { ("tr.c.pick3", picked.Count >= 3, T.Get("tr.e.pick3", ("n", picked.Count))) };
+        // T3 (the tour's risk, CI 04.12): the starting channels have few landscape pictures (wallpapers 0, androidwalls 8 of
+        // the first 50) — on a tablet any channel will do.
+        if (!Landscape) list.Add(("tr.c.pick2", channels >= 2, T.Get("tr.e.pick2")));
+        list.Add(Landscape
+            ? ("tr.c.pickLand", picked.Count > 0 && wrong == 0, T.Get("tr.e.pickPort", ("n", wrong)))
+            : ("tr.c.pickPort", picked.Count > 0 && wrong == 0, T.Get("tr.e.pickLand", ("n", wrong))));
+        return list;
     }
 
     private Mix? PickMix => MixesOrThrow.All.FirstOrDefault(m => !m.Auto && m.Manual.Count > 0 && PickChecks(m.Manual).All(c => c.Ok) && !_tourBefore.Contains(m.Id));
@@ -463,7 +469,7 @@ internal sealed partial class PhoneUi
                 if (PickPage is { } pick && shell.Top?.Content == pick)
                 {
                     if (shell.ModalOpen) return null;
-                    var text = T.Get("tr.s3c") + (pick.Strip.Orientation != ImageOrientation.Portrait ? " " + T.Get("tr.s3tip") : "");
+                    var text = T.Get(Landscape ? "tr.s3c1" : "tr.s3c") + (pick.Strip.Orientation != TwpSettings.PlatformOrientation ? " " + T.Get(Landscape ? "tr.s3tipLand" : "tr.s3tip") : "");
                     return new Scene("3form", CardKind.Top, "PickDone", title, text, PickChecks(pick.Picked), T.Get("pick.done"));
                 }
                 if (sheet == "NewMixSheet") return new Scene("3b", CardKind.Top, "NewMixGo", title, T.Get("tr.s3b", ("button", LabelOf("NewMixGo", T.Get("new.pickGo")))));

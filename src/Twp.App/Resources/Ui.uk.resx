@@ -848,11 +848,13 @@
   <data name="tr_c_bw" xml:space="preserve"><value>Лише чорно-білі</value></data>
   <data name="tr_c_int" xml:space="preserve"><value>Інший період, ніж на головному</value></data>
   <data name="tr_c_intH" xml:space="preserve"><value>Як часто — 1 год</value></data>
+  <data name="tr_c_land" xml:space="preserve"><value>Лише горизонтальні</value></data>
   <data name="tr_c_n5" xml:space="preserve"><value>По 5 найновіших з кожного</value></data>
   <data name="tr_c_ord" xml:space="preserve"><value>Інший порядок, ніж на головному</value></data>
   <data name="tr_c_ordH" xml:space="preserve"><value>Порядок — випадково</value></data>
   <data name="tr_c_pick2" xml:space="preserve"><value>З двох каналів або більше</value></data>
   <data name="tr_c_pick3" xml:space="preserve"><value>Щонайменше 3 картинки</value></data>
+  <data name="tr_c_pickLand" xml:space="preserve"><value>Лише горизонтальні</value></data>
   <data name="tr_c_pickPort" xml:space="preserve"><value>Лише вертикальні</value></data>
   <data name="tr_c_port" xml:space="preserve"><value>Лише вертикальні</value></data>
   <data name="tr_c_skip1" xml:space="preserve"><value>Один канал пропустити («не брати»)</value></data>
@@ -865,11 +867,13 @@
   <data name="tr_e_intH" xml:space="preserve"><value>«Як часто»: виберіть «1 год».</value></data>
   <data name="tr_e_kindNew" xml:space="preserve"><value>«Що брати»: для цього кроку потрібно «Нові», а не «Вибрати».</value></data>
   <data name="tr_e_kindPick" xml:space="preserve"><value>«Що брати»: для цього кроку потрібно «Вибрати».</value></data>
+  <data name="tr_e_land" xml:space="preserve"><value>«Орієнтація»: виберіть «Горизонтальні».</value></data>
   <data name="tr_e_n5" xml:space="preserve"><value>«Скільки з кожного каналу»: має бути 5.</value></data>
   <data name="tr_e_ordH" xml:space="preserve"><value>«Порядок»: виберіть «Випадково».</value></data>
   <data name="tr_e_pick2" xml:space="preserve"><value>Усі вибрані з одного каналу — додайте з іншого.</value></data>
   <data name="tr_e_pick3" xml:space="preserve"><value>Вибрано {n} — треба щонайменше 3.</value></data>
   <data name="tr_e_pickLand" xml:space="preserve"><value>Серед вибраних є горизонтальні: {n}. Зніміть їх.</value></data>
+  <data name="tr_e_pickPort" xml:space="preserve"><value>Серед вибраних є вертикальні: {n}. Зніміть їх.</value></data>
   <data name="tr_e_port" xml:space="preserve"><value>«Орієнтація»: виберіть «Вертикальні».</value></data>
   <data name="tr_e_sameInt" xml:space="preserve"><value>«Як часто»: зробіть інакше, ніж на головному ({every}).</value></data>
   <data name="tr_e_sameOrd" xml:space="preserve"><value>«Порядок»: зробіть інший, ніж на головному.</value></data>
@@ -912,8 +916,10 @@
   <data name="tr_s3a" xml:space="preserve"><value>Натисніть «Нова добірка».</value></data>
   <data name="tr_s3b" xml:space="preserve"><value>Назву вже вписано. У «Що брати» виберіть «Вибрати» — тоді картинки позначите самі — і натисніть «{button}».</value></data>
   <data name="tr_s3c" xml:space="preserve"><value>Торкніться картинки, щоб позначити її. Канали перемикаються в смузі вгорі — візьміть хоча б із двох.</value></data>
+  <data name="tr_s3c1" xml:space="preserve"><value>Торкніться картинки, щоб позначити її. Канали перемикаються в смузі вгорі — беріть з будь-якого.</value></data>
   <data name="tr_s3n" xml:space="preserve"><value>Відкрийте вкладку «Добірки».</value></data>
   <data name="tr_s3tip" xml:space="preserve"><value>Порада: «Орієнтація → Вертикальні» сховає решту.</value></data>
+  <data name="tr_s3tipLand" xml:space="preserve"><value>Порада: «Орієнтація → Горизонтальні» сховає решту.</value></data>
   <data name="tr_s4T" xml:space="preserve"><value>Як картинка ляже на екран</value></data>
   <data name="tr_s4W" xml:space="preserve"><value>Картинка й екран рідко мають однакові пропорції. «Спосіб установки» вирішує, що робити з різницею: обрізати краї, показати всю картинку чи розтягнути.</value></data>
   <data name="tr_s4a" xml:space="preserve"><value>Ви на сторінці добірки «{name}». Відкрийте «Спосіб установки».</value></data>

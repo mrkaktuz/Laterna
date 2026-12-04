@@ -283,7 +283,9 @@ internal sealed partial class PhoneUi
     private void ShowRule(Mix? mix, (string Name, bool Auto, IReadOnlyList<ChannelImage>? With)? creating, MixTake take = MixTake.Latest)
     {
         var mixes = MixesOrThrow;
-        var rule = mix?.Rule ?? new MixRule { Take = take };
+        // Stage 5 (T3): a new rule takes the platform's orientation (a phone portrait, a tablet landscape); a stored rule
+        // keeps its own (the class's default stays portrait: what the stored files and Core's own rules were made with).
+        var rule = mix?.Rule ?? new MixRule { Take = take, Orientation = Twp.Core.Settings.TwpSettings.PlatformOrientation };
         var view = new RuleView(_app, ScreensOrThrow, rule, creating is not null);
         RulePage = view;
         PhonePage? page = null;

@@ -789,6 +789,13 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   moment before the portrait (the smoke test keeps that first frame and the events as facts; the app must end in
   portrait). Phones are mostly held upright; a tablet held in landscape is the common case. Not tried:
   `screenOrientation="behind"` (follows the launcher, which differs between makers).
+- **The platform's orientation (T3):** `TwpSettings.PlatformOrientation` — portrait on a phone, landscape on a tablet:
+  set at the start (`AndroidApp`, from the display) and again when the device class changes (`MainActivity`, a
+  foldable). It is what is new that takes it: a channel's source, a new mix's rule (`PhoneUi.ShowRule`; `MixRule`'s own
+  default stays portrait — stored rules always write the field, Core's tests make phone rules), a new installation's
+  set. The tour checks it: step 2 «Горизонтальні» (`tr.c.land` / `tr.e.land`), step 3 landscape pictures (`tr.c.pickLand`
+  / `tr.e.pickPort`) from any channel (`tr.s3c1`: the starting channels have few landscape pictures — wallpapers 0,
+  androidwalls 8, vizualhub 12 of the first 50 photos, the public web view, 04.12.2026).
 - **Turning an emulator:** `adb shell cmd window user-rotation lock N` (the window manager's lock); `settings put system
   user_rotation` alone left the tablet emulator at ROTATION_0; `monkey` (a start "as the launcher") unlocks the
   rotation — its one event may be a turn — so the tablet script starts the app with `am start` and locks again after it. A tablet's natural position may be landscape

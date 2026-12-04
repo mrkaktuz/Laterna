@@ -848,11 +848,13 @@
   <data name="tr_c_bw" xml:space="preserve"><value>Black &amp; white only</value></data>
   <data name="tr_c_int" xml:space="preserve"><value>A different interval from Home</value></data>
   <data name="tr_c_intH" xml:space="preserve"><value>How often — 1 hour</value></data>
+  <data name="tr_c_land" xml:space="preserve"><value>Landscape only</value></data>
   <data name="tr_c_n5" xml:space="preserve"><value>The 5 newest from each</value></data>
   <data name="tr_c_ord" xml:space="preserve"><value>A different order from Home</value></data>
   <data name="tr_c_ordH" xml:space="preserve"><value>Order — shuffle</value></data>
   <data name="tr_c_pick2" xml:space="preserve"><value>From two channels or more</value></data>
   <data name="tr_c_pick3" xml:space="preserve"><value>At least 3 pictures</value></data>
+  <data name="tr_c_pickLand" xml:space="preserve"><value>Landscape only</value></data>
   <data name="tr_c_pickPort" xml:space="preserve"><value>Portrait only</value></data>
   <data name="tr_c_port" xml:space="preserve"><value>Portrait only</value></data>
   <data name="tr_c_skip1" xml:space="preserve"><value>Leave out one channel (“skip”)</value></data>
@@ -865,11 +867,13 @@
   <data name="tr_e_intH" xml:space="preserve"><value>“How often”: choose “1 hour”.</value></data>
   <data name="tr_e_kindNew" xml:space="preserve"><value>“What to take”: this step needs “Newest”, not “Pick”.</value></data>
   <data name="tr_e_kindPick" xml:space="preserve"><value>“What to take”: this step needs “Pick”.</value></data>
+  <data name="tr_e_land" xml:space="preserve"><value>“Orientation”: choose “Landscape”.</value></data>
   <data name="tr_e_n5" xml:space="preserve"><value>“How many from each channel”: it should be 5.</value></data>
   <data name="tr_e_ordH" xml:space="preserve"><value>“Order”: choose “Shuffle”.</value></data>
   <data name="tr_e_pick2" xml:space="preserve"><value>All are from one channel — add some from another.</value></data>
   <data name="tr_e_pick3" xml:space="preserve"><value>{n} selected — at least 3 needed.</value></data>
   <data name="tr_e_pickLand" xml:space="preserve"><value>Some are landscape: {n}. Unselect them.</value></data>
+  <data name="tr_e_pickPort" xml:space="preserve"><value>Some are portrait: {n}. Unselect them.</value></data>
   <data name="tr_e_port" xml:space="preserve"><value>“Orientation”: choose “Portrait”.</value></data>
   <data name="tr_e_sameInt" xml:space="preserve"><value>“How often”: make it different from Home ({every}).</value></data>
   <data name="tr_e_sameOrd" xml:space="preserve"><value>“Order”: make it different from Home.</value></data>
@@ -912,8 +916,10 @@
   <data name="tr_s3a" xml:space="preserve"><value>Tap “New mix”.</value></data>
   <data name="tr_s3b" xml:space="preserve"><value>The name is already filled in. Under “What to take”, choose “Pick” — then you select the pictures yourself — and tap “{button}”.</value></data>
   <data name="tr_s3c" xml:space="preserve"><value>Tap a picture to select it. Switch channels in the strip at the top — take from at least two.</value></data>
+  <data name="tr_s3c1" xml:space="preserve"><value>Tap a picture to select it. Switch channels in the strip at the top — take from any of them.</value></data>
   <data name="tr_s3n" xml:space="preserve"><value>Open the “Mixes” tab.</value></data>
   <data name="tr_s3tip" xml:space="preserve"><value>Tip: “Orientation → Portrait” hides the rest.</value></data>
+  <data name="tr_s3tipLand" xml:space="preserve"><value>Tip: “Orientation → Landscape” hides the rest.</value></data>
   <data name="tr_s4T" xml:space="preserve"><value>How the picture fits the screen</value></data>
   <data name="tr_s4W" xml:space="preserve"><value>A picture and a screen rarely have the same proportions. “How to fit” decides what to do about it: crop the edges, show the whole picture or stretch it.</value></data>
   <data name="tr_s4a" xml:space="preserve"><value>This is the “{name}” mix page. Open “How to fit”.</value></data>

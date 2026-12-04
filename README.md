@@ -155,7 +155,10 @@ Laterna for Android 13+ is in beta: the APK is in the releases (pre-releases).
   stays upright. Android keeps one wallpaper picture and shows it right only in the position it was set in: Laterna
   makes it for the tablet's position at that moment (the middle of the picture, no bars); after a turn the other
   position shows it zoomed in or from its left edge until the next change. A copy of a big picture covers a square of
-  the screen's longer side, so it serves both positions (the cache fills faster than on a phone).
+  the screen's longer side, so it serves both positions (the cache fills faster than on a phone). What is made new on a
+  tablet — a channel, a mix's rule, a new installation's set — takes **landscape** pictures (a phone: portrait); what
+  you already have keeps its own. The tour on a tablet asks for landscape: a mix with «Landscape», and three landscape
+  pictures from any channel.
 - **Before uninstalling**, use **Settings → Sign out of Telegram**: uninstalling (or clearing the app's
   storage) does not end the session in Telegram; otherwise end it in Telegram → Settings → Devices ("Laterna on Android").
 
