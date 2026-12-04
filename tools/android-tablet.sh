@@ -92,7 +92,9 @@ for grid in wide tall; do
   done
 done
 # T2a.8: a 6000x3990 PNG set in each position (the wallpaper self-check), the process's peak PSS while it runs.
-for at in landscape portrait; do
+# CI 04.12: the first run in landscape took 12–16 s, the next in portrait 7–8 s, and the first one's activity was made
+# again mid-way (the system's colours follow a new wallpaper): portrait first now, to tell the position from that.
+for at in portrait landscape; do
   if [ "$at" = portrait ]; then rotate "$port"; else rotate "$land"; fi
   adb logcat -c
   adb shell am start -S -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest wallpaper >/dev/null

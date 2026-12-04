@@ -151,6 +151,11 @@ Laterna for Android 13+ is in beta: the APK is in the releases (pre-releases).
   **Settings → Storage** shows the pictures and the index and has **Clear cache** (the pictures on the screens and the
   next ones stay). **Settings → Take the tour again**; the hidden Diagnostics has **Start from scratch** (like a new
   install, you stay signed in).
+- **Tablets** (0.4.0, in development): a tablet (the screen's shorter side at least 600 dp) turns with the system, a phone
+  stays upright. Android keeps one wallpaper picture and shows it right only in the position it was set in: Laterna
+  makes it for the tablet's position at that moment (the middle of the picture, no bars); after a turn the other
+  position shows it zoomed in or from its left edge until the next change. A copy of a big picture covers a square of
+  the screen's longer side, so it serves both positions (the cache fills faster than on a phone).
 - **Before uninstalling**, use **Settings → Sign out of Telegram**: uninstalling (or clearing the app's
   storage) does not end the session in Telegram; otherwise end it in Telegram → Settings → Devices ("Laterna on Android").
 
