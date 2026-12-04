@@ -148,6 +148,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         var probe = intent?.GetStringExtra("laterna.probe"); // T2: how a picture set one way shows in both positions
         intent?.RemoveExtra("laterna.probe");
         if (selfTest == "tablet") _ = Task.Run(() => Platform.SelfChecks.TabletProbeAsync(this, probe ?? "app"));
+        if (selfTest == "ready") _ = Task.Run(() => Platform.SelfChecks.ReadyAsync(probe ?? "set"));
         if (selfTest is "keepalive" or "keepalive-off") _ = Task.Run(() => Platform.SelfChecks.KeepAliveAsync(this, selfTest == "keepalive"));
 #endif
     }

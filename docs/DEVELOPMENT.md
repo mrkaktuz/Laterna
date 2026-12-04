@@ -812,8 +812,11 @@ jobs and hosts would need the Android workload. The shared projects are referenc
   in both positions; the app samples its own PSS every 100 ms (≤ 450 MB). Note: in portrait that picture is decoded at
   1/1 and handed to the system as it is (`SetFile`, the system decodes it in its own process), so the PSS there says
   little; the app's own decode is in landscape (1/2). Its 10 s limit is the phone's (I3.2) — on a tablet the time is a
-  fact. Ready files and the prepared-ahead key carry the frame (`IWallpaperSetter.FrameKey`): a turned tablet with the
-  player open prepares the pictures around again.
+  fact. Ready files and the prepared-ahead key carry the frame (`IWallpaperSetter.FrameKey`; `TabletPrepareTests`): a
+  turned tablet with the player open prepares the pictures around again. `selftest ready` proves a ready file per
+  position on the device: prepared in landscape, set there (no decode, from the ready file), turned and set (one decode),
+  set again (none). A set reads the display afresh (`DisplaySize(fresh: true)`); other callers (a pass over the masters)
+  may take it from a half-second cache.
 - **No new activity on a turn:** `configChanges` include `orientation|screenSize|screenLayout|smallestScreenSize`; a turn,
   a split screen or a foldable only changes the window's size and the shared UI is laid out again (headless:
   `TabletT1Tests` — the tab, the page stack, a sheet and its text, choosing with ticks, a question, a step of the tour

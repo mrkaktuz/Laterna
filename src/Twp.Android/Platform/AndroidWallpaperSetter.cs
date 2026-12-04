@@ -66,7 +66,7 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
         var watch = System.Diagnostics.Stopwatch.StartNew();
         // T2a (review): the frame is taken once per set — a tablet turned meanwhile must not get a file named for one
         // position and made for the other.
-        var frame = DisplaySize();
+        var frame = DisplaySize(fresh: true); // review: not the half-second cache — a "Next" right after a turn
         if (await ReadyAsync(imagePath, Placement(), frame).ConfigureAwait(false) is { } ready)
         {
             int readyId = -1;
@@ -323,9 +323,9 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// display upright, as before (the app's metrics, so its ready files and masters keep their size); a tablet — the
     /// whole display as it is now (stage 5, T2).
     /// </summary>
-    internal static (int W, int H) DisplaySize()
+    internal static (int W, int H) DisplaySize(bool fresh = false)
     {
-        if (Tablet(out var w, out var h)) return Twp.Core.Platform.ScreenClass.WallpaperFrame(w, h, tablet: true);
+        if (Tablet(out var w, out var h, fresh)) return Twp.Core.Platform.ScreenClass.WallpaperFrame(w, h, tablet: true);
         return PhoneFrame();
     }
 
@@ -348,12 +348,12 @@ internal sealed class AndroidWallpaperSetter : IWallpaperSetter
     /// A tablet (the display's shorter side ≥ 600 dp), with the whole display's size now — from the display itself, not
     /// a window (the work runs in the background too, with no activity). False: a phone, or the display not known.
     /// </summary>
-    internal static bool Tablet(out int width, out int height)
+    internal static bool Tablet(out int width, out int height, bool fresh = false)
     {
         // Review: asked for every master in a pass (NeedsOriginal) — the display is read at most every half second.
         var now = Environment.TickCount64;
         lock (DisplayGate)
-            if (_displayRead && now - _displayReadAt < 500) { (width, height) = (_display.W, _display.H); return _display.Tablet; }
+            if (!fresh && _displayRead && now - _displayReadAt < 500) { (width, height) = (_display.W, _display.H); return _display.Tablet; }
         var tablet = ReadDisplay(out width, out height);
         lock (DisplayGate) { _display = (tablet, width, height); _displayReadAt = now; _displayRead = true; }
         return tablet;

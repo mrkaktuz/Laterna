@@ -80,7 +80,8 @@ python3 -I tools/probe-grid.py "$out/home-landscape.png" "first probe, home land
 check_grid() { # <png> <label> <size> <mode> [--edges]; a failure is noted; a lock screen too dim to read is a fact
   local res
   if res=$(python3 -I tools/probe-grid.py "$1" "$2" --size "$3" "$4" ${5:-} 2>&1); then echo "$res" >> "$out/grid.txt"
-  else echo "$res" >> "$out/grid.txt"; case "$2:$res" in *lock*"no grid seen"*|*lock*"too few to read"*) ;; *) echo "$2" >> "$out/.grid-failed";; esac; fi
+  # review: only "Fit" in portrait may be too narrow to read on the lock screen (a strip over the blur)
+  else echo "$res" >> "$out/grid.txt"; case "$2:$res" in "app-fit set in portrait, lock"*"too few to read"*) ;; *) echo "$2" >> "$out/.grid-failed";; esac; fi
 }
 # Review (CI 04.12): "Home" right after a start caught the app's closing animation over the home screen — wait for the
 # launcher to have the focus.
@@ -110,7 +111,8 @@ for spec in app:2400x1000:--centred app-tall:1000x2400:--centred app-169:1920x10
     check_grid "$out/$way-$at.png" "$way set in $at, home" "$size" "$mode"
     adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; sleep 2
     adb exec-out screencap -p > "$out/$way-$at-lock.png" || true
-    kg=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -oiE "(mKeyguardShowing|isKeyguardShowing|keyguardShowing)=[a-z]+" | tr -d '()' || echo "keyguard unknown")
+    adb shell dumpsys window > "$out/.window" 2>/dev/null || true
+    kg=$(tr -d '\r()' < "$out/.window" | grep -m1 -oiE "(mKeyguardShowing|isKeyguardShowing|keyguardShowing)=[a-z]+" || true)
     # The lock screen tints the picture: read by the steps' edges, not their colours.
     check_grid "$out/$way-$at-lock.png" "$way set in $at, lock, ${kg:-keyguard unknown}" "$size" "$mode" --edges
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true; adb shell input keyevent KEYCODE_MENU; sleep 1
@@ -141,6 +143,21 @@ for step in landscape landscape-again portrait; do
   echo "$step ${made:-x} ${line:-none}" >> "$out/.next"
   note_pid >/dev/null
 done
+# T2a.6 (review): a ready file per position — a heavy picture prepared ahead in landscape, then set there (no decode,
+# from the ready file), turned and set (one decode: made for portrait), set again (none).
+: > "$out/.ready"
+ready_step() { # <probe> <label>
+  adb logcat -c
+  adb shell am start -n "$pkg/yydev.laterna.MainActivity" --es laterna.selftest ready --es laterna.probe "$1" >/dev/null
+  for _ in $(seq 1 30); do adb logcat -d | grep "Laterna *: Ready self-check" >/dev/null && break; sleep 1; done
+  keep_log "ready-$2"
+  local line; line=$(grep -E "Laterna *: Ready self-check" "$out/logcat-ready-$2.txt" | tail -1 | sed 's/.*Laterna *: //' || true)
+  echo "ready, $2: ${line:-no line}" >> "$out/grid.txt"
+  echo "$2|${line:-none}" >> "$out/.ready"
+  note_pid >/dev/null
+}
+rotate "$land"; ready_step prepare landscape-prepare; ready_step set landscape-set
+rotate "$port"; ready_step set portrait-set; ready_step set portrait-again
 # T2a.8: a 6000x3990 PNG set in each position (the wallpaper self-check); the app samples its own PSS every 100 ms.
 # CI 04.12: the first run in landscape took 12–16 s, the next in portrait 7–8 s, and the first one's activity was made
 # again mid-way (the system's colours follow a new wallpaper): portrait first now, to tell the position from that.
@@ -183,6 +200,15 @@ echo "$probe" | grep -q "requested Unspecified" || { echo "the tablet asks for a
 echo "$probe" | grep -q "manifest Unspecified" || { echo "the manifest asks for an orientation"; exit 1; }
 # T2a.1: the position a picture is set in shows its middle, wide and tall; T2a.8: no OutOfMemory, peak PSS ≤ 450 MB.
 if [ -s "$out/.grid-failed" ]; then echo "not shown right where it was set:"; cat "$out/.grid-failed"; exit 1; fi
+# T2a.6: the ready file is per position — used where it was made, made again (once) after a turn.
+while IFS='|' read -r step line; do
+  case "$step" in
+    landscape-prepare) want="decoded 1, set from a ready file 0";;
+    landscape-set|portrait-again) want="decoded 0, set from a ready file 1";;
+    portrait-set) want="decoded 1, set from a ready file 1";;
+  esac
+  case "$line" in *"ok ("*"$want"*) ;; *) echo "ready, $step: $line (wanted: $want)"; exit 1;; esac
+done < "$out/.ready"
 # T2a.6: every "Next" changed the picture, with at most one decode (a ready file or one made for this position).
 while read -r step made line; do
   case "$line" in *"self-check ok"*) ;; *) echo "next in $step: $line"; exit 1;; esac
@@ -196,5 +222,5 @@ while read -r at kb line; do
   [ "${kb:-0}" -gt 0 ] || { echo "no peak PSS in $at"; exit 1; }
   [ "$kb" -le $((450 * 1024)) ] || { echo "peak PSS $((kb / 1024)) MB in $at (over 450)"; exit 1; }
 done < "$out/.memory"
-rm -f "$out/.displays" "$out/.displays.txt" "$out/.pids" "$out/.grid-failed" "$out/.memory" "$out/.next"
+rm -f "$out/.displays" "$out/.displays.txt" "$out/.pids" "$out/.grid-failed" "$out/.memory" "$out/.next" "$out/.ready" "$out/.window"
 echo "tablet ok: pid $pid1"

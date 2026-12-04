@@ -11,6 +11,8 @@ public sealed class FakeClock(DateTimeOffset start) : IClock
 
 public sealed class FakeWallpaper : IWallpaperSetter
 {
+    /// <summary>Stage 5 (T2a): the frame ready files are made for (a turned tablet changes it).</summary>
+    public string FrameKey { get; set; } = "";
     public List<string> Set { get; } = [];
     public Exception? Fail { get; set; }
     public int Attempts;

@@ -300,6 +300,35 @@ internal static class SelfChecks
     }
 
     /// <summary>
+    /// Intent extra laterna.selftest=ready with laterna.probe=prepare | set (T2a.6, review): the ready file per position —
+    /// "prepare" makes a heavy picture (a 2400×1600 PNG) ready for this position ahead; "set" sets it and says how many
+    /// decodes that took and whether a ready file was used. The tablet script: prepare, set (0 decodes, ready), turn, set
+    /// (1: made for the new position), set again (0).
+    /// </summary>
+    public static async Task ReadyAsync(string step)
+    {
+        string result;
+        try
+        {
+            var host = AppHost.Current;
+            // A name the cache would own (ready files are made only for those), in a folder of its own, not the cache.
+            var dir = Directory.CreateDirectory(Path.Combine(host.Paths.Root, "selfcheck-ready")).FullName;
+            var file = Path.Combine(dir, "selfcheck_1_1.png");
+            if (step == "prepare" || !File.Exists(file))
+                await using (var fs = File.Create(file)) TestSource.WritePicture(fs, 11, 2400, 1600, noise: 8);
+            int made = AndroidWallpaperSetter.ReadyMade, sets = AndroidWallpaperSetter.ReadySets;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            if (step == "prepare") await host.Wallpaper.PrepareAsync(file);
+            else await host.Wallpaper.SetAsync(file, WallpaperScreen.Home);
+            clock.Stop();
+            var (fw, fh) = AndroidWallpaperSetter.DisplaySize();
+            result = $"{step} ok ({clock.Elapsed.TotalSeconds:0.00} s; decoded {AndroidWallpaperSetter.ReadyMade - made}, set from a ready file {AndroidWallpaperSetter.ReadySets - sets}, frame {fw}x{fh})";
+        }
+        catch (Exception ex) { result = $"{step} failed ({ex.GetType().Name})"; }
+        Log($"Ready self-check {result}");
+    }
+
+    /// <summary>
     /// Intent extra laterna.selftest=next (T2a.6, after "seed"): one "Next" on the home screen, timed; the tablet script
     /// reads the log around it (a ready file used, or a decode) in each position.
     /// </summary>
@@ -313,7 +342,8 @@ internal static class SelfChecks
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var changed = await screens.NextAsync(Twp.Core.Mixes.ScreenKind.Home);
             clock.Stop();
-            var counts = $"decoded {AndroidWallpaperSetter.ReadyMade - made}, set from a ready file {AndroidWallpaperSetter.ReadySets - sets}, frame {AndroidWallpaperSetter.DisplaySize().W}x{AndroidWallpaperSetter.DisplaySize().H}";
+            var (fw, fh) = AndroidWallpaperSetter.DisplaySize();
+            var counts = $"decoded {AndroidWallpaperSetter.ReadyMade - made}, set from a ready file {AndroidWallpaperSetter.ReadySets - sets}, frame {fw}x{fh}";
             result = changed ? $"ok ({clock.Elapsed.TotalSeconds:0.00} s; {counts})" : $"failed (not changed; {counts})";
         }
         catch (Exception ex) { result = $"failed ({ex.GetType().Name})"; }
@@ -370,6 +400,8 @@ internal static class SelfChecks
             // I3.1: "Home" changes the home screen and leaves the lock screen, "Lock" the other way round, "Both"
             // both. A lock screen that mirrored the home one (id −1) gets the old home image moved to it by the system:
             // a new id, the same picture — not a change by Laterna.
+            try
+            {
             foreach (var screen in new[] { WallpaperScreen.Both, WallpaperScreen.Home, WallpaperScreen.Lock })
             {
                 int home = wm.GetWallpaperId(WallpaperManagerFlags.System), lockId = wm.GetWallpaperId(WallpaperManagerFlags.Lock);
@@ -386,8 +418,12 @@ internal static class SelfChecks
                 if (screen == WallpaperScreen.Home && lockChanged) failures.Add("Home: lock changed");
                 if (host.Wallpaper.CurrentPath() != file) failures.Add($"{screen}: not recognised as ours");
             }
-            sampling.Cancel();
-            await sampler;
+            }
+            finally
+            {
+                sampling.Cancel(); // review: stopped before the token source goes
+                await sampler;
+            }
             if (slowest > TimeSpan.FromSeconds(10)) failures.Add($"slowest {slowest.TotalSeconds:0.0} s");                // I3.2
             var size = new FileInfo(file).Length / 1024.0 / 1024;
             var sample = (host.Wallpaper as AndroidWallpaperSetter)?.LastSampleSize ?? 0;
