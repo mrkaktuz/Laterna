@@ -1,0 +1,41 @@
+bin/
+obj/
+artifacts/
+publish/
+*.user
+.vs/
+.idea/
+TestResults/
+# Local secrets and user data — never commit
+*.session
+*.session.dat
+.env
+secrets.json
+# Files the app creates (AppPaths) — in case it is ever run with a root inside the repo
+session.dat
+session.dat.tmp
+session.pending.dat
+session.pending.dat.tmp
+/index.json
+/state.json
+settings.json
+cache/
+logs/
+*.log
+*.part
+keys.dat
+hidden.json
+*.tmp
+*.corrupt
+ui-renders/
+# Signing keys and build outputs of the Android head — never commit (a leaked release key is forever)
+*.keystore
+*.jks
+*.p12
+*.apk
+*.aab
+out/
+__pycache__/
+
+# Local clones and worktrees
+.worktrees/

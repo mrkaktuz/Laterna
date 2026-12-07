@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Android head: one Activity, the shared Avalonia UI in a single view. Android 15+ (API 35), target API 36.
+    Debug / test builds: applicationId yydev.laterna.test, the test key. Release: yydev.laterna, the release key from the
+    protected "release" environment (CI only). Both arm64 + x64 (phones and emulators).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>33</SupportedOSPlatformVersion> <!-- 0.3.6 (03.12): Android 13+ (was 15) -->
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Twp.Android</RootNamespace>
+    <AssemblyName>Laterna</AssemblyName>
+    <ApplicationTitle>Laterna</ApplicationTitle>
+    <ApplicationTitle Condition="'$(TwpAndroidRelease)' != 'true'">Laterna test</ApplicationTitle>
+    <ApplicationId>yydev.laterna</ApplicationId>
+    <ApplicationId Condition="'$(TwpAndroidRelease)' != 'true'">yydev.laterna.test</ApplicationId>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- The same ABIs for test and release builds: one restore graph, one lock file. -->
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <SatelliteResourceLanguages>en;uk</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+  </PropertyGroup>
+  <!--
+    Signing is not done by the build: CI signs the APK in a step of its own (apksigner), so the key and its passwords are
+    seen only by that step, never by the packages' build code. A local build gets the SDK's debug key (test builds);
+    a release build's debug-signed copy is deleted, so it can never be taken for a release.
+  -->
+  <Target Name="TwpDropDebugSignedRelease" AfterTargets="Build" Condition="'$(TwpAndroidRelease)' == 'true'">
+    <ItemGroup>
+      <_TwpDebugSigned Include="$(OutDir)*-Signed.apk" />
+    </ItemGroup>
+    <Delete Files="@(_TwpDebugSigned)" />
+    <Message Importance="high" Text="Release APK left unsigned (yydev.laterna.apk): CI signs it with the release key." />
+  </Target>
+  <!-- versionName = the app's version; versionCode = MAJOR·1000000 + MINOR·10000 + PATCH·100 + (rc number | 99 for a release). -->
+  <Import Project="AndroidVersion.targets" />
+  <Import Project="..\Shared\TwpKeys.targets" />
+  <ItemGroup>
+    <Compile Include="..\Shared\BuiltInKeys.cs" Link="Platform\BuiltInKeys.cs" />
+    <!-- "About" → third-party libraries: the same file as next to Laterna.exe, in the APK's assets -->
+    <AndroidAsset Include="..\..\THIRD-PARTY-NOTICES.txt" Link="Assets\THIRD-PARTY-NOTICES.txt" />
+    <!-- Laterna's own license travels with every copy of the APK (LICENSE §3, §13) -->
+    <AndroidAsset Include="..\..\LICENSE" Link="Assets\LICENSE.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The shared libraries are RID-neutral: one build of them for every Android ABI. -->
+    <ProjectReference Include="..\Twp.App\Twp.App.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="..\Twp.Telegram\Twp.Telegram.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="..\Twp.Core\Twp.Core.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+  </ItemGroup>
+  <!-- Test APKs (yydev.laterna.test) check the Keystore protector at start (the emulator smoke test reads the line). -->
+  <PropertyGroup Condition="'$(TwpAndroidRelease)' != 'true'">
+    <DefineConstants>$(DefineConstants);TWP_TEST_APK</DefineConstants>
+  </PropertyGroup>
+  <!-- "Your own API keys" in Advanced: off unless built with -p:TwpOwnKeys=true (as on Windows). -->
+  <PropertyGroup Condition="'$(TwpOwnKeys)' == 'true'">
+    <DefineConstants>$(DefineConstants);TWP_OWN_KEYS</DefineConstants>
+  </PropertyGroup>
+</Project>

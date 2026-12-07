@@ -1,0 +1,176 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Twp.App.Controls"
+             x:Class="Twp.App.Views.PhoneLoginView">
+  <!-- The phone sign-in; the logic is PhoneLoginFlow. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="LineHeight" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="TextBlock.help">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="LineHeight" Value="18" />
+      <Setter Property="Margin" Value="0,6,0,0" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.errtext">
+      <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="LineHeight" Value="18" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBox.code">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="LetterSpacing" Value="10" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="MinHeight" Value="56" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="*,Auto,Auto">
+    <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="Body" Margin="16,16,16,24" Spacing="16">
+
+        <!-- brand header with "About" (the root has no page bar) -->
+        <Grid x:Name="Head" ColumnDefinitions="Auto,*,Auto">
+          <Image Source="avares://Twp.App/Assets/app-64.png" Width="40" Height="40" VerticalAlignment="Top" />
+          <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="AppName" FontSize="15" LineHeight="20" FontWeight="SemiBold" />
+            <TextBlock x:Name="Tagline" Classes="small muted" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button x:Name="LoginAbout" Grid.Column="2" Classes="ghost" Width="44" Height="44" Padding="0" VerticalAlignment="Top"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <c:LineIcon Data="{StaticResource Icon.info}" Foreground="{DynamicResource Muted}" Size="20" />
+          </Button>
+        </Grid>
+
+        <!-- 15t and the saved sign-in that could not be opened now -->
+        <Border x:Name="Banner" Classes="banner" IsVisible="False">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:LineIcon x:Name="BannerIcon" Size="20" VerticalAlignment="Top" />
+              <TextBlock x:Name="BannerText" Grid.Column="1" Margin="8,0,0,0" Classes="hint" TextWrapping="Wrap" />
+            </Grid>
+            <Button x:Name="BannerRetry" HorizontalAlignment="Left" IsVisible="False" MinHeight="44" />
+          </StackPanel>
+        </Border>
+
+        <!-- the number -->
+        <StackPanel x:Name="NumberPanel" Spacing="4">
+          <TextBlock x:Name="NumberTitle" Classes="h1" TextWrapping="Wrap" />
+          <TextBlock x:Name="NumberLead" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12" />
+          <!-- "Why sign in?" — a collapsed card, opened by a tap (built in code) -->
+          <ContentControl x:Name="WhySlot" Margin="0,0,0,16" />
+          <TextBlock x:Name="PhoneLabel" Classes="label" />
+          <TextBox x:Name="PhoneBox" MinHeight="44">
+            <TextBox.InnerRightContent>
+              <Button x:Name="PhoneClear" Classes="ghost" Width="44" Height="44" Padding="0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <c:LineIcon Data="{StaticResource Icon.x}" Foreground="{DynamicResource Muted}" Size="16" />
+              </Button>
+            </TextBox.InnerRightContent>
+          </TextBox>
+          <TextBlock x:Name="PhoneHelp" Classes="help" />
+          <Grid x:Name="PhoneErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+            <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+            <TextBlock x:Name="PhoneErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" />
+          </Grid>
+          <!-- The tg://login probe (test APKs only) -->
+          <Button x:Name="ProbeButton" Margin="0,12,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="44" IsVisible="False" />
+        </StackPanel>
+
+        <!-- the code -->
+        <StackPanel x:Name="CodePanel" Spacing="4" IsVisible="False">
+          <TextBlock x:Name="CodeLead" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,12">
+            <TextBlock x:Name="CodePhone" Classes="small muted" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="ChangePhone" Grid.Column="1" Classes="link" />
+          </Grid>
+          <!-- The code field; "Paste" next to it (inside the field the template gave it no room on 360 dp) -->
+          <Grid ColumnDefinitions="*,8,Auto">
+            <TextBox x:Name="CodeBox" Classes="code" />
+            <Button x:Name="CodePaste" Grid.Column="2" MinHeight="56" Padding="12,0" VerticalContentAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:LineIcon Data="{StaticResource Icon.clip}" Size="16" VerticalAlignment="Center" />
+                <TextBlock x:Name="CodePasteText" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+          <Grid x:Name="CodeErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+            <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+            <TextBlock x:Name="CodeErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" />
+          </Grid>
+          <TextBlock x:Name="ResendIn" Classes="help" />
+          <Button x:Name="ResendButton" Classes="link" HorizontalAlignment="Left" Margin="-4,4,0,0" IsVisible="False" />
+        </StackPanel>
+
+        <!-- the cloud password -->
+        <StackPanel x:Name="PasswordPanel" Spacing="4" IsVisible="False">
+          <TextBlock x:Name="PwdLead" TextWrapping="Wrap" Margin="0,0,0,12" />
+          <TextBlock x:Name="PwdLabel" Classes="label" />
+          <TextBox x:Name="PwdBox" PasswordChar="•" MinHeight="44">
+            <TextBox.InnerRightContent>
+              <Button x:Name="PwdEye" Classes="ghost" Width="44" Height="44" Padding="0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <c:LineIcon x:Name="PwdEyeIcon" Data="{StaticResource Icon.eye}" Foreground="{DynamicResource Muted}" Size="20" />
+              </Button>
+            </TextBox.InnerRightContent>
+          </TextBox>
+          <TextBlock x:Name="PwdHint" Classes="help" />
+          <Grid x:Name="PwdErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+            <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+            <TextBlock x:Name="PwdErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" />
+          </Grid>
+          <Button x:Name="PwdBackPhone" Classes="link" HorizontalAlignment="Left" Margin="-4,8,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:LineIcon Data="{StaticResource Icon.back}" Size="16" VerticalAlignment="Center" />
+              <TextBlock x:Name="PwdBackPhoneText" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <TextBlock x:Name="PwdForgot" Classes="help" Margin="0,16,0,0" />
+        </StackPanel>
+
+        <!-- 15j no account, 15k e-mail needed, 15r offline: a centred message -->
+        <StackPanel x:Name="CenterPanel" Spacing="12" Margin="0,48,0,0" IsVisible="False" HorizontalAlignment="Center">
+          <c:LineIcon x:Name="CenterIcon" Size="40" HorizontalAlignment="Center" />
+          <TextBlock x:Name="CenterTitle" Classes="h2" TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock x:Name="CenterBody" Classes="muted" TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock x:Name="CenterPhone" Classes="small muted" TextAlignment="Center" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- The bottom of the number page: privacy of the number and "unofficial"; hidden behind the keyboard -->
+    <StackPanel x:Name="Bottom" Grid.Row="1" Margin="16,0,16,12" Spacing="8">
+      <Border Height="1" Background="{DynamicResource Border}" />
+      <Grid ColumnDefinitions="Auto,*">
+        <c:LineIcon Data="{StaticResource Icon.lock}" Foreground="{DynamicResource Muted}" Size="16" VerticalAlignment="Top" Margin="0,1,0,0" />
+        <TextBlock x:Name="PhonePrivacy" Grid.Column="1" Margin="8,0,0,0" Classes="small muted" TextWrapping="Wrap" />
+      </Grid>
+      <Grid ColumnDefinitions="Auto,*">
+        <c:LineIcon Data="{StaticResource Icon.info}" Foreground="{DynamicResource Muted}" Size="16" VerticalAlignment="Top" Margin="0,1,0,0" />
+        <TextBlock x:Name="Unofficial" Grid.Column="1" Margin="8,0,0,0" Classes="small muted" TextWrapping="Wrap" />
+      </Grid>
+    </StackPanel>
+
+    <!-- Footer: one button across, or two equal -->
+    <Border x:Name="Footer" Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="16,12">
+      <Grid ColumnDefinitions="*,8,*">
+        <Button x:Name="Secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="44" IsVisible="False" />
+        <Button x:Name="Primary" Grid.Column="2" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="44">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon x:Name="PrimarySpinner" Classes="spin" Data="{StaticResource Icon.loader}" Size="16" IsVisible="False" />
+            <c:LineIcon x:Name="PrimaryRetryIcon" Data="{StaticResource Icon.refresh}" Size="16" IsVisible="False" />
+            <TextBlock x:Name="PrimaryText" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

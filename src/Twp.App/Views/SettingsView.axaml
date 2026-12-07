@@ -1,0 +1,365 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Twp.App.Controls"
+             x:Class="Twp.App.Views.SettingsView">
+  <!-- "What to show": in a window on Windows (SettingsWindow), a page on a phone. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="LineHeight" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="TextBlock.err">
+      <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="LineHeight" Value="18" />
+      <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+    <Style Selector="TextBlock.errtext">
+      <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="LineHeight" Value="18" />
+    </Style>
+    <Style Selector="TextBlock.help">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="LineHeight" Value="18" />
+      <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+    <!-- A field with "@" in front: 6 px between the prefix and the text. -->
+    <Style Selector="TextBox.prefixed, TextBox.prefixed:focus, TextBox.prefixed.error">
+      <Setter Property="Padding" Value="6,0,2,0" />
+    </Style>
+    <!-- "Next" tooltip card -->
+    <Style Selector="ToolTip.preview">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="MaxWidth" Value="258" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="24,24,24,16" Spacing="24">
+
+        <!-- 1. Status -->
+        <Border x:Name="StatusCard" Classes="card" Padding="12">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Width="72" Height="44" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Surface2}">
+              <Panel>
+                <!-- no wallpaper yet (the first sync) -->
+                <c:LineIcon x:Name="ThumbMark" Data="{StaticResource Icon.mark}" Foreground="{DynamicResource Muted}" Size="20"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
+                <Image x:Name="Thumb" Stretch="UniformToFill" />
+              </Panel>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+              <!-- while syncing, a spinner before "Updating…" -->
+              <Grid ColumnDefinitions="Auto,*">
+                <c:LineIcon x:Name="StatusSpinner" Classes="spin" Data="{StaticResource Icon.loader}" Foreground="{DynamicResource Accent}" Size="16"
+                            Margin="0,0,6,0" VerticalAlignment="Center" IsVisible="False" />
+                <TextBlock x:Name="StatusTime" Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.LiveSetting="Polite" />
+              </Grid>
+              <TextBlock x:Name="StatusCount" Classes="small muted" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button x:Name="NextButton" Grid.Column="2" VerticalAlignment="Center"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    ToolTip.ShowDelay="400" ToolTip.ShowOnDisabled="True">
+              <!-- a preview of the wallpaper "Next" will set -->
+              <ToolTip.Tip>
+                <ToolTip Classes="preview">
+                <StackPanel x:Name="NextTip" MaxWidth="240" Spacing="6">
+                  <Panel x:Name="NextTipPic" Width="240" Height="135">
+                    <Border CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Surface2}">
+                      <Image x:Name="NextTipImage" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel x:Name="NextTipLoading" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <c:LineIcon Classes="spin" Data="{StaticResource Icon.loader}" Foreground="{DynamicResource Accent}" Size="24" HorizontalAlignment="Center" />
+                      <TextBlock x:Name="NextTipLoadingText" Classes="small muted" TextAlignment="Center" />
+                    </StackPanel>
+                  </Panel>
+                  <TextBlock x:Name="NextTipText" Classes="small may-trim" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                </ToolTip>
+              </ToolTip.Tip>
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <c:LineIcon x:Name="NextIcon" Data="{StaticResource Icon.next}" Size="16" />
+                <c:LineIcon x:Name="NextSpinner" Classes="spin" Data="{StaticResource Icon.loader}" Size="16" IsVisible="False" />
+                <TextBlock x:Name="NextText" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+
+        <!-- 2. Channel -->
+        <!-- the list of channels (rows built in code), then the "add" field -->
+        <StackPanel>
+          <TextBlock x:Name="ChannelLabel" Classes="label" />
+          <Border x:Name="ChannelList" Classes="card" Margin="0,0,0,8" ClipToBounds="True">
+            <StackPanel x:Name="ChannelRows" />
+          </Border>
+          <Grid ColumnDefinitions="*,8,Auto">
+            <TextBox x:Name="ChannelBox" Classes="prefixed">
+              <TextBox.InnerLeftContent>
+                <TextBlock Text="@" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+            <Button x:Name="ChannelAddButton" Grid.Column="2">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:LineIcon Data="{StaticResource Icon.plus}" Size="16" />
+                <TextBlock x:Name="ChannelAddText" />
+              </StackPanel>
+            </Button>
+          </Grid>
+          <TextBlock x:Name="ChannelHelp" Classes="help" />
+          <Grid x:Name="ChannelErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+                <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+                <TextBlock x:Name="ChannelErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" />
+              </Grid>
+        </StackPanel>
+
+        <!-- 3. What to take: the mode list, "Set up" and a summary line; the settings of a mode are
+             in a dialog card (below) or, for "Selected", the gallery. -->
+        <StackPanel>
+          <TextBlock x:Name="SourceLabel" Classes="label" />
+          <Grid ColumnDefinitions="*,8,Auto">
+            <ComboBox x:Name="ModeBox" MinHeight="44" HorizontalAlignment="Stretch" />
+            <Button x:Name="ConfigureButton" Grid.Column="2" MinHeight="44" Padding="16,0" ToolTip.ShowOnDisabled="True"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                <c:LineIcon Data="{StaticResource Icon.sliders}" Size="16" VerticalAlignment="Center" />
+                <TextBlock x:Name="ConfigureText" VerticalAlignment="Center" FontWeight="Medium" />
+              </StackPanel>
+            </Button>
+          </Grid>
+          <TextBlock x:Name="SourceSummary" Classes="small muted may-trim" Margin="0,6,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="GalleryUnsaved" Classes="help" IsVisible="False" />
+          <!-- "Save" with nothing ticked / no words: under the summary, the focus goes to "Set up" -->
+          <Grid x:Name="SourceErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+            <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+            <TextBlock x:Name="SourceErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" TextWrapping="Wrap" />
+          </Grid>
+          <Border x:Name="WordEmpty" Classes="banner" Background="{DynamicResource WarnSoft}" Margin="0,8,0,0" IsVisible="False">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:LineIcon Data="{StaticResource Icon.warn}" Foreground="{DynamicResource Warn}" VerticalAlignment="Top" />
+              <TextBlock x:Name="WordEmptyText" Grid.Column="1" Margin="8,0,0,0" Classes="hint" Foreground="{DynamicResource Warn}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- 4. Interval -->
+        <StackPanel>
+          <TextBlock x:Name="IntervalLabel" Classes="label" />
+          <Border Classes="segs">
+            <c:EvenGrid x:Name="Intervals" Columns="5" />
+          </Border>
+          <!-- "Custom…": a number and min / hours (Interval) -->
+          <StackPanel x:Name="CustomRow" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" IsVisible="False">
+            <Border x:Name="CustomValueFrame" Classes="numframe"><NumericUpDown x:Name="CustomValue" Width="120" Minimum="-9999" Maximum="9999" Increment="1" FormatString="0" MinHeight="44" /></Border>
+            <ComboBox x:Name="CustomUnit" Width="112" MinHeight="44" />
+          </StackPanel>
+          <TextBlock x:Name="IntervalHelp" Classes="help" IsVisible="False" />
+          <Grid x:Name="IntervalErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+            <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+            <TextBlock x:Name="IntervalErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" />
+          </Grid>
+          <!-- on a phone always, under "Custom…" and its error (the schedule is not exact there) -->
+          <TextBlock x:Name="IntervalNote" Classes="help" TextWrapping="Wrap" IsVisible="False" />
+        </StackPanel>
+
+        <!-- 4b. Where to set (phone): instead of the wallpaper position -->
+        <StackPanel x:Name="TargetSection" IsVisible="False">
+          <TextBlock x:Name="TargetLabel" Classes="label" />
+          <Border Classes="segs">
+            <c:EvenGrid x:Name="Targets" Columns="3" />
+          </Border>
+          <TextBlock x:Name="TargetHelp" Classes="help" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- rc.12: how the picture is placed (phone), right after "Where to set" -->
+        <StackPanel x:Name="FitPSection" IsVisible="False">
+          <TextBlock x:Name="FitPLabel" Classes="label" />
+          <Border Classes="segs">
+            <c:EvenGrid x:Name="FitPs" Columns="3" />
+          </Border>
+          <TextBlock x:Name="FitPHelp" Classes="help" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- phone: the network of the automatic sync, right after "Where to set" -->
+        <StackPanel x:Name="NetworkSection" IsVisible="False">
+          <TextBlock x:Name="NetworkLabel" Classes="label" />
+          <Border Classes="segs">
+            <c:EvenGrid x:Name="Networks" Columns="2" />
+          </Border>
+          <TextBlock x:Name="NetworkHelp" Classes="help" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- 5. Switches (Windows) -->
+        <Border x:Name="SwitchesCard" Classes="card" Padding="16,4">
+          <StackPanel>
+            <!-- wallpaper position (as in Windows 11); under the text in a narrow window -->
+            <Grid x:Name="FitRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" MinHeight="56">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="FitText" />
+                <TextBlock x:Name="FitHelp" Classes="small muted" />
+              </StackPanel>
+              <ComboBox x:Name="FitBox" Grid.Column="1" Width="148" MinHeight="44" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+            <Border Height="1" Background="{DynamicResource Border}" />
+            <Grid ColumnDefinitions="*,Auto" MinHeight="56">
+              <TextBlock x:Name="AutostartText" VerticalAlignment="Center" />
+              <ToggleSwitch x:Name="Autostart" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- 6. Advanced -->
+        <Expander x:Name="More" HorizontalAlignment="Stretch">
+          <Expander.Header>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <c:LineIcon Data="{StaticResource Icon.sliders}" Size="20" />
+              <TextBlock x:Name="MoreText" VerticalAlignment="Center" />
+            </StackPanel>
+          </Expander.Header>
+          <StackPanel Spacing="20" Margin="0,8,0,0">
+            <StackPanel>
+              <TextBlock x:Name="LangLabel" Classes="label" />
+              <ComboBox x:Name="LangBox" HorizontalAlignment="Stretch" MinHeight="44" />
+              <TextBlock x:Name="LangRestart" Classes="help" IsVisible="False" />
+            </StackPanel>
+            <!-- automatic updates (as the "Desktop only" row) -->
+            <Border Classes="card" Padding="16,0">
+              <Grid ColumnDefinitions="*,Auto" MinHeight="56">
+                <StackPanel VerticalAlignment="Center" Margin="0,8,12,8">
+                  <TextBlock x:Name="AutoUpdateText" />
+                  <TextBlock x:Name="AutoUpdateHelp" Classes="small muted" TextWrapping="Wrap" />
+                </StackPanel>
+                <ToggleSwitch x:Name="AutoUpdate" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+            <StackPanel>
+              <TextBlock x:Name="CacheLabel" Classes="label" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border x:Name="CacheGbFrame" Classes="numframe"><NumericUpDown x:Name="CacheGb" Width="120" Minimum="1" Maximum="50" Increment="1" FormatString="0" MinHeight="44" /></Border>
+                <TextBlock x:Name="CacheUnit" VerticalAlignment="Center" />
+                <TextBlock x:Name="CacheUsed" Classes="small muted" VerticalAlignment="Center" Margin="8,0,0,0" />
+              </StackPanel>
+              <Button x:Name="OpenFolder" Classes="link" HorizontalAlignment="Left" Margin="-4,8,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:LineIcon Data="{StaticResource Icon.folder}" Size="16" /><TextBlock x:Name="OpenFolderText" /></StackPanel>
+              </Button>
+            </StackPanel>
+            <StackPanel x:Name="KeysSection">
+              <TextBlock x:Name="KeysLabel" Classes="label" />
+              <Grid x:Name="KeysGrid" ColumnDefinitions="1*,8,2*" RowDefinitions="Auto,Auto">
+                <TextBox x:Name="ApiId" />
+                <TextBox x:Name="ApiHash" Grid.Column="2" PasswordChar="•" />
+              </Grid>
+              <TextBlock x:Name="KeysHelp" Classes="help" />
+              <Grid x:Name="KeysWarnRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+                <c:LineIcon Data="{StaticResource Icon.warn}" Foreground="{DynamicResource Warn}" Size="16" VerticalAlignment="Top" />
+                <TextBlock x:Name="KeysWarn" Grid.Column="1" Margin="6,0,0,0" Classes="hint" Foreground="{DynamicResource Warn}" />
+              </Grid>
+              <Grid x:Name="KeysErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+                <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+                <TextBlock x:Name="KeysErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" />
+              </Grid>
+              <TextBlock x:Name="KeysTerms" Classes="help" />
+            </StackPanel>
+            <Button x:Name="AboutLink" Classes="link edge" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="6"><c:LineIcon Data="{StaticResource Icon.info}" Size="16" /><TextBlock x:Name="AboutText" /></StackPanel>
+            </Button>
+            <Border x:Name="LogoutSeparator" Height="1" Background="{DynamicResource Border}" />
+            <Button x:Name="LogoutButton" Classes="link danger edge" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="6"><c:LineIcon Data="{StaticResource Icon.logout}" Size="16" /><TextBlock x:Name="LogoutText" /></StackPanel>
+            </Button>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Footer -->
+    <Border x:Name="Footer" Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="24,12">
+      <Grid x:Name="FooterGrid" ColumnDefinitions="*,Auto,8,Auto">
+        <TextBlock x:Name="FooterErr" Classes="err" Margin="0,0,12,0" VerticalAlignment="Center" IsVisible="False" />
+        <Button x:Name="CancelButton" Grid.Column="1" IsCancel="True" />
+        <Button x:Name="SaveButton" Grid.Column="3" Classes="primary">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:LineIcon x:Name="SaveSpinner" Classes="spin" Data="{StaticResource Icon.loader}" Size="16" IsVisible="False" />
+            <TextBlock x:Name="SaveText" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- The settings of "Latest" / "By word" as a modal card in this window. A draft: settings.json
+         changes only with "Save" of the window. -->
+    <Border x:Name="CfgOverlay" Classes="modal" Grid.RowSpan="2" Background="{DynamicResource Scrim}" IsVisible="False">
+      <Border x:Name="CfgCard" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ModalBorder}" BorderThickness="1"
+              CornerRadius="12" MaxWidth="400" Margin="16,24"
+              VerticalAlignment="Center" Padding="20" KeyboardNavigation.TabNavigation="Cycle">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <TextBlock x:Name="CfgTitle" FontSize="18" LineHeight="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,16" />
+          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <StackPanel x:Name="CfgCountPanel">
+                <TextBlock x:Name="CfgCountLabel" Classes="label" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock x:Name="CfgCountField" VerticalAlignment="Center" />
+                  <Border x:Name="CfgCountFrame" Classes="numframe"><NumericUpDown x:Name="CfgCount" Width="120" Minimum="-99999" Maximum="99999" Increment="10" FormatString="0" MinHeight="44" /></Border>
+                  <TextBlock x:Name="CfgCountUnit" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock x:Name="CfgCountHelp" Classes="help" TextWrapping="Wrap" />
+                <Grid x:Name="CfgCountErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+                  <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+                  <TextBlock x:Name="CfgCountErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" TextWrapping="Wrap" />
+                </Grid>
+              </StackPanel>
+              <StackPanel x:Name="CfgWordPanel">
+                <TextBlock x:Name="CfgWordLabel" Classes="label" />
+                <TextBox x:Name="CfgWords" />
+                <TextBlock x:Name="CfgWordHelp" Classes="help" TextWrapping="Wrap" />
+                <Grid x:Name="CfgWordErrRow" ColumnDefinitions="Auto,*" Margin="0,6,0,0" IsVisible="False">
+                  <c:LineIcon Data="{StaticResource Icon.alert}" Foreground="{DynamicResource Danger}" Size="16" VerticalAlignment="Top" />
+                  <TextBlock x:Name="CfgWordErr" Grid.Column="1" Margin="6,0,0,0" Classes="errtext" TextWrapping="Wrap" />
+                </Grid>
+              </StackPanel>
+              <TextBlock x:Name="CfgOrientLabel" Classes="label" Margin="0,16,0,4" />
+              <StackPanel x:Name="CfgOrients">
+                <RadioButton x:Name="CfgAll" GroupName="orient" MinHeight="44" />
+                <RadioButton x:Name="CfgLand" GroupName="orient" MinHeight="44" />
+                <RadioButton x:Name="CfgPort" GroupName="orient" MinHeight="44" />
+              </StackPanel>
+              <TextBlock x:Name="CfgOrientHelp" Classes="help" Margin="0,2,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel x:Name="CfgButtons" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,20,0,0">
+            <Button x:Name="CfgCancel" />
+            <Button x:Name="CfgDone" Classes="primary" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Border>
+
+    <!-- phone: "Back" with unsaved changes asks first -->
+    <Border x:Name="DiscardOverlay" Classes="modal" Grid.RowSpan="2" Background="{DynamicResource Scrim}" IsVisible="False">
+      <Border x:Name="DiscardCard" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ModalBorder}" BorderThickness="1"
+              CornerRadius="12" MaxWidth="400" Margin="16,24" VerticalAlignment="Center" Padding="20"
+              KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Spacing="12">
+          <TextBlock x:Name="DiscardTitle" FontSize="18" LineHeight="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="DiscardBody" Classes="muted" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,8,*" Margin="0,8,0,0">
+            <Button x:Name="DiscardKeep" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            <Button x:Name="DiscardOk" Grid.Column="2" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

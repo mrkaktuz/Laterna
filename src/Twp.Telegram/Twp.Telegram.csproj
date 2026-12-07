@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ITelegramSource implemented with WTelegramClient (MTProto). Platform-neutral. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Twp.Telegram</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WTelegramClient" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Twp.Telegram.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Twp.Core\Twp.Core.csproj" />
+  </ItemGroup>
+</Project>

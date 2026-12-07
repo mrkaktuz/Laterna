@@ -1,0 +1,81 @@
+# An older public release updates itself to a newer one from GitHub Releases, anonymously,
+# on a clean Windows runner. Started by hand after the newer release is published (not a draft). No secrets.
+name: Public update check
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Installed version (tag without v), e.g. 0.2.0-rc.1'
+        required: true
+      to:
+        description: 'Expected version after the update, e.g. 0.2.0-rc.2'
+        required: true
+
+permissions: {}
+
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Install the older release and let it update itself
+        shell: pwsh
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          foreach ($v in $env:FROM, $env:TO) { if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Bad version: $v" } }
+          if ($env:FROM -eq $env:TO) { throw 'from and to are the same version' }
+          $repo = 'mrkaktuz/Laterna'
+          $zip = "Laterna-$env:FROM-win-x64.zip"
+          $base = "https://github.com/$repo/releases/download/v$env:FROM"
+          # Anonymous downloads, as a user's browser would do (no token).
+          Invoke-WebRequest "$base/$zip" -OutFile $zip
+          Invoke-WebRequest "$base/$zip.sha256" -OutFile "$zip.sha256"
+          $expected = ((Get-Content "$zip.sha256") -split '\s+')[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw 'The downloaded zip does not match its .sha256' }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Laterna'
+          New-Item -ItemType Directory -Force $app | Out-Null
+          Expand-Archive $zip -DestinationPath $app -Force
+          $log = Join-Path $env:LOCALAPPDATA 'Laterna\logs\laterna.log'
+          function WaitLog($pattern, $seconds) {
+            # A regular expression: versions are matched whole ("0.2.0-rc.2" must not match "0.2.0-rc.21").
+            for ($i = 0; $i -lt $seconds; $i++) { if ((Test-Path $log) -and (Select-String -Path $log -Pattern $pattern -Quiet)) { return }; Start-Sleep 1 }
+            Write-Host '----- laterna.log -----'; if (Test-Path $log) { Get-Content $log }; throw "Not in the log after $seconds s: $pattern"
+          }
+          # 1) The first start checks GitHub (never checked before) and downloads the newer release.
+          $p = Start-Process "$app\Laterna.exe" -PassThru
+          $to = [regex]::Escape($env:TO)
+          WaitLog "Update $to downloaded and verified" 300
+          Stop-Process -Id $p.Id -Force; $p.WaitForExit()
+          # 2) The next start installs it and starts it.
+          Start-Process "$app\Laterna.exe"
+          WaitLog "Start Laterna $to[+ ]" 120
+          WaitLog "Running after an update: Laterna $to" 30
+          $pv = (Get-Item "$app\Laterna.exe").VersionInfo.ProductVersion
+          if ($pv -notmatch "^$to(\+|$)") { throw "Laterna.exe is $pv after the update" }
+          for ($i = 0; $i -lt 120 -and (Test-Path "$app\Laterna.old.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$app\Laterna.old.exe") { throw 'Laterna.old.exe is still there' }
+          # Only errors of the update itself fail the job (the app also shows a Telegram sign-in on the runner).
+          if (Select-String -Path $log -Pattern '^\S+ \S+ ERROR .*(update|Update)' -CaseSensitive -Quiet) { Get-Content $log; throw 'Update errors in log' }
+          Get-Content $log
+          Get-Process Laterna -ErrorAction SilentlyContinue | Stop-Process -Force
+
+  # Release provenance: the zip of the newer release has a GitHub attestation of this repository. Separate job:
+  # the update above stays anonymous (no token at all).
+  attestation:
+    runs-on: ubuntu-24.04
+    permissions:
+      attestations: read
+      contents: read
+    steps:
+      - name: Verify the attestation of the newer release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TO: ${{ inputs.to }}
+        run: |
+          [[ "$TO" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Bad version: $TO"; exit 1; }
+          zip="Laterna-$TO-win-x64.zip"
+          curl -fsSL -o "$zip" "https://github.com/mrkaktuz/Laterna/releases/download/v$TO/$zip"
+          gh attestation verify "$zip" --repo mrkaktuz/Laterna --signer-workflow mrkaktuz/Laterna/.github/workflows/ci.yml

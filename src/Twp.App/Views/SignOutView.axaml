@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Twp.App.Controls"
+             x:Class="Twp.App.Views.SignOutView">
+  <!-- Sign out: in a window on Windows, a modal card on a phone. -->
+  <!-- 4f (confirm) → 4g (signing out, up to 15 s) → 4h (session file not deleted) -->
+  <StackPanel Margin="24" Spacing="12">
+    <Grid ColumnDefinitions="Auto,*">
+      <c:LineIcon x:Name="HeadIcon" Size="20" IsVisible="False" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <TextBlock x:Name="Head" Grid.Column="1" Classes="h2" />
+    </Grid>
+    <TextBlock x:Name="Body" Classes="muted" Margin="0,-6,0,0" AutomationProperties.LiveSetting="Polite" />
+    <Border x:Name="PathBox" Background="{DynamicResource Surface2}" CornerRadius="8" Padding="10,8" IsVisible="False">
+      <SelectableTextBlock x:Name="PathText" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="12" LineHeight="16" TextWrapping="Wrap" />
+    </Border>
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button x:Name="Secondary">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <c:LineIcon x:Name="SecondaryIcon" Data="{StaticResource Icon.folder}" Size="16" IsVisible="False" />
+          <TextBlock x:Name="SecondaryText" />
+        </StackPanel>
+      </Button>
+      <Button x:Name="Primary" Classes="danger" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

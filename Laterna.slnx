@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Twp.App/Twp.App.csproj" />
+    <Project Path="src/Twp.Core/Twp.Core.csproj" />
+    <Project Path="src/Twp.Desktop/Twp.Desktop.csproj" />
+    <Project Path="src/Twp.Telegram/Twp.Telegram.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Twp.App.Tests/Twp.App.Tests.csproj" />
+    <Project Path="tests/Twp.App.UiTests/Twp.App.UiTests.csproj" />
+    <Project Path="tests/Twp.Core.Tests/Twp.Core.Tests.csproj" />
+    <Project Path="tests/Twp.Desktop.Tests/Twp.Desktop.Tests.csproj" />
+    <Project Path="tests/Twp.Telegram.Tests/Twp.Telegram.Tests.csproj" />
+  </Folder>
+</Solution>

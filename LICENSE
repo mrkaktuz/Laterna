@@ -1,0 +1,89 @@
+# Laterna Source-Available License
+
+Version 1.0
+
+Copyright (c) 2026 YYdev (https://yydev.top). All rights reserved.
+
+This is **not** an open source license. The source code is published so that people can read it, audit it and propose improvements. All rights not expressly granted below are reserved by the Licensor.
+
+## 1. Definitions
+
+- **"Licensor"** means the individual author of the Software, who publishes it under the pseudonym "YYdev" (https://yydev.top) and controls the GitHub account that holds the Official Repository, and any successor to the author's rights in the Software.
+- **"Software"** means the source code, documentation, images and other files in the Official Repository, and any Official Build.
+- **"Official Repository"** means https://github.com/mrkaktuz/Laterna.
+- **"Official Build"** means a compiled package of the Software published by the Licensor in the "Releases" section of the Official Repository.
+- **"Contribution"** means a change to the Software submitted as a pull request to the Official Repository.
+- **"You"** means the person or entity exercising rights under this license.
+
+## 2. Using Official Builds
+
+You may download, install and use Official Builds free of charge for any lawful purpose.
+
+## 3. Sharing Official Builds
+
+You may copy and distribute Official Builds, provided that:
+
+1. the files are unmodified and complete, including this license and the third-party notices file;
+2. you do not charge a fee for the Software itself;
+3. you do not state or imply that you are the author, or that the Licensor endorses you or your distribution;
+4. you do not bundle the Official Build with other software that is installed or run without the user's clear choice.
+
+You may not publish the Software or any build of it in any app store or software marketplace (for example Google Play, Apple App Store, Microsoft Store). Only the Licensor may do that.
+
+## 4. Source code: viewing, forking and contributing
+
+You may:
+
+1. view and read the source code;
+2. fork the Official Repository on GitHub, as allowed by GitHub's Terms of Service;
+3. modify the source code and build and run it on your own devices **solely to prepare, test and submit a Contribution** to the Official Repository.
+
+Builds you make from the source code are for testing your Contribution only. You may not distribute, publish, share or offer them to anyone else, and you may not use them as your everyday copy of the Software.
+
+## 5. Restrictions
+
+Except as expressly allowed above, you may not:
+
+1. distribute modified versions of the Software, or builds you made yourself;
+2. publish a fork, or any work based on the Software, as a separate product or service;
+3. attach compiled builds to releases, packages or downloads of a fork;
+4. remove or change copyright, license or third-party notices;
+5. extract or use the Telegram API credentials (api_id, api_hash) or other keys contained in Official Builds in any other software or for any other purpose;
+6. use the Software in breach of the Telegram Terms of Service or the Telegram API Terms of Service.
+
+## 6. Contributions
+
+Contributions are accepted only under the Contributor License Agreement described in CONTRIBUTING.md. Submitting a Contribution does not give you any additional rights to the Software.
+
+## 7. Third-party components
+
+The Software includes third-party components licensed under their own terms, listed in THIRD-PARTY-NOTICES.txt. Nothing in this license limits your rights under those licenses for those components. Any terms of this license that differ from those licenses are offered by the Licensor alone, not by the authors of those components.
+
+## 8. App store copies
+
+Copies obtained from an app store are governed by that store's terms (for example, the Apple Standard EULA) together with this license; where they conflict, the store's terms apply to that copy. Section 3 applies only to Official Builds from the Official Repository.
+
+## 9. Names and trademarks
+
+This license grants no rights to use the name "Laterna", its logo or the Licensor's name, except to truthfully identify the Software. Laterna is an unofficial app and is not affiliated with, endorsed or sponsored by Telegram. "Telegram" is a trademark of its owner.
+
+## 10. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE LICENSOR OR CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING LOSS OF DATA, RESTRICTION OF A TELEGRAM ACCOUNT, OR ANY CONSEQUENCES OF CONTENT DOWNLOADED WITH THE SOFTWARE, ARISING FROM OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+## 11. Termination
+
+If you breach this license, your rights under it end automatically. If you stop the breach and remedy it within 30 days after receiving notice from the Licensor, your rights are reinstated, unless you have breached this license before.
+
+## 12. Governing law
+
+This license is governed by the laws of Ukraine.
+
+## 13. Changes
+
+The Licensor may publish new versions of this license. Each Official Build is covered by the version of the license included with it.
+
+---
+
+Українською, коротко (довідково; юридичну силу має англійський текст):
+офіційні збірки з Releases можна безкоштовно використовувати й вільно поширювати без змін і без плати. Код можна читати, форкати на GitHub і змінювати лише для того, щоб підготувати й перевірити pull request. Поширювати власні збірки, публікувати форки як окремий продукт, викладати застосунок у магазини (це робить лише автор) і використовувати ключі Telegram API з офіційних збірок заборонено. Застосунок неофіційний і з Telegram не пов'язаний.

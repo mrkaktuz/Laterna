@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <VersionPrefix>0.2.0</VersionPrefix>
+    <Product>Laterna</Product>
+    <Company>YYdev</Company>
+    <Copyright>Copyright © 2026 YYdev</Copyright>
+    <!-- Allows building the Windows head on Linux (a Linux dev machine, the CI test job). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Reproducible restores: packages.lock.json per project; CI (CI=true) refuses to change them. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!--
+      One RID set for the shared projects and tests, so `dotnet test`, `dotnet publish -r win-x64` and the Android head
+      restore the same graph and the lock files fit all of them. The Windows head (and its tests) keep win-x64 only,
+      the Android head sets its own. iOS RIDs are added when that head appears.
+    -->
+    <RuntimeIdentifiers>win-x64;android-arm64;android-x64</RuntimeIdentifiers>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

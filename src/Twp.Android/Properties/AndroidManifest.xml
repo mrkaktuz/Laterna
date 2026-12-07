@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/icon" android:supportsRtl="true">
+    <!-- 0.3.6: «Працювати постійно» (off by default) — keeps the process so the wallpapers change on time and after an
+         unlock; no other foreground-service type fits a wallpaper schedule, hence specialUse with its subtype. -->
+    <!-- The one activity is declared here, whole (a template's element replaces what [Activity]
+         would make). No screenOrientation here: the system reads a manifest resource without the screen's width (CI: a tablet
+         started in landscape asked for portrait), so the code asks for it before the window — a phone portrait, a tablet the
+         system's, a foldable kept right on every change. A turn, a split screen or a foldable changes the window, not
+         the activity. singleTask: one shared UI lives in one activity (0.3.6). -->
+    <activity android:name="yydev.laterna.MainActivity" android:exported="true" android:icon="@mipmap/icon" android:theme="@style/TwpTheme"
+              android:launchMode="singleTask"
+              android:configChanges="density|orientation|screenSize|uiMode|screenLayout|smallestScreenSize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <service android:name="yydev.laterna.KeepAliveService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Changes the wallpaper on the person's schedule and right after an unlock; turned on by the person in Settings, off by default." />
+    </service>
+  </application>
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- WallpaperManager (a normal permission, granted at install; no storage permission) -->
+  <uses-permission android:name="android.permission.SET_WALLPAPER" />
+  <!-- The background jobs are kept over a reboot (JobInfo.setPersisted; a normal permission); 0.3.6: the boot receiver arms the rotation alarm again and starts «Працювати постійно» if it is on -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- 0.3.0: self-update — the downloaded, checked APK goes to the system's installer ("Install unknown apps" for Laterna) -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- 0.3.1: local notifications (new version / new wallpapers), asked only in context (the offer card or a switch). -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- 0.3.5: the background download as an ongoing notification (a dataSync foreground service, only while pictures come) -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <!-- 0.3.6: «Працювати постійно» (specialUse foreground service) and «Без обмежень батареї» (Android's own dialog) -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+</manifest>

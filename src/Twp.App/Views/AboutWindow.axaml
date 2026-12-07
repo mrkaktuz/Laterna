@@ -1,0 +1,9 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Twp.App.Controls"
+        x:Class="Twp.App.Views.AboutWindow"
+        Width="440" Height="600" CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Icon="avares://Twp.App/Assets/app.ico">
+  <!-- The content is AboutView (shared with the phone), set in code. -->
+</Window>

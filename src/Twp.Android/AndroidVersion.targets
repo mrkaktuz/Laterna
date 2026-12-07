@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    Android needs a growing whole number (versionCode) next to the version text. From the build's Version (CI passes the
+    tag's version split into VersionPrefix / VersionSuffix; -p:Version=… works too):
+    MAJOR·1000000 + MINOR·10000 + PATCH·100 + (rc number 1–98 | 99 for a release and its -beta / -dev builds | 0 for any
+    other build). So 0.2.0-rc.4 = 20004 < 0.2.0 = 20099 < 0.2.1-rc.1 = 20101; 0.3.5-dev = 0.3.5-beta = 0.3.5 = 30599. A build without a suffix is a release only with
+    TwpAndroidRelease=true; otherwise (a local test build) it gets 0, so a CI test APK (also 0) installs over it.
+  -->
+  <PropertyGroup>
+    <!-- The SDK composes Version from VersionPrefix / VersionSuffix only in its targets, after this file. -->
+    <_TwpFull>$(Version)</_TwpFull>
+    <_TwpFull Condition="'$(_TwpFull)' == ''">$(VersionPrefix)</_TwpFull>
+    <_TwpFull Condition="'$(Version)' == '' and '$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</_TwpFull>
+    <_TwpV>$([System.Text.RegularExpressions.Regex]::Match('$(_TwpFull)', '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?').Value)</_TwpV>
+    <_TwpMajor>$([System.Text.RegularExpressions.Regex]::Match('$(_TwpV)', '^\d+').Value)</_TwpMajor>
+    <_TwpMinor>$([System.Text.RegularExpressions.Regex]::Match('$(_TwpV)', '(?&lt;=^\d+\.)\d+').Value)</_TwpMinor>
+    <_TwpPatch>$([System.Text.RegularExpressions.Regex]::Match('$(_TwpV)', '(?&lt;=^\d+\.\d+\.)\d+').Value)</_TwpPatch>
+    <_TwpSuffix>$([System.Text.RegularExpressions.Regex]::Match('$(_TwpV)', '(?&lt;=-).+$').Value)</_TwpSuffix>
+    <_TwpPre>0</_TwpPre>
+    <_TwpPre Condition="'$(_TwpSuffix)' == '' and '$(TwpAndroidRelease)' == 'true'">99</_TwpPre>
+    <_TwpPre Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_TwpSuffix)', '^rc\.([1-9]|[1-8][0-9]|9[0-8])$'))">$([System.Text.RegularExpressions.Regex]::Match('$(_TwpSuffix)', '\d+').Value)</_TwpPre>
+    <!-- 0.3.0: a channel (-beta / -dev) is the same code as the release of its version: the same versionCode, so a stable
+         build installs over a beta one of the same X.Y.Z. -->
+    <_TwpPre Condition="'$(_TwpSuffix)' == 'beta' or '$(_TwpSuffix)' == 'dev'">99</_TwpPre>
+    <ApplicationDisplayVersion>$(_TwpV)</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(_TwpMajor)' != ''">$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($(_TwpMajor), 1000000)), $([MSBuild]::Multiply($(_TwpMinor), 10000)))), $([MSBuild]::Add($([MSBuild]::Multiply($(_TwpPatch), 100)), $(_TwpPre)))))</ApplicationVersion>
+  </PropertyGroup>
+  <Target Name="TwpCheckAndroidVersion" BeforeTargets="Build">
+    <Error Condition="'$(_TwpMajor)' == ''" Text="Laterna: cannot read the version from '$(_TwpFull)' (need X.Y.Z[-suffix])." />
+    <Error Condition="$(_TwpSuffix.StartsWith('rc')) and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(_TwpSuffix)', '^rc\.([1-9]|[1-8][0-9]|9[0-8])$'))"
+           Text="Laterna: '$(_TwpSuffix)' — release candidates are rc.1 … rc.98 (99 in the versionCode is the release)." />
+  </Target>
+</Project>
