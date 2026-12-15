@@ -18,9 +18,9 @@
       },
       "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "u0WnRcZgBZYHlVFpbe/3Adpmb9rmNJ8/fmEwqc/xjB7fFppq+gfaLJd3Sdaw+J02zV0eP/T9dneQ3Dv5jWw6bw=="
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "Q9Ipt6b/cL2Kf6bxu432xjUUccvzBcsUq/4Ki8a+ZcDvs2Vz4U4jmVzt/iOKfFooEXmiLS4NQPgp/GmOny8y/Q=="
       },
       "System.Security.Cryptography.ProtectedData": {
         "type": "Direct",
@@ -187,8 +187,8 @@
           "Avalonia.Fonts.Inter": "[12.1.6, )",
           "Avalonia.Themes.Fluent": "[12.1.6, )",
           "QRCoder": "[1.8.1, )",
-          "Twp.Core": "[0.1.0, )",
-          "Twp.Telegram": "[0.1.0, )"
+          "Twp.Core": "[0.2.0, )",
+          "Twp.Telegram": "[0.2.0, )"
         }
       },
       "twp.core": {
@@ -197,7 +197,7 @@
       "twp.telegram": {
         "type": "Project",
         "dependencies": {
-          "Twp.Core": "[0.1.0, )",
+          "Twp.Core": "[0.2.0, )",
           "WTelegramClient": "[4.4.11, )"
         }
       },
