@@ -42,8 +42,8 @@ internal sealed partial class WindowsWallpaperSetter : IWallpaperSetter
 
     public bool SupportsFit => true;
 
-    /// <summary>The way Windows is told: Fill / Stretch as they are; "Fit" is made here and shown as Fill.</summary>
-    internal static WallpaperFit Placement(WallpaperFit fit) => fit is WallpaperFit.Stretch ? WallpaperFit.Stretch : WallpaperFit.Fill;
+    /// <summary>The way Windows is told: Fill / Stretch / Tile / Center as they are (0.4.1: Tile and Center too); "Fit" is made here and shown as Fill.</summary>
+    internal static WallpaperFit Placement(WallpaperFit fit) => fit is WallpaperFit.Stretch or WallpaperFit.Tile ? fit : WallpaperFit.Fill; // Center: made here (the blur around)
 
     /// <summary>Registry values for a position (HKCU\Control Panel\Desktop: WallpaperStyle, TileWallpaper), as Windows 11 sets them.</summary>
     internal static (string Style, string Tile) StyleOf(WallpaperFit fit) => fit switch
@@ -68,6 +68,7 @@ internal sealed partial class WindowsWallpaperSetter : IWallpaperSetter
     /// </summary>
     public LockRefusal? LockFailure { get => Volatile.Read(ref _lockFailure); private set => Volatile.Write(ref _lockFailure, value); }
     private LockRefusal? _lockFailure;
+    private int _lockGen;
 
     /// <summary>A refusal of the lock screen: when and why (an exception name and HRESULT).</summary>
     public sealed record LockRefusal(DateTimeOffset At, string Reason);
@@ -106,7 +107,7 @@ internal sealed partial class WindowsWallpaperSetter : IWallpaperSetter
         {
             if (screen is WallpaperScreen.Home or WallpaperScreen.Both)
             {
-                var full = fit == WallpaperFit.Fit && _readyDir is not null ? MakeReady(source, _readyDir, WindowsMonitors.Primary(), fit) ?? source : source;
+                var full = fit is WallpaperFit.Fit or WallpaperFit.Center && _readyDir is not null ? MakeReady(source, _readyDir, WindowsMonitors.Primary(), fit) ?? source : source;
                 Give(full, StyleOf(Placement(fit)));
             }
             if (screen == WallpaperScreen.Lock) await SetLockAsync(source, fit, ct);
@@ -132,9 +133,14 @@ internal sealed partial class WindowsWallpaperSetter : IWallpaperSetter
     {
         if (_readyDir is null || WindowsLockScreen.PolicyBlocks()) throw new NotSupportedException("The lock screen cannot be changed on this PC.");
         // Always a JPEG made here (never the original from Telegram into the sign-in screen's decoder), at the main monitor.
-        var file = MakeReady(source, _readyDir, WindowsMonitors.Primary(), fit is WallpaperFit.Fit or WallpaperFit.Stretch ? fit : WallpaperFit.Fill)
+        var file = MakeReady(source, _readyDir, WindowsMonitors.Primary(), fit is WallpaperFit.Fit or WallpaperFit.Stretch or WallpaperFit.Center ? fit : WallpaperFit.Fill)
             ?? throw new InvalidDataException("The lock screen picture could not be made.");
-        await WindowsLockScreen.SetAsync(file, ct).ConfigureAwait(false);
+        // Right after a sleep Windows may time out on the lock screen: one more try after a short pause (a newer picture
+        // meanwhile → that one goes instead).
+        var gen = Interlocked.Increment(ref _lockGen);
+        await Twp.Core.Platform.RetryOnce.RunAsync(() => WindowsLockScreen.SetAsync(file, ct),
+            () => Volatile.Read(ref _lockGen) == gen, ct: ct).ConfigureAwait(false);
+        if (Volatile.Read(ref _lockGen) != gen) return;
         _lastLock = Path.GetFullPath(file);
         _lockOrigin = _lastLock; // Windows names this file now (the spike); the background read only checks it
         LockFailure = null;
@@ -157,6 +163,7 @@ internal sealed partial class WindowsWallpaperSetter : IWallpaperSetter
 
     private void Give(string full, (string Style, string Tile) style)
     {
+        WindowsDesktopMode.ToPicture(); // 0.4.1: Laterna manages the background as "Picture"
         using (var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop", writable: true))
         {
             key.SetValue("WallpaperStyle", style.Style);
@@ -185,8 +192,9 @@ internal sealed partial class WindowsWallpaperSetter : IWallpaperSetter
     internal static string? MakeReady(string source, string readyDir, (int W, int H) frame, WallpaperFit fit)
     {
         var stretch = fit == WallpaperFit.Stretch;
-        var fill = fit is not (WallpaperFit.Fit or WallpaperFit.Stretch);
-        var name = $"{(stretch ? "stretch" : fill ? "fill" : "fit")}-{Path.GetFileNameWithoutExtension(source)}-{frame.W}x{frame.H}-{File.GetLastWriteTimeUtc(source).Ticks:x}.jpg";
+        var center = fit == WallpaperFit.Center;
+        var fill = fit is not (WallpaperFit.Fit or WallpaperFit.Stretch or WallpaperFit.Center);
+        var name = $"{(stretch ? "stretch" : center ? "center" : fill ? "fill" : "fit")}-{Path.GetFileNameWithoutExtension(source)}-{frame.W}x{frame.H}-{File.GetLastWriteTimeUtc(source).Ticks:x}.jpg";
         var ready = Path.Combine(readyDir, name);
         if (File.Exists(ready)) return ready;
         DecodeGate.Wait();
@@ -219,7 +227,9 @@ internal sealed partial class WindowsWallpaperSetter : IWallpaperSetter
                     var crop = WallpaperLayout.FillCrop(picture.Width, picture.Height, frame.W, frame.H);
                     using (var behind = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(Blur(frame), Blur(frame)), ColorFilter = SKColorFilter.CreateBlendMode(new SKColor(0, 0, 0, 90), SKBlendMode.SrcOver) })
                         canvas.DrawImage(image, SKRect.Create(crop.X, crop.Y, crop.Width, crop.Height), SKRect.Create(0, 0, frame.W, frame.H), sampling, behind);
-                    var r = WallpaperLayout.FitRect(picture.Width, picture.Height, frame.W, frame.H);
+                    // "Fit": the whole picture; "Center" (0.4.1): at its own size, cut past the frame's edges.
+                    var r = center ? WallpaperLayout.CenterRect(picture.Width, picture.Height, frame.W, frame.H)
+                        : WallpaperLayout.FitRect(picture.Width, picture.Height, frame.W, frame.H);
                     canvas.DrawImage(image, SKRect.Create(r.X, r.Y, r.Width, r.Height), sampling);
                 }
             }

@@ -260,6 +260,7 @@ internal sealed partial class PhoneUi
         view.ChannelsRequested += () => Shell.SwitchTab(NavTab.Channels);
         view.InstallRequested += () => _ = InstallUpdateAsync();
         view.ReleasePageRequested += version => _app.Host.OpenUrl(Twp.Core.Update.Updater.ReleasePage(version));
+        view.CacheResetRequested += ResetCacheFolder;
         PhonePage? page = null;
         page = new PhonePage
         {
@@ -288,6 +289,8 @@ internal sealed partial class PhoneUi
     {
         var handle = new Border { Width = 36, Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 8, 0, 12), HorizontalAlignment = HorizontalAlignment.Center };
         handle[!Border.BackgroundProperty] = handle.GetResourceObservable("BorderStrong").ToBinding();
+        // Windows 0.4.1: a dialog has no handle (21.1); the title starts at the dialog's own padding.
+        if (_app.Host.WindowLayout) { handle.IsVisible = false; handle.Margin = new Thickness(0, 8, 0, 0); }
         var head = new StackPanel { Children = { handle, new TextBlock { Name = "SheetTitle", Text = title, FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap } } };
         if (sub is not null) head.Children.Add(new TextBlock { Text = sub, FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Classes = { "muted" } });
         var scroll = new ScrollViewer { Name = "SheetScroll", Content = content, Margin = new Thickness(0, 12, 0, 0), HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };

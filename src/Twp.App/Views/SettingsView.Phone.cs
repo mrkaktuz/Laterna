@@ -230,8 +230,9 @@ public partial class SettingsView
             autostart.Margin = default;
             content.MaxWidth = 640;
             content.HorizontalAlignment = HorizontalAlignment.Center;
+            content.Children.Add(CacheGoneSlot()); // Windows 0.4.1: the cache folder's drive is gone
             content.Children.Add(Group("gs.dl", first: true, sync, cache, DiskCard()));
-            content.Children.Add(Group("gs.app", first: false, lang, theme, autostart, autoUpdate, KeysSection, aboutList));
+            content.Children.Add(Group("gs.app", first: false, lang, theme, autostart, DesktopMenuRow(), autoUpdate, KeysSection, aboutList));
             content.Children.Add(_diagnostics = DiagnosticsGroup());
             return;
         }
@@ -489,6 +490,7 @@ public partial class SettingsView
         grid.Children.AddRange([texts, clear]);
         var limit = _app.Engine.Settings.CacheLimitGb * (double)(1L << 30);
         var rows = new StackPanel { Spacing = 8, Children = { grid } };
+        rows.Children.Add(CacheFolderRow(clear)); // Windows 0.4.1: «Тека кешу»
         if (free is { } f && f + _app.Engine.PicturesBytes() < limit)
         {
             var low = new TextBlock { Name = "CacheLow", Text = T.Get("win.cacheLow", ("disk", disk), ("free", GbText(free)), ("limit", _app.Engine.Settings.CacheLimitGb)),
@@ -500,6 +502,32 @@ public partial class SettingsView
         card[!Border.BackgroundProperty] = this.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = this.GetResourceObservable("Border").ToBinding();
         return card;
+    }
+
+    /// <summary>
+    /// Windows 0.4.1: «Пункт «Наступна шпалера» в меню робочого столу» — applied at once (the registry entry written or
+    /// removed); refused by Windows — the switch goes back.
+    /// </summary>
+    private Control DesktopMenuRow()
+    {
+        var text = new TextBlock { Text = T.Get("win.ctxMenu"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var toggle = new ToggleSwitch { Name = "DesktopMenuSwitch", OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center,
+            IsChecked = _app.Host.DesktopMenu?.IsEnabled == true };
+        Avalonia.Automation.AutomationProperties.SetName(toggle, text.Text);
+        var reverting = false;
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            if (reverting) return;
+            if (_app.SetDesktopMenu(toggle.IsChecked == true)) return;
+            reverting = true;
+            toggle.IsChecked = _app.Host.DesktopMenu?.IsEnabled == true;
+            reverting = false;
+            ToastRequested?.Invoke(T.Get("win.setFail"));
+        };
+        var grid = new Grid { Name = "DesktopMenuRow", ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 56, ColumnSpacing = 12, IsVisible = _app.Host.DesktopMenu is not null };
+        Grid.SetColumn(toggle, 1);
+        grid.Children.AddRange([text, toggle]);
+        return grid;
     }
 
     /// <summary>Renders: the free space as if the disk were this full.</summary>

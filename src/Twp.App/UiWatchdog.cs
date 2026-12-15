@@ -42,22 +42,38 @@ internal sealed class UiWatchdog : IDisposable
             // Not while the app is in the background (Android may freeze the process: no false "did not answer").
             if (!Foreground()) { token.WaitHandle.WaitOne(Period * 5); continue; }
             var answered = new ManualResetEventSlim();
-            var asked = Environment.TickCount64;
+            var asked = Now();
             try { Dispatcher.UIThread.Post(answered.Set, DispatcherPriority.Send); }
             catch (Exception) { return; }
             if (!answered.Wait(Threshold, token))
             {
+                // 0.4.1: a wait that took far longer than it asked for is the computer asleep (every thread stopped),
+                // not the UI blocked — no "did not answer" for a night's sleep.
+                var slept = Now() - asked > SleepFactor * (long)Threshold.TotalMilliseconds;
                 string state;
                 try { state = _what(); } catch (Exception ex) { state = ex.GetType().Name; }
                 // Waits for the UI to come back to say how long it was.
                 var wentAway = false;
-                while (!answered.Wait(Period, token)) wentAway |= !Foreground();
-                var ms = Environment.TickCount64 - asked;
-                if (!wentAway && Foreground()) _log($"The UI did not answer for {ms / 1000.0:0.0} s ({state}).");
+                while (true)
+                {
+                    var before = Now();
+                    if (answered.Wait(Period, token)) break;
+                    wentAway |= !Foreground();
+                    slept |= Now() - before > SleepFactor * (long)Period.TotalMilliseconds;
+                }
+                var ms = Now() - asked;
+                if (slept) AppLog.Info($"The computer slept (the UI answered after {ms / 1000.0:0} s).");
+                else if (!wentAway && Foreground()) _log($"The UI did not answer for {ms / 1000.0:0.0} s ({state}).");
             }
             token.WaitHandle.WaitOne(Period);
         }
     }
+
+    /// <summary>A wait that lasted more than this many times what it asked for: the computer slept meanwhile.</summary>
+    private const long SleepFactor = 10;
+
+    /// <summary>Milliseconds of the clock the waits are measured by (tests: a clock that jumps, as after a sleep).</summary>
+    internal static Func<long> Now { get; set; } = () => Environment.TickCount64;
 
     /// <summary>Whether the app is on screen (tests: always).</summary>
     internal static Func<bool> Foreground { get; set; } = () => AppForeground.IsOn;

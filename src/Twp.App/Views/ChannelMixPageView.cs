@@ -23,6 +23,10 @@ public sealed class ChannelMixPageView : UserControl
     private readonly Grid _info = new() { Name = "ChannelInfo", ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(16, 0, 8, 0), MinHeight = 56 };
     private readonly TextBlock _counter = new() { Name = "ChannelInMixes", FontSize = 12, LineHeight = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly Button _delete = new() { Name = "ChannelDelete", Classes = { "ghost" }, Width = double.NaN, MinHeight = 44, Padding = new Thickness(12, 0) };
+    private StackPanel _albumBar = null!;
+
+    /// <summary>0.4.1: the page's own header carries the open album («←» + its name) — a narrow window, the phone.</summary>
+    internal Func<bool>? AlbumInHeader { get; set; }
     private readonly Grid _hint = new() { Name = "SelectHint", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(16, 0, 16, 8) };
     private readonly Grid _selBar = new() { Name = "SelectionBar", ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 56 };
     private readonly TextBlock _selCount = new() { Name = "SelectionCount", FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -46,7 +50,15 @@ public sealed class ChannelMixPageView : UserControl
         };
         Gallery.Albums = true; // as on rc.13's channel page: a post's pictures as one album tile
         // ⋮ of the page: "Select several" (the same as a long press).
-        var at = new TextBlock { Text = "@" + channel, FontSize = 12, LineHeight = 16, Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis };
+        // 0.4.1: @username opens the channel in Telegram (t.me) — the browser or Telegram Desktop / the app.
+        var atText = new TextBlock { Text = "@" + channel, FontSize = 13, LineHeight = 18, FontWeight = FontWeight.Medium, TextDecorations = Avalonia.Media.TextDecorations.Underline,
+            TextTrimming = TextTrimming.CharacterEllipsis };
+        var at = new Button { Name = "ChannelLink", Classes = { "link" }, Content = atText, HorizontalAlignment = HorizontalAlignment.Left, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            // The phone: a zone of 44 without a taller row — mostly downwards, over the counter's line (not a control).
+            Padding = app.Host.WindowLayout ? default : new Thickness(0, 4, 0, 22), Margin = app.Host.WindowLayout ? default : new Thickness(0, -4, 0, -22) };
+        Avalonia.Automation.AutomationProperties.SetName(at, T.Get("ch.linkName", ("channel", channel)));
+        if (app.Host.WindowLayout) ToolTip.SetTip(at, T.Get("ch.linkTip", ("channel", channel)));
+        at.Click += (_, _) => app.Host.OpenUrl(new Uri($"https://t.me/{Uri.EscapeDataString(channel)}"));
         var counterRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4 };
         Grid.SetColumn(_counter, 1);
         counterRow.Children.AddRange([MixUi.Icon("Icon.layers", 16, "Accent"), _counter]);
@@ -63,7 +75,9 @@ public sealed class ChannelMixPageView : UserControl
         _hint.Children.AddRange([MixUi.Icon("Icon.info", 16, "Muted"), hintText]);
         _hint.IsVisible = _hintWanted = hint;
         // 0.3.1: «Колір ▾ | Орієнтація ▾ | Альбоми / Кожна».
-        Strip = new FilterStrip(albums: true);
+        // 0.4.1: the pictures of this device first — landscape on Windows and a tablet, portrait on a phone (not kept).
+        Strip = new FilterStrip(albums: true, Twp.Core.Settings.TwpSettings.PlatformOrientation);
+        Gallery.StartWithOrientation(Strip.Orientation);
         Strip.Changed += () =>
         {
             // The colour only while chosen (the gallery then never appends a page past the filter).
@@ -97,20 +111,54 @@ public sealed class ChannelMixPageView : UserControl
         _footer[!Border.BackgroundProperty] = _footer.GetResourceObservable("Bg").ToBinding();
         _footer[!Border.BorderBrushProperty] = _footer.GetResourceObservable("Border").ToBinding();
 
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto") };
+        // 0.4.1: an open album says so and has its way back to the channel's posts (Esc, Alt+←, the mouse's back too).
+        var albumBack = new Button { Name = "AlbumBack", Classes = { "ghost" }, Width = 44, Height = 44, Margin = new Thickness(-10, 0, 0, 0), Content = MixUi.Icon("Icon.back", 20, "Text") };
+        ((Control)albumBack.Content).HorizontalAlignment = HorizontalAlignment.Center;
+        var backName = T.Get("win.kbTip", ("label", T.Get("alb.back")), ("keys", "Esc"));
+        Avalonia.Automation.AutomationProperties.SetName(albumBack, T.Get("alb.back"));
+        ToolTip.SetTip(albumBack, backName);
+        ToolTip.SetPlacement(albumBack, PlacementMode.Right);
+        albumBack.Click += (_, _) => Gallery.CloseAlbum();
+        var albumTitle = new TextBlock { FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
+        var albumPost = MixUi.Muted("");
+        albumPost.Margin = new Thickness(46, -6, 0, 12);
+        var albumRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), MinHeight = 48 };
+        Grid.SetColumn(albumTitle, 1);
+        albumRow.Children.AddRange([albumBack, albumTitle]);
+        _albumBar = new StackPanel { Name = "AlbumBar", Margin = new Thickness(16, 0, 16, 0), IsVisible = false, Children = { albumRow, albumPost } };
+        Gallery.AlbumChanged += () =>
+        {
+            var open = Gallery.OpenAlbumImages;
+            _albumBar.IsVisible = open is not null;
+            // A narrow window, the phone: «←» and the album's name are the page's header; here only the post's line.
+            var inHeader = AlbumInHeader?.Invoke() ?? false;
+            albumRow.IsVisible = !inHeader;
+            albumPost.Margin = inHeader ? new Thickness(0, 8, 0, 12) : new Thickness(46, -6, 0, 12);
+            if (open is { Count: > 0 } images)
+            {
+                albumTitle.Text = T.Get("alb.title", ("n", images.Count));
+                var first = images[0];
+                albumPost.Text = T.Get("gal.viewPost", ("post", first.MessageId), ("date", first.Date.ToLocalTime().ToString("d", T.Culture)));
+            }
+            Strip.IsVisible = open is null;                                   // one post: no filters
+            _hint.IsVisible = open is null && _hintWanted && !Selecting;
+        };
+
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*,Auto") };
         var infoBox = new StackPanel { Children = { _info } };
         Grid.SetRow(infoBox, 1);
         Grid.SetRow(_hint, 2);
         Grid.SetRow(Strip, 3);
-        Grid.SetRow(Gallery, 4);
-        Grid.SetRow(_footer, 5);
-        root.Children.AddRange([_selBarHost, infoBox, _hint, Strip, Gallery, _footer]);
+        Grid.SetRow(_albumBar, 4);
+        Grid.SetRow(Gallery, 5);
+        Grid.SetRow(_footer, 6);
+        root.Children.AddRange([_selBarHost, infoBox, _hint, Strip, _albumBar, Gallery, _footer]);
         Content = root;
         Gallery.SelectionModeChanged += on =>
         {
             _selBarHost.IsVisible = _footer.IsVisible = on;
             _info.IsVisible = !on;
-            _hint.IsVisible = !on && _hintWanted; // 0.3.5: back once the choosing ends (the tips stay)
+            _hint.IsVisible = !on && _hintWanted && !Gallery.AlbumOpen; // 0.3.5: back once the choosing ends (the tips stay)
             SelectionChanged?.Invoke(on);
             UpdateSelection();
         };

@@ -113,13 +113,17 @@ internal sealed partial class PhoneUi
             ShowMenu(dots, items, 240, highlight: false, "ChannelMenuCard");
             MixMenuForTests = items;
         };
+        bool AlbumInHeader() => !_app.Host.WindowLayout || !Shell.SplitShown;
+        view.AlbumInHeader = AlbumInHeader;
         var opened = false;
         PhonePage? page = null;
         page = new PhonePage
         {
             Detail = true, // beside its list on a wide window
             Content = view,
-            Title = () => _app.Engine.TitleOf(channel) is { Length: > 0 } t ? t : "@" + channel,
+            // 0.4.1: an open album names the header in a narrow window and on the phone (its «←» closes it).
+            Title = () => gallery.OpenAlbumImages is { Count: > 0 } album && AlbumInHeader() ? T.Get("alb.title", ("n", album.Count))
+                : _app.Engine.TitleOf(channel) is { Length: > 0 } t ? t : "@" + channel,
             Actions = dots,
             // While choosing: the page's bar is the choice's own (and the tabs give way to "Add to mix…").
             BarHidden = () => gallery.PhoneViewerOpen || view.Selecting,

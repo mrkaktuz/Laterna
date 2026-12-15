@@ -1,3 +1,4 @@
+using Twp.Core.Abstractions;
 using Avalonia.Controls;
 using Twp.App.Views;
 using Twp.Core.Mixes;
@@ -24,14 +25,15 @@ public class DesktopW2RenderTests
     internal static int LockSettingsOpened;
     internal static GalleryTelegram? Source;
     internal static int SaveAsCalls;
+    internal static readonly List<Uri> OpenedUrls = [];
 
-    internal static (AppController App, PhoneUi Ui, DesktopWindow Win) Desktop(string dir, int width, int height, int count = 30)
+    internal static (AppController App, PhoneUi Ui, DesktopWindow Win) Desktop(string dir, int width, int height, int count = 30, IAutoStart? autoStart = null, IDesktopMenu? desktopMenu = null)
     {
         GalleryTelegram.MakeImage();
         LockBlocked = false;
         LockSettingsOpened = 0;
         SaveAsCalls = 0;
-        var app = Fakes.Controller(dir, screens: true, windowLayout: true, lockBlocked: () => LockBlocked, openLockSettings: () => LockSettingsOpened++, saveAs: (_, _, _) => { Interlocked.Increment(ref SaveAsCalls); return Task.FromResult<bool?>(null); });
+        var app = Fakes.Controller(dir, screens: true, windowLayout: true, lockBlocked: () => LockBlocked, openLockSettings: () => LockSettingsOpened++, saveAs: (_, _, _) => { Interlocked.Increment(ref SaveAsCalls); return Task.FromResult<bool?>(null); }, autoStart: autoStart, desktopMenu: desktopMenu, openUrl: u => { lock (OpenedUrls) OpenedUrls.Add(u); });
         var tg = Source = new GalleryTelegram();
         foreach (var id in new[] { 30, 25 }) tg.Mono.Add(("vizualhub", id));
         tg.Channels["vizualhub"] = new() { Count = count };

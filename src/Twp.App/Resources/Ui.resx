@@ -24,6 +24,7 @@
   <data name="about_title" xml:space="preserve"><value>About {app}</value></data>
   <data name="about_version" xml:space="preserve"><value>Version {version}</value></data>
   <data name="alb_albums" xml:space="preserve"><value>Albums</value></data>
+  <data name="alb_back" xml:space="preserve"><value>Back to channel posts</value></data>
   <data name="alb_each" xml:space="preserve"><value>One by one</value></data>
   <data name="alb_name" xml:space="preserve"><value>Album: {n} pictures</value></data>
   <data name="alb_partial" xml:space="preserve"><value>{m} of {n} selected</value></data>
@@ -68,6 +69,8 @@
   <data name="ch_inMixes_many" xml:space="preserve"><value>{n} pictures in {mixes}</value></data>
   <data name="ch_inMixes_other" xml:space="preserve"><value>{n} pictures in {mixes}</value></data>
   <data name="ch_inMixes0" xml:space="preserve"><value>Not in any mix yet</value></data>
+  <data name="ch_linkName" xml:space="preserve"><value>@{channel} in Telegram</value></data>
+  <data name="ch_linkTip" xml:space="preserve"><value>Open t.me/{channel}</value></data>
   <data name="ch_mixesGen_one" xml:space="preserve"><value>{n} mix</value></data>
   <data name="ch_mixesGen_few" xml:space="preserve"><value>{n} mixes</value></data>
   <data name="ch_mixesGen_many" xml:space="preserve"><value>{n} mixes</value></data>
@@ -108,6 +111,10 @@
   <data name="chp_clearTitle" xml:space="preserve"><value>Clear all ticks in @{channel}?</value></data>
   <data name="chp_delete" xml:space="preserve"><value>Remove</value></data>
   <data name="chp_deleteLast" xml:space="preserve"><value>This is the only channel. Add another one before removing it.</value></data>
+  <data name="chp_floodMore" xml:space="preserve"><value>Telegram asks to wait — I’ll carry on in {s} s</value></data>
+  <data name="chp_floodMoreTime" xml:space="preserve"><value>Telegram asks to wait — I’ll carry on at {time}</value></data>
+  <data name="chp_floodS" xml:space="preserve"><value>Too many requests in a short time. I’ll carry on by myself in {s} s.</value></data>
+  <data name="chp_floodTime" xml:space="preserve"><value>Too many requests in a short time. I’ll carry on by myself at {time}.</value></data>
   <data name="chp_gallery" xml:space="preserve"><value>Channel pictures</value></data>
   <data name="chp_hiddenCount" xml:space="preserve"><value>{n} hidden</value></data>
   <data name="chp_menuNote" xml:space="preserve"><value>“Select all” and “Invert” work on downloaded pictures that pass the filter, not on hidden ones. “Clear all” removes every tick in the channel.</value></data>
@@ -116,6 +123,7 @@
   <data name="chp_mode_word" xml:space="preserve"><value>By word</value></data>
   <data name="chp_newCount" xml:space="preserve"><value>newest</value></data>
   <data name="chp_noCaptions" xml:space="preserve"><value>Posts in this channel have no captions — I can’t find anything by word.</value></data>
+  <data name="chp_noWalls" xml:space="preserve"><value>@{channel} has nothing fit for wallpaper yet — only banners and small pictures.</value></data>
   <data name="chp_notFoundBody" xml:space="preserve"><value>Channel not found: it was deleted, renamed or made private. No new pictures will come from it.</value></data>
   <data name="chp_offHelp" xml:space="preserve"><value>The channel is off: I don’t update it or take anything from it. Your choice is kept.</value></data>
   <data name="chp_on" xml:space="preserve"><value>Take from this channel</value></data>
@@ -213,6 +221,11 @@
   <data name="first_settings" xml:space="preserve"><value>Settings</value></data>
   <data name="first_title" xml:space="preserve"><value>Done! Setting your first wallpaper</value></data>
   <data name="first_titlePhone" xml:space="preserve"><value>First wallpaper</value></data>
+  <data name="fit_exCur" xml:space="preserve"><value>On the desktop now</value></data>
+  <data name="fit_exCurLock" xml:space="preserve"><value>On the lock screen now</value></data>
+  <data name="fit_exFirst" xml:space="preserve"><value>First picture in the mix</value></data>
+  <data name="fit_exName" xml:space="preserve"><value>Preview: {mode}</value></data>
+  <data name="fit_exScheme" xml:space="preserve"><value>Diagram: the mix has no pictures yet</value></data>
   <data name="fit_note" xml:space="preserve"><value>For pictures a screen takes from this mix. The current one is reset right away.</value></data>
   <data name="fl_big" xml:space="preserve"><value>@{channel}: a large picture, {done} of {total} MB</value></data>
   <data name="fl_body" xml:space="preserve"><value>I’m taking the first 25 pictures from each channel and getting them ready for the screen. The rest will download in the background — then everything runs smoothly.</value></data>
@@ -685,12 +698,16 @@
   <data name="set_fit_tile" xml:space="preserve"><value>Tile</value></data>
   <data name="set_fit_tileHelp" xml:space="preserve"><value>Repeated as tiles at original size</value></data>
   <data name="set_fitP" xml:space="preserve"><value>How to fit</value></data>
+  <data name="set_fitP_center" xml:space="preserve"><value>Center</value></data>
+  <data name="set_fitP_centerHelp" xml:space="preserve"><value>The picture at its real size in the middle. A bigger one is cropped at the edges; around a smaller one — a blurred copy of it.</value></data>
   <data name="set_fitP_fill" xml:space="preserve"><value>Fill</value></data>
   <data name="set_fitP_fillHelp" xml:space="preserve"><value>Fills the screen. What doesn’t fit is cropped at the edges; the centre stays.</value></data>
   <data name="set_fitP_fit" xml:space="preserve"><value>Fit</value></data>
   <data name="set_fitP_fitHelp" xml:space="preserve"><value>Shows the whole picture. The empty bands get a blurred copy of it.</value></data>
   <data name="set_fitP_stretch" xml:space="preserve"><value>Stretch</value></data>
   <data name="set_fitP_stretchHelp" xml:space="preserve"><value>Fills the screen without cropping. Proportions aren’t kept.</value></data>
+  <data name="set_fitP_tile" xml:space="preserve"><value>Tile</value></data>
+  <data name="set_fitP_tileHelp" xml:space="preserve"><value>The picture at its real size, repeated as tiles from the top-left corner.</value></data>
   <data name="set_int_1440" xml:space="preserve"><value>Daily</value></data>
   <data name="set_int_15" xml:space="preserve"><value>15 min</value></data>
   <data name="set_int_180" xml:space="preserve"><value>3 hours</value></data>
@@ -1020,9 +1037,50 @@
   <data name="warn_titleBoth" xml:space="preserve"><value>Both screens will stop changing</value></data>
   <data name="warn_titleHome" xml:space="preserve"><value>The home screen will stop changing</value></data>
   <data name="warn_titleLock" xml:space="preserve"><value>The lock screen will stop changing</value></data>
+  <data name="win_autoFail" xml:space="preserve"><value>Couldn’t change autostart. Try again.</value></data>
+  <data name="win_autoOff" xml:space="preserve"><value>I won’t start with Windows anymore</value></data>
+  <data name="win_autoOn" xml:space="preserve"><value>I’ll start with Windows — straight to the tray</value></data>
+  <data name="win_bg_back" xml:space="preserve"><value>Bring Laterna back</value></data>
+  <data name="win_bg_color" xml:space="preserve"><value>Solid color</value></data>
+  <data name="win_bg_heldB" xml:space="preserve"><value>Laterna respects this and won’t change the desktop on schedule. To get pictures from the mix again, press “Bring Laterna back” or choose “Picture” in Windows settings.</value></data>
+  <data name="win_bg_heldT" xml:space="preserve"><value>Windows is set to “{mode}”</value></data>
+  <data name="win_bg_ok" xml:space="preserve"><value>Got it</value></data>
+  <data name="win_bg_slide" xml:space="preserve"><value>Slideshow</value></data>
+  <data name="win_bg_spot" xml:space="preserve"><value>Windows spotlight</value></data>
+  <data name="win_bg_switchedB" xml:space="preserve"><value>Windows was set to “{mode}”. To show pictures from your mix, Laterna switched the background to “Picture”. You can switch back in Windows settings.</value></data>
+  <data name="win_bg_switchedT" xml:space="preserve"><value>Windows background switched to “Picture”</value></data>
+  <data name="win_cacheChecking" xml:space="preserve"><value>Checking what was moved…</value></data>
+  <data name="win_cacheCleaning" xml:space="preserve"><value>Deleting the old folder…</value></data>
+  <data name="win_cacheDir" xml:space="preserve"><value>Cache folder</value></data>
+  <data name="win_cacheDirDef" xml:space="preserve"><value>{path} · default</value></data>
+  <data name="win_cacheErrLink" xml:space="preserve"><value>This folder is a link to another one (cloud folders can be). Choose an ordinary folder on a drive.</value></data>
+  <data name="win_cacheErrNested" xml:space="preserve"><value>The new folder can’t be inside the current one, or the other way round.</value></data>
+  <data name="win_cacheErrNet" xml:space="preserve"><value>A network folder can’t hold the cache. Choose a folder on a drive of this PC.</value></data>
+  <data name="win_cacheErrRO" xml:space="preserve"><value>This folder can’t be written to. Choose another one.</value></data>
+  <data name="win_cacheErrSame" xml:space="preserve"><value>The cache is already in this folder.</value></data>
+  <data name="win_cacheErrSpace" xml:space="preserve"><value>Drive {disk} has {free} free, but {need} is needed. Choose another drive or free up space.</value></data>
+  <data name="win_cacheFail" xml:space="preserve"><value>Couldn’t move it — the cache stayed where it was. Try again.</value></data>
+  <data name="win_cacheFailSpace" xml:space="preserve"><value>Drive {disk} ran out of space — the cache stayed where it was.</value></data>
+  <data name="win_cacheGoneB" xml:space="preserve"><value>Drive {disk} wasn’t found — it may be disconnected. Reconnect it or go back to the default folder: I’ll download the pictures again.</value></data>
+  <data name="win_cacheGoneT" xml:space="preserve"><value>Cache folder unavailable</value></data>
   <data name="win_cacheLow" xml:space="preserve"><value>Only {free} free on drive {disk} — the {limit} GB limit won’t fit. Free up space or lower the limit.</value></data>
+  <data name="win_cacheMove" xml:space="preserve"><value>Move…</value></data>
+  <data name="win_cacheMoveB" xml:space="preserve"><value>I’ll move {size} to {path}. Meanwhile channels aren’t updated and pictures aren’t downloaded; wallpapers keep changing as usual. I’ll delete the old folder once everything is checked.</value></data>
+  <data name="win_cacheMoveHint" xml:space="preserve"><value>You can close the window — I’ll carry on in the tray.</value></data>
+  <data name="win_cacheMoveOk" xml:space="preserve"><value>Move</value></data>
+  <data name="win_cacheMoveT" xml:space="preserve"><value>Move the cache?</value></data>
+  <data name="win_cacheMoved" xml:space="preserve"><value>Cache moved to drive {disk}</value></data>
+  <data name="win_cacheMoving" xml:space="preserve"><value>Moving: {done} of {total}</value></data>
+  <data name="win_cacheOldLeft" xml:space="preserve"><value>The cache was moved, but I couldn’t delete the old folder: {path}. You can delete it yourself.</value></data>
+  <data name="win_cachePick" xml:space="preserve"><value>Where to move the Laterna cache</value></data>
+  <data name="win_cacheReset" xml:space="preserve"><value>Use the default folder</value></data>
+  <data name="win_cacheResetDone" xml:space="preserve"><value>The cache is back in the default folder. I’ll download the pictures again.</value></data>
+  <data name="win_cacheStop" xml:space="preserve"><value>Stop</value></data>
+  <data name="win_cacheStopped" xml:space="preserve"><value>Move stopped — the cache stayed where it was</value></data>
   <data name="win_chAddHelp" xml:space="preserve"><value>A public Telegram channel. Its pictures appear here and in mixes set to “All channels”.</value></data>
   <data name="win_chGroup" xml:space="preserve"><value>@{channel} is a group, not a channel. Laterna only takes pictures from channels.</value></data>
+  <data name="win_ctxMenu" xml:space="preserve"><value>“Next wallpaper” in the desktop menu</value></data>
+  <data name="win_ctxNext" xml:space="preserve"><value>Laterna: next wallpaper</value></data>
   <data name="win_delOnDesk" xml:space="preserve"><value>It’s on the desktop now — the current picture will stay there.</value></data>
   <data name="win_desk" xml:space="preserve"><value>Desktop</value></data>
   <data name="win_fullHint" xml:space="preserve"><value>Esc to close · ← → for neighbours</value></data>
@@ -1033,6 +1091,8 @@
   <data name="win_lk_failSame" xml:space="preserve"><value>Couldn’t change it — I’ll try again with the next desktop change</value></data>
   <data name="win_lk_held" xml:space="preserve"><value>Not changing while Windows uses another mode</value></data>
   <data name="win_lk_modeB" xml:space="preserve"><value>Laterna respects this and leaves the lock screen alone. To get pictures from the mix again, choose “Picture” in Windows settings or press “Next”.</value></data>
+  <data name="win_lk_more" xml:space="preserve"><value>More in Windows settings</value></data>
+  <data name="win_lk_moreTip" xml:space="preserve"><value>Fun facts and tips on the lock screen, the sign-in background and more are set in Windows</value></data>
   <data name="win_lk_open" xml:space="preserve"><value>Windows settings</value></data>
   <data name="win_lk_policyB" xml:space="preserve"><value>This computer’s administrator doesn’t allow changing the lock screen. Laterna leaves it alone.</value></data>
   <data name="win_lk_policyT" xml:space="preserve"><value>Not allowed on this PC</value></data>
@@ -1055,6 +1115,7 @@
   <data name="win_saveName" xml:space="preserve"><value>Save the original to a file</value></data>
   <data name="win_saved" xml:space="preserve"><value>Original saved</value></data>
   <data name="win_selHint" xml:space="preserve"><value>Right-click a picture for actions. Ctrl+click to select several.</value></data>
+  <data name="win_setFail" xml:space="preserve"><value>Couldn’t save the setting. Try again.</value></data>
   <data name="win_store" xml:space="preserve"><value>Disk space</value></data>
   <data name="win_storeDisk" xml:space="preserve"><value>Drive {disk} — {free} free</value></data>
   <data name="win_tapHint" xml:space="preserve"><value>Click a thumbnail to browse that screen’s pictures</value></data>
@@ -1069,6 +1130,8 @@
   <data name="win_tray_st_off" xml:space="preserve"><value>Desktop: Laterna leaves it alone</value></data>
   <data name="win_tray_st_one" xml:space="preserve"><value>Desktop: single picture</value></data>
   <data name="win_tray_st_paused" xml:space="preserve"><value>Desktop is paused</value></data>
+  <data name="win_updOff" xml:space="preserve"><value>I won’t update myself anymore</value></data>
+  <data name="win_updOn" xml:space="preserve"><value>I’ll update myself: a new version installs on the next start</value></data>
   <data name="win_updRestart" xml:space="preserve"><value>Update and restart</value></data>
   <data name="win_warnBody" xml:space="preserve"><value>This picture will stay until you change it. You can bring the mix back in “Wallpaper”.</value></data>
   <data name="win_warnDesk" xml:space="preserve"><value>The desktop will stop changing</value></data>

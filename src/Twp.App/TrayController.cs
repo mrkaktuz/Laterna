@@ -127,12 +127,26 @@ internal sealed class TrayController : IDisposable
         catch (Exception ex) { AppLog.Error("Tray action failed", ex); }
     }
 
+    /// <summary>«1,2 ГБ» / «1.2 GB» (megabytes under 1 GB).</summary>
+    internal static string Gb(long bytes)
+    {
+        var uk = T.Culture.TwoLetterISOLanguageName == "uk";
+        return bytes >= 1L << 30 ? (bytes / (double)(1L << 30)).ToString("0.0", T.Culture) + "\u00a0" + (uk ? "ГБ" : "GB")
+            : (bytes / 1048576.0).ToString("0", T.Culture) + "\u00a0" + (uk ? "МБ" : "MB");
+    }
+
     public void Update(EngineStatus st)
     {
         var settings = _app.Engine.Settings;
         // "Updating…" as long as the window and the icon say so (at least 1 s).
         var statusText = _app.Sync.Shown && st.State is EngineState.Ok or EngineState.Empty ? T.Get("tray.st.syncNoCount")
             : Desk is { } d ? DeskStatus(st, d) : StatusText(st, settings);
+        // Windows 0.4.1: the cache being moved, or its drive gone, is said first.
+        if (_app.CacheMoving is { } moving)
+            statusText = moving == Twp.Core.Engine.CacheMoveStage.Copying
+                ? T.Get("win.cacheMoving", ("done", Gb(_app.CacheMoveDone.Done)), ("total", Gb(_app.CacheMoveDone.Total)))
+                : T.Get(moving == Twp.Core.Engine.CacheMoveStage.Checking ? "win.cacheChecking" : "win.cacheCleaning");
+        else if (_app.CacheGone) statusText = T.Get("win.cacheGoneT");
         _status.Header = statusText;
 
         var update = _app.Host.Updater?.Status;
@@ -159,12 +173,15 @@ internal sealed class TrayController : IDisposable
         }
         _refresh.IsEnabled = st.State is EngineState.Ok or EngineState.Empty;
 
-        // Login > offline > the turning sync arrows (shown at least 1 s) > normal. FLOOD_WAIT is normal + its text.
+        // Error > offline > an update ready > the turning sync arrows (shown at least 1 s) > paused > normal (0.4.1: the
+        // colour icon has the pause and the update too). FLOOD_WAIT is normal + its text.
         var kind = st.State switch
         {
             EngineState.Login => TrayIconKind.Error,
             EngineState.Offline => TrayIconKind.Offline,
+            _ when Desk is not null && update is { State: Twp.Core.Update.UpdateState.Ready } => TrayIconKind.Update,
             _ when _app.Sync.Shown => TrayIconKind.Sync,
+            _ when Desk is { } paused && paused.PlanOf(ScreenKind.Home).Paused => TrayIconKind.Paused,
             _ => TrayIconKind.Normal,
         };
         SetIcon(kind, _app.Host.TaskbarIsLight(), kind == TrayIconKind.Sync ? _app.Sync.Frame : 0);

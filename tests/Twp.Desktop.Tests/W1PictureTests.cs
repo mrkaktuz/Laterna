@@ -32,6 +32,40 @@ public class W1PictureTests
         }
     }
 
+    [Theory] // 0.4.1 "Center": the picture at its own size in the middle, the blurred copy around (no black), on two monitors
+    [InlineData(1920, 1080)]
+    [InlineData(2560, 1440)]
+    public void CenterIsTheRealSizeInTheMiddle(int fw, int fh)
+    {
+        var dir = Directory.CreateTempSubdirectory("laterna-center").FullName;
+        var src = Jpeg(dir, 800, 600, new SKColor(200, 120, 40));
+        var made = WindowsWallpaperSetter.MakeReady(src, Path.Combine(dir, "fit"), (fw, fh), WallpaperFit.Center)!;
+        using var bmp = SKBitmap.Decode(made);
+        Assert.Equal((fw, fh), (bmp.Width, bmp.Height));
+        var r = Twp.Core.Platform.WallpaperLayout.CenterRect(800, 600, fw, fh);           // the geometry of the preview too
+        Assert.Equal(((fw - 800) / 2, (fh - 600) / 2), (r.X, r.Y));
+        var inside = bmp.GetPixel(r.X + 400, r.Y + 300);
+        Assert.InRange(inside.Red, 180, 220);                                     // the picture itself, unscaled
+        foreach (var (x, y) in new[] { (2, 2), (fw - 3, fh - 3) })
+        {
+            var c = bmp.GetPixel(x, y);
+            Assert.True(c.Red + c.Green + c.Blue > 60, $"black at {x},{y}");     // its blurred copy around
+        }
+    }
+
+    [Theory] // 0.4.1 "Tile": Windows' own tiling; the tiles from the top left corner, cut at the right and the bottom
+    [InlineData(1920, 1080, 12)]
+    [InlineData(2560, 1440, 20)]
+    public void TilesStartAtTheTopLeft(int fw, int fh, int count)
+    {
+        var tiles = Twp.Core.Platform.WallpaperLayout.Tiles(600, 400, fw, fh).ToList();
+        Assert.Equal(count, tiles.Count);
+        Assert.Equal((0, 0), (tiles[0].X, tiles[0].Y));
+        Assert.All(tiles, t => Assert.True(t.X < fw && t.Y < fh));
+        Assert.Equal(WallpaperFit.Tile, WindowsWallpaperSetter.Placement(WallpaperFit.Tile));     // set as Windows' Tile
+        Assert.Equal(WallpaperFit.Fill, WindowsWallpaperSetter.Placement(WallpaperFit.Center));   // a made picture, set as Fill
+    }
+
     [Fact] // a master of a JPEG turned by EXIF 6 is upright (portrait) and not bigger than it must be
     public void AMasterIsUprightAndSmaller()
     {

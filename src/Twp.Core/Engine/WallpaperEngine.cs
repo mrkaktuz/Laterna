@@ -37,7 +37,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     private readonly ColorStore _colors;
     private readonly ImageIndex _index;
     private readonly EngineStateStore _stateStore;
-    private readonly ImageCache _cache;
+    private volatile ImageCache _cache; // Windows 0.4.1: replaced when the cache is moved (UseCacheFolder)
     private readonly string _mastersFile;
     private readonly Dictionary<string, int> _newThisSync = new(StringComparer.OrdinalIgnoreCase);
 
@@ -106,7 +106,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         _colors = new ColorStore(paths.ColorsFile);
         _index = ImageIndex.Load(paths.IndexFile);
         _stateStore = new EngineStateStore(paths.StateFile);
-        _cache = new ImageCache(paths.CacheDir);
+        _cache = new ImageCache(paths.CacheDir, external: paths.CacheMoved);
         _picked = PickedImages.Load(paths.SelectionFile);
         _thumbs = new ImageCache(paths.ThumbsDir);
         _avatars = new ImageCache(paths.AvatarsDir);
@@ -143,6 +143,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         _thumbs.CleanPartials();
         _avatars.CleanPartials();
         _ = Task.Run(() => { try { EvictThumbs(); } catch (Exception ex) { AppLog.Warn($"Thumbnails not trimmed ({ex.GetType().Name})."); } });
+        TelegramWait.Asked += OnTelegramWait;
         RebuildRotation();
         _rotation.SetCurrent(_state.CurrentKey); // a new round never starts with the image already on screen
     }
@@ -421,6 +422,24 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
 
     /// <summary>Total size of the image cache (for "x of y GB used").</summary>
     public long CacheBytes() => _cache.TotalBytes();
+
+    /// <summary>Windows 0.4.1: the cache now (its folder, whether its drive is gone; the mover works with it).</summary>
+    public ImageCache Cache => _cache;
+
+    /// <summary>
+    /// Windows 0.4.1: the cache moved — the pictures are read from <paramref name="dir"/> now (the old cache stays frozen
+    /// for its deletion). What is shown keeps going; what is missing is downloaded again.
+    /// </summary>
+    public void UseCacheFolder(string dir, bool external)
+    {
+        var old = _cache;
+        _cache = new ImageCache(dir, external);
+        old.Frozen = true;
+        AppLog.Info($"Cache folder switched ({(external ? "chosen" : "default")}).");
+        RebuildRotation();
+        FillChanged();
+        Raise();
+    }
 
     /// <summary>
     /// The wallpaper on screen is Laterna's current image ("Don't show this" applies to it): false when there is none or the
@@ -1093,7 +1112,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             wanted = _selection;
             limit = _settings.Settings.CacheLimitBytes;
         }
-        if (_cache.IsUnsafe) return true; // logged once by the cache
+        if (_cache.NoWrites) return true; // logged once by the cache
         // 0.3.2: on a phone the sync also downloads the first pictures of every channel
         // (a channel can be used once they are here); the rest of each channel comes in the background (FillSomeAsync).
         // What the screens want goes first. The files kept from eviction are all of it that fits the cache.
@@ -1125,6 +1144,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             ct.ThrowIfCancellationRequested();
             lock (_gate)
                 if (!_network || _source != source || !_authorized) return false; // offline / signed out meanwhile
+            if (_cache.NoWrites) break; // Windows 0.4.1: the cache is being moved (or its drive went) — the next sync goes on
             if (_cache.Has(image) && !NeedsOriginal(image)) continue; // 0.3.1: a master for a smaller screen gets its original again
             if (LowOnSpace(image)) { lock (_gate) _fillProblem = FillState.LowSpace; break; }
 
@@ -1802,8 +1822,25 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         catch (Exception ex) { AppLog.Error("Status handler failed", ex); }
     }
 
+    /// <summary>
+    /// 0.4.1: a FLOOD_WAIT the library sits out by itself is the account's wait too — the state says «Telegram asks to
+    /// wait» (the tray) until it ends; the sync in flight goes on by itself afterwards.
+    /// </summary>
+    private void OnTelegramWait(int seconds)
+    {
+        lock (_gate)
+        {
+            if (_disposed) return;
+            var until = _clock.UtcNow.AddSeconds(seconds);
+            if (_floodUntil is { } f && f >= until) return;
+            _floodUntil = until;
+        }
+        Raise();
+    }
+
     public async ValueTask DisposeAsync()
     {
+        TelegramWait.Asked -= OnTelegramWait;
         lock (_gate)
         {
             if (_disposed) return;

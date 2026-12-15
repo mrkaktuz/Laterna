@@ -13,7 +13,7 @@ namespace Twp.App.UiTests;
 public class PhoneMixesTests
 {
     /// <summary>Both screens started (C1 "Set"), the "Mixes" tab open.</summary>
-    private static (AppController App, PhoneUi Ui, Avalonia.Controls.Window Win) Started(string dir, int width = 360, int height = 800)
+    internal static (AppController App, PhoneUi Ui, Avalonia.Controls.Window Win) Started(string dir, int width = 360, int height = 800)
     {
         var (app, ui, win) = Ready(dir, width: width, height: height);
         StartScreens(app, ui);

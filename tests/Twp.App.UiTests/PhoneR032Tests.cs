@@ -83,6 +83,32 @@ public class PhoneR032Tests
         finally { UiWatchdog.Threshold = threshold; }
     });
 
+    [Fact] // 0.4.1: a sleep of the computer (the clock jumps while every thread is stopped) is no freeze
+    public void ASleepIsNotAFreeze() => OnPhone(_ =>
+    {
+        var lines = new List<string>();
+        var (threshold, now) = (UiWatchdog.Threshold, UiWatchdog.Now);
+        UiWatchdog.Threshold = TimeSpan.FromMilliseconds(600);
+        long jump = 0;
+        UiWatchdog.Now = () => Environment.TickCount64 + Interlocked.Read(ref jump);
+        using var dog = new UiWatchdog(() => "page TestPage", l => { lock (lines) lines.Add(l); });
+        try
+        {
+            for (var i = 0; i < 20; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(50); }
+            // The UI does not run (as asleep) and the clock moves 3 hours on.
+            Thread.Sleep(300);
+            Interlocked.Exchange(ref jump, 3 * 3600 * 1000L);
+            Thread.Sleep(1500);
+            for (var i = 0; i < 40; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(50); }
+            lock (lines) Assert.Empty(lines);
+            // A real block afterwards is still told.
+            Thread.Sleep(2500);
+            Wait.Until(() => { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); lock (lines) return lines.Count > 0; }, 10);
+            lock (lines) Assert.Matches(@"The UI did not answer for \d+[.,]\d s", lines[0]);
+        }
+        finally { (UiWatchdog.Threshold, UiWatchdog.Now) = (threshold, now); }
+    });
+
     [Fact] // a channel whose update failed says so — not «Канал не знайдено», no dot on the tab
     public void AFailedChannelIsNotNotFound() => OnPhone(dir =>
     {

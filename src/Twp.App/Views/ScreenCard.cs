@@ -59,6 +59,12 @@ public sealed class ScreenCard : Border
     private readonly TextBlock _modeBody = new() { FontSize = 13, LineHeight = 18, TextWrapping = TextWrapping.Wrap };
     internal string? ModeForTests { get; set; }
     internal bool HeldByWindows => _modeBlock.IsVisible;
+    private readonly Border _bgBlock = new() { Name = "CardBgBlock", CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), Margin = new Thickness(0, 12, 0, 0), IsVisible = false };
+    private readonly TextBlock _bgBody = new() { FontSize = 13, LineHeight = 18, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _lockMore = new() { Name = "CardLockMore", Classes = { "link" }, MinHeight = 44, Padding = new Thickness(0, 10), Margin = new Thickness(0, 0, 0, -10), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false };
+    internal bool SwitchedShown => _bgBlock.IsVisible;
+    internal string? SwitchedForTests { get; set; }
+    internal string? DesktopModeForTests { get; set; }
     private readonly TextBlock _failNote = new() { Name = "CardFailNote", FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20, 2, 0, 0), IsVisible = false };
 
     public ScreenCard(ScreensView view, ScreenKind screen)
@@ -134,7 +140,55 @@ public sealed class ScreenCard : Border
             open.Margin = new Thickness(22, 4, 0, 0);
             _modeBlock.Child = new StackPanel { Spacing = 6, Children = { titleRow, body, open } };
         }
-        _right.Children.AddRange([_line1, _line2, _failNote, _upNext, _buttons, _modeBlock, _restore]);
+        if (_desk && screen == ScreenKind.Home)
+        {
+            // 0.4.1: Laterna switched Windows' background to "Picture" — says from what, until «Зрозуміло».
+            _bgBlock[!Border.BackgroundProperty] = this.GetResourceObservable("Surface2").ToBinding();
+            var info = view.Icon("Icon.info", 16, "Accent");
+            info.VerticalAlignment = VerticalAlignment.Top;
+            var bgTitle = new TextBlock { Text = T.Get("win.bg.switchedT"), FontSize = 13, LineHeight = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+            var titleRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+            Grid.SetColumn(bgTitle, 1);
+            titleRow.Children.AddRange([info, bgTitle]);
+            _bgBody.Margin = new Thickness(24, 0, 0, 0);
+            var settings = new Button { Name = "CardBgSettings", MinHeight = 36, Classes = { "outline" },
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = T.Get("win.lk.open"), VerticalAlignment = VerticalAlignment.Center }, view.Icon("Icon.ext", 16, "Text") } } };
+            settings.Click += (_, _) => _view.App.Host.OpenBackgroundSettings?.Invoke();
+            var ok = new Button { Name = "CardBgOk", MinHeight = 36, Classes = { "primary" }, Content = T.Get("win.bg.ok") };
+            ok.Click += (_, _) => { _view.App.Host.AckDesktopSwitched?.Invoke(); Update(); };
+            // A narrow card: the buttons go one under the other rather than out of it.
+            var row = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { settings, ok } };
+            _bgBlock.Child = new StackPanel { Spacing = 6, Children = { titleRow, _bgBody, row } };
+
+            // 0.4.1: the person chose another mode in Windows after Laterna's picture — no change on schedule until
+            // «Повернути Laterna» (an explicit «Next») or «Зображення» in Windows.
+            _modeBlock[!Border.BackgroundProperty] = this.GetResourceObservable("WarnSoft").ToBinding();
+            _modeTitle[!TextBlock.ForegroundProperty] = this.GetResourceObservable("Warn").ToBinding();
+            var warn = view.Icon("Icon.warn", 16, "Warn");
+            warn.VerticalAlignment = VerticalAlignment.Top;
+            var heldTitle = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6 };
+            Grid.SetColumn(_modeTitle, 1);
+            heldTitle.Children.AddRange([warn, _modeTitle]);
+            _modeBody.Margin = new Thickness(22, 0, 0, 0);
+            var heldSettings = new Button { Name = "CardBgHeldSettings", MinHeight = 36, Classes = { "outline" },
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = T.Get("win.lk.open"), VerticalAlignment = VerticalAlignment.Center }, view.Icon("Icon.ext", 16, "Text") } } };
+            heldSettings.Click += (_, _) => _view.App.Host.OpenBackgroundSettings?.Invoke();
+            var back = new Button { Name = "CardBgBack", MinHeight = 36, Classes = { "primary" }, Content = T.Get("win.bg.back") };
+            back.Click += async (_, _) => await RunAsync(() => _view.Screens.NextAsync(ScreenKind.Home));
+            // A narrow card: the buttons go one under the other rather than out of it.
+            var heldRow = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { heldSettings, back } };
+            _modeBlock.Child = new StackPanel { Spacing = 6, Children = { heldTitle, _modeBody, heldRow } };
+        }
+        if (_desk && screen == ScreenKind.Lock)
+        {
+            // 0.4.1: the rest of the lock screen (facts and tips, the sign-in background) is Windows' own.
+            var moreText = new TextBlock { Text = T.Get("win.lk.more"), FontSize = 13, LineHeight = 18, FontWeight = FontWeight.Medium,
+                TextDecorations = TextDecorations.Underline, VerticalAlignment = VerticalAlignment.Center };
+            _lockMore.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { moreText, view.Icon("Icon.ext", 14, "Accent") } };
+            ToolTip.SetTip(_lockMore, T.Get("win.lk.moreTip"));
+            _lockMore.Click += (_, _) => _view.App.Host.OpenLockScreenSettings?.Invoke();
+        }
+        _right.Children.AddRange([_line1, _line2, _failNote, _upNext, _buttons, _modeBlock, _bgBlock, _restore, _lockMore]);
         Grid.SetColumn(_right, 1);
         _bodyGrid.Children.AddRange([_thumbSlot, _right]);
         Child = new StackPanel { Children = { head, _bodyGrid } };
@@ -346,6 +400,22 @@ public sealed class ScreenCard : Border
         var other = _desk && _screen == ScreenKind.Lock && State is CardState.Mixes or CardState.Paused or CardState.LikeHome && current is not null
             ? ModeForTests ?? _view.App.Host.LockScreenOtherMode?.Invoke() : null;
         _modeBlock.IsVisible = other is not null;
+        // 0.4.1: the desktop — the person's own mode in Windows after Laterna's picture: no automatic change.
+        var deskOther = _desk && _screen == ScreenKind.Home && State is CardState.Mixes && current is not null
+            ? DesktopModeForTests ?? _view.App.Host.DesktopOtherMode?.Invoke() : null;
+        if (deskOther is not null)
+        {
+            _line2Text.Text = T.Get("win.lk.held");
+            icon = "Icon.pause";
+            _modeBlock.IsVisible = true;
+            _modeTitle.Text = T.Get("win.bg.heldT", ("mode", T.Get(deskOther switch { "slideshow" => "win.bg.slide", "spotlight" => "win.bg.spot", _ => "win.bg.color" })));
+            _modeBody.Text = T.Get("win.bg.heldB");
+        }
+        var switched = _desk && _screen == ScreenKind.Home && deskOther is null ? SwitchedForTests ?? _view.App.Host.DesktopSwitchedFrom?.Invoke() : null;
+        _bgBlock.IsVisible = switched is not null;
+        if (switched is not null)
+            _bgBody.Text = T.Get("win.bg.switchedB", ("mode", T.Get(switched switch { "slideshow" => "win.bg.slide", "spotlight" => "win.bg.spot", _ => "win.bg.color" })));
+        _lockMore.IsVisible = _desk && _screen == ScreenKind.Lock && other is null;
         if (other is not null)
         {
             _modeTitle.Text = T.Get(other == "slideshow" ? "win.lk.slideT" : "win.lk.spotT");
@@ -423,6 +493,7 @@ public sealed class ScreenCard : Border
     /// <summary>«Заборонено на цьому ПК» — a placeholder with a crossed lock, no buttons, «Змінити» off (40 %).</summary>
     private void ShowBlocked()
     {
+        _lockMore.IsVisible = false; // forbidden on this PC: nothing to adjust in Windows either
         State = CardState.Off;
         HasPicture = false;
         Preparing = false;

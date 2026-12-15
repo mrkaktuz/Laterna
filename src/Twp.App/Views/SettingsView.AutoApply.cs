@@ -31,13 +31,50 @@ public partial class SettingsView
         foreach (var b in _intervalButtons) b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true && (int)b.Tag! != CustomInterval) ApplySoon(now: true); };
         foreach (var group in new[] { _targetButtons, _fitButtons, _networkButtons, _syncButtons, _themeButtons })
             foreach (var b in group) b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) ApplySoon(now: true); };
-        AutoUpdate.IsCheckedChanged += (_, _) => ApplySoon(now: true);
+        AutoUpdate.IsCheckedChanged += (_, _) => { _autoUpdateChanged = true; ApplySoon(now: true); };
+        Autostart.IsCheckedChanged += (_, _) => ApplyAutostart();
         LangBox.SelectionChanged += (_, _) => ApplySoon(now: true);
         CustomValue.ValueChanged += (_, _) => { if (CustomSelected) ApplySoon(now: false); };
         CustomUnit.SelectionChanged += (_, _) => { if (CustomSelected) ApplySoon(now: false); };
         CacheGb.ValueChanged += (_, _) => ApplySoon(now: false);
         foreach (var field in new Control[] { CustomValue, CustomUnit, CacheGb })
             field.LostFocus += (_, _) => { if (_applyWaiting) ApplySoon(now: true); };
+    }
+
+    private bool _autostartReverting;
+
+    private bool _autoUpdateChanged;
+
+    /// <summary>Raised after the "update by itself" switch was applied: on, off or failed (null).</summary>
+    internal event Action<bool?>? AutoUpdateApplied;
+
+    /// <summary>Raised after the autostart switch was applied: on (true), off (false) or failed (null).</summary>
+    internal event Action<bool?>? AutostartApplied;
+
+    /// <summary>
+    /// The autostart switch writes Windows' Run entry at once (it is not a setting of the file): on — the entry of this
+    /// exe with --autostart, off — none. A refusal puts the switch back to what Windows has.
+    /// </summary>
+    private void ApplyAutostart()
+    {
+        if (_autostartReverting || !_app.Host.AutoStart.IsSupported) return;
+        var want = Autostart.IsChecked == true;
+        try
+        {
+            if (want) _app.Host.AutoStart.SetEnabled(true);
+            else if (_app.Host.AutoStart.IsEnabled) _app.Host.AutoStart.SetEnabled(false);
+            AppLog.Info($"Autostart {(want ? "on" : "off")}.");
+            AutostartApplied?.Invoke(want);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Warn($"Autostart not changed ({ex.GetType().Name}).");
+            _autostartReverting = true;
+            try { Autostart.IsChecked = _app.Host.AutoStart.IsEnabled; }
+            catch (Exception again) when (again is not OutOfMemoryException) { Autostart.IsChecked = !want; }
+            finally { _autostartReverting = false; }
+            AutostartApplied?.Invoke(null);
+        }
     }
 
     /// <summary>
@@ -100,10 +137,18 @@ public partial class SettingsView
                 {
                     AppLog.Warn($"Settings not applied ({problems[0].Error}).");
                     ShowError(problems[0]);
+                    if (_autoUpdateChanged && settings.AutoUpdate != now.AutoUpdate)
+                    {
+                        _autoUpdateChanged = false;
+                        AutoUpdate.IsChecked = now.AutoUpdate; // back to what is in effect
+                        AutoUpdateApplied?.Invoke(null);
+                    }
                     continue;
                 }
                 _initial = _app.Engine.Settings;
                 Applied?.Invoke(_initial);
+                if (_autoUpdateChanged && settings.AutoUpdate != now.AutoUpdate) AutoUpdateApplied?.Invoke(settings.AutoUpdate);
+                _autoUpdateChanged = false;
                 if (settings.Language != now.Language) { _app.ApplyLanguage(settings.Language); return; } // the pages are made again
             }
             while (_applyAgain);

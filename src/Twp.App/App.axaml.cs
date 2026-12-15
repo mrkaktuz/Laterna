@@ -13,6 +13,9 @@ public partial class App : Application
     /// <summary>Windows 0.4.0: Laterna started again by hand — the window comes up (the sign-in before signing in), as a click on the tray icon.</summary>
     public static void ShowFromSecondStart() => (Current as App)?._controller?.OnTrayClicked();
 
+    /// <summary>Windows 0.4.1: «Next picture» from the desktop's context menu.</summary>
+    public static void NextFromDesktopMenu() => (Current as App)?._controller?.NextFromDesktopMenu();
+
     /// <summary>
     /// Windows 0.4.0: the system's "Save as" over the app's window for an original; true saved, false failed, null
     /// cancelled. The suggested name and its type (one choice: the original's own format).

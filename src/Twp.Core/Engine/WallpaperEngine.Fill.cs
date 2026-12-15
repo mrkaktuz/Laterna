@@ -94,7 +94,7 @@ public sealed partial class WallpaperEngine
         var idx = _index.Existing(channel);
         if (idx is null || (idx.NewestScannedId == 0 && !idx.ReachedStart)) return false;
         // A copy under the index's lock (the live list changes while it is read).
-        var newest = _index.Images(channel).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
+        var newest = _index.Images(channel).Where(i => i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
         var need = newest.Count >= ReadyPictures ? ReadyPictures : DeepDone(idx) ? newest.Count : ReadyPictures;
         // 0.3.3: downloaded is enough — the master copies are made after (they held a channel back for minutes).
         var here = newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i));
@@ -112,7 +112,7 @@ public sealed partial class WallpaperEngine
         if (IsReady(channel)) return (ReadyPictures, ReadyPictures);
         var idx = _index.Existing(channel);
         if (idx is null) return (0, ReadyPictures);
-        var newest = _index.Images(channel).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
+        var newest = _index.Images(channel).Where(i => i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
         var need = newest.Count >= ReadyPictures || !DeepDone(idx) ? ReadyPictures : newest.Count;
         return (Math.Min(need, newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i))), need);
     }
@@ -168,7 +168,7 @@ public sealed partial class WallpaperEngine
             var s = _settings.Settings;
             channels = [.. s.AllChannels.Where(c => !s.RuleOf(c).Off && !_channelProblems.ContainsKey(c))];
         }
-        var lists = channels.Select(c => _index.Images(c).Where(i => !i.IsTooLarge && !IsUnfetchable(i)).OrderByDescending(i => i.MessageId).Take(ChannelPictures).ToList()).ToList();
+        var lists = channels.Select(c => _index.Images(c).Where(i => !i.IsTooLarge && !IsUnfetchable(i) && i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ChannelPictures).ToList()).ToList();
         var seen = first.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         var result = first;
         // 0.3.3: a channel's first pictures — the smaller half of its newest ReadyWindow (the large ones after).
@@ -187,7 +187,7 @@ public sealed partial class WallpaperEngine
     /// </summary>
     private async Task<bool> FillSomeAsync(ITelegramSource source, CancellationToken ct)
     {
-        if (Wanted is null || _cache.IsUnsafe) return false;
+        if (Wanted is null || _cache.NoWrites) return false;
         var (fitting, missing, limit) = LookAtFill();
         if (missing.Count == 0) { lock (_gate) _fillAllHere = true; Raise(); return false; }
         if (!StrictSyncAllowed()) { lock (_gate) _fillProblem = FillState.WaitingWifi; Raise(); return false; }
@@ -264,7 +264,7 @@ public sealed partial class WallpaperEngine
         var space = !FreeSpaceShort();
         if (wifi && space) return true;
         // Held back (the network rule, the storage): the banner still shows what waits.
-        if (!_cache.IsUnsafe && LookAtFill().Missing.Count > 0) lock (_gate) _fillProblem = !wifi ? FillState.WaitingWifi : FillState.LowSpace;
+        if (!_cache.NoWrites && LookAtFill().Missing.Count > 0) lock (_gate) _fillProblem = !wifi ? FillState.WaitingWifi : FillState.LowSpace;
         return false;
     }
 

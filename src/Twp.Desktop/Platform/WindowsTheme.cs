@@ -23,10 +23,11 @@ internal static class WindowsTheme
     /// </summary>
     public static Stream TrayIcon(TrayIconKind kind, bool lightTaskbar, int frame)
     {
+        // 0.4.1: the colour icon (the app's «L» with a mark of the state; the plain ones stay unused).
         var theme = lightTaskbar ? "light" : "dark";
         var name = kind == TrayIconKind.Sync
-            ? $"tray/tray-sync-{theme}-{Math.Clamp(frame, 0, SyncIndicator.Frames - 1)}.ico"
-            : $"tray/tray-{kind.ToString().ToLowerInvariant()}-{theme}.ico";
+            ? $"tray/tray-color-sync-{theme}-{Math.Clamp(frame, 0, SyncIndicator.Frames - 1)}.ico"
+            : $"tray/tray-color-{kind.ToString().ToLowerInvariant()}-{theme}.ico";
         return typeof(WindowsTheme).Assembly.GetManifestResourceStream(name)
             ?? throw new InvalidOperationException($"Missing tray icon {name}.");
     }

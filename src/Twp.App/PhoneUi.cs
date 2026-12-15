@@ -28,6 +28,7 @@ internal sealed partial class PhoneUi
     {
         _app = app;
         Shell = new PhoneShell { Desktop = app.Host.WindowLayout };
+        if (app.Host.WindowLayout) app.CacheMoveEnded += OnCacheMoveEnded; // one PhoneUi a process
     }
 
     public PhoneShell Shell { get; }
@@ -519,6 +520,11 @@ internal sealed partial class PhoneUi
         };
         view.StartOverRequested += () => ShowConfirm(T.Get("gs.resetT"), T.Get(_app.Host.WindowLayout ? "win.resetB" : "gs.resetB"), T.Get("set.cancel"), T.Get("gs.reset"), danger: true, () => _ = StartOverAsync()); // No tour on Windows
         view.ToastRequested += Shell.ShowToast;
+        view.MoveCacheRequested += ConfirmCacheMove;
+        view.ResetCacheRequested += ResetCacheFolder;
+        // Windows 0.4.1: the autostart and the updates switches say what they did (their result is not seen at once).
+        view.AutostartApplied += on => Shell.ShowToast(T.Get(on switch { true => "win.autoOn", false => "win.autoOff", null => "win.autoFail" }));
+        view.AutoUpdateApplied += on => { if (_app.Host.WindowLayout) Shell.ShowToast(T.Get(on switch { true => "win.updOn", false => "win.updOff", null => "win.setFail" })); };
         page = new PhonePage
         {
             Content = view,

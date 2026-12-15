@@ -461,7 +461,7 @@ public sealed partial class WallpaperEngine
     public async Task<string?> GetOriginalAsync(ChannelImage image, IProgress<long>? progress = null, CancellationToken ct = default)
     {
         if (_cache.Has(image)) return _cache.PathOf(image);
-        if (image.IsTooLarge || _cache.IsUnsafe) return null;
+        if (image.IsTooLarge || _cache.NoWrites) return null;
         var source = GallerySource();
         string? part = null;
         try

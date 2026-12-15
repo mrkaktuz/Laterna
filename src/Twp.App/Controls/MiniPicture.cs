@@ -35,6 +35,19 @@ public sealed class MiniPicture : Border
 
     private int DecodeAt => DecodeWidth > 0 ? DecodeWidth : (int)Math.Max(48, Math.Ceiling(double.IsNaN(Width) ? 240 : Width * 2));
 
+    /// <summary>
+    /// Windows 0.4.1: the viewer's big frame — wider than the small copy, the original itself is decoded (at
+    /// <see cref="DecodeWidth"/>); a phone keeps the small copies.
+    /// </summary>
+    public bool FromOriginal { get; set; }
+
+    /// <summary>Windows 0.4.1: rounded outer corners only (the viewer's strips beside the frame).</summary>
+    public void SetCorners(CornerRadius r)
+    {
+        CornerRadius = r;
+        if (Child is Border clip) clip.CornerRadius = r;
+    }
+
     /// <summary>What is drawn over the picture (the screen card's showcase).</summary>
     public Panel Overlay { get; } = new() { IsHitTestVisible = false };
 
@@ -82,11 +95,14 @@ public sealed class MiniPicture : Border
         old?.Dispose();
         if (original is null) return;
         var width = DecodeAt;
+        // A huge original (by its header) is never decoded whole: the small copy then, as everywhere else.
+        var big = FromOriginal && width > SmallCopies.Width && Twp.Core.ImageHeader.TryReadSize(original, out var ow, out var oh) && ow > 0 && oh > 0
+            && (long)ow * oh <= NextPreview.MaxPixels;
         _ = Task.Run(async () =>
         {
-            var src = await SmallCopies.SourceAsync(original).ConfigureAwait(false);
+            var src = big ? original : await SmallCopies.SourceAsync(original).ConfigureAwait(false);
             using var fs = File.OpenRead(src);
-            return Bitmap.DecodeToWidth(fs, width, BitmapInterpolationMode.MediumQuality);
+            return Bitmap.DecodeToWidth(fs, width, big ? BitmapInterpolationMode.HighQuality : BitmapInterpolationMode.MediumQuality);
         }).ContinueWith(t =>
         {
             if (t.Exception is { } ex) { AppLog.Warn($"Small picture not shown ({ex.InnerException?.GetType().Name})."); return; }

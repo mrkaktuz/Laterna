@@ -7,6 +7,11 @@ public enum ImageTarget
     Desktop,
     /// <summary>Portrait: phones.</summary>
     Phone,
+    /// <summary>
+    /// 0.4.1: not a wallpaper at all — a strip (a banner, a divider) or too small for a screen. Taken by no mix, no
+    /// screen and no channel page, never downloaded; a picture chosen by hand before stays in its mix.
+    /// </summary>
+    NotWallpaper,
 }
 
 /// <summary>Which images a mode takes (replaces "Desktop only"). The gallery filter is to use the same rule.</summary>
@@ -29,7 +34,7 @@ public static class ImageClassifier
     /// The one rule for an orientation (rotation and gallery filter): landscape = <see cref="ImageTarget.Desktop"/>,
     /// portrait = <see cref="ImageTarget.Phone"/>; an <see cref="ImageTarget.Unknown"/> image only in "All".
     /// </summary>
-    public static bool Fits(ImageTarget target, ImageOrientation orientation) => orientation switch
+    public static bool Fits(ImageTarget target, ImageOrientation orientation) => target != ImageTarget.NotWallpaper && orientation switch
     {
         ImageOrientation.Landscape => target == ImageTarget.Desktop,
         ImageOrientation.Portrait => target == ImageTarget.Phone,
@@ -46,6 +51,24 @@ public static class ImageClassifier
 
     private static readonly string[] PhoneHints =
         ["phone", "iphone", "android", "mobile", "smartphone", "lock screen", "lockscreen", "телефон", "смартфон", "мобіл", "айфон"];
+
+    /// <summary>A side longer than this many times the other: a strip, not a wallpaper (21:9 passes, 32:9 does not).</summary>
+    public const double MaxAspect = 2.5;
+
+    /// <summary>A shorter side below this (pixels, when the size is exact): too small for a screen.</summary>
+    public const int MinShortSide = 720;
+
+    /// <summary>
+    /// Whether an image can be a wallpaper at all: not a strip (the aspect, also from a thumbnail) and, when the real size
+    /// is known, not too small. An unknown size is a wallpaper (it is decided once known, never dropped blindly).
+    /// </summary>
+    public static bool IsWallpaper(int? width, int? height, bool sizeIsExact)
+    {
+        if (width is not > 0 || height is not > 0) return true;
+        double w = width.Value, h = height.Value;
+        if (Math.Max(w, h) / Math.Min(w, h) > MaxAspect) return false;
+        return !sizeIsExact || Math.Min(w, h) >= MinShortSide;
+    }
 
     public static ImageTarget Classify(int? width, int? height, string? caption)
     {

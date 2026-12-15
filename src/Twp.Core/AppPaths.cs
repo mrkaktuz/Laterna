@@ -34,7 +34,52 @@ public sealed class AppPaths(string root)
     public string ThumbsDir => Path.Combine(Root, "thumbs");
     /// <summary>Small profile photos of the channels (gallery tabs), one per channel.</summary>
     public string AvatarsDir => Path.Combine(Root, "avatars");
-    public string CacheDir => Path.Combine(Root, "cache");
+    /// <summary>
+    /// The downloaded pictures: the default folder, or (Windows 0.4.1) the one the person moved them to — its path in
+    /// <see cref="CacheLocationFile"/>.
+    /// </summary>
+    public string CacheDir => _cacheDir ??= ReadCacheLocation() ?? DefaultCacheDir;
+    private string? _cacheDir;
+
+    public string DefaultCacheDir => Path.Combine(Root, "cache");
+
+    /// <summary>Windows 0.4.1: the cache is in a folder the person chose (not <see cref="DefaultCacheDir"/>).</summary>
+    public bool CacheMoved => !string.Equals(Path.GetFullPath(CacheDir), Path.GetFullPath(DefaultCacheDir), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Windows 0.4.1: one line — the full path of the cache folder the person chose.</summary>
+    public string CacheLocationFile => Path.Combine(Root, "cache-location.txt");
+
+    /// <summary>Windows 0.4.1: present while the cache is being moved (from / to); left by a process closed meanwhile.</summary>
+    public string CacheMoveFile => Path.Combine(Root, "cache-move.json");
+
+    /// <summary>Windows 0.4.1: the cache is now in <paramref name="dir"/> (null — the default folder again).</summary>
+    public void SetCacheDir(string? dir)
+    {
+        var full = dir is null ? null : Path.GetFullPath(dir);
+        if (full is null || string.Equals(full, Path.GetFullPath(DefaultCacheDir), StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(CacheLocationFile);
+            _cacheDir = DefaultCacheDir;
+            return;
+        }
+        var tmp = CacheLocationFile + ".tmp";
+        File.WriteAllText(tmp, full);
+        File.Move(tmp, CacheLocationFile, overwrite: true);
+        _cacheDir = full;
+    }
+
+    private string? ReadCacheLocation()
+    {
+        try
+        {
+            if (!File.Exists(CacheLocationFile)) return null;
+            var line = File.ReadAllText(CacheLocationFile).Trim();
+            // Only a full local path (never relative, a device path or a network share); anything else — the default folder.
+            return line.Length is > 3 and < 260 && Path.IsPathFullyQualified(line) && !line.StartsWith(@"\\", StringComparison.Ordinal) && !line.StartsWith("//", StringComparison.Ordinal)
+                ? Path.GetFullPath(line) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+    }
     public string LogDir => Path.Combine(Root, "logs");
     /// <summary>A downloaded new version waiting for the next start.</summary>
     public string UpdateDir => Path.Combine(Root, "update");
@@ -42,7 +87,7 @@ public sealed class AppPaths(string root)
     public void EnsureCreated()
     {
         Directory.CreateDirectory(Root);
-        Directory.CreateDirectory(CacheDir);
+        if (!CacheMoved) Directory.CreateDirectory(CacheDir); // a chosen folder: made by the cache itself (its drive may be gone)
         Directory.CreateDirectory(LogDir);
     }
 }

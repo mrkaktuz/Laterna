@@ -32,6 +32,25 @@ public static class WallpaperLayout
         return new PixelRect((frameWidth - dw) / 2, (frameHeight - dh) / 2, dw, dh);
     }
 
+    /// <summary>
+    /// 0.4.1 "Center": the picture at its own size in the middle of the frame (a side larger than the frame goes past
+    /// its edges — cut there; a smaller picture leaves room around, filled by the head with the picture blurred).
+    /// </summary>
+    public static PixelRect CenterRect(int width, int height, int frameWidth, int frameHeight)
+    {
+        Check(width, height, frameWidth, frameHeight);
+        return new PixelRect((frameWidth - width) / 2, (frameHeight - height) / 2, width, height);
+    }
+
+    /// <summary>0.4.1 "Tile": the tiles of the picture at its own size from the top left corner (cut at the right and the bottom).</summary>
+    public static IEnumerable<PixelRect> Tiles(int width, int height, int frameWidth, int frameHeight)
+    {
+        Check(width, height, frameWidth, frameHeight);
+        for (var y = 0; y < frameHeight; y += height)
+            for (var x = 0; x < frameWidth; x += width)
+                yield return new PixelRect(x, y, width, height);
+    }
+
     /// <summary>"Stretch": the whole frame.</summary>
     public static PixelRect StretchRect(int frameWidth, int frameHeight) => new(0, 0, frameWidth, frameHeight);
 

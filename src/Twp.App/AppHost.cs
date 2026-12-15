@@ -4,7 +4,7 @@ using Twp.Telegram;
 
 namespace Twp.App;
 
-public enum TrayIconKind { Normal, Sync, Offline, Error }
+public enum TrayIconKind { Normal, Sync, Offline, Error, Paused, Update }
 
 /// <summary>Platform services provided by the head project (Windows, later Android/iOS).</summary>
 public sealed class AppHost
@@ -163,8 +163,12 @@ public sealed class AppHost
                     // (Laterna leaves it alone until the person sets it up); a phone keeps "not set up yet".
                     if (WindowLayout && newScreens) screens.SetMode(Twp.Core.Mixes.ScreenKind.Lock, Twp.Core.Mixes.ScreenMode.Off);
                     // The person's own lock screen in Windows (spotlight, slideshow) after Laterna's picture — no automatic change.
-                    if (LockScreenOtherMode is { } other)
-                        screens.AutoHeld = s => s == Twp.Core.Mixes.ScreenKind.Lock && screens.CurrentOf(s) is not null && other() is not null; // like home: its Current too
+                    // 0.4.1: the same for the desktop — a slideshow, spotlight or colour chosen after Laterna's picture holds
+                    // the schedule; "Next", "Back" or «Повернути Laterna» put "Picture" back and go on.
+                    var lockOther = LockScreenOtherMode;
+                    var deskOther = DesktopOtherMode;
+                    if (lockOther is not null || deskOther is not null)
+                        screens.AutoHeld = s => screens.CurrentOf(s) is not null && (s == Twp.Core.Mixes.ScreenKind.Lock ? lockOther?.Invoke() : deskOther?.Invoke()) is not null;
                 }
                 return _engine;
             }
@@ -186,8 +190,17 @@ public sealed class AppHost
     /// <summary>Windows 0.4.0: the app was started by a person (not by Windows' autostart): the window comes up at once.</summary>
     public bool StartedByHand { get; init; }
 
+    /// <summary>Windows 0.4.1: the desktop menu's «Next picture» item (null: none, Android).</summary>
+    public IDesktopMenu? DesktopMenu { get; init; }
+
+    /// <summary>Windows 0.4.1: started by that item while not running — the next picture once the screens are up.</summary>
+    public bool NextOnStart { get; init; }
+
     /// <summary>Windows 0.4.0: the main monitor's width / height (the cards' pictures); null — 16:9.</summary>
     public Func<double>? DesktopRatio { get; init; }
+
+    /// <summary>0.4.1 (Windows): the main monitor in pixels — the scale of "Tile" and "Center" in the way's preview.</summary>
+    public Func<(int W, int H)>? DesktopPixels { get; init; }
 
     /// <summary>Windows 0.4.0: a policy of this PC forbids changing the lock screen (the card says so); null — never.</summary>
     public Func<bool>? LockScreenBlocked { get; init; }
@@ -198,6 +211,21 @@ public sealed class AppHost
     /// person presses "Next" or chooses "Picture".
     /// </summary>
     public Func<string?>? LockScreenOtherMode { get; init; }
+
+    /// <summary>
+    /// Windows 0.4.1: the desktop's mode in Windows when it is not "Picture" — "slideshow", "spotlight" or "solid"
+    /// (null: "Picture"). Laterna sets "Picture" back with every picture it gives the desktop.
+    /// </summary>
+    public Func<string?>? DesktopOtherMode { get; init; }
+
+    /// <summary>Windows 0.4.1: the mode Laterna switched the desktop from to "Picture" (null — none, or seen).</summary>
+    public Func<string?>? DesktopSwitchedFrom { get; init; }
+
+    /// <summary>Windows 0.4.1: «Зрозуміло» on that block.</summary>
+    public Action? AckDesktopSwitched { get; init; }
+
+    /// <summary>Windows 0.4.1: opens Settings → Personalization → Background (ms-settings:personalization-background).</summary>
+    public Action? OpenBackgroundSettings { get; init; }
 
     /// <summary>Windows: opens Settings → Personalization → Lock screen (ms-settings:lockscreen).</summary>
     public Action? OpenLockScreenSettings { get; init; }

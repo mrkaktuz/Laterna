@@ -61,6 +61,7 @@ public sealed class ScreensView : UserControl
         Content = _scroll;
         _screens.Changed += OnChanged;
         _mixes.Changed += OnChanged;
+        _app.CacheMoveChanged += OnChanged; // Windows 0.4.1: the cache folder gone or back
         _clock.Tick += (_, _) => Update();
         AttachedToVisualTree += (_, _) => { if (!_closed) _clock.Start(); };
         DetachedFromVisualTree += (_, _) => _clock.Stop();
@@ -115,6 +116,9 @@ public sealed class ScreensView : UserControl
     public event Action? InstallRequested;
     public event Action<string>? ReleasePageRequested;
 
+    /// <summary>Windows 0.4.1: «Повернути типову теку» on the banner of a gone cache folder.</summary>
+    public event Action? CacheResetRequested;
+
     internal void RaiseChange(ScreenKind s) => ChangeRequested?.Invoke(s);
     internal void RaisePreview(ScreenKind s) => PreviewRequested?.Invoke(s);
 
@@ -127,6 +131,7 @@ public sealed class ScreensView : UserControl
         _clock.Stop();
         _screens.Changed -= OnChanged;
         _mixes.Changed -= OnChanged;
+        _app.CacheMoveChanged -= OnChanged;
     }
 
     public void ScrollToTop() => _scroll.Offset = default;
@@ -205,6 +210,18 @@ public sealed class ScreensView : UserControl
         var parts = new List<Control>();
         var key = "";
         if (VersionBanner() is { } vb) { parts.Add(vb.Banner); key += vb.Key; }
+        // Windows 0.4.1: the chosen cache folder's drive is gone — in the status's place (two banners at most).
+        if (_app.CacheGone)
+        {
+            key += "|gone";
+            if (key == _bannersKey) return;
+            parts.Add(CacheGoneBanner.Build(_app, () => CacheResetRequested?.Invoke()));
+            _bannersKey = key;
+            _banners.Children.Clear();
+            _banners.Children.AddRange(parts);
+            _banners.Margin = new Thickness(0, 0, 0, 12);
+            return;
+        }
         // One status, by priority: sign-in > offline > FLOOD > channels > waiting for Wi-Fi.
         (string Text, string Icon, string Soft, string Fg, string? Action)? status = null;
         if (st.State == EngineState.Login) status = (T.Get("tray.st.login"), "Icon.alert", "DangerSoft", "Danger", "login");

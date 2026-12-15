@@ -40,6 +40,8 @@ public sealed partial class WTelegramSource : ITelegramSource
         // Library log: warnings and errors only, through our redacting log. Never write to console.
         Helpers.Log = (level, message) =>
         {
+            // 0.4.1: a FLOOD_WAIT the library sits out itself reaches the pages (their countdown, no requests meanwhile).
+            if (level > 2 && TelegramWait.SecondsIn(message) is { } wait) TelegramWait.Notice(wait);
             if (LibraryLine(level, message, AppLog.Verbose) is not { } line || LibraryLogThrottle.ShouldSkip(message, DateTime.UtcNow)) return;
             if (level == 2) AppLog.Debug(line); else AppLog.Warn(line);
         };
@@ -173,6 +175,7 @@ public sealed partial class WTelegramSource : ITelegramSource
         // The login runs in the library itself (not through Rpc): map its errors to Core types here.
         catch (RpcException ex) when (ex.Code == 420)
         {
+            TelegramWait.Notice(ex.X); // longer than the library sits out: the whole account waits too
             throw new FloodWaitException(ex.X, ex);
         }
         catch (RpcException ex)
@@ -294,6 +297,7 @@ public sealed partial class WTelegramSource : ITelegramSource
     public async Task DownloadAsync(ChannelImage image, Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
     {
         if (image.IsTooLarge) throw new ImageTooLargeException(image);
+        await RequestPace.TurnAsync(ct); // an original counts in the account's pace
         await _downloads.WaitAsync(ct);
         Task? transfer = null;
         try
@@ -500,6 +504,10 @@ public sealed partial class WTelegramSource : ITelegramSource
     /// </param>
     private async Task<T> Rpc<T>(Func<Task<T>> call, CancellationToken ct, TimeSpan? timeout = null, bool file = false)
     {
+        // 0.4.1: the account's one pace (file parts only wait out a FLOOD_WAIT; an original's download is counted once,
+        // at its start).
+        if (file) await RequestPace.WaitOutFloodAsync(ct);
+        else await RequestPace.TurnAsync(ct);
         await ConnectAsync(ct);
         Task<T>? task = null;
         try
@@ -509,6 +517,7 @@ public sealed partial class WTelegramSource : ITelegramSource
         }
         catch (RpcException ex) when (ex.Code == 420)
         {
+            TelegramWait.Notice(ex.X); // longer than the library sits out: the whole account waits too
             throw new FloodWaitException(ex.X, ex);
         }
         catch (RpcException ex) when (ex.Code == 401)

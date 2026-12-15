@@ -68,15 +68,46 @@ public sealed class MixViewer : UserControl
         _desk = app.Host.WindowLayout;
         if (_desk)
         {
-            // Windows 0.4.0: the player on the left (16:9 frames), the actions in a column on the right.
+            // Windows 0.4.1: the frame takes all there is; the actions went to a bar of 72 at the bottom.
+            tiles.Children.Clear();
+            actions.Children.Clear(); // «Поставити…» goes to the bar
             _stage.VerticalAlignment = VerticalAlignment.Center;
             _from.HorizontalAlignment = HorizontalAlignment.Left;
             _from.Margin = default;
-            _hint.HorizontalAlignment = HorizontalAlignment.Left;
-            _hint.Margin = new Thickness(0, 10, 0, 0);
-            actions.Margin = new Thickness(0, 12, 0, 0);
-            _left.Children.AddRange([count, _stage]);
-            _right.Children.AddRange([_from, _hint, actions]);
+            _from.FontSize = 14;
+            _from.LineHeight = 20;
+            _from.FontWeight = FontWeight.Medium;
+            _from.Classes.Remove("muted");
+            hintText.MaxLines = 1;
+            hintText.TextWrapping = TextWrapping.NoWrap;
+            hintText.TextTrimming = TextTrimming.CharacterEllipsis;
+            hintText.Classes.Add("may-trim"); // one line, the whole text in the tooltip
+            ToolTip.SetTip(hintText, T.Get("view.hint"));
+            _hint.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _hint.Margin = new Thickness(0, 2, 0, 0);
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _from, _hint } };
+            _toMixBar = BarButton("ViewerToMix", "Icon.listPlus", T.Get("view.toMix"), null, () => { if (Current is { } c) ToMixRequested?.Invoke(c); });
+            _saveBar = BarButton("ViewerSave", "Icon.save", T.Get("view.save"), T.Get("win.saveName"), () => { if (Current is { } c) SaveRequested?.Invoke(c); });
+            var moreBar = BarButton("ViewerMore", "Icon.dots", null, T.Get("view.more"), () => { if (Current is { } c) MoreRequested?.Invoke(c); });
+            _set.MinHeight = 40;
+            _set.Height = 40;
+            _set.MinWidth = 160;
+            _set.CornerRadius = new CornerRadius(8);
+            _set.HorizontalAlignment = HorizontalAlignment.Right;
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { _toMixBar, _saveBar, moreBar, _set } };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16 };
+            Grid.SetColumn(buttons, 1);
+            row.Children.AddRange([info, buttons]);
+            _bar = new Border { Name = "ViewerBar", Height = 72, Padding = new Thickness(16, 0), BorderThickness = new Thickness(0, 1, 0, 0), Child = row };
+            _bar[!Border.BackgroundProperty] = _bar.GetResourceObservable("Bg").ToBinding();
+            _bar[!Border.BorderBrushProperty] = _bar.GetResourceObservable("Border").ToBinding();
+            // The counter — a pill at the top in the middle, 12 from the edge.
+            count.Height = 28;
+            _pill = new Border { Name = "ViewerCountPill", CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 0), HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 12, 0, 0), Child = count };
+            _pill[!Border.BackgroundProperty] = _pill.GetResourceObservable("Surface").ToBinding();
+            _arrowPrev = Arrow("ViewerArrowPrev", "Icon.left", -1);
+            _arrowNext = Arrow("ViewerArrowNext", "Icon.right", 1);
         }
         else _body.Children.AddRange([count, _stage, _from, _hint, actions]);
         // The current picture, blurred, behind the player, fading into the page.
@@ -100,17 +131,17 @@ public sealed class MixViewer : UserControl
         _bgLayer.Child = new Panel { Children = { _bgImage, fade } };
         if (_desk)
         {
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(24, 16, 24, 16) };
-            _left.ClipToBounds = true;
-            // The actions on the page's own background with a line on the left (not over the blurred picture).
-            var column = new Border { BorderThickness = new Thickness(1, 0, 0, 0), Padding = new Thickness(0, 0, 0, 0), Margin = new Thickness(24, -16, -24, -16), Child = _right };
-            column[!Border.BackgroundProperty] = column.GetResourceObservable("Bg").ToBinding();
-            column[!Border.BorderBrushProperty] = column.GetResourceObservable("Border").ToBinding();
-            _right.Margin = new Thickness(24, 0, 24, 0);
-            Grid.SetColumn(column, 1);
-            grid.Children.AddRange([_left, column]);
-            Content = new Panel { Children = { _bgLayer, grid } };
+            var scene = new Grid { Name = "ViewerScene", Background = Brushes.Transparent, Children = { _stage, _pill! } };
+            _stage.HorizontalAlignment = HorizontalAlignment.Center;
+            // The arrows show while the pointer is over the scene.
+            scene.PointerEntered += (_, _) => { _over = true; Arrows(); };
+            scene.PointerExited += (_, _) => { _over = false; Arrows(); };
+            var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+            Grid.SetRow(_bar!, 1);
+            root.Children.AddRange([scene, _bar!]);
             _bgLayer.VerticalAlignment = VerticalAlignment.Stretch;
+            _bgLayer.Margin = new Thickness(0, 0, 0, 72);
+            Content = new Panel { Children = { _bgLayer, root } };
         }
         else Content = new Panel { Children = { _bgLayer, new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };
         Gestures();
@@ -151,6 +182,7 @@ public sealed class MixViewer : UserControl
     {
         _pictures = pictures;
         _index = Math.Clamp(_index, 0, Math.Max(0, pictures.Count - 1));
+        if (_desk) Layout();
         Update();
     }
 
@@ -165,6 +197,7 @@ public sealed class MixViewer : UserControl
         var to = _index + delta;
         if (to < 0 || to >= _pictures.Count) return;
         _index = to;
+        if (_desk) Layout();
         Update();
     }
 
@@ -183,35 +216,87 @@ public sealed class MixViewer : UserControl
         return b;
     }
 
-    /// <summary>cw = clamp(⌊(H − 414)·9/16⌋, 112, 184 | 216); the sides 64/184 of it (72/216 at 412 and wider).</summary>
     private readonly bool _desk;
     private bool _sidesShown = true;
-    private readonly StackPanel _left = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 8 };
-    private readonly StackPanel _right = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 0, 0, 0) };
+    private Border? _bar;
+    private Border? _pill;
+    private Button? _toMixBar, _saveBar, _arrowPrev, _arrowNext;
+    private bool _over;
+
+    /// <summary>Windows: a bar button of 40 with a frame — an icon and a label (only the icon under 760 or with no label).</summary>
+    private static Button BarButton(string name, string icon, string? label, string? tip, Action click)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { MixUi.Icon(icon, 16, "Text") } };
+        if (label is not null) content.Children.Add(new TextBlock { Name = name + "Label", Text = label, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center });
+        var b = new Button { Name = name, Height = 40, MinWidth = 40, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(label is null ? 0 : 14, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Content = content, Classes = { "free-content" } };
+        b[!Button.BackgroundProperty] = b.GetResourceObservable("Surface").ToBinding();
+        b[!Button.BorderBrushProperty] = b.GetResourceObservable("BorderStrong").ToBinding();
+        if (tip is not null) ToolTip.SetTip(b, tip);
+        Avalonia.Automation.AutomationProperties.SetName(b, tip ?? label ?? name);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    /// <summary>Windows: a round arrow of 44 inside the frame, 12 from its edge.</summary>
+    private Button Arrow(string name, string icon, int delta)
+    {
+        var i = new LineIcon { Size = 20, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        i[!LineIcon.DataProperty] = i.GetResourceObservable(icon).ToBinding(); // white on the dark circle, in both themes
+        var b = new Button { Name = name, Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Padding = default, Margin = new Thickness(12, 0),
+            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x12, 0x10), 0.6), BorderThickness = default, Classes = { "free-content" },
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = delta < 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right, Content = i, IsVisible = false };
+        Avalonia.Automation.AutomationProperties.SetName(b, T.Get(delta < 0 ? "view.prevName" : "view.nextName"));
+        b.Click += (_, e) => { e.Handled = true; Go(delta); };
+        return b;
+    }
+
+    private void Arrows()
+    {
+        if (_arrowPrev is null || _arrowNext is null) return;
+        _arrowPrev.IsVisible = _over && _index > 0;
+        _arrowNext.IsVisible = _over && _index + 1 < _pictures.Count;
+    }
+
+    internal bool ArrowsShownForTests => _arrowPrev?.IsVisible == true || _arrowNext?.IsVisible == true;
+
+    internal void PointerOverForTests(bool over) { _over = over; Arrows(); }
+
+    internal Size FrameForTests => new(_current.Width, _current.Height);
+
+    internal bool SidesShownForTests => _sidesShown && _prev.IsVisible;
 
     private void Layout()
     {
         var h = TopLevel.GetTopLevel(this)?.ClientSize.Height ?? Bounds.Height;
         if (_desk)
         {
-            // The current frame min((H − 184)·16/9, (C − A)·0.68), the ones beside 35 %; A = 360 (300 under 840).
-            var c = Bounds.Width;
-            if (c <= 0) return;
-            var a = c < 840 ? 300 : 360;
-            _right.Width = a;
-            // The three frames (35 % beside, 12 apart) fit the left part whole — no frame under the actions.
-            // The left part: the window's content minus the grid's margins (48) and the actions' column (its width, 48 inside, the line and 24 before it).
-            var room = c - 48 - (a + 48 + 1 + 24) - 4;
-            var w = Math.Floor(Math.Min((h - 184) * 16 / 9, (room - 24) / 1.7));
-            var sides = w >= 200;
-            if (!sides) w = Math.Floor(Math.Min((h - 184) * 16 / 9, room - 24)); // a narrow window: the current frame alone (the stage keeps its gaps)
-            w = Math.Max(120, w);
-            var sw = Math.Round(w * 0.35);
+            // Hs = H − 56 − 72 − 16 (the page's header is above this view), Ws = C − 32 − (C ≥ 840 ? 2·(56 + 12) : 0);
+            // the frame fits Ws × Hs at the picture's own proportions, the strips of 56 beside it from 840.
+            double c = Bounds.Width, page = Bounds.Height;
+            if (c <= 0 || page <= 0) return;
+            var sides = c >= 840;
+            var hs = Math.Max(68, page - 72 - 16);
+            var ws = Math.Max(120, c - 32 - (sides ? 2 * (56 + 12) : 0));
+            var ratio = Current is { Width: > 0 and var pw, Height: > 0 and var ph } ? (double)pw / ph : 16.0 / 9;
+            double w = ws, fh = ws / ratio;
+            if (fh > hs) { fh = hs; w = hs * ratio; }
+            w = Math.Floor(w);
+            fh = Math.Floor(fh);
+            var narrow = c < 760;
+            foreach (var b in new[] { _toMixBar, _saveBar })
+                if (b?.Content is StackPanel { Children: [_, TextBlock label] }) { label.IsVisible = !narrow; b.Padding = new Thickness(narrow ? 0 : 14, 0); }
+            if (Math.Abs(_current.Width - w) < 0.5 && Math.Abs(_current.Height - fh) < 0.5 && sides == _sidesShown) return;
             _sidesShown = sides;
-            if (Math.Abs(_current.Width - w) < 0.5) return;
-            _current = Resize(_current, w, Math.Round(w * 9 / 16), 12);
-            _prev = Resize(_prev, sw, Math.Round(sw * 9 / 16), 8);
-            _next = Resize(_next, sw, Math.Round(sw * 9 / 16), 8);
+            _current = Resize(_current, w, fh, 8);
+            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+            _current.FromOriginal = true;
+            _current.DecodeWidth = (int)Math.Min(3840, Math.Ceiling(w * scale));
+            _prev = Resize(_prev, 56, fh, 8);
+            _next = Resize(_next, 56, fh, 8);
+            _prev.SetCorners(new CornerRadius(8, 0, 0, 8));
+            _next.SetCorners(new CornerRadius(0, 8, 8, 0));
             BuildStage();
             Update();
             return;
@@ -252,6 +337,17 @@ public sealed class MixViewer : UserControl
         Grid.SetColumn(_next, 2);
         _stage.Children.AddRange([_prev, _current, _next]);
         _prev.IsVisible = _next.IsVisible = _sidesShown; // The frames beside only when they fit
+        if (_desk)
+        {
+            _current.BoxShadow = BoxShadows.Parse("0 10 30 0 #4D000000");
+            _prev.Opacity = _next.Opacity = 0.5;
+            foreach (var a in new[] { _arrowPrev!, _arrowNext! })
+            {
+                (a.Parent as Panel)?.Children.Remove(a);
+                Grid.SetColumn(a, 1);
+                _stage.Children.Add(a);
+            }
+        }
         _prev.Cursor = _next.Cursor = new Cursor(StandardCursorType.Hand);
     }
 
@@ -264,9 +360,11 @@ public sealed class MixViewer : UserControl
         _current.ShowImage(Current, engine);
         _prev.ShowImage(_index > 0 ? _pictures[_index - 1] : null, engine);
         _next.ShowImage(_index + 1 < _pictures.Count ? _pictures[_index + 1] : null, engine);
-        _prev.Opacity = _index > 0 ? 1 : 0;
-        _next.Opacity = _index + 1 < _pictures.Count ? 1 : 0;
+        var shown = _desk ? 0.5 : 1; // Windows: the strips beside at 50 %
+        _prev.Opacity = _index > 0 ? shown : 0;
+        _next.Opacity = _index + 1 < _pictures.Count ? shown : 0;
         _from.Text = Current is { } c ? T.Get("player.viewFrom", ("channel", c.Channel), ("post", c.MessageId)) : "";
+        if (_desk) { ToolTip.SetTip(_from, _from.Text); Arrows(); }
         SetBackground(Current is { } cur ? engine.PathOf(cur) : null);
         if (!_desk) _bgLayer.Height = Math.Max(0, _stage.Bounds.Bottom + 48);
         _set.IsEnabled = Current is not null && !_veil.IsVisible;

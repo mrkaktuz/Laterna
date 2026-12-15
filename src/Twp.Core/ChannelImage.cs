@@ -33,7 +33,7 @@ public sealed record ChannelImage(
 
     public bool IsTooLarge => Size <= 0 || Size > MaxDownloadBytes;
 
-    public ImageTarget Target => ImageClassifier.Classify(Width, Height, Caption);
+    public ImageTarget Target => ImageClassifier.IsWallpaper(Width, Height, SizeIsExact) ? ImageClassifier.Classify(Width, Height, Caption) : ImageTarget.NotWallpaper;
 
     /// <summary>
     /// Identity of the picture itself: the same document re-posted in another message keeps it.

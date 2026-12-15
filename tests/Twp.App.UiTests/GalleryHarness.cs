@@ -31,6 +31,8 @@ internal sealed class GalleryTelegram : ITelegramSource
     public readonly List<(string Channel, int Before)> Pages = [];
     public int Thumbs;
     public Exception? PageError;
+    /// <summary>Thrown by the next page request only (then the pages come).</summary>
+    public Exception? PageErrorOnce;
     public TaskCompletionSource? HoldOriginals;
     public TaskCompletionSource? HoldPages;
     public Exception? OriginalError;
@@ -109,6 +111,7 @@ internal sealed class GalleryTelegram : ITelegramSource
         lock (Pages) Pages.Add((channel.Username, beforeMessageId));
         if (HoldPages is { } hold) await hold.Task.WaitAsync(ct);
         if (PageError is { } e) throw e;
+        if (Interlocked.Exchange(ref PageErrorOnce, null) is { } once) throw once;
         var c = Channels[channel.Username];
         var top = beforeMessageId == 0 ? c.Count : beforeMessageId - 1;
         var ids = Enumerable.Range(1, Math.Max(0, top)).Reverse().Where(i => i > afterMessageId).Take(maxMessages).ToList();

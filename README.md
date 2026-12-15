@@ -32,9 +32,9 @@ not the compressed previews.
    if you have one. Laterna downloads the first pictures of the channels (a new installation starts with @vizualhub)
    and then offers to put «New from channels» on the desktop every hour: **Yes, set it** — or **Later** and set the
    screens up yourself in **Wallpaper → Change** (until then nothing is changed on your computer).
-4. Left click on the tray icon opens the window. To remove Laterna: turn off "Start with Windows" and sign out of
-   Telegram in the settings, close Laterna from the tray and delete the folder with `Laterna.exe` and
-   `%LocalAppData%\Laterna`. Windows keeps its own copies of your wallpapers: choose others in Windows Settings →
+4. Left click on the tray icon opens the window. To remove Laterna: turn off "Start with Windows" and the desktop menu
+   item and sign out of Telegram in the settings, close Laterna from the tray and delete the folder with `Laterna.exe`,
+   `%LocalAppData%\Laterna` and, if you moved the cache, `Laterna cache` in the folder you chose. Windows keeps its own copies of your wallpapers: choose others in Windows Settings →
    Personalization.
 
 Limits: channels that restrict saving content are skipped.
@@ -49,14 +49,30 @@ The next Windows version works like the phone app: mixes and two screens, **Desk
 - **Wallpaper.** A card for each screen: what it shows now, its mix, how often, the next three pictures and
   Back · Pause · Next. **Change** sets a screen up: one or more mixes in turn (every 15 min – 24 h), one picture, or off
   (the lock screen also **Same as desktop**). One picture goes on every monitor. After a sleep the picture changes once.
-- **Channels and mixes with a mouse.** A click on a picture opens its view (←/→ go through, Esc closes); the right
+- **The desktop background.** If Windows shows a slideshow, "Windows spotlight" or a solid colour on the desktop,
+  Laterna switches the background to "Picture" when it sets one, and the desktop card says so (with a button to Windows'
+  settings). If you choose another mode in Windows afterwards, Laterna respects it on its schedule; **Next**, **Back** or
+  the desktop's menu item switch back to "Picture". The desktop's right-click menu has **Laterna: next wallpaper**
+  (on Windows 11 under **Show more options**, or Shift+F10); a switch in Settings removes it (the key
+  `HKEY_CURRENT_USER\Software\Classes\DesktopBackground\Shell\Laterna.Next`) — turn it off before deleting Laterna.
+- **How to fit** (a mix's setting, and **Set as wallpaper**): Fill, Fit, Stretch, Tile, Center, with a preview at your
+  main monitor's proportions; the way is applied on **Done** (**Cancel** or Esc keeps the old one).
+- **Channels and mixes with a mouse.** A click on a picture opens its view — the picture as large as the window allows,
+  the actions in a bar at the bottom (←/→ go through, Esc closes); the right
   button opens its menu (view, set as wallpaper, add to a mix, save as…, don't show; in a mix also remove, or Delete);
   Ctrl+click chooses several, Shift+click a range, then **Add to mix…**. **Save as…** asks where and saves the original
   from Telegram (not for channels that restrict saving).
 - **The tray menu** drives the desktop: Next, Previous, Pause / Resume, Don't show this one, Refresh channels, Open
   Laterna, Close.
-- **Settings:** how often channels are checked, the cache limit and the disk space, language, theme, start with
-  Windows, automatic updates, About, sign out.
+- **Channels.** `@username` on a channel's page opens the channel in Telegram. An open album has its way back to the
+  channel's posts (←, Esc, the mouse's back button). Banners, separators and other pictures that are not wallpapers
+  (very long or tiny ones) are not shown or downloaded. When Telegram asks to wait, the page counts the seconds down and
+  carries on by itself (it is not an error).
+- **Settings:** how often channels are checked, the cache limit and the disk space, **the cache folder** (**Move…** puts
+  the downloaded pictures on another drive: copied, checked, then the old folder is deleted; the wallpapers keep changing
+  meanwhile; if that drive is unplugged, Laterna says so and offers the default folder again), language, theme, start
+  with Windows and automatic updates (both apply at once and say so), About, sign out.
+- **The tray icon** is the coloured "L"; a small mark shows syncing, a pause, an update ready, offline or a problem.
 
 ### Lock screen
 
@@ -69,7 +85,9 @@ The next Windows version works like the phone app: mixes and two screens, **Desk
   the lock screen until you choose "Picture" or press **Next**.
 - On a computer managed by an organisation a policy may forbid changing the lock screen: Laterna then leaves it alone
   (and never puts those pictures on the desktop instead).
-- If Windows refuses a picture, Laterna tries again at the next interval; the desktop goes on changing.
+- Laterna manages only the lock screen's picture. Its card has a link to Windows' lock screen settings for the rest.
+- If Windows refuses a picture, Laterna tries again at the next interval; the desktop goes on changing. Right after a
+  sleep Windows may time out on the lock screen: Laterna tries once more 30 s later.
 - Turned off, the lock screen keeps the last picture Laterna set. To get your own back: Windows Settings →
   Personalization → Lock screen.
 

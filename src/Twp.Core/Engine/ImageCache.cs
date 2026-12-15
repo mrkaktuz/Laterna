@@ -10,13 +10,22 @@ namespace Twp.Core.Engine;
 public sealed partial class ImageCache
 {
     private readonly string _dir;
+    private readonly bool _external;
+    private long _goneCheckedAt = -1;
+    private bool _gone;
 
-    public ImageCache(string dir)
+    /// <param name="external">
+    /// Windows 0.4.1: a folder the person chose (another drive). When it is not there (the drive unplugged), the
+    /// cache is <see cref="Gone"/> — nothing is read, written or deleted — until it comes back.
+    /// </param>
+    public ImageCache(string dir, bool external = false)
     {
         _dir = Path.GetFullPath(dir);
-        Directory.CreateDirectory(_dir);
+        _external = external;
+        // A chosen folder is never made here: missing, it is gone (another drive under the same letter gets nothing).
+        if (!external) Directory.CreateDirectory(_dir);
         var self = new DirectoryInfo(_dir);
-        IsUnsafe = IsLink(self) || (self.Parent is { } parent && IsLink(parent));
+        IsUnsafe = self.Exists && (IsLink(self) || (self.Parent is { } parent && IsLink(parent)));
         if (IsUnsafe) AppLog.Warn("Cache folder is a link/junction: nothing is downloaded or deleted there.");
     }
 
@@ -24,6 +33,34 @@ public sealed partial class ImageCache
 
     /// <summary>The cache folder is a link/junction: downloads and eviction are disabled.</summary>
     public bool IsUnsafe { get; }
+
+    /// <summary>
+    /// Windows 0.4.1: the chosen folder is not there (its drive is gone, or the folder deleted); looked at again every
+    /// few seconds — back when the folder is back. It is never made again here.
+    /// </summary>
+    public bool Gone
+    {
+        get
+        {
+            if (!_external) return false;
+            var now = Environment.TickCount64;
+            if (_goneCheckedAt >= 0 && now - _goneCheckedAt < 3000) return _gone;
+            _goneCheckedAt = now;
+            bool gone;
+            try { gone = !Directory.Exists(_dir); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { gone = true; }
+            if (gone != _gone) AppLog.Info(gone ? "Cache folder gone (its drive is not there)." : "Cache folder back.");
+            return _gone = gone;
+        }
+    }
+
+    /// <summary>Windows 0.4.1: while the cache is being moved — no new downloads or deletions (reading goes on).</summary>
+    public bool Frozen { get; set; }
+
+    /// <summary>Nothing may be written here now: a link, the folder gone, or the cache being moved.</summary>
+    public bool NoWrites => IsUnsafe || Frozen || Gone;
+
+    private bool Off => IsUnsafe || Gone;
 
     // channel_message_document.ext — exactly what ChannelImage.CacheFileName produces.
     [GeneratedRegex(@"^[a-z0-9_]{4,32}_\d{1,10}_-?\d{1,20}\.(png|jpg|webp|bmp)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
@@ -57,7 +94,7 @@ public sealed partial class ImageCache
     /// <summary>Own derived files (no links, nothing outside derived\).</summary>
     public IReadOnlyList<FileInfo> DerivedFiles()
     {
-        if (IsUnsafe || !Directory.Exists(DerivedDir) || IsLink(new DirectoryInfo(DerivedDir))) return [];
+        if (Off || !Directory.Exists(DerivedDir) || IsLink(new DirectoryInfo(DerivedDir))) return [];
         return new DirectoryInfo(DerivedDir).EnumerateFiles("*", SearchOption.TopDirectoryOnly)
             .Where(f => !IsLink(f) && DerivedFile().IsMatch(f.Name)).ToList();
     }
@@ -74,7 +111,7 @@ public sealed partial class ImageCache
         foreach (var f in DerivedFiles())
             if (DerivedFile().Match(f.Name) is { Success: true } m && !originals.Contains(m.Groups["own"].Value) && TryDelete(f)) n++;
         // Writes interrupted half way (a file is written as <name>.tmp and moved into place).
-        if (!IsUnsafe && Directory.Exists(DerivedDir) && !IsLink(new DirectoryInfo(DerivedDir)))
+        if (!Off && Directory.Exists(DerivedDir) && !IsLink(new DirectoryInfo(DerivedDir)))
             foreach (var f in new DirectoryInfo(DerivedDir).EnumerateFiles("*.tmp", SearchOption.TopDirectoryOnly))
                 if (!IsLink(f)) TryDelete(f);
         return n;
@@ -96,7 +133,7 @@ public sealed partial class ImageCache
 
     public bool Has(ChannelImage image)
     {
-        if (IsUnsafe || !OwnFile().IsMatch(image.CacheFileName)) return false;
+        if (Off || !OwnFile().IsMatch(image.CacheFileName)) return false;
         var fi = new FileInfo(PathOf(image));
         return fi.Exists && fi.Length > 0 && !IsLink(fi);
     }
@@ -107,7 +144,7 @@ public sealed partial class ImageCache
     /// </summary>
     public (FileStream Stream, string PartPath) CreatePart(ChannelImage image)
     {
-        if (IsUnsafe) throw new InvalidOperationException("Cache folder is a link/junction.");
+        if (NoWrites) throw new InvalidOperationException(IsUnsafe ? "Cache folder is a link/junction." : "Cache folder is being moved or not there.");
         var part = $"{PathOf(image)}.{Guid.NewGuid():N}.part";
         return (new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None), part);
     }
@@ -153,14 +190,14 @@ public sealed partial class ImageCache
     /// <summary>Removes leftovers of interrupted downloads (only own temp files, never links).</summary>
     public void CleanPartials()
     {
-        if (IsUnsafe) return;
+        if (NoWrites) return;
         foreach (var f in new DirectoryInfo(_dir).EnumerateFiles("*.part", SearchOption.TopDirectoryOnly))
             if (!IsLink(f) && PartFile().IsMatch(f.Name)) TryDelete(f);
     }
 
     /// <summary>Own image files in the cache (no links, nothing outside the folder).</summary>
     public IReadOnlyList<FileInfo> Files() =>
-        IsUnsafe ? [] : new DirectoryInfo(_dir).EnumerateFiles("*", SearchOption.TopDirectoryOnly).Where(IsOwnPlainFile).ToList();
+        Off ? [] : new DirectoryInfo(_dir).EnumerateFiles("*", SearchOption.TopDirectoryOnly).Where(IsOwnPlainFile).ToList();
 
     /// <summary>The originals and the files made from them (rc.13).</summary>
     public long TotalBytes() => Files().Sum(f => f.Length) + DerivedFiles().Sum(f => f.Length);
@@ -173,6 +210,7 @@ public sealed partial class ImageCache
     /// </summary>
     public IReadOnlyList<string> Evict(long limitBytes, ISet<string> keep, string? protect, bool onlyUnkept = false)
     {
+        if (Frozen) return []; // 0.4.1: the cache is being moved — what is copied stays
         var keepCi = new HashSet<string>(keep, StringComparer.OrdinalIgnoreCase);
         var files = Files();
         var derived = DerivedFiles();
@@ -200,6 +238,7 @@ public sealed partial class ImageCache
     /// <summary>0.3.2: removes a picture's file and what was made from it (a channel's older pictures beyond its limit).</summary>
     public bool Remove(ChannelImage image)
     {
+        if (NoWrites) return false;
         var f = new FileInfo(PathOf(image));
         if (!f.Exists || !IsOwnPlainFile(f)) return false;
         var derived = DerivedFiles();

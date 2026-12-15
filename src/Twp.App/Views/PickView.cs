@@ -35,7 +35,7 @@ internal sealed class PickView : UserControl
         // 0.3.2: a channel still getting its first pictures cannot be picked from yet — its chip is greyed, last.
         _channels = [.. app.Engine.Settings.AllChannels.OrderBy(c => app.Engine.IsReady(c) ? 0 : 1)];
         foreach (var i in start ?? []) _picked.Set(i, true);
-        Strip = new FilterStrip(albums: true);
+        Strip = new FilterStrip(albums: true, Twp.Core.Settings.TwpSettings.PlatformOrientation); // 0.4.1: this device's pictures first
         Strip.Changed += ApplyFilters;
         _chipsScroll = new ScrollViewer { Content = _chips, Height = 56, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(0, 8) };
@@ -97,6 +97,7 @@ internal sealed class PickView : UserControl
         {
             g = new GalleryView(_app, phone: true, onlyChannel: channel) { Local = _picked, KeepSelecting = true, HasStrip = true };
             g.PicksChanged += () => { Update(); PicksChanged?.Invoke(); };
+            g.StartWithOrientation(Strip.Orientation);
             var gallery = g;
             gallery.AlbumChanged += () => { if (Gallery == gallery) Strip.ShowViewToggle(!gallery.AlbumOpen); };
             _galleries[channel] = g;

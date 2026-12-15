@@ -50,6 +50,8 @@ public sealed class Screens
     /// </summary>
     public Func<ScreenKind, bool>? AutoHeld { get; set; }
 
+    private readonly HashSet<ScreenKind> _heldLogged = [];
+
     /// <summary>The system's last refusal of an automatic change of this screen (cleared by the next change that works).</summary>
     public (DateTimeOffset At, string Reason)? FailureOf(ScreenKind s)
     {
@@ -322,6 +324,27 @@ public sealed class Screens
         }
     }
 
+    /// <summary>
+    /// 0.4.1: the cache moved — the pictures now on the screens are put again from their new files (Windows keeps the
+    /// path it was given; the old folder goes next). A screen Windows holds in another mode is left alone.
+    /// </summary>
+    public async Task PutAgainAsync(string reason)
+    {
+        foreach (var s in new[] { ScreenKind.Home, ScreenKind.Lock })
+        {
+            ChannelImage? current;
+            string? mix;
+            ScreenMode mode;
+            lock (_gate)
+            {
+                var d = Data(s);
+                (current, mix, mode) = (d.Current, d.CurrentMix, d.Plan.Mode);
+            }
+            if (current is null || mode is not (ScreenMode.Mixes or ScreenMode.Single) || AutoHeld?.Invoke(s) == true) continue;
+            await SetAsync(s, current, FitFor(s, mix), reason);
+        }
+    }
+
     /// <summary>Both screens are still not set up (the start card and C1 are shown).</summary>
     public bool NothingSetUp { get { lock (_gate) return _file.Home.Plan.Mode == ScreenMode.None && _file.Lock.Plan.Mode == ScreenMode.None; } }
 
@@ -502,7 +525,12 @@ public sealed class Screens
                     && (d.LastChange is not { } last || last > now || now - last >= interval)
                     && !(HoldAfterFailure && d.FailedAt is { } failed && failed <= now && now - failed < interval);
             }
-            if (due && AutoHeld?.Invoke(s) == true) due = false;
+            if (due && AutoHeld?.Invoke(s) == true)
+            {
+                due = false;
+                if (!_heldLogged.Contains(s)) { _heldLogged.Add(s); AppLog.Info($"Scheduled change of {s} skipped: Windows uses another mode (the person's choice)."); }
+            }
+            else if (due) _heldLogged.Remove(s); // one line a hold
             if (due && s == ScreenKind.Lock && !_wallpaper.Supports(WallpaperScreen.Lock)) due = false; // a policy: nothing to plan
             if (due) changed |= await StepAsync(s, forward: true, manual: false);
         }
@@ -584,6 +612,18 @@ public sealed class Screens
         }
     }
 
+    /// <summary>For the log: the system screens that got the picture — and why the lock screen did not, when it follows.</summary>
+    internal string Given(ScreenKind s, WallpaperScreen given)
+    {
+        if (given == WallpaperScreen.Both) return "home+lock";
+        if (given == WallpaperScreen.Lock) return "lock";
+        bool likeHome;
+        lock (_gate) likeHome = _file.Lock.Plan.Mode == ScreenMode.LikeHome;
+        if (s == ScreenKind.Home && likeHome)
+            return AutoHeld?.Invoke(ScreenKind.Lock) == true ? "home; lock held by Windows" : "home; lock not supported here";
+        return "home";
+    }
+
     /// <summary>Which system screens a picture of this screen goes to (the home screen also to the lock screen when it is "like home").</summary>
     private WallpaperScreen Target(ScreenKind s)
     {
@@ -608,8 +648,9 @@ public sealed class Screens
         {
             _wallpaper.Fit = fit;
             var target = Target(s);
-            await _wallpaper.SetAsync(path, _wallpaper.Supports(target) ? target : WallpaperScreen.Home).ConfigureAwait(false);
-            AppLog.Info($"Wallpaper ({s.ToString().ToLowerInvariant()}, {reason}): {WallpaperEngine.Describe(image)}.");
+            var given = _wallpaper.Supports(target) ? target : WallpaperScreen.Home;
+            await _wallpaper.SetAsync(path, given).ConfigureAwait(false);
+            AppLog.Info($"Wallpaper ({s.ToString().ToLowerInvariant()}, {reason}, {Given(s, given)}): {WallpaperEngine.Describe(image)}.");
             // The lock screen follows only when it really got the picture (not while the person's own one holds it).
             if (s == ScreenKind.Home && target == WallpaperScreen.Both && _wallpaper.Supports(WallpaperScreen.Both))
                 lock (_gate) if (_file.Lock.Plan.Mode == ScreenMode.LikeHome) { _file.Lock.Current = image; _file.Lock.LastChange = _clock.UtcNow; }

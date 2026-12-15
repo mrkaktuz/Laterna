@@ -368,40 +368,101 @@ internal sealed partial class PhoneUi
     private void ShowFitSheet(Mix mix)
     {
         var mixes = MixesOrThrow;
+        var desk = _app.Host.WindowLayout;
         var help = MixUi.Muted("");
         help.Margin = new Thickness(0, 8, 0, 0);
+        var chosen = mix.Fit;
+        var caption = "";
+        FitPreview? preview = desk ? MixPreview(mix, out caption) : null;
         var segs = FitSegments(mix.Fit, "MixFit", fit =>
         {
+            if (desk) { chosen = fit; preview!.Fit = fit; return; } // Windows 0.4.1: on «Готово», the preview shows it first
             mixes.SetFit(mix.Id, fit);
             _ = ScreensOrThrow.FitChangedAsync(mix.Id); // the picture a screen took from it is put again now
-        }, help);
+        }, help, desk);
         var note = MixUi.Muted(T.Get("fit.note"));
         note.Margin = new Thickness(0, 0, 0, 12);
-        var content = new StackPanel { Children = { note, segs, help } };
+        var content = new StackPanel { Children = { note } };
+        if (preview is not null)
+        {
+            var cap = MixUi.Muted(caption);
+            cap.Name = "FitCaption";
+            cap.HorizontalAlignment = HorizontalAlignment.Center;
+            cap.Margin = new Thickness(0, 6, 0, 16);
+            content.Children.AddRange([preview, cap]);
+        }
+        content.Children.AddRange([segs, help]);
         var done = new Button { Name = "FitDone", Content = T.Get("chg.done"), Classes = { "primary" }, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center };
-        done.Click += (_, _) => CloseSheet();
-        var sheet = Sheet("FitSheet", T.Get("set.fitP"), content, done);
+        Control footer = done;
+        if (desk)
+        {
+            done.HorizontalAlignment = HorizontalAlignment.Right;
+            done.Click += (_, _) =>
+            {
+                CloseSheet();
+                if (chosen == mix.Fit) return;
+                mixes.SetFit(mix.Id, chosen);
+                _ = ScreensOrThrow.FitChangedAsync(mix.Id);
+            };
+            var cancel = new Button { Name = "FitCancel", Content = T.Get("set.cancel"), MinHeight = 44, HorizontalContentAlignment = HorizontalAlignment.Center };
+            cancel.Click += (_, _) => CloseSheet();
+            footer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, done } };
+        }
+        else done.Click += (_, _) => CloseSheet();
+        var sheet = Sheet("FitSheet", T.Get("set.fitP"), content, footer);
         SheetForTests = sheet;
-        Shell.ModalBack = () => { CloseSheet(); return true; };
+        Shell.ModalBack = () => { CloseSheet(); return true; }; // Esc = «Скасувати»
         Shell.ShowModal(sheet, CloseSheet);
     }
 
-    /// <summary>Fill / Fit / Stretch with the help line under them.</summary>
-    private static Border FitSegments(WallpaperFit current, string name, Action<WallpaperFit> chosen, TextBlock help)
+    /// <summary>
+    /// The mix's preview (Windows): the current wallpaper if it came from this mix (desktop, then lock screen), else its
+    /// first picture, else the diagram — with the caption that says which.
+    /// </summary>
+    private FitPreview MixPreview(Mix mix, out string caption)
+    {
+        var screens = ScreensOrThrow;
+        ChannelImage? image = null;
+        caption = T.Get("fit.exScheme");
+        var lockOnly = screens.MixIdsOf(ScreenKind.Lock).Contains(mix.Id) && !screens.MixIdsOf(ScreenKind.Home).Contains(mix.Id);
+        if (screens.CurrentMixOf(ScreenKind.Home) == mix.Id && screens.CurrentOf(ScreenKind.Home) is { } h) { image = h; caption = T.Get("fit.exCur"); }
+        else if (screens.CurrentMixOf(ScreenKind.Lock) == mix.Id && screens.CurrentOf(ScreenKind.Lock) is { } l) { image = l; caption = T.Get("fit.exCurLock"); lockOnly = true; }
+        else if (screens.PicturesOf(mix).FirstOrDefault(i => _app.Engine.PathOf(i) is not null) is { } f) { image = f; caption = T.Get("fit.exFirst"); }
+        var path = image is null ? null : _app.Engine.PathOf(image);
+        if (path is null) caption = T.Get("fit.exScheme");
+        return Preview(path is null ? null : image, path, lockOnly, mix.Fit);
+    }
+
+    /// <summary>The preview at the main monitor's proportions; 224 wide in a window lower than 720.</summary>
+    private FitPreview Preview(ChannelImage? image, string? path, bool lockOnly, WallpaperFit fit)
+    {
+        var ratio = _app.Host.DesktopRatio?.Invoke() is > 0.5 and < 4 and var r ? r : 16.0 / 9;
+        var monitor = _app.Host.DesktopPixels?.Invoke() ?? (0, 0);
+        var small = (TopLevel.GetTopLevel(Shell)?.ClientSize.Height ?? Shell.Bounds.Height) is > 0 and < 720;
+        (int, int)? size = image is { Width: > 0 and var w, Height: > 0 and var h, SizeIsExact: true } ? (w, h) : null;
+        return new FitPreview(ratio, monitor, small, path, size, lockOnly, fit);
+    }
+
+    /// <summary>Fill / Fit / Stretch (+ Tile / Center on Windows, 0.4.1) with the help line under them.</summary>
+    private static Border FitSegments(WallpaperFit current, string name, Action<WallpaperFit> chosen, TextBlock help, bool desk = false)
     {
         var segs = new EvenGrid { Rows = 1, Name = name };
         var group = name + "-" + Guid.NewGuid().ToString("N");
+        WallpaperFit[] ways = desk ? [WallpaperFit.Fill, WallpaperFit.Fit, WallpaperFit.Stretch, WallpaperFit.Tile, WallpaperFit.Center]
+            : [WallpaperFit.Fill, WallpaperFit.Fit, WallpaperFit.Stretch];
+        var shown = ways.Contains(current) ? current : WallpaperFit.Fill;
         void Help(WallpaperFit f) => help.Text = T.Get($"set.fitP.{MixPageView.FitKey(f)}Help");
-        foreach (var f in new[] { WallpaperFit.Fill, WallpaperFit.Fit, WallpaperFit.Stretch })
+        foreach (var f in ways)
         {
             var b = new RadioButton { Name = $"{name}_{MixPageView.FitKey(f)}", Classes = { "seg" }, GroupName = group, Content = T.Get($"set.fitP.{MixPageView.FitKey(f)}"),
-                IsChecked = (current is WallpaperFit.Fit or WallpaperFit.Stretch ? current : WallpaperFit.Fill) == f };
+                IsChecked = shown == f };
+            if (desk) { b.FontSize = 13; b.Padding = new Thickness(4, 0); b.MinHeight = 44; }
             if (segs.Children.Count == 0) b.Classes.Add("first");
             b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) { Help(f); chosen(f); } };
             segs.Children.Add(b);
         }
-        Help(current is WallpaperFit.Fit or WallpaperFit.Stretch ? current : WallpaperFit.Fill);
+        Help(shown);
         return new Border { Classes = { "segs" }, Child = segs };
     }
 
@@ -535,9 +596,13 @@ internal sealed partial class PhoneUi
     {
         var screens = ScreensOrThrow;
         var help = MixUi.Muted("");
-        var segs = FitSegments(fit, "PutFit", f => fit = f, help);
+        var desk = _app.Host.WindowLayout;
+        // Windows 0.4.1: the picture itself in the preview (no caption) over the same 5 ways.
+        var preview = desk ? Preview(image, _app.Engine.PathOf(image), false, fit) : null;
+        var segs = FitSegments(fit, "PutFit", f => { fit = f; if (preview is not null) preview.Fit = f; }, help, desk);
         help.Text = fitHelp;
         var content = new StackPanel { Children = { new TextBlock { Text = T.Get("set.fitP"), FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) }, segs, help } };
+        if (preview is not null) { preview.Margin = new Thickness(0, 0, 0, 16); content.Children.Insert(0, preview); }
         help.Margin = new Thickness(0, 6, 0, 12);
         string Now(ScreenKind s)
         {

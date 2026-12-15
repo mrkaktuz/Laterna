@@ -271,7 +271,8 @@ public sealed class MixStore
     {
         var mix = Own(id);
         if (mix is null) return MixError.NotFound;
-        lock (_gate) mix.Fit = fit is WallpaperFit.Fit or WallpaperFit.Stretch ? fit : WallpaperFit.Fill;
+        // Windows 0.4.1: Tile and Center too (only Windows offers them); Span is not a mix's way.
+        lock (_gate) mix.Fit = fit is WallpaperFit.Fit or WallpaperFit.Stretch or WallpaperFit.Tile or WallpaperFit.Center ? fit : WallpaperFit.Fill;
         return Save(pictures: false);
     }
 

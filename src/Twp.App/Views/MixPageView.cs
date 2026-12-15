@@ -308,7 +308,10 @@ public sealed class MixPageView : UserControl
         return l;
     }
 
-    internal static string FitKey(WallpaperFit fit) => fit switch { WallpaperFit.Fit => "fit", WallpaperFit.Stretch => "stretch", _ => "fill" };
+    internal static string FitKey(WallpaperFit fit) => fit switch
+    {
+        WallpaperFit.Fit => "fit", WallpaperFit.Stretch => "stretch", WallpaperFit.Tile => "tile", WallpaperFit.Center => "center", _ => "fill",
+    };
 
     /// <summary>"All channels · new 10 · portrait" (+ the colour: one label, or "colours: N").</summary>
     internal static string RuleSummary(Mix mix)

@@ -59,3 +59,15 @@ public interface IAutoStart
     bool IsEnabled { get; }
     void SetEnabled(bool enabled);
 }
+
+/// <summary>
+/// Windows 0.4.1: the app's own item in the desktop's context menu ("Next picture"); Android: none. Its state is the
+/// item itself (as the autostart's is the Run entry).
+/// </summary>
+public interface IDesktopMenu
+{
+    bool IsEnabled { get; }
+    /// <summary>On: the item (its text in the app's language) runs this exe with "next"; off: no item.</summary>
+    void SetEnabled(bool enabled, string text);
+}
+

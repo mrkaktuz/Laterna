@@ -155,6 +155,7 @@ public partial class GalleryView : UserControl
         };
         _clock.Tick += (_, _) => UpdateWait();
         app.Engine.StatusChanged += OnStatus;
+        TelegramWait.Asked += OnTelegramWait; // 0.4.1: the waits the library sits out show here too
         SizeChanged += (_, _) => UpdateNarrow();
         if (phone) InitPhone();
     }
@@ -240,6 +241,7 @@ public partial class GalleryView : UserControl
         if (_closed) return;
         _closed = true;
         _app.Engine.StatusChanged -= OnStatus;
+        TelegramWait.Asked -= OnTelegramWait;
         _clock.Stop();
         _closing.Cancel();
         CloseViewer();
@@ -264,6 +266,7 @@ public partial class GalleryView : UserControl
         public List<ChannelImage> Images = [];
         public int NextBefore;
         public bool End, Loading, Started, Error;
+        public int Retries; // 0.4.1: Telegram's own failures (500) are tried again by themselves, twice
         public string? Problem; // "protected" / "notFound": a message instead of the grid
         public double Offset;
     }
@@ -424,6 +427,7 @@ public partial class GalleryView : UserControl
         // No request while offline or paused (Resume asks again), nor after an error (until "Retry").
         if (tab.Loading || tab.End || tab.Problem is not null || tab.Error || _offline) return;
         if (_waitUntil is { } w && w > DateTimeOffset.UtcNow) return;
+        if (TelegramWait.Until is { } account) { ShowWait((int)Math.Ceiling((account - DateTimeOffset.UtcNow).TotalSeconds)); return; }
         tab.Loading = true;
         tab.Started = true;
         if (tab == _tab)
@@ -449,12 +453,23 @@ public partial class GalleryView : UserControl
         catch (ChannelNotFoundException) { tab.Problem = "notFound"; }
         catch (FloodWaitException ex) { ShowWait(ex.Seconds); }
         catch (GalleryUnavailableException) { _offline = true; }
+        catch (TelegramRequestException ex) when (ex.Code >= 500 && tab.Retries < 2)
+        {
+            // Telegram's own failure (RPC_CALL_FAIL and the like): again in a few seconds, not a "Try again" for the person.
+            tab.Retries++;
+            AppLog.Info($"Gallery page: Telegram failed ({ex.Code}); trying again ({tab.Retries}/2).");
+            tab.Loading = false;
+            _ = Task.Delay(TimeSpan.FromSeconds(3 * tab.Retries), _closing.Token).ContinueWith(_ =>
+                Dispatcher.UIThread.Post(() => { if (!_closed) _ = LoadMoreAsync(tab); }), TaskContinuationOptions.OnlyOnRanToCompletion);
+            return;
+        }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             AppLog.Warn($"Gallery page not loaded ({ex.GetType().Name}).");
             tab.Error = true;
         }
         finally { tab.Loading = false; }
+        tab.Retries = 0;
         UpdateTabTitle(tab);
         UpdateBanners();
         UpdateSelection(); // new images: "Select all" may have something to do again
@@ -671,7 +686,21 @@ public partial class GalleryView : UserControl
         }
         if (shown.Count == 0 && !tab.Loading && (tab.End || OnlyPicked.IsChecked == true))
         {
-            ShowCenter("Icon.images", T.Get("gal.empty", ("channel", tab.Channel)), reset: false, more: false);
+            // 0.4.1: a channel of banners and small pictures only says why it shows nothing.
+            if (tab.Images.Count > 0 && tab.Images.All(i => i.Target == ImageTarget.NotWallpaper))
+                ShowCenter(HasIcon("Icon.imageOff") ? "Icon.imageOff" : "Icon.images", T.Get("chp.noWalls", ("channel", tab.Channel)), reset: false, more: false);
+            else ShowCenter("Icon.images", T.Get("gal.empty", ("channel", tab.Channel)), reset: false, more: false);
+            return;
+        }
+        // 0.4.1: Telegram asks to wait and nothing is shown yet — the hourglass in the middle, not grey tiles or an error.
+        _floodCentered = false;
+        if (shown.Count == 0 && tab.Images.Count == 0 && _waitUntil is { } fw && fw > DateTimeOffset.UtcNow)
+        {
+            ShowCenter("Icon.hourglass", T.Get("fl.floodT"), reset: false, more: false);
+            _floodCentered = true;
+            CenterEnd.Text = WaitLine(fw, some: false);
+            CenterEnd.IsVisible = true;
+            WaitBanner.IsVisible = false;
             return;
         }
         // The first page: 12 grey tiles. albums as one tile (not in an open album).
@@ -1290,6 +1319,19 @@ public partial class GalleryView : UserControl
     /// <summary>0.3.0: the orientation from the page's own strip (a channel's page).</summary>
     internal void SetOrientation(ImageOrientation orientation) => SetFilter(_filter with { Orientation = orientation });
 
+    /// <summary>
+    /// 0.4.1: a page's first orientation (this device's) — for this page only; the filter the other galleries share is
+    /// left as it is (only a person's choice changes it).
+    /// </summary>
+    internal void StartWithOrientation(ImageOrientation orientation)
+    {
+        if (_filter.Orientation == orientation) return;
+        _filter = _filter with { Orientation = orientation };
+        _filterPages = 0;
+        Rebuild();
+        if (_phone) UpdatePhoneFilters();
+    }
+
     /// <summary>0.3.0: the pictures shown now (with the filters), for the view that goes through them.</summary>
     internal IReadOnlyList<ChannelImage> ShownImages => Shown();
 
@@ -1637,10 +1679,13 @@ public partial class GalleryView : UserControl
 
     // ---- banners and pauses ----------------------------------------------------------------------------------------
 
+    private void OnTelegramWait(int seconds) => Dispatcher.UIThread.Post(() => { if (!_closed) ShowWait(seconds); });
+
     internal void ShowWait(int seconds)
     {
         var until = DateTimeOffset.UtcNow.AddSeconds(seconds);
         if (_waitUntil is not { } w || w < until) _waitUntil = until;
+        _clock.Interval = TimeSpan.FromSeconds(1); // 0.4.1: the seconds are counted down
         _clock.Start();
         UpdateBanners();
     }
@@ -1664,8 +1709,21 @@ public partial class GalleryView : UserControl
         foreach (var t in _live.ToList()) t.Load();
         foreach (var a in _liveAlbums.ToList()) a.Load(); // an album stopped by a FLOOD wait or offline
         EnsurePulse();
-        if (_tab is { } tab && !tab.Started) _ = LoadMoreAsync(tab);
+        // 0.4.1: a first page that the wait stopped is asked again (an empty grid has nothing to scroll to).
+        if (_tab is { } tab && (!tab.Started || tab is { Images.Count: 0, End: false, Loading: false })) _ = LoadMoreAsync(tab);
         else MaybeLoadMore();
+    }
+
+    private bool _floodCentered;
+    private DateTimeOffset? _floodRebuiltFor;
+
+    /// <summary>«… за 24 с» (a time when it is longer than 90 s); «ще» when part is shown already.</summary>
+    private static string WaitLine(DateTimeOffset until, bool some)
+    {
+        var left = Math.Max(1, (int)Math.Ceiling((until - DateTimeOffset.UtcNow).TotalSeconds));
+        return left > 90
+            ? T.Get(some ? "chp.floodMoreTime" : "chp.floodTime", ("time", until.ToLocalTime().ToString("t", T.Culture)))
+            : T.Get(some ? "chp.floodMore" : "chp.floodS", ("s", left));
     }
 
     private void UpdateBanners()
@@ -1674,9 +1732,22 @@ public partial class GalleryView : UserControl
         RetryButton.IsVisible = true;
         if (_waitUntil is { } w && w > DateTimeOffset.UtcNow)
         {
-            WaitIcon.Data = Geo("Icon.pending");
-            WaitText.Text = T.Get("gal.flood", ("min", Math.Max(1, (int)Math.Ceiling((w - DateTimeOffset.UtcNow).TotalMinutes))));
-            WaitBanner.IsVisible = true;
+            // 0.4.1: seconds counted down (a time when it is long), never an error with "Try again".
+            WaitIcon.Data = Geo("Icon.hourglass");
+            var some = _tab is { Images.Count: > 0 };
+            ErrBanner.IsVisible = false;
+            if (!some && _floodCentered && CenterState.IsVisible) { CenterEnd.Text = WaitLine(w, some: false); WaitBanner.IsVisible = false; } // in the middle
+            else if (!some && _tab is not null && !_floodCentered && !_closed && _floodRebuiltFor != w)
+            {
+                _floodRebuiltFor = w; // once a wait: the grid is empty — the middle's state (or the banner, when the page shows something else)
+                Rebuild();
+                if (!_floodCentered) { WaitText.Text = WaitLine(w, some); WaitBanner.IsVisible = true; }
+            }
+            else
+            {
+                WaitText.Text = WaitLine(w, some);
+                WaitBanner.IsVisible = true;
+            }
         }
         else if (_offline)
         {
@@ -1907,6 +1978,8 @@ public partial class GalleryView : UserControl
         this.TryFindResource(key, ActualThemeVariant, out var v) && v is IBrush b ? b : Brushes.Gray;
 
     internal Geometry? Geo(string key) => this.TryFindResource(key, out var g) ? g as Geometry : null;
+
+    private bool HasIcon(string key) => Geo(key) is not null;
 
     /// <summary>Tests: the realized tiles.</summary>
     internal IReadOnlyList<TileView> LiveTiles => [.. _live];

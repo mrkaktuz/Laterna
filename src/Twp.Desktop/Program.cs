@@ -48,6 +48,8 @@ internal static class Program
         {
             if (afterUpdate || finishing) AppLog.Warn("The previous process is still running after 60 s; the update goes on at the next start.");
             // Windows 0.4.0: started again by hand — the running app brings its window up.
+            // 0.4.1: the desktop menu's «Next picture» — the running one changes the desktop, no window.
+            else if (args.Contains(DesktopMenu.NextArg)) NextSignal.Raise();
             else if (!args.Contains(RunKeyAutoStart.AutostartArg)) ShowSignal.Raise();
             return 0; // already running (tray)
         }
@@ -58,7 +60,8 @@ internal static class Program
         // Full version for the log (e.g. 0.0.1-test.12+commit), so a test build can be told apart.
         var build = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? version;
         AppLog.Detail = AppLog.DetailFor(build); // 0.3.5
-        AppLog.Key($"Start Laterna {build} on {Environment.OSVersion.VersionString}; log: {AppLog.Detail.ToString().ToLowerInvariant()}.");
+        var reason = Twp.Core.Platform.StartReason.Of(args.Contains(RunKeyAutoStart.AutostartArg), afterUpdate, args.Contains(DesktopMenu.NextArg));
+        AppLog.Key($"Start Laterna {build} on {Environment.OSVersion.VersionString} ({reason}); log: {AppLog.Detail.ToString().ToLowerInvariant()}.");
         // A new installation (no settings.json yet, or a damaged one) starts with the default channel list; an
         // existing file, also one of 0.1.0 without "channels", keeps its own channels.
         TwpSettings.PlatformDefaultChannels = TwpSettings.WindowsDefaultChannels; // landscape pictures
@@ -95,6 +98,7 @@ internal static class Program
             AutoStart = autoStart,
             WindowLayout = true, // The phone's pages in one window
             DesktopRatio = WindowsMonitors.PrimaryRatio,
+            DesktopPixels = WindowsMonitors.Primary,
             LockScreenBlocked = WindowsLockScreen.PolicyBlocks,
             LockScreenOtherMode = () => WindowsLockScreen.Mode() switch
             {
@@ -103,9 +107,15 @@ internal static class Program
                 _ => null,
             },
             OpenLockScreenSettings = () => Process.Start(new ProcessStartInfo("ms-settings:lockscreen") { UseShellExecute = true }),
+            DesktopOtherMode = WindowsDesktopMode.OtherName,
+            DesktopSwitchedFrom = WindowsDesktopMode.SwitchedFrom,
+            AckDesktopSwitched = WindowsDesktopMode.AckSwitched,
+            OpenBackgroundSettings = () => Process.Start(new ProcessStartInfo("ms-settings:personalization-background") { UseShellExecute = true }),
             LockLikeDesktopFailedAt = () => wallpaper.LockFailure?.At,
             SaveAs = App.App.SaveAsAsync, // «Зберегти як…»
-            StartedByHand = !args.Contains(RunKeyAutoStart.AutostartArg) && !afterUpdate,
+            StartedByHand = !args.Contains(RunKeyAutoStart.AutostartArg) && !args.Contains(DesktopMenu.NextArg) && !afterUpdate,
+            DesktopMenu = new DesktopMenu(),
+            NextOnStart = args.Contains(DesktopMenu.NextArg),
             TelegramFor = keys => ApiKeys.For(keys, version),
             OpenFolder = dir => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = false }),
             TrayIcon = WindowsTheme.TrayIcon,
@@ -148,6 +158,7 @@ internal static class Program
         if (args.Contains(DesktopSelfCheck.Arg)) return DesktopSelfCheck.Run(); // CI smoke, no window
 #endif
         ShowSignal.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(App.App.ShowFromSecondStart));
+        NextSignal.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(App.App.NextFromDesktopMenu));
         try
         {
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

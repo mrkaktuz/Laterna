@@ -58,7 +58,7 @@ public sealed partial class WallpaperEngine
     {
         if (MakeMaster is null) return false; // no masters on this platform (Windows)
         if (Masters.Of(image.CacheFileName) is { Same: false }) return true;
-        if (image.Size <= 0 || _cache.IsUnsafe) return false;
+        if (image.Size <= 0 || _cache.NoWrites) return false;
         try { var fi = new FileInfo(_cache.PathOf(image)); return fi.Exists && fi.Length != image.Size; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
     }
@@ -102,7 +102,7 @@ public sealed partial class WallpaperEngine
     /// </summary>
     public void ProcessOldCache()
     {
-        if (MakeMaster is null || MasterNeed is not { } needOf || _cache.IsUnsafe) return;
+        if (MakeMaster is null || MasterNeed is not { } needOf || _cache.NoWrites) return;
         if (MastersHeld?.Invoke() == true) return;
         var need = Portrait(needOf());
         var files = _cache.Files().Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -172,7 +172,7 @@ public sealed partial class WallpaperEngine
 
     private void MakeOne(string name)
     {
-        if (MakeMaster is not { } make || MasterNeed is not { } needOf || _cache.IsUnsafe) return;
+        if (MakeMaster is not { } make || MasterNeed is not { } needOf || _cache.NoWrites) return;
         if (Masters.Of(name) is not null) return;
         var path = Path.Combine(_cache.Dir, name);
         if (!_cache.IsOwnName(name) || !File.Exists(path)) return;
@@ -226,7 +226,7 @@ public sealed partial class WallpaperEngine
             if (path is null) return null;
             if (!IsMaster(image)) return await save(path); // still the original (its master comes later)
         }
-        if (image.IsTooLarge || _cache.IsUnsafe) return null;
+        if (image.IsTooLarge || _cache.NoWrites) return null;
         var source = GallerySource();
         var temp = $"{_cache.PathOf(image)}.{Guid.NewGuid():N}.part";
         try
@@ -246,7 +246,7 @@ public sealed partial class WallpaperEngine
     /// </summary>
     public long ClearCache(IEnumerable<string> keep)
     {
-        if (_cache.IsUnsafe) return 0;
+        if (_cache.NoWrites) return 0;
         var before = _cache.TotalBytes() + _thumbs.TotalBytes();
         _cache.Evict(0, keep.ToHashSet(StringComparer.OrdinalIgnoreCase), CurrentFileName(), onlyUnkept: true);
         if (!_thumbs.IsUnsafe) _thumbs.Evict(0, new HashSet<string>(), null); // the gallery's thumbnails too (they come again when seen)

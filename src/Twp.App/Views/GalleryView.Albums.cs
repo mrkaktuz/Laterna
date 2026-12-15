@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Twp.App.Controls;
 using Twp.Core;
 using Twp.Core.Engine;
@@ -39,8 +40,11 @@ public partial class GalleryView
     /// <summary>The open album's pictures (its page's "Select all" chip).</summary>
     internal IReadOnlyList<ChannelImage>? OpenAlbumImages => _album;
 
+    private double _offsetBeforeAlbum;
+
     internal void OpenAlbum(IReadOnlyList<ChannelImage> images)
     {
+        _offsetBeforeAlbum = _scroll?.Offset.Y ?? 0; // 0.4.1: back where the person was in the channel
         _album = images;
         Rebuild();
         AlbumChanged?.Invoke();
@@ -53,6 +57,8 @@ public partial class GalleryView
         _album = null;
         Rebuild();
         AlbumChanged?.Invoke();
+        var y = _offsetBeforeAlbum;
+        Dispatcher.UIThread.Post(() => { if (_scroll is { } sc) sc.Offset = new Vector(sc.Offset.X, y); }, DispatcherPriority.Background);
         return true;
     }
 

@@ -14,7 +14,7 @@ namespace Twp.App;
 /// <summary>
 /// Wires the engine, the Telegram session, the tray and the windows together (one instance per app run).
 /// </summary>
-public sealed class AppController : IAsyncDisposable
+public sealed partial class AppController : IAsyncDisposable
 {
     public static readonly TimeSpan TickPeriod = TimeSpan.FromSeconds(15);
 
@@ -134,6 +134,7 @@ public sealed class AppController : IAsyncDisposable
         BackgroundWork.PagesStarted(); // a short lock: the job opens its session outside it
         _timer.Start(); // rotation from the cache runs whatever happens below
         if (_host.HasTray) _tray = new TrayController(this);
+        if (_host.WindowLayout) { FinishInterruptedCacheMove(); WatchCacheFolder(); } // Windows 0.4.1: a cache move the process's end cut; a gone drive
         NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
         NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
         Engine.OnNetworkChanged(NetworkStatus.IsOnline());
@@ -181,7 +182,59 @@ public sealed class AppController : IAsyncDisposable
         // Windows 0.4.0: started by Windows (autostart) — the tray only; the window comes up from the tray. A start by
         // hand with a saved session shows it (the person opened Laterna).
         if (Window is { } window && SignedIn && _host.StartedByHand) window.ShowUp();
+        RefreshDesktopMenu();
+        if (_host.NextOnStart && SignedIn) NextFromDesktopMenu();
         await TickAsync();
+    }
+
+    /// <summary>Windows 0.4.1: the marker of a desktop menu item the person turned off (the item is not put back).</summary>
+    internal string DesktopMenuOffFile => Path.Combine(_host.Paths.Root, "desktop-menu.off");
+
+    /// <summary>
+    /// Windows 0.4.1: the desktop menu's item is there unless the person turned it off — written again at every start
+    /// (this exe's path, the app's language).
+    /// </summary>
+    internal void RefreshDesktopMenu()
+    {
+        if (_host.DesktopMenu is not { } menu || File.Exists(DesktopMenuOffFile)) return;
+        try { menu.SetEnabled(true, T.Get("win.ctxNext")); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Desktop menu item not written ({ex.GetType().Name})."); }
+    }
+
+    /// <summary>Windows 0.4.1: the settings' switch of the desktop menu item; false when Windows refused.</summary>
+    internal bool SetDesktopMenu(bool on)
+    {
+        if (_host.DesktopMenu is not { } menu) return false;
+        try
+        {
+            // The marker first: off — it is there before the key goes (a start in between does not put the item back).
+            if (!on) File.WriteAllText(DesktopMenuOffFile, "");
+            try { menu.SetEnabled(on, T.Get("win.ctxNext")); }
+            catch { if (!on) File.Delete(DesktopMenuOffFile); throw; }
+            if (on) File.Delete(DesktopMenuOffFile);
+            AppLog.Info($"Desktop menu item {(on ? "on" : "off")}.");
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Warn($"Desktop menu item not changed ({ex.GetType().Name}).");
+            return false;
+        }
+    }
+
+    /// <summary>Windows 0.4.1: «Next picture» from the desktop's context menu — as the tray's «Next» (the desktop).</summary>
+    public void NextFromDesktopMenu()
+    {
+        // Signed out, or the desktop is not on a mix: nothing to go next to — the window on «Шпалери» says what to do.
+        if (!SignedIn || _host.Screens is not { } screens || screens.PlanOf(Twp.Core.Mixes.ScreenKind.Home).Mode != Twp.Core.Mixes.ScreenMode.Mixes)
+        {
+            AppLog.Info("Desktop menu: the desktop is not on a mix — the window opens.");
+            Window?.ShowUp();
+            if (Phone is { } phone) { phone.Shell.SwitchTab(Views.NavTab.Wallpapers); phone.Shell.PopToRoot(); }
+            return;
+        }
+        AppLog.Info("Next picture from the desktop menu.");
+        _ = Task.Run(() => screens.NextAsync(Twp.Core.Mixes.ScreenKind.Home));
     }
 
     private async Task TickAsync()
@@ -787,6 +840,8 @@ public sealed class AppController : IAsyncDisposable
         _disposed = true;
         _timer.Stop();
         _exact?.Stop();
+        _goneWatch?.Stop();
+        _cacheMoveStop?.Cancel(); // a cache move stops; what was copied goes (now or at the next start)
         Sync.Stop();
         NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
         NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;

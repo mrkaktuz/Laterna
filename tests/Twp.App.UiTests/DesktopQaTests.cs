@@ -110,14 +110,17 @@ public class DesktopQaTests
         Assert.Equal(["CtxView", "CtxSet", "CtxToMix", "CtxSave", "CtxHide"], menu.Children.OfType<Button>().Select(b => b.Name));
         ui.Shell.GoBack();
         Settle();
-        MouseClick(win, Tiles()[0], mods: RawInputModifiers.Control);
-        MouseClick(win, Tiles()[1], mods: RawInputModifiers.Control);
+        // 0.4.1: the page shows this device's orientation first — which tile is an album depends on it.
+        static bool IsAlbum(Button t) => (AutomationProperties.GetName(t) ?? "").StartsWith("Album", StringComparison.Ordinal);
+        List<Button> Singles() => [.. Tiles().Where(t => !IsAlbum(t))];
+        MouseClick(win, Singles()[0], mods: RawInputModifiers.Control);
+        MouseClick(win, Singles()[1], mods: RawInputModifiers.Control);
         Assert.Equal(2, page.Gallery.Local!.Chosen.Count);
-        MouseClick(win, Tiles()[2], mods: RawInputModifiers.Control);                  // an album of two: both ticked
+        MouseClick(win, Tiles().First(IsAlbum), mods: RawInputModifiers.Control);       // an album of two: both ticked
         Assert.Equal(4, page.Gallery.Local!.Chosen.Count);
-        MouseClick(win, Tiles()[2], mods: RawInputModifiers.Control);                  // and off again
+        MouseClick(win, Tiles().First(IsAlbum), mods: RawInputModifiers.Control);       // and off again
         Assert.Equal(2, page.Gallery.Local!.Chosen.Count);
-        MouseClick(win, Tiles().Skip(3).First(t => !(AutomationProperties.GetName(t) ?? "").StartsWith("Album", StringComparison.Ordinal)), mods: RawInputModifiers.Control);
+        MouseClick(win, Singles()[2], mods: RawInputModifiers.Control);
         Assert.True(page.Selecting);
         Assert.Equal(3, page.Gallery.Local!.Chosen.Count);
         var (_, mine) = app.Host.Mixes!.Create("Mine", null, auto: false);
@@ -128,8 +131,73 @@ public class DesktopQaTests
         Settle();
         Assert.Equal(3, app.Host.Screens!.PicturesOf(app.Host.Mixes.Find(mine.Id)!).Count);
         Assert.False(page.Selecting);
-        MouseClick(win, Tiles()[1]);
+        MouseClick(win, Singles()[1]);
         Assert.NotNull(ui.MixView);                                                     // a plain click: the view
+        Stop(app, win);
+    });
+
+    [Theory] // кр. 36: an open album goes back to the posts — its «←», Esc, the mouse's back button — at the same place
+    [InlineData("arrow", 1280)]
+    [InlineData("esc", 1280)]
+    [InlineData("mouse", 1280)]
+    [InlineData("arrow", 720)]
+    [InlineData("esc", 720)]
+    public void AnAlbumGoesBackToThePostsAtTheSamePlace(string how, int width) => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, width, width == 720 ? 560 : 688, count: 60);
+        Settle();
+        ui.ShowChannel("vizualhub");
+        Settle();
+        var page = ui.ChannelMix!;
+        var gallery = page.Gallery;
+        Wait.Until(() => { Settle(); return page.GetVisualDescendants().OfType<Button>().Any(b => (AutomationProperties.GetName(b) ?? "").StartsWith("Album", StringComparison.Ordinal) && b.IsEnabled); }, 20);
+        var scroll = gallery.Scroller!;
+        scroll.Offset = new Vector(0, Math.Min(200, Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height)));
+        Settle();
+        var before = scroll.Offset.Y;
+        win.UpdateLayout();
+        var album = page.GetVisualDescendants().OfType<Button>().First(b => (AutomationProperties.GetName(b) ?? "").StartsWith("Album", StringComparison.Ordinal) && b.IsEffectivelyVisible
+            && b.TranslatePoint(default, scroll) is { } p && p.Y >= 0 && p.Y < scroll.Viewport.Height - 20);
+        MouseClick(win, album);
+        Assert.True(gallery.AlbumOpen);
+        switch (how)
+        {
+            case "arrow":
+                var back = width == 720 && !ui.Shell.SplitShown ? null : Find<Button>(page, "AlbumBack");
+                if (back is not null) Click(back); else ui.Shell.GoBack();               // narrow: the header's «←»
+                break;
+            case "esc": Press(win, Key.Escape); break;
+            default:
+                var at = Center(gallery, win);
+                win.MouseDown(at, MouseButton.XButton1);
+                win.MouseUp(at, MouseButton.XButton1);
+                Settle();
+                break;
+        }
+        Assert.False(gallery.AlbumOpen);
+        Settle();
+        Assert.Equal(before, gallery.Scroller!.Offset.Y, 1);
+        Stop(app, win);
+    });
+
+    [Fact] // кр. 37: @username opens t.me/<username> — a click, with the address in the tooltip
+    public void TheUsernameOpensTheChannelInTelegram() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        Settle();
+        lock (DesktopW2RenderTests.OpenedUrls) DesktopW2RenderTests.OpenedUrls.Clear();
+        ui.ShowChannel("vizualhub");
+        Settle();
+        var link = Find<Button>(ui.ChannelMix!, "ChannelLink");
+        Assert.Contains("t.me/vizualhub", ToolTip.GetTip(link) as string ?? "");
+        Assert.Equal("@vizualhub in Telegram", AutomationProperties.GetName(link));
+        win.UpdateLayout();
+        var at = Center(link, win);
+        Assert.Same(link, (win.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().First()); // the link takes the click
+        win.MouseDown(at, MouseButton.Left);
+        win.MouseUp(at, MouseButton.Left);
+        Settle();
+        lock (DesktopW2RenderTests.OpenedUrls) Assert.Equal([new Uri("https://t.me/vizualhub")], DesktopW2RenderTests.OpenedUrls);
         Stop(app, win);
     });
 

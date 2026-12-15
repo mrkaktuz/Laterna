@@ -35,8 +35,11 @@ internal static class Fakes
     private sealed class NoWallpaper : IWallpaperSetter
     {
         public bool Supports(WallpaperScreen s) => true;
-        public Task SetAsync(string p, WallpaperScreen s, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetAsync(string p, WallpaperScreen s, CancellationToken ct = default) { lock (SetPaths) SetPaths.Add((p, s)); return Task.CompletedTask; }
     }
+
+    /// <summary>What the fake setter was given (tests that care clear it first).</summary>
+    public static readonly List<(string Path, WallpaperScreen Screen)> SetPaths = [];
 
     private sealed class NoAutoStart : IAutoStart
     {
@@ -49,7 +52,7 @@ internal static class Fakes
         Func<Twp.Core.Settings.CustomApiKeys, Twp.Telegram.TelegramOptions?>? telegram = null, Action<bool>? secure = null,
         Action<Uri>? openUrl = null, Twp.Core.Update.Updater? updater = null, bool screens = false,
         Func<bool>? batteryFree = null, Action? askBattery = null, Func<bool>? notificationsAllowed = null, Action? askNotifications = null,
-        bool windowLayout = false, Func<bool>? lockBlocked = null, Func<string?>? lockOther = null, Action? openLockSettings = null, Func<string, string, string, Task<bool?>>? saveAs = null)
+        bool windowLayout = false, Func<bool>? lockBlocked = null, Func<string?>? lockOther = null, Action? openLockSettings = null, Func<string, string, string, Task<bool?>>? saveAs = null, IAutoStart? autoStart = null, IDesktopMenu? desktopMenu = null)
     {
         var paths = new AppPaths(dir);
         paths.EnsureCreated();
@@ -64,7 +67,7 @@ internal static class Fakes
                 """);
         var host = new AppHost
         {
-            Paths = paths, Protector = protector ?? new Plain(), Wallpaper = new NoWallpaper(), AutoStart = new NoAutoStart(),
+            Paths = paths, Protector = protector ?? new Plain(), Wallpaper = new NoWallpaper(), AutoStart = autoStart ?? new NoAutoStart(),
             TelegramFor = telegram ?? (_ => null), OpenFolder = _ => { }, Version = "0.1.0", OwnKeysEnabled = ownKeys,
             ThirdPartyNotices = () => NoticesText, CountryIso = () => "UA", SecureScreen = secure ?? (_ => { }),
             OpenUrl = openUrl ?? (_ => { }),
@@ -75,6 +78,7 @@ internal static class Fakes
             LockScreenOtherMode = lockOther,
             OpenLockScreenSettings = openLockSettings,
             SaveAs = saveAs,
+            DesktopMenu = desktopMenu,
             BatteryUnrestricted = batteryFree, AskBatteryUnrestricted = askBattery,
             NotificationsAllowed = notificationsAllowed, AskNotifications = askNotifications,
         };
