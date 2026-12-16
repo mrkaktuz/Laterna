@@ -320,7 +320,7 @@ public sealed partial class AppController : IAsyncDisposable
     /// <summary>Tray "Update to X and restart": the new version is put in place and started, this one quits.</summary>
     public void InstallUpdateAndRestart()
     {
-        if (_host.InstallUpdateNow()) Quit();
+        if (_host.InstallUpdateNow(Window?.IsVisible == true)) Quit();
         else UpdateUi();
     }
 

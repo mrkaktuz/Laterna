@@ -23,6 +23,10 @@ public enum RequestKind
 /// 0.4.2: the turns go to what is on screen first (a page, the tiles' documents); the background (the deep index,
 /// downloads ahead, a channel's analysis) gets at least one turn in <see cref="BackgroundEvery"/> while both wait, so it
 /// never stops. The kind comes from <see cref="As"/> (the engine marks its background work) or the call.
+/// 0.4.3: the background has a share, not the whole minute — at most <see cref="BackgroundPerMinute"/> in any minute,
+/// one in <see cref="BackgroundStep"/> at most (no bursts), and a background request that cannot go waits outside the
+/// turn; downloads ahead never take a turn while the screen waits. So a page opened during a large download ahead finds
+/// its room at once (0.4.2: up to a minute, behind a burst of the downloads).
 /// </summary>
 public static class RequestPace
 {
@@ -30,6 +34,20 @@ public static class RequestPace
 
     /// <summary>While both wait, every this-many-th turn goes to the background (≥ 10 a minute).</summary>
     public const int BackgroundEvery = 4;
+
+    /// <summary>0.4.3: the background's share of a minute (the rest is kept for the screen).</summary>
+    public const int BackgroundPerMinute = 30;
+
+    /// <summary>0.4.3: the background goes evenly — one request in this at most.</summary>
+    public static TimeSpan BackgroundStep => TimeSpan.FromTicks(Window.Ticks / BackgroundPerMinute); // 2 s of a minute (tests shrink the minute)
+
+    /// <summary>
+    /// 0.4.3: the background's least share — while the deep index or a channel's look waits and has had fewer than this
+    /// in the minute, the screen leaves it the minute's last ones (so it never starves under a busy screen).
+    /// </summary>
+    public const int BackgroundLeastPerMinute = 10;
+    private static int _reservePending;
+    private static long _lastReserveAskTicks; // when the deep index or a look last asked (it works between its requests)
 
     /// <summary>A request held longer than this is noted in the log (DEBUG; once in <see cref="NoteEvery"/> per kind).</summary>
     public static readonly TimeSpan NoteAfter = TimeSpan.FromSeconds(2);
@@ -40,6 +58,8 @@ public static class RequestPace
     /// <summary>The minute of <see cref="PerMinute"/> (tests shrink it to run a scenario faster).</summary>
     internal static TimeSpan Window { get; set; } = TimeSpan.FromMinutes(1);
     private static readonly Queue<DateTimeOffset> Sent = new();
+    private static readonly Queue<DateTimeOffset> SentBack = new();
+    private static DateTimeOffset _lastBack = DateTimeOffset.MinValue;
 
     // The turn: one holder at a time; the waiters in two lines (on screen / background).
     private static readonly object Lock = new();
@@ -91,27 +111,92 @@ public static class RequestPace
     public static async Task TurnAsync(RequestKind kind, CancellationToken ct = default)
     {
         var asked = Now();
-        await WaitOutFloodAsync(ct).ConfigureAwait(false); // a long wait is not sat out holding the turn of everyone
-        await AcquireAsync(kind, ct).ConfigureAwait(false);
+        var background = IsBackground(kind);
+        var reserves = background && kind != RequestKind.Ahead; // downloads ahead always give way, the index and the look get a share
+        if (reserves) { Interlocked.Increment(ref _reservePending); Interlocked.Exchange(ref _lastReserveAskTicks, asked.UtcTicks); }
         try
         {
-            while (true)
+        while (true)
+        {
+            await WaitOutFloodAsync(ct).ConfigureAwait(false); // a long wait is not sat out holding the turn of everyone
+            await AcquireAsync(kind, ct).ConfigureAwait(false);
+            var sent = false;
+            var outside = TimeSpan.Zero;
+            var yieldToBack = false;
+            try
             {
-                await WaitOutFloodAsync(ct).ConfigureAwait(false);
-                var now = Now();
-                DateTimeOffset oldest;
-                lock (Sent)
+                while (true)
                 {
-                    while (Sent.Count > 0 && now - Sent.Peek() >= Window) Sent.Dequeue();
-                    if (Sent.Count < PerMinute) { Sent.Enqueue(now); break; }
-                    oldest = Sent.Peek();
+                    await WaitOutFloodAsync(ct).ConfigureAwait(false);
+                    var now = Now();
+                    TimeSpan room;
+                    lock (Sent)
+                    {
+                        // A clock set back: what is stamped ahead of now counts as now (never a wait as long as the jump).
+                        if (_lastBack > now) _lastBack = now;
+                        if (Interlocked.Read(ref _lastReserveAskTicks) > now.UtcTicks) Interlocked.Exchange(ref _lastReserveAskTicks, now.UtcTicks);
+                        if (Sent.Count > 0 && Sent.Peek() > now) { var n = Sent.Count; Sent.Clear(); for (var i = 0; i < n; i++) Sent.Enqueue(now); }
+                        if (SentBack.Count > 0 && SentBack.Peek() > now) { var n = SentBack.Count; SentBack.Clear(); for (var i = 0; i < n; i++) SentBack.Enqueue(now); }
+                        while (Sent.Count > 0 && now - Sent.Peek() >= Window) Sent.Dequeue();
+                        while (SentBack.Count > 0 && now - SentBack.Peek() >= Window) SentBack.Dequeue();
+                        if (background)
+                        {
+                            // Its share used, or a download ahead while the screen waits: wait outside the turn (the screen
+                            // goes meanwhile). Its step (one in 2 s) is waited holding the turn — short, and a turn given
+                            // to the background is never lost to the screen filling the minute meanwhile (it would starve).
+                            var share = SentBack.Count >= BackgroundPerMinute ? SentBack.Peek() + Window - now : TimeSpan.Zero;
+                            if (share > Window) share = Window; // a clock set back: never more than a minute
+                            outside = share;
+                            if (kind == RequestKind.Ahead && ScreenWaits()) outside = outside > BackgroundStep ? outside : BackgroundStep;
+                            if (outside > TimeSpan.Zero) break;
+                            var step = _lastBack + BackgroundStep - now;
+                            if (step > BackgroundStep) step = BackgroundStep; // a clock set back
+                            if (step > TimeSpan.Zero) { room = step; goto wait; }
+                        }
+                        // The background's least share: the screen leaves it the minute's last ones while it waits.
+                        // Active: it waits now, or asked within the minute (it handles an answer between two requests).
+                        var active = Volatile.Read(ref _reservePending) > 0
+                            || now.UtcTicks - Interlocked.Read(ref _lastReserveAskTicks) < Window.Ticks;
+                        var reserve = !background && active && SentBack.Count < BackgroundLeastPerMinute
+                            ? BackgroundLeastPerMinute - SentBack.Count : 0;
+                        if (Sent.Count >= PerMinute - reserve && Sent.Count < PerMinute)
+                        {
+                            yieldToBack = true;
+                            outside = BackgroundStep / 4;
+                            break;
+                        }
+                        if (Sent.Count < PerMinute)
+                        {
+                            Sent.Enqueue(now);
+                            if (background) { SentBack.Enqueue(now); _lastBack = now; }
+                            Granted?.Invoke(kind);
+                            sent = true;
+                            break;
+                        }
+                        room = Sent.Peek() + Window - now;
+                        if (room > Window) room = Window; // a clock set back: never more than a minute
+                    }
+                    wait:
+                    if (room > TimeSpan.Zero) await Delay(room, ct).ConfigureAwait(false); // the minute is full (or the step): the turn waits
                 }
-                var room = oldest + Window - now;
-                if (room > TimeSpan.Zero) await Delay(room, ct).ConfigureAwait(false);
             }
+            finally
+            {
+                if (yieldToBack) lock (Lock) _frontInARow = BackgroundEvery; // the next turn is the background's
+                Release();
+            }
+            if (sent) break;
+            await Delay(outside < MaxStep ? outside : MaxStep, ct).ConfigureAwait(false); // the screen goes meanwhile
         }
-        finally { Release(); }
+        }
+        finally { if (reserves) Interlocked.Decrement(ref _reservePending); }
         Note(kind, Now() - asked);
+    }
+
+    /// <summary>A request of the screen waits for its turn.</summary>
+    private static bool ScreenWaits()
+    {
+        lock (Lock) return Front.Count > 0;
     }
 
     private static Task AcquireAsync(RequestKind kind, CancellationToken ct)
@@ -156,10 +241,9 @@ public static class RequestPace
     private static void Count(RequestKind kind)
     {
         _frontInARow = IsBackground(kind) ? 0 : _frontInARow + 1;
-        Granted?.Invoke(kind);
     }
 
-    /// <summary>Tests: each turn as it is given (under the lock — the true order).</summary>
+    /// <summary>Tests: each request as it goes (under the minute's lock — the true order).</summary>
     internal static Action<RequestKind>? Granted { get; set; }
 
     /// <summary>A request held long: who waited and how many wait — the log shows where the time went.</summary>
@@ -200,7 +284,9 @@ public static class RequestPace
     /// <summary>Tests: an empty minute, the real clock, no one waiting.</summary>
     public static void ResetForTests()
     {
-        lock (Sent) Sent.Clear();
+        lock (Sent) { Sent.Clear(); SentBack.Clear(); _lastBack = DateTimeOffset.MinValue; }
+        Volatile.Write(ref _reservePending, 0);
+        Interlocked.Exchange(ref _lastReserveAskTicks, 0);
         lock (Lock)
         {
             _held = false;

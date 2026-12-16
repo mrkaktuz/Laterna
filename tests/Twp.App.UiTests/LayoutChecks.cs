@@ -41,9 +41,11 @@ public static class LayoutChecks
         issues.AddRange(CutText(w));
         issues.AddRange(OutsideWindow(w));
         issues.AddRange(OutsideContainer(w));
+        issues.AddRange(OutsideParent(w));
         issues.AddRange(OverlappingControls(w));
         issues.AddRange(IconsOffCentre(w));
         issues.AddRange(ButtonTextOffCentre(w));
+        issues.AddRange(ButtonContentOffCentre(w));
         issues.AddRange(RadiosOffCentre(w));
         issues.AddRange(SwitchesOffCentre(w));
         issues.AddRange(NumbersOffCentre(w));
@@ -144,6 +146,29 @@ public static class LayoutChecks
             tb.FontSize, null, tb.TextAlignment, tb.TextWrapping, tb.TextTrimming, null, tb.FlowDirection,
             width, double.PositiveInfinity, tb.LineHeight, tb.LetterSpacing, ignoreMaxLines ? 0 : tb.MaxLines);
         return layout.Height;
+    }
+
+    // ---- 2c. sideways outside its parent ----
+
+    /// <summary>
+    /// 0.4.3: a main button sticking out of its own parent sideways (not cut by a clip, so drawn — but over something
+    /// else or off the screen: the photos' offer had its button pushed out to the right). Sideways only; a sideways
+    /// scroller and popups are left out.
+    /// </summary>
+    public static IEnumerable<string> OutsideParent(Window w)
+    {
+        // The main (orange) buttons: switches and ghost buttons reach past their slot on purpose (their touch zone).
+        foreach (var c in Shown(w).OfType<Button>().Where(b => b.Classes.Contains("primary")))
+        {
+            if (c.Classes.Contains(OnTop) || c.GetVisualAncestors().Any(a => a is Popup or OverlayLayer or TextBox or ComboBox)) continue;
+            if (c.GetVisualParent() is not Control parent || parent is ScrollContentPresenter || parent is Window) continue;
+            if (c.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.HorizontalScrollBarVisibility != Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled)) continue;
+            var r = InWindow(c, w);
+            var p = InWindow(parent, w).Inflate(new Thickness(0.5, 0));
+            if (double.IsNaN(r.X) || double.IsNaN(p.X) || r.Width <= 0) continue;
+            if (r.X < p.X || r.Right > p.Right)
+                yield return $"outside its parent sideways: {Name(c)} {r.X:0}–{r.Right:0} in {parent.GetType().Name} {p.X + 0.5:0}–{p.Right - 0.5:0}";
+        }
     }
 
     // ---- 2b. outside its clipping container ---------------------------------------------------------------------
@@ -265,6 +290,23 @@ public static class LayoutChecks
             var by = InWindow(b, w).Center.Y;
             if (Math.Abs(ty - by) > Tolerance)
                 yield return $"button text off centre: {Name(b)} by {ty - by:0.#} px";
+        }
+    }
+
+    /// <summary>
+    /// 0.4.3: a button that centres its content has it in the middle across too (an icon and its label as one group —
+    /// the photos' offer had its label pushed aside by an empty icon).
+    /// </summary>
+    public static IEnumerable<string> ButtonContentOffCentre(Window w)
+    {
+        foreach (var b in Shown(w).OfType<Button>().Where(b => b is not ToggleButton && b.HorizontalContentAlignment == Avalonia.Layout.HorizontalAlignment.Center
+                     && !b.Classes.Contains("link") && !b.Classes.Contains(FreeContent)))
+        {
+            if (b.Presenter?.Child is not Control content || !IsShown(content)) continue;
+            var cx = InWindow(content, w).Center.X;
+            var bx = InWindow(b, w).Center.X;
+            if (Math.Abs(cx - bx) > Tolerance)
+                yield return $"button content off centre: {Name(b)} by {cx - bx:0.#} px across";
         }
     }
 

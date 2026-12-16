@@ -103,6 +103,209 @@ public class PhotoChoiceTests
         Assert.Contains("a_pics", changed);
     }
 
+    /// <summary>0.4.3: the index as 0.4.1 left it — no photos (0.4.1 did not map them), no previews, no mark.</summary>
+    private static void AsIn041(EngineFixture f)
+    {
+        var index = ImageIndex.Load(f.Paths.IndexFile);
+        var c = index.For("vizualhub");
+        c.Images.RemoveAll(i => i.IsPhoto);
+        c.PhotosRead = false;
+        c.RereadBefore = 0;
+        index.Save();
+        File.Delete(f.Paths.PhotosFile);                                                     // not looked at yet
+        foreach (var p in Directory.Exists(f.Paths.PreviewsDir) ? Directory.GetFiles(f.Paths.PreviewsDir) : []) File.Delete(p);
+    }
+
+    [Theory] // 0.4.3: a channel indexed by 0.4.1 gets its photos after the update — on (taken) or off (the offer counts them)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AChannelIndexedBy041GetsItsPhotos(bool chosenOn)
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Telegram.Previews = true;
+        f.Telegram.Post([.. Enumerable.Range(1, 250).Select(i => i % 10 == 0 ? Img(i) : Photo(i))]); // mostly photos, a file in ten
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        await f.RestartAsync();
+        AsIn041(f);
+        await f.RestartAsync();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Engine.ChoosePhotos("vizualhub", chosenOn);
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        var raw = ImageIndex.Load(f.Paths.IndexFile).For("vizualhub");
+        Assert.True(raw.PhotosRead);
+        Assert.True(raw.Images.Count(i => i.IsPhoto) >= 200);                                // read again: the photos are in
+        if (chosenOn) Assert.Contains(f.Engine.KnownImages("vizualhub"), i => i.IsPhoto);
+        else
+        {
+            Assert.DoesNotContain(f.Engine.KnownImages("vizualhub"), i => i.IsPhoto);
+            var page = await f.Engine.LoadGalleryPageAsync("vizualhub", 0, TestContext.Current.CancellationToken);
+            Assert.True(page.PhotosLeftOut > 0);                                             // the offer has something to offer
+        }
+        Assert.NotNull(f.Engine.PreviewOf(raw.Images.First(i => i.IsPhoto)));               // previews by the same pass
+    }
+
+    [Fact] // 0.4.3: reading again doubles nothing — the files' keys, «Не показувати» and the picked ones stay as they were
+    public async Task TheReadingAgainKeepsWhatWasThere()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Telegram.Post([.. Enumerable.Range(1, 120).Select(i => i % 3 == 0 ? Img(i) : Photo(i))]);
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        var files = f.Engine.KnownImages("vizualhub").Where(i => !i.IsPhoto).ToList();
+        var hidden = files[0];
+        var picked = files[1];
+        Assert.True(await f.Engine.HideAsync(hidden.Key));
+        Assert.Equal(PickResult.Ok, f.Engine.SetPicked(picked, true));
+        var keysBefore = files.Select(i => i.Key).ToHashSet();
+        await f.RestartAsync();
+        AsIn041(f);
+        await f.RestartAsync();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        var raw = ImageIndex.Load(f.Paths.IndexFile).For("vizualhub");
+        Assert.True(raw.PhotosRead);
+        Assert.Equal(raw.Images.Count, raw.Images.Select(i => i.Key).Distinct().Count());     // nothing doubled
+        Assert.Subset(raw.Images.Where(i => !i.IsPhoto).Select(i => i.Key).ToHashSet(), keysBefore);
+        Assert.True(f.Engine.IsHidden(hidden));
+        Assert.True(f.Engine.IsPicked(picked));
+    }
+
+    [Fact] // 0.4.3: what the photos' look finds goes into the index — its photos are shown before any reading again
+    public async Task TheLookPutsItsPhotosInTheIndex()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Telegram.Post([.. Enumerable.Range(1, 150).Select(i => Photo(i))]);
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        await f.RestartAsync();
+        AsIn041(f);
+        var index = ImageIndex.Load(f.Paths.IndexFile);
+        index.For("vizualhub").PhotosRead = true;                                             // no reading again: the look alone
+        index.Save();
+        await f.RestartAsync();
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        var known = f.Engine.KnownImages("vizualhub");
+        Assert.True(f.Engine.TakesPhotos("vizualhub"));
+        Assert.Equal(WallpaperEngine.CheckPosts, known.Count(i => i.IsPhoto));                // its 100 newest
+    }
+
+    [Fact] // 0.4.3: what is read again goes first — the channel on screen, then those that take photos, then the rest
+    public async Task TheReadingAgainGoesInOrder()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        var t = new Twp.Core.Tests.Gallery.MultiTelegram();
+        foreach (var c in new[] { "a_pics", "b_pics", "c_pics", "d_pics" }) t.Post(c, [.. Enumerable.Range(1, 20)]);
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["a_pics", "b_pics", "c_pics", "d_pics"] }));
+        f.Engine.SetSource(t);
+        await f.Engine.WhenIdleAsync();
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        await f.RestartAsync();
+        var index = ImageIndex.Load(f.Paths.IndexFile);
+        foreach (var c in new[] { "a_pics", "b_pics", "c_pics" }) index.For(c).PhotosRead = false; // d_pics: done, nothing to read again
+        index.Save();
+        await f.RestartAsync();
+        f.Engine.ChoosePhotos("c_pics", true);
+        f.Engine.ChannelOnScreen("b_pics");
+        Assert.Equal(["b_pics", "c_pics", "a_pics"], f.Engine.DeepPendingForTests().Take(3));
+    }
+
+    [Fact] // 0.4.3: the reading again goes once — at most 3000 posts, not again after two restarts; cut off, it goes on from its place
+    public async Task TheReadingAgainGoesOnceAndResumes()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Telegram.Post([.. Enumerable.Range(1, 600).Select(i => i % 2 == 0 ? Img(i) : Photo(i))]);
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        await f.RestartAsync();
+        AsIn041(f);
+        // Cut off after its first page: the bookmark stays.
+        var index = ImageIndex.Load(f.Paths.IndexFile);
+        index.For("vizualhub").RereadBefore = 501;
+        index.Save();
+        await f.RestartAsync();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Engine.SetSource(f.Telegram);
+        var before = f.Telegram.HistoryCalls.Count;
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        List<(int After, int Before, int Max)> calls;
+        lock (f.Telegram.HistoryCalls) calls = [.. f.Telegram.HistoryCalls.Skip(before)];
+        Assert.Single(calls, c => c is { After: 0, Before: 0, Max: WallpaperEngine.CheckPosts });        // the photos' look only, not the reading from the newest again
+        Assert.Contains(calls, c => c.Before == 501);                                              // from its bookmark
+        Assert.True(ImageIndex.Load(f.Paths.IndexFile).For("vizualhub").PhotosRead);
+        for (var r = 0; r < 2; r++)
+        {
+            await f.RestartAsync();
+            f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+            f.Engine.SetSource(f.Telegram);
+            before = f.Telegram.HistoryCalls.Count;
+            await f.SyncAsync();
+            await f.Engine.DeepTask;
+            lock (f.Telegram.HistoryCalls) Assert.DoesNotContain(f.Telegram.HistoryCalls.Skip(before), c => c.Before > 0 && c.After == 0 && c.Max == WallpaperEngine.DeepPage);
+        }
+    }
+
+    [Fact] // 0.4.3: reading again goes to the newest 3000 posts at most — an old index that reached the start does not take it further
+    public async Task TheReadingAgainStopsAtThreeThousandPosts()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Telegram.Post([.. Enumerable.Range(1, 5000).Select(i => i % 50 == 0 ? Img(i) : Photo(i))]);
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        await f.RestartAsync();
+        AsIn041(f);
+        var index = ImageIndex.Load(f.Paths.IndexFile);
+        var c = index.For("vizualhub");
+        c.OldestScannedId = 1;                                                               // as if it had read to the start
+        c.ReachedStart = true;
+        index.Save();
+        await f.RestartAsync();
+        f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
+        f.Engine.SetSource(f.Telegram);
+        var before = f.Telegram.HistoryCalls.Count;
+        await f.SyncAsync();
+        await f.Engine.DeepTask;
+        List<(int After, int Before, int Max)> calls;
+        lock (f.Telegram.HistoryCalls) calls = [.. f.Telegram.HistoryCalls.Skip(before).Where(h => h.After == 0 && h.Before > 0)];
+        Assert.NotEmpty(calls);
+        Assert.True(calls.Min(h => h.Before) > 5000 - 3000 - WallpaperEngine.DeepPage, $"read down to {calls.Min(h => h.Before)}");
+        Assert.True(ImageIndex.Load(f.Paths.IndexFile).For("vizualhub").PhotosRead);
+    }
+
+    [Fact] // 0.4.3: a channel turned off, or with a problem, is not "still reading" (its page never spins for ever)
+    public async Task AnOffChannelIsNotStillReading()
+    {
+        await using var f = new EngineFixture();
+        f.Telegram.Post(Img(1), Photo(2));
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        await f.RestartAsync();
+        AsIn041(f);
+        await f.RestartAsync();
+        Assert.True(f.Engine.StillReading("vizualhub"));                                     // read again: yes
+        Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings.WithSource("vizualhub", new Twp.Core.Settings.ChannelSource { Off = true })));
+        Assert.False(f.Engine.StillReading("vizualhub"));                                    // off: never read again, so no
+        Assert.False(f.Engine.StillReading("not_in_the_list"));
+    }
+
     [Fact] // the store: a damaged file is no choices (nothing taken), the person's choice wins over Laterna's
     public void TheChoicesFile()
     {

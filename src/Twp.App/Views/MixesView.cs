@@ -67,7 +67,8 @@ internal static class MixUi
             var prepLine = new Grid { Name = "PrepLine", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
             var loader = Icon("Icon.loader", 16, "Accent");
             loader.Classes.Add("spin");
-            var prepText = new TextBlock { Text = T.Get("ch.prep", ("n", here), ("total", need)), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "muted", "may-wrap" } };
+            // 0.4.3: before its first page there is nothing to count — «Читаю канал…», never «0 з 0».
+            var prepText = new TextBlock { Text = need > 0 && here > 0 ? T.Get("ch.prep", ("n", here), ("total", need)) : T.Get("ch.firstRead"), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "muted", "may-wrap" } };
             Grid.SetColumn(prepText, 1);
             prepLine.Children.AddRange([loader, prepText]);
             return prepLine;

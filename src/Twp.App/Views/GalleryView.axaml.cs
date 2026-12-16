@@ -158,6 +158,11 @@ public partial class GalleryView : UserControl
         app.Engine.StatusChanged += OnStatus;
         TelegramWait.Asked += OnTelegramWait; // 0.4.1: the waits the library sits out show here too
         _app.Engine.PhotosChanged += OnPhotosChanged; // 0.4.2: a channel's photos on or off — its page reads again
+        // 0.4.3: back on screen (the phone's app back from the background, its activity made again) — the grid
+        // area is built anew, as when the page opens in this state (a state switched in place could be laid out stale).
+        // Only a centred state (a grid keeps its rows and its scroll).
+        AttachedToVisualTree += (_, _) => { if (_tab is not null && !_closed && _wasDetached && CenterState.IsVisible) Dispatcher.UIThread.Post(() => { if (!_closed) Rebuild(); }, DispatcherPriority.Background); };
+        DetachedFromVisualTree += (_, _) => _wasDetached = true;
         SizeChanged += (_, _) => UpdateNarrow();
         if (phone) InitPhone();
     }
@@ -271,6 +276,7 @@ public partial class GalleryView : UserControl
         public bool End, Loading, Started, Error;
         public int Retries; // 0.4.1: Telegram's own failures (500) are tried again by themselves, twice
         public int PhotosLeftOut; // 0.4.2: compressed photos of the read posts not shown (the channel's photos are off)
+        public bool IndexFirst; // 0.4.3: the next first page from the index only (after the photos' switch)
         public string? Problem; // "protected" / "notFound": a message instead of the grid
         public double Offset;
     }
@@ -491,7 +497,7 @@ public partial class GalleryView : UserControl
         tab.Started = true;
         if (tab == _tab)
         {
-            if (before > 0 && OnlyPicked.IsChecked != true && GridShown)
+            if (before > 0 && OnlyPicked.IsChecked != true && GridShown && _album is null) // 0.4.3: never under an open album
             {
                 if (_rows.Count > 0 && _rows[^1] is FooterRow) _rows.RemoveAt(_rows.Count - 1);
                 _rows.Add(new FooterRow(FooterKind.More, 0, tab.Channel));
@@ -500,7 +506,9 @@ public partial class GalleryView : UserControl
         }
         try
         {
-            var page = await _app.Engine.LoadGalleryPageAsync(tab.Channel, tab.NextBefore, _closing.Token);
+            var indexFirst = tab.IndexFirst;
+            tab.IndexFirst = false;
+            var page = await _app.Engine.LoadGalleryPageAsync(tab.Channel, tab.NextBefore, _closing.Token, indexOnly: indexFirst);
             var known = tab.Images.Select(i => (i.MessageId, i.DocumentId)).ToHashSet();
             tab.Images.AddRange(page.Images.Where(i => known.Add((i.MessageId, i.DocumentId))));
             tab.NextBefore = page.NextBefore;
@@ -562,7 +570,7 @@ public partial class GalleryView : UserControl
 
     private void MaybeLoadMore()
     {
-        if (_tab is not { } tab || _scroll is null || OnlyPicked.IsChecked == true || _gridHidden) return;
+        if (_tab is not { } tab || _scroll is null || OnlyPicked.IsChecked == true || _gridHidden || _album is not null) return; // 0.4.3: an album is the whole post
         if (tab.Started && tab.Images.Count == 0) return; // 0.4.2: a first page (≤ 3 requests) of nothing says so; no more pages
         var rowHeight = TileHeight + TileGap;
         if (_scroll.Offset.Y + _scroll.Viewport.Height >= _scroll.Extent.Height - LoadAheadRows * rowHeight) _ = LoadMoreAsync(tab);
@@ -708,6 +716,7 @@ public partial class GalleryView : UserControl
         foreach (var t in _live.ToList()) t.Release();
         _live.Clear();
         ClearRows();
+        _firstReadingShown = false;
         CenterState.IsVisible = false;
         CenterButtons.IsVisible = CenterEnd.IsVisible = false;
         Rows.IsVisible = true;
@@ -750,6 +759,11 @@ public partial class GalleryView : UserControl
         if (shown.Count == 0 && tab.Images.Count == 0 && tab.Started && !tab.Loading && OnlyPicked.IsChecked != true && _album is null
             && _waitUntil is not { } nowWaiting)
         {
+            if (_app.Engine.StillReading(tab.Channel) && !(tab.PhotosLeftOut > 0 && !_app.Engine.TakesPhotos(tab.Channel)))
+            {
+                ShowFirstReading(tab); // 0.4.3: read (again) — its pictures come, not «no pictures»
+                return;
+            }
             if (tab.PhotosLeftOut > 0 && !_app.Engine.TakesPhotos(tab.Channel))
             {
                 ShowCenter(HasIcon("Icon.shrink") ? "Icon.shrink" : "Icon.images", T.Get("chp.onlyPhotosT", ("channel", tab.Channel)), reset: false, more: false);
@@ -784,6 +798,12 @@ public partial class GalleryView : UserControl
             WaitBanner.IsVisible = false;
             return;
         }
+        // 0.4.3: a channel's page before its first page — «Reading @channel…», not grey tiles.
+        if (shown.Count == 0 && tab.Images.Count == 0 && tab.Loading && OnlyPicked.IsChecked != true && _album is null && _app.Engine.StillReading(tab.Channel))
+        {
+            ShowFirstReading(tab);
+            return;
+        }
         // The first page: 12 grey tiles. albums as one tile (not in an open album).
         List<object?> tiles = shown.Count == 0 && tab.Loading ? [.. Enumerable.Repeat<object?>(null, 12)]
             : Albums && _album is null ? Grouped(shown, tab.End) : [.. shown];
@@ -812,7 +832,10 @@ public partial class GalleryView : UserControl
     /// <summary>0.4.2: «Брати стиснені фото» of the empty state — the person's choice.</summary>
     private readonly Button _photosOn = new() { Name = "PhotosOn", Classes = { "primary" }, MinHeight = 44, IsVisible = false };
 
+    private bool _wasDetached;
+
     /// <summary>A channel's photos on or off: its tab reads again from its newest post.</summary>
+
     private void OnPhotosChanged(string channel) => Dispatcher.UIThread.Post(() =>
     {
         if (_closed) return;
@@ -822,13 +845,28 @@ public partial class GalleryView : UserControl
             tab.NextBefore = 0;
             tab.End = tab.Started = tab.Error = false;
             tab.PhotosLeftOut = 0;
+            tab.IndexFirst = true; // 0.4.3: from the index at once (no request: the offer or the photos in ≤ 1 s)
             if (tab == _tab) { Rebuild(); _ = LoadMoreAsync(tab); }
         }
     });
 
+    /// <summary>0.4.3: the channel read for the first time (or again): what happens and how long.</summary>
+    private bool _firstReadingShown;
+
+    private void ShowFirstReading(TabState tab)
+    {
+        _firstReadingShown = true;
+        ShowCenter("Icon.loader", T.Get("chp.firstReadT", ("channel", tab.Channel)), reset: false, more: false);
+        CenterEnd.Text = TelegramWait.Until is { } w && w > DateTimeOffset.UtcNow
+            ? T.Get("chp.floodMore", ("s", (int)Math.Ceiling((w - DateTimeOffset.UtcNow).TotalSeconds)))
+            : T.Get("chp.firstReadB");
+        CenterEnd.IsVisible = true;
+    }
+
     private void ShowCenter(string icon, string text, bool reset, bool more)
     {
         ShowCenterState();
+        CenterIcon.Classes.Set("spin", icon == "Icon.loader");
         CenterIcon.Data = Geo(icon);
         CenterText.Text = text;
         FilterReset.IsVisible = reset;
@@ -1643,9 +1681,12 @@ public partial class GalleryView : UserControl
             SetFilter(GalleryFilter.None);
         };
         FilterMore.Click += (_, _) => { _filterPages = 0; Rebuild(); };
-        _photosOn.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
+        // 0.4.3: the icon and the text centred together (the icon's brush follows the theme — it could be
+        // laid out empty, the text then off the button's centre).
+        _photosOn.HorizontalContentAlignment = HorizontalAlignment.Center;
+        _photosOn.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Children =
         {
-            new LineIcon { Data = Geo(HasIcon("Icon.shrink") ? "Icon.shrink" : "Icon.images"), Size = 16, Foreground = Res("OnAccent"), VerticalAlignment = VerticalAlignment.Center },
+            MixUi.Icon(HasIcon("Icon.shrink") ? "Icon.shrink" : "Icon.images", 16, "OnAccent"),
             new TextBlock { Text = T.Get("chp.onlyPhotosOn"), VerticalAlignment = VerticalAlignment.Center },
         } };
         _photosOn.Click += (_, _) => { if (_tab is { } t) _app.Engine.ChoosePhotos(t.Channel, true); };
@@ -1959,6 +2000,17 @@ public partial class GalleryView : UserControl
         var wasOffline = _offline;
         if (status.State is EngineState.Offline or EngineState.Login) _offline = true;
         else if (wasOffline) Resume();
+        // 0.4.3: the first reading ended (its newest posts are in): the page asks again for what is there now.
+        if (_firstReadingShown && _tab is { } reading && !_app.Engine.StillReading(reading.Channel) && !reading.Loading)
+        {
+            reading.Images.Clear();
+            reading.NextBefore = 0;
+            reading.End = reading.Started = reading.Error = false;
+            reading.PhotosLeftOut = 0;
+            reading.IndexFirst = true;
+            Rebuild();
+            _ = LoadMoreAsync(reading);
+        }
         // Settings saved (mode) or "Don't show this" from the tray: ticks as the engine has them now.
         foreach (var t in _live) t.Refresh();
         if (ViewerOpen) UpdateViewPick();
@@ -2178,7 +2230,19 @@ public partial class GalleryView : UserControl
 
     internal void ScrollTabsBy(double dx) => ScrollTabs(dx);
 
-    /// <summary>Tests: the filters.</summary>
+    /// <summary>Tests: the active tab's state in one line.</summary>
+    internal string StateForTests => _tab is { } t ? $"loading {t.Loading} started {t.Started} images {t.Images.Count} offline {_offline} hidden {_gridHidden} header {_header is not null} center {CenterState.IsVisible} wait {_waitUntil} rows {_rows.Count}" : "no tab";
+
+    /// <summary>Tests: the active tab's page failed (0.4.3: its pages come from the index, so a request seldom fails there).</summary>
+    internal void FailPageForTests()
+    {
+        if (_tab is not { } t) return;
+        t.Error = true;
+        t.Loading = false;
+        UpdateBanners();
+        Rebuild();
+    }
+
     internal void SetFilterForTests(GalleryFilter filter)
     {
         foreach (var b in _orientButtons) b.IsChecked = (ImageOrientation)b.Tag! == filter.Orientation;

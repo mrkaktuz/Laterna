@@ -94,7 +94,7 @@ internal sealed partial class PhoneUi
             ConfirmRemove(c, () => { if (ChannelMix == view) Shell.PopToRoot(); }, body);
         };
         // ⋮ of the page: "Select several" (the same as a long press).
-        var dots = new Button { Name = "ChannelMenu", Classes = { "ghost" }, Width = 44, Height = 44, Padding = default, Content = MixUi.Icon("Icon.dots", 24, "Text") };
+        var dots = new Button { Name = "ChannelMenu", Classes = { "ghost" }, Width = 48, Height = 48, Padding = default, Content = MixUi.Icon("Icon.dots", 24, "Text") };
         ((LineIcon)dots.Content).HorizontalAlignment = HorizontalAlignment.Center;
         Avalonia.Automation.AutomationProperties.SetName(dots, T.Get("sel.start"));
         dots.Click += (_, _) =>

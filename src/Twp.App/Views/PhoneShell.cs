@@ -81,7 +81,7 @@ public sealed class PhoneShell : UserControl
     private readonly Grid _barGrid;
     private readonly ContentControl _actions = new() { Name = "PageActions", VerticalAlignment = VerticalAlignment.Center };
     private readonly ContentControl _leading = new() { VerticalAlignment = VerticalAlignment.Center };
-    private StackPanel _titleRow = null!;
+    private Grid _titleRow = null!;
     private Thickness _safe;
 
     /// <summary>The room the system bars take (the tour's full-screen first load keeps clear of them).</summary>
@@ -111,13 +111,16 @@ public sealed class PhoneShell : UserControl
             Children = { mark, new TextBlock { Text = T.Raw("app.name"), FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center } } };
         var barGrid = _barGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 56 };
         Grid.SetColumn(_actions, 2);
-        barGrid.Children.Add(_actions);
-        _titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { _leading, _title } };
+        // 0.4.3: the title takes the room between "back" and the actions and ends in "…" (a StackPanel let a long
+        // channel title run under ⋮ and take its taps); the actions are drawn over it.
+        _titleRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true, Children = { _leading, _title } };
+        Grid.SetColumn(_title, 1);
         Grid.SetColumn(_titleRow, 1);
         _title.Margin = new Thickness(4, 0, 16, 0);
         barGrid.Children.Add(_back);
         barGrid.Children.Add(_brand);
         barGrid.Children.Add(_titleRow);
+        barGrid.Children.Add(_actions);
         _bar = new Border { Name = "PageBar", Padding = new Thickness(4, 0, 4, 0), Child = barGrid };
         _bar[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         _host = new ContentControl { Name = "PageHost", HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -623,6 +626,9 @@ public sealed class PhoneShell : UserControl
     {
         if (Top is not { } p) return;
         _title.Text = p.Title();
+        // 0.4.3: the whole title for a long one cut with "…" (Windows: a tooltip; both: the screen reader's name).
+        ToolTip.SetTip(_title, string.IsNullOrEmpty(_title.Text) ? null : _title.Text);
+        Avalonia.Automation.AutomationProperties.SetName(_title, _title.Text ?? "");
         var root = _stack.Count == 1 && p.BackOnRoot?.Invoke() != true;
         _back.IsVisible = !root && !_backHidden;
         _brand.IsVisible = p.Brand;

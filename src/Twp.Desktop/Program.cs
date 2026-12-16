@@ -72,10 +72,13 @@ internal static class Program
         var canReplace = ExeSwap.CanReplace(exe);
         var swapMark = Path.Combine(paths.UpdateDir, "swapped.txt");
         var updater = CreateUpdater(paths, build.Split('+')[0], settings.AutoUpdate, args);
-        if (finishing) return FinishUpdate(updater, build.Split('+')[0], exe, args[finishAt + 1], swapMark);
+        var window = args.Contains(ExeSwap.WindowArg); // 0.4.3: the window was open before an update
+        if (finishing) return FinishUpdate(updater, build.Split('+')[0], exe, args[finishAt + 1], swapMark, window);
         // Not when started by the finisher itself (--after-update): a version that cannot install itself must not loop.
+        // 0.4.3: started by hand (a click) with an update ready: the new version opens its window too.
+        var byHand = !args.Contains(RunKeyAutoStart.AutostartArg) && !args.Contains(DesktopMenu.NextArg) && !afterUpdate;
         if (canReplace && !afterUpdate && updater.Status.State == UpdateState.Ready && updater.Ready() is { } ready
-            && updater.BeginInstall(ready.Version) && ExeSwap.StartFinisher(ready, exe))
+            && updater.BeginInstall(ready.Version) && ExeSwap.StartFinisher(ready, exe, window: byHand))
         {
             // The downloaded exe puts itself in place once this process has ended (the lock is kept until then).
             AppLog.Info($"Installing {ready.Version}: the new version takes over; this one (pid {Environment.ProcessId}) ends now.");
@@ -113,7 +116,8 @@ internal static class Program
             OpenBackgroundSettings = () => Process.Start(new ProcessStartInfo("ms-settings:personalization-background") { UseShellExecute = true }),
             LockLikeDesktopFailedAt = () => wallpaper.LockFailure?.At,
             SaveAs = App.App.SaveAsAsync, // «Зберегти як…»
-            StartedByHand = !args.Contains(RunKeyAutoStart.AutostartArg) && !args.Contains(DesktopMenu.NextArg) && !afterUpdate,
+            // 0.4.3: after an update the window opens again when it was open (0.4.2 left it in the tray).
+            StartedByHand = !args.Contains(RunKeyAutoStart.AutostartArg) && !args.Contains(DesktopMenu.NextArg) && (!afterUpdate || window),
             DesktopMenu = new DesktopMenu(),
             NextOnStart = args.Contains(DesktopMenu.NextArg),
             TelegramFor = keys => ApiKeys.For(keys, version),
@@ -130,11 +134,11 @@ internal static class Program
             ThirdPartyNotices = ThirdPartyNotices.Read,
             Updater = updater,
             // Tray "Update to X and restart": the new file in place, the new process started; the app then quits.
-            InstallUpdateNow = () =>
+            InstallUpdateNow = windowOpen =>
             {
-                if (canReplace && updater.Ready() is { } r && updater.BeginInstall(r.Version) && ExeSwap.StartFinisher(r, exe))
+                if (canReplace && updater.Ready() is { } r && updater.BeginInstall(r.Version) && ExeSwap.StartFinisher(r, exe, windowOpen))
                 {
-                    AppLog.Info($"Installing {r.Version} from the tray: the new version takes over after this one quits.");
+                    AppLog.Info(InstallLine(r.Version.ToString(), windowOpen));
                     return true;
                 }
                 updater.ReportInstallFailed();
@@ -171,12 +175,17 @@ internal static class Program
         }
     }
 
+    /// <summary>0.4.3: the log says where the update was started from (the window or the tray).</summary>
+    internal static string InstallLine(string version, bool windowOpen) =>
+        $"Installing {version} from the {(windowOpen ? "window" : "tray")}: the new version takes over after this one quits{(windowOpen ? " and opens its window" : "")}.";
+
     /// <summary>
     /// The downloaded exe, started from update\ with --finish-update: once the previous process has ended (the lock),
     /// it checks that it is the staged version, puts itself in place of Laterna.exe, starts it and ends. On any problem the
     /// existing Laterna.exe is started as it is, so the app keeps running.
     /// </summary>
-    private static int FinishUpdate(Updater updater, string version, string self, string target, string swapMark)
+
+    private static int FinishUpdate(Updater updater, string version, string self, string target, string swapMark, bool window)
     {
         var targetOk = Path.GetFileName(target).Equals(Updater.ExeName, StringComparison.OrdinalIgnoreCase) && File.Exists(target);
         if (!targetOk) { AppLog.Warn("Update not installed: the target is not a Laterna.exe."); return 0; }
@@ -191,7 +200,7 @@ internal static class Program
             // A failure here may be passing (an antivirus holding a file): the start counter gives up after two.
         }
         else AppLog.Warn($"Update {version} not installed (only the staged exe in the update folder installs itself); starting the current version.");
-        return ExeSwap.StartAfterUpdate(target) ? 0 : 1;
+        return ExeSwap.StartAfterUpdate(target, window) ? 0 : 1;
     }
 
     /// <summary>

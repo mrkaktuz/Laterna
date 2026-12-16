@@ -834,16 +834,14 @@ internal sealed partial class PhoneUi
         view.Replace(view.Mix is { } m ? ScreensOrThrow.PicturesOf(MixesOrThrow.Find(m.Id) ?? m) : [.. view.Pictures.Where(i => i.Key != image.Key)]);
     }
 
-    /// <summary>The whole screen — from the view's middle picture; not downloaded yet: the original first.</summary>
-    private async Task ShowWholeScreenAsync(ChannelImage image)
+    /// <summary>
+    /// The whole screen — from the view's middle picture, in the same frame as the tap (0.4.3: it never waited for the
+    /// original before opening any more: a late open after leaving trapped the person; the original comes inside it).
+    /// </summary>
+    private Task ShowWholeScreenAsync(ChannelImage image)
     {
-        if (_app.Engine.PathOf(image) is null)
-        {
-            try { await _app.Engine.GetOriginalAsync(image); }
-            catch (Twp.Core.Engine.GalleryUnavailableException) { Shell.ShowToast(T.Get("save.offline")); return; }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Original not loaded for the view ({ex.GetType().Name})."); Shell.ShowToast(T.Get("save.fail")); return; }
-        }
         ShowViewer(image);
+        return Task.CompletedTask;
     }
 
     // ---- "Save" --------------------------------------------------------------------------------------------

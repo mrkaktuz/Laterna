@@ -38,9 +38,10 @@ public sealed partial class WallpaperEngine
     public const int GalleryMinImages = 30;
     /// <summary>
     /// At most this many thumbnails asked for at once — 0.4.2: a screen of tiles (was 2), so their documents go to Telegram
-    /// as one request; the source keeps its own few transfer slots.
+    /// as one request; the source keeps its own few transfer slots. 0.4.3: 48 — a phone's screen with the rows made ahead
+    /// holds ~30 tiles; at 12 their documents went in several requests, each waiting for its turn ("27 on screen").
     /// </summary>
-    public const int ThumbParallel = 12;
+    public const int ThumbParallel = 48;
 
     /// <summary>A channel's small profile photo (≈ 160 px JPEG); anything bigger is refused. At most 10 channels: ≤ 2.5 MB.</summary>
     public const long MaxAvatarBytes = 256 * 1024;
@@ -220,7 +221,7 @@ public sealed partial class WallpaperEngine
     /// file request. Throws <see cref="FloodWaitException"/>, <see cref="GalleryUnavailableException"/>,
     /// <see cref="ChannelNotFoundException"/> and Telegram errors for the UI to show.
     /// </summary>
-    public async Task<GalleryPage> LoadGalleryPageAsync(string channel, int beforeMessageId, CancellationToken ct = default)
+    public async Task<GalleryPage> LoadGalleryPageAsync(string channel, int beforeMessageId, CancellationToken ct = default, bool indexOnly = false)
     {
         // 0.4.2: the channel's previews read now, off the UI thread — its tiles ask for them as they show.
         if (beforeMessageId == 0) await Task.Run(() => _previews.Warm(channel), ct).ConfigureAwait(false);
@@ -229,6 +230,9 @@ public sealed partial class WallpaperEngine
         var known = IndexedRange(channel);
         if (known is { } k && beforeMessageId > k.Oldest && beforeMessageId <= k.Newest + 1)
             return FromIndex(channel, beforeMessageId, k, []);
+        // 0.4.3: the page asked again after the photos' switch — what the index holds, no request (the newest posts
+        // since the last sync come with the next sync).
+        if (indexOnly && beforeMessageId == 0 && known is { } ki) return FromIndex(channel, ki.Newest + 1, ki, []);
         var source = GallerySource();
         try
         {

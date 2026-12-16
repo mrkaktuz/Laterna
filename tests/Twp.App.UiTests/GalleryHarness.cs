@@ -46,6 +46,8 @@ internal sealed class GalleryTelegram : ITelegramSource
     /// <summary>Thrown by the next page request only (then the pages come).</summary>
     public Exception? PageErrorOnce;
     public TaskCompletionSource? HoldOriginals;
+    /// <summary>0.4.3: each original asked for, with the account's kind it was asked as.</summary>
+    public readonly List<(string Key, Twp.Core.RequestKind Kind)> OriginalKinds = [];
     public TaskCompletionSource? HoldPages;
     public Exception? OriginalError;
     private static byte[]? _png;
@@ -167,6 +169,7 @@ internal sealed class GalleryTelegram : ITelegramSource
 
     public async Task DownloadAsync(ChannelImage image, Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
     {
+        lock (OriginalKinds) OriginalKinds.Add((image.Key, Twp.Core.RequestPace.KindHere(Twp.Core.RequestKind.Ahead)));
         progress?.Report(image.Size / 3); // a third arrived (10p shows the bar)
         if (HoldOriginals is { } h) await h.Task.WaitAsync(ct);
         if (OriginalError is { } e) throw e;
@@ -196,12 +199,18 @@ internal sealed class GalleryTelegram : ITelegramSource
 internal static class Wait
 {
     /// <summary>Pumps the UI thread until the condition holds (async work posts its continuations there).</summary>
-    public static void Until(Func<bool> done, int seconds = 20)
+    public static void Until(Func<bool> done, int seconds = 20, [System.Runtime.CompilerServices.CallerFilePath] string file = "",
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
         var until = DateTime.UtcNow.AddSeconds(seconds);
         while (!done() && DateTime.UtcNow < until) { Ui.Pump(); Thread.Sleep(10); }
         Ui.Pump();
+        // A wait that ran out is time spent for nothing (or a condition never met): name it when asked.
+        if (DateTime.UtcNow >= until && Environment.GetEnvironmentVariable("TWP_WAIT_LOG") is { Length: > 0 } log)
+            lock (WaitLog) File.AppendAllText(log, $"{Path.GetFileName(file)}:{line} ran out after {seconds} s\n");
     }
+
+    private static readonly object WaitLog = new();
 
     /// <summary>Pumps for a while (lets running loads settle).</summary>
     public static void For(int ms)

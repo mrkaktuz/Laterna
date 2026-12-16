@@ -8,6 +8,7 @@ using Twp.Core.Settings;
 namespace Twp.App.Tests;
 
 /// <summary>Windows 0.4.0: the tray's first line and tooltip with screens.</summary>
+[Collection("UI language")] // the UI language is one for the process: tests that set it never run side by side
 public class W1TrayTests
 {
     private sealed class NoWallpaper : IWallpaperSetter

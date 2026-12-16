@@ -11,6 +11,7 @@ using Twp.Core.Settings;
 namespace Twp.App.Tests;
 
 /// <summary>"What to take" as a list, "Set up" with its dialog card, a draft until Save.</summary>
+[Collection("UI language")] // the UI language is one for the process: tests that set it never run side by side
 public class SourceBlockTests
 {
     private sealed class Plain : ISecretProtector
@@ -42,6 +43,9 @@ public class SourceBlockTests
             TelegramFor = _ => null, OpenFolder = _ => { },
         }, () => { });
     }
+
+    /// <summary>A focus moves on the next turns of the UI thread: pumped until it is there (at most 1 s).</summary>
+    private static void Settle(Func<bool> done) { for (var n = 0; n < 100 && !done(); n++) { Pump(); Thread.Sleep(10); } }
 
     private static void Pump()
     {
@@ -239,17 +243,20 @@ public class SourceBlockTests
             var configure = w.FindControl<Button>("ConfigureButton")!;
             w.FindControl<ComboBox>("ModeBox")!.Focus();
             w.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null); Pump();
+            Settle(() => configure.IsFocused);
             Assert.True(configure.IsFocused);                               // list, then "Set up"
             Assert.Equal(T.Get("set.src.configureName", ("mode", T.Get("set.src.new"))), Avalonia.Automation.AutomationProperties.GetName(configure));
             configure.Focus();
             Press(w, "ConfigureButton");
             Pump();
             var count = w.FindControl<NumericUpDown>("CfgCount")!;
+            Settle(() => count.IsKeyboardFocusWithin);
             Assert.True(count.IsKeyboardFocusWithin);                       // the first field
             count.Value = 60;
             w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); Pump(); // Enter = Done (not Save)
             Assert.False(DialogOpen(w));
             Assert.True(w.IsVisible);
+            Settle(() => configure.IsFocused);
             Assert.True(configure.IsFocused);                               // back on "Set up"
             Assert.Contains("60", Summary(w));
 

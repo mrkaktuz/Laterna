@@ -37,6 +37,19 @@ public sealed class ChannelMixPageView : UserControl
     private readonly TextBlock _deleteLast = new() { Name = "DeleteLast", FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, -4, 16, 8) };
     private readonly Border _selBarHost;
 
+    /// <summary>0.4.3: the engine knows which channel is on screen (its reading again goes first).</summary>
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _app.Engine.ChannelOnScreen(_channel);
+    }
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _app.Engine.ChannelLeftScreen(_channel); // only if no other page took the place meanwhile
+    }
+
     public ChannelMixPageView(AppController app, Screens screens, MixStore mixes, string channel, bool hint)
     {
         _app = app;
@@ -234,7 +247,8 @@ public sealed class ChannelMixPageView : UserControl
         var key = MixUi.IndexKey(_app.Engine, _channel);
         if (key == _indexKey) return;
         _indexKey = key;
-        _index.Content = MixUi.IndexLine(_app.Engine, _channel);
+        // 0.4.3: the page's own «Читаю @канал…» says it while the channel is read the first time — no second line here.
+        _index.Content = _app.Engine.StillReading(_channel) && !_app.Engine.Scanned(_channel) ? null : MixUi.IndexLine(_app.Engine, _channel);
         Gallery.IndexEnd = _app.Engine.IndexedOldest(_channel);
     }
 

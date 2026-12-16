@@ -25,6 +25,13 @@ public sealed class ChannelIndex
     public string? Title { get; set; }
     /// <summary>The channel's profile photo id from the last sync: null = unknown, 0 = none (or protected).</summary>
     public long? PhotoId { get; set; }
+    /// <summary>
+    /// 0.4.3: the index holds the channel's compressed photos and their previews — read by 0.4.2 or later from the start,
+    /// or read again once (an index of 0.4.1 has neither). False (an older file): the deep run reads it again.
+    /// </summary>
+    public bool PhotosRead { get; set; }
+    /// <summary>0.4.3: the reading again goes on below this post (0 = from the newest); the bookmark across restarts.</summary>
+    public int RereadBefore { get; set; }
     public List<ChannelImage> Images { get; set; } = [];
 }
 
@@ -124,7 +131,7 @@ public sealed class ImageIndex
             var c = Find(channel);
             if (c is null)
             {
-                c = new ChannelIndex { Channel = channel.ToLowerInvariant() };
+                c = new ChannelIndex { Channel = channel.ToLowerInvariant(), PhotosRead = true }; // read with photos from the start
                 _file.Channels.Add(c);
             }
             return c;
@@ -193,6 +200,8 @@ public sealed class ImageIndex
             c.Images = [];
             c.NewestScannedId = c.OldestScannedId = c.GapNewestId = c.GapBeforeId = 0;
             c.ReachedStart = false;
+            c.PhotosRead = true; // read anew, with photos
+            c.RereadBefore = 0;
         }
     }
 

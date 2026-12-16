@@ -58,6 +58,8 @@ public sealed class FakeWallpaper : IWallpaperSetter
 public sealed class FakeTelegram : ITelegramSource
 {
     public string Channel { get; set; } = "vizualhub";
+    /// <summary>0.4.3: every post comes with its tiny inline preview.</summary>
+    public bool Previews { get; set; }
     public bool Protected { get; set; }
     public SortedSet<int> Messages { get; } = [];
     public Dictionary<int, ChannelImage> Images { get; } = [];
@@ -122,7 +124,10 @@ public sealed class FakeTelegram : ITelegramSource
         var ids = Messages.Reverse().Where(id => id > afterMessageId && (beforeMessageId == 0 || id < beforeMessageId)).Take(maxMessages).ToList();
         var images = ids.Where(Images.ContainsKey).Select(id => Images[id]).ToList();
         var reachedStart = ids.Count == 0 ? afterMessageId == 0 : ids.Min() == Messages.Min;
-        return new HistoryScan(AlbumCaptions.Spread(images), ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart);
+        return new HistoryScan(AlbumCaptions.Spread(images), ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart)
+        {
+            Inline = Previews ? images.ToDictionary(i => i.Key, _ => new byte[] { 0xFF, 0xD8, 1, 2, 3 }) : null, // 0.4.3: the posts' tiny previews
+        };
     }
 
 

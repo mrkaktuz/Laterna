@@ -59,4 +59,13 @@ public class W0ReleaseHeadsTests
         Assert.Equal("0.4.2-dev", Updater.Pick(V("0.3.7-beta"), feed, "android", Twp.Core.Update.ReleaseChannel.Dev)!.Version.ToString());
         Assert.Equal("0.4.2-dev", Updater.Pick(V("0.4.1-dev"), feed, "android")!.Version.ToString()); // the 0.4.1-dev APK
     }
+
+    [Fact] // 0.4.3-dev (both heads): 0.4.2-dev on the laptop and the phone takes it; a phone on beta does not see it
+    public void TheDevReleaseOf043()
+    {
+        ReleaseInfo[] feed = [R("0.4.3-dev", "win-x64", "android"), R("0.4.2-dev", "win-x64", "android"), R("0.3.7-beta", "android")];
+        Assert.Equal("0.4.3-dev", Updater.Pick(V("0.4.2-dev"), feed, "win-x64")!.Version.ToString());
+        Assert.Equal("0.4.3-dev", Updater.Pick(V("0.4.2-dev"), feed, "android")!.Version.ToString());
+        Assert.Null(Updater.Pick(V("0.3.7-beta"), feed, "android"));
+    }
 }

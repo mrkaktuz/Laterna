@@ -64,6 +64,7 @@
   <data name="ch_delOk" xml:space="preserve"><value>Remove</value></data>
   <data name="ch_delTitle" xml:space="preserve"><value>Remove @{channel}?</value></data>
   <data name="ch_failed" xml:space="preserve"><value>Couldn’t update — I’ll try again</value></data>
+  <data name="ch_firstRead" xml:space="preserve"><value>Reading the channel…</value></data>
   <data name="ch_inMixes_one" xml:space="preserve"><value>{n} picture in {mixes}</value></data>
   <data name="ch_inMixes_few" xml:space="preserve"><value>{n} pictures in {mixes}</value></data>
   <data name="ch_inMixes_many" xml:space="preserve"><value>{n} pictures in {mixes}</value></data>
@@ -111,6 +112,8 @@
   <data name="chp_clearTitle" xml:space="preserve"><value>Clear all ticks in @{channel}?</value></data>
   <data name="chp_delete" xml:space="preserve"><value>Remove</value></data>
   <data name="chp_deleteLast" xml:space="preserve"><value>This is the only channel. Add another one before removing it.</value></data>
+  <data name="chp_firstReadB" xml:space="preserve"><value>Looking for pictures in the latest posts. The first ones usually show up here in a few seconds; I’ll load the rest in the background.</value></data>
+  <data name="chp_firstReadT" xml:space="preserve"><value>Reading @{channel}…</value></data>
   <data name="chp_floodMore" xml:space="preserve"><value>Telegram asks to wait — I’ll carry on in {s} s</value></data>
   <data name="chp_floodMoreTime" xml:space="preserve"><value>Telegram asks to wait — I’ll carry on at {time}</value></data>
   <data name="chp_floodS" xml:space="preserve"><value>Too many requests in a short time. I’ll carry on by myself in {s} s.</value></data>
@@ -129,12 +132,12 @@
   <data name="chp_notFoundBody" xml:space="preserve"><value>Channel not found: it was deleted, renamed or made private. No new pictures will come from it.</value></data>
   <data name="chp_offHelp" xml:space="preserve"><value>The channel is off: I don’t update it or take anything from it. Your choice is kept.</value></data>
   <data name="chp_on" xml:space="preserve"><value>Take from this channel</value></data>
-  <data name="chp_onlyPhotosB" xml:space="preserve"><value>Laterna takes originals — pictures the channel sends as files. There are none here. You can take photos too, but Telegram compresses them.</value></data>
+  <data name="chp_onlyPhotosB" xml:space="preserve"><value>Laterna takes originals — pictures the channel sends as files. There are none here, only photos Telegram compressed. You can take those too.</value></data>
   <data name="chp_onlyPhotosOn" xml:space="preserve"><value>Take compressed photos</value></data>
   <data name="chp_onlyPhotosT" xml:space="preserve"><value>@{channel} has only compressed photos</value></data>
   <data name="chp_photos" xml:space="preserve"><value>Take compressed photos</value></data>
-  <data name="chp_photosAuto" xml:space="preserve"><value>Turned on by Laterna: the channel’s latest posts have photos but no files. You can turn it off anytime.</value></data>
-  <data name="chp_photosHelp" xml:space="preserve"><value>Photos the channel posted as photos, not files. Telegram compresses them — on a big screen it can show.</value></data>
+  <data name="chp_photosAuto" xml:space="preserve"><value>Laterna turned on “Take compressed photos”: the channel’s latest posts have only compressed images, no original files. You can turn this off in the ⋮ menu.</value></data>
+  <data name="chp_photosHelp" xml:space="preserve"><value>Pictures the channel posted as photos, not files. Telegram keeps them compressed and smaller than the original — on a big screen it can show.</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Tick pictures below — I take only those.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Tick at least one picture or choose another mode.</value></data>
   <data name="chp_pickedPending" xml:space="preserve"><value>{m} selected, {n} not downloaded yet</value></data>
@@ -256,7 +259,7 @@
   <data name="flt_orientName" xml:space="preserve"><value>Orientation: {value}</value></data>
   <data name="flt_viewName" xml:space="preserve"><value>View: {value}</value></data>
   <data name="gal_compressed" xml:space="preserve"><value>compressed</value></data>
-  <data name="gal_compressedTip" xml:space="preserve"><value>Compressed photo: the channel posted it as a photo, not a file, so there’s no original</value></data>
+  <data name="gal_compressedTip" xml:space="preserve"><value>Compressed photo: the channel posted it as a photo, not a file, and Telegram compressed it. There’s no original.</value></data>
   <data name="gal_confirmInvert" xml:space="preserve"><value>Invert the selection?</value></data>
   <data name="gal_confirmInvertBody" xml:space="preserve"><value>This clears {n} and ticks {m}. You can only undo it one by one.</value></data>
   <data name="gal_confirmNone" xml:space="preserve"><value>Clear the ticks in this tab?</value></data>
@@ -1031,11 +1034,14 @@
   <data name="upd_releasePage" xml:space="preserve"><value>Release page</value></data>
   <data name="upd_test" xml:space="preserve"><value>Test build — I don’t check for updates.</value></data>
   <data name="view_compressed" xml:space="preserve"><value>Compressed photo</value></data>
+  <data name="view_fullFailed" xml:space="preserve"><value>Couldn’t load it — showing what I have.</value></data>
   <data name="view_hint" xml:space="preserve"><value>Just browsing: your screen won’t change until you tap “Set”</value></data>
   <data name="view_more" xml:space="preserve"><value>More</value></data>
   <data name="view_nextName" xml:space="preserve"><value>Next picture</value></data>
   <data name="view_of" xml:space="preserve"><value>{m} of {n}</value></data>
   <data name="view_ofName" xml:space="preserve"><value>Picture {m} of {n}</value></data>
+  <data name="view_photoLoading" xml:space="preserve"><value>Loading the photo… {done} of {total} MB</value></data>
+  <data name="view_photoLoadingNoSize" xml:space="preserve"><value>Loading the photo…</value></data>
   <data name="view_prevName" xml:space="preserve"><value>Previous picture</value></data>
   <data name="view_removed" xml:space="preserve"><value>Removed from “{name}”</value></data>
   <data name="view_save" xml:space="preserve"><value>Save</value></data>

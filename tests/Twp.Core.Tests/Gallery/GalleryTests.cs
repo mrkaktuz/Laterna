@@ -83,6 +83,20 @@ public class GalleryTests
         Assert.Equal(10, t.Thumbs.Count);
     }
 
+    [Fact] // 0.4.3: a screen of tiles with the rows ahead (27) reaches the source at once — their documents go as one request
+    public async Task TwentySevenTilesReachTheSourceTogether()
+    {
+        var (f, t) = await Ready(new TwpSettings { Channels = ["a_pics"] }, t => t.Post("a_pics", Enumerable.Range(1, 40).ToArray()));
+        await using var _ = f;
+        var page = await f.Engine.LoadGalleryPageAsync("a_pics", 0, Ct);
+        t.HoldThumbs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var all = page.Images.Take(27).Select(i => f.Engine.GetThumbAsync(i, Ct)).ToList();
+        await Task.Delay(200, Ct);
+        Assert.Equal(27, t.MaxParallelThumbs);
+        t.HoldThumbs.SetResult();
+        await Task.WhenAll(all);
+    }
+
     [Fact]
     public async Task ACancelledThumbnailLeavesNoFile()
     {

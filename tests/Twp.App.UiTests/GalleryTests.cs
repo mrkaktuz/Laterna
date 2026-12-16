@@ -21,6 +21,8 @@ public partial class GalleryTests
         }
     }
 
+    private static void Settle(Window w) { for (var i = 0; i < 10; i++) { Ui.Pump(); Thread.Sleep(10); } }
+
     private static void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Ui.Pump(); }
 
     private static void Key(Window w, Key key) => w.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
@@ -39,8 +41,16 @@ public partial class GalleryTests
         Assert.Empty(app.Engine.ApplySettings(settings(app.Engine.Settings)));
         app.Engine.SetSource(tg);
         Wait.Until(() => app.Engine.SyncTask.IsCompleted && app.Engine.Status.State != Twp.Core.Engine.EngineState.Sync, 30);
+        Wait.Until(() => app.Engine.DeepTask.IsCompleted, 30); // its index read too (a page it asks later is not the gallery's)
         lock (tg.Pages) tg.Pages.Clear();
         return (app, tg);
+    }
+
+    /// <summary>0.4.3: the original of a post of @vizualhub no longer in the cache (the downloads ahead took it meanwhile).</summary>
+    private static void ForgetOriginal(AppController app, int post)
+    {
+        if (app.Engine.KnownImages("vizualhub").FirstOrDefault(i => i.MessageId == post) is { } image && app.Engine.CachedOriginal(image) is { } file)
+            try { File.Delete(file); } catch (IOException) { }
     }
 
     private static void Stop(AppController app)
@@ -92,7 +102,8 @@ public partial class GalleryTests
                 var again = new GalleryWindow(app);
                 again.Show();
                 Wait.Until(() => again.LiveTiles.Count(t => t.HasBitmap) >= again.Columns);
-                Assert.Equal(thumbs, tg.Thumbs);
+                // No thumbnail asked twice (0.4.3: the rows made ahead may ask for a few not seen before).
+                lock (tg.ThumbKeys) Assert.Equal(tg.ThumbKeys.Count, tg.ThumbKeys.Distinct().Count());
                 // A tick is saved at once and counted on the tab.
                 var first = again.LiveTiles.First(t => t.Image is not null);
                 Click(first.Check);
@@ -132,7 +143,7 @@ public partial class GalleryTests
                 // Ticked, shown, then "Don't show this" from the tray: the tile loses its tick and shows "hidden".
                 Click(Tile(60).Check);
                 Assert.True((bool)Tile(60).Check.Tag!);
-                Wait.Until(() => app.Engine.Current?.MessageId == 60 || app.Engine.Current is null, 2);
+                Wait.For(200);                                                            // the engine may make 60 current by itself
                 var current = app.Engine.Current;
                 if (current?.MessageId != 60)
                 {
@@ -318,7 +329,8 @@ public partial class GalleryTests
                 g.ShowTab("vizualhub");
                 Wait.Until(() => g.LiveTiles.Count(t => t.HasBitmap) >= 6);
                 g.FindControl<CheckBox>("OnlyPicked")!.IsChecked = true;
-                Wait.Until(() => g.LiveTiles.Count(t => t.HasBitmap) >= 3);
+                Wait.Until(() => g.LiveTiles.Count(t => t.HasBitmap) >= 2);
+                Assert.Equal(2, g.LiveTiles.Count(t => t.Image is not null));                // the two picked (0.4.3: it waited for 3 till the timeout)
                 Check(g, "10k");
                 g.FindControl<CheckBox>("OnlyPicked")!.IsChecked = false;
                 g.FindControl<Border>("LimitBanner")!.IsVisible = true;
@@ -359,12 +371,14 @@ public partial class GalleryTests
                 g.CloseViewer();
                 // the original is being downloaded; 10q: it failed.
                 tg.HoldOriginals = new TaskCompletionSource();
+                ForgetOriginal(app, 59);                                                        // downloaded ahead meanwhile: asked again
                 Click(g.LiveTiles.First(t => t.Image?.MessageId == 59).Tile);
                 Wait.Until(() => g.FindControl<Border>("ViewLoading")!.IsVisible);
                 Check(g, "10p");
                 g.CloseViewer();
                 tg.HoldOriginals = null;
                 tg.OriginalError = new Twp.Core.TelegramRequestException(400, "FILE_ID_INVALID");
+                ForgetOriginal(app, 59);
                 Click(g.LiveTiles.First(t => t.Image?.MessageId == 59).Tile);
                 Wait.Until(() => g.FindControl<Border>("ViewErr")!.IsVisible);
                 Check(g, "10q");
@@ -393,19 +407,22 @@ public partial class GalleryTests
                 g2.ScrollToEnd();
                 Wait.For(50);
                 Check(g2, "10c");
-                tg2.PageError = new Twp.Core.TelegramRequestException(500, "INTERNAL");
-                tg2.HoldPages.SetResult();                                          // the next page fails: what is loaded stays
+                tg2.HoldPages.SetResult();
                 tg2.HoldPages = null;
-                Wait.Until(() => g2.FindControl<Border>("ErrBanner")!.IsVisible);
+                // 10f: a page failed — the render of the state (0.4.3: the channel's pages come from its index, without a
+                // request to fail; a real failure of a page is DesktopQaTests.APageThatFailsSaysSo).
+                g2.FailPageForTests();
                 g2.ScrollToEnd();
                 Wait.For(50);
                 Check(g2, "10f");
                 g2.ShowTab("art_daily");
-                Wait.Until(() => g2.FindControl<Border>("ErrBanner")!.IsVisible);
+                Settle(g2);
+                g2.FailPageForTests();
                 Check(g2, "10f-first");
-                tg2.PageError = new Twp.Core.FloodWaitException(600, new Exception());
                 g2.ShowTab("third_pics");
-                Wait.Until(() => g2.FindControl<Border>("WaitBanner")!.IsVisible);
+                Settle(g2);
+                g2.ShowWaitForTests(600);                                           // 10g: Telegram asks to wait (the state's render)
+                Wait.Until(() => g2.FindControl<Border>("WaitBanner")!.IsVisible || g2.FindControl<StackPanel>("CenterState")!.IsVisible, 3);
                 Check(g2, "10g");
                 g2.Close();
                 Stop(app2);

@@ -389,6 +389,52 @@ public class DesktopQaTests
         Stop(app, win);
     });
 
+    [Fact] // a page that fails says so (a channel looked at, not in the list: its pages come from Telegram, not an index)
+    public void APageThatFailsSaysSo() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["look_pics"] = new() { Count = 30, AllLandscape = true };
+        Settle();
+        tg.PageError = new Twp.Core.TelegramRequestException(400, "CHANNEL_INVALID");
+        ui.ShowChannel("look_pics");
+        var gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); return gallery.GetVisualDescendants().OfType<Border>().Any(b => b.Name == "ErrBanner" && b.IsEffectivelyVisible); }, 10);
+        Assert.Contains(gallery.GetVisualDescendants().OfType<Border>(), b => b.Name == "ErrBanner" && b.IsEffectivelyVisible);
+        tg.PageError = null;
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.3: an open album — its cards come together, and no «loading more» line under it
+    public void AnOpenAlbumHasNoLoadingMoreAndItsCardsComeTogether() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["album_pics"] = new() { Count = 200, AllLandscape = true };
+        tg.HoldOriginals = new TaskCompletionSource();                                  // tiles from thumbnails, not downloads
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [.. app.Engine.Settings.AllChannels, "album_pics"] }));
+        Settle();
+        tg.HoldThumbs = new TaskCompletionSource();
+        ui.ShowChannel("album_pics");
+        var gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); return gallery.LiveAlbumImages.Count >= 2; }, 20);
+        Wait.For(300);
+        Settle();
+        // Both cards of an album asked before either came (together, not one after another).
+        var album = gallery.LiveAlbumImages.GroupBy(i => i.GroupId).First(g => g.Count() >= 2).Select(i => i.Key).ToList();
+        lock (tg.ThumbsAsked) Assert.All(album, k => Assert.Contains(k, tg.ThumbsAsked));
+        tg.HoldThumbs.SetResult();
+        gallery.OpenAlbum([.. gallery.LiveAlbumImages.Where(i => album.Contains(i.Key))]);
+        Settle();
+        gallery.ScrollToEnd();
+        Wait.For(300);
+        Settle();
+        Assert.True(gallery.AlbumOpen);
+        Assert.DoesNotContain(gallery.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("gal.more") && t.IsEffectivelyVisible);
+        tg.HoldOriginals.SetResult();
+        Stop(app, win);
+    });
+
     [Fact] // 0.4.2: the end of a channel under a filter — «M з N»
     public void TheEndUnderAFilterSaysMOfN() => OnDesktop(dir =>
     {

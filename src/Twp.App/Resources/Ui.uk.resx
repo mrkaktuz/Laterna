@@ -64,6 +64,7 @@
   <data name="ch_delOk" xml:space="preserve"><value>Видалити</value></data>
   <data name="ch_delTitle" xml:space="preserve"><value>Видалити @{channel}?</value></data>
   <data name="ch_failed" xml:space="preserve"><value>Не вдалося оновити — спробую ще</value></data>
+  <data name="ch_firstRead" xml:space="preserve"><value>Читаю канал…</value></data>
   <data name="ch_inMixes_one" xml:space="preserve"><value>{n} картинка в {mixes}</value></data>
   <data name="ch_inMixes_few" xml:space="preserve"><value>{n} картинки в {mixes}</value></data>
   <data name="ch_inMixes_many" xml:space="preserve"><value>{n} картинок у {mixes}</value></data>
@@ -111,6 +112,8 @@
   <data name="chp_clearTitle" xml:space="preserve"><value>Зняти всі галки в @{channel}?</value></data>
   <data name="chp_delete" xml:space="preserve"><value>Видалити</value></data>
   <data name="chp_deleteLast" xml:space="preserve"><value>Це єдиний канал. Щоб видалити його, спершу додайте інший.</value></data>
+  <data name="chp_firstReadB" xml:space="preserve"><value>Шукаю картинки в найновіших дописах. Перші з’являться тут, зазвичай за кілька секунд; решту довантажу у фоні.</value></data>
+  <data name="chp_firstReadT" xml:space="preserve"><value>Читаю @{channel}…</value></data>
   <data name="chp_floodMore" xml:space="preserve"><value>Telegram просить зачекати — продовжу за {s} с</value></data>
   <data name="chp_floodMoreTime" xml:space="preserve"><value>Telegram просить зачекати — продовжу о {time}</value></data>
   <data name="chp_floodS" xml:space="preserve"><value>Забагато запитів за короткий час. Продовжу сам за {s} с.</value></data>
@@ -129,12 +132,12 @@
   <data name="chp_notFoundBody" xml:space="preserve"><value>Канал не знайдено: його видалили, перейменували або закрили. Нових картинок з нього не буде.</value></data>
   <data name="chp_offHelp" xml:space="preserve"><value>Канал вимкнено: не оновлюю його й нічого з нього не беру. Що брати — збережу.</value></data>
   <data name="chp_on" xml:space="preserve"><value>Брати з цього каналу</value></data>
-  <data name="chp_onlyPhotosB" xml:space="preserve"><value>Laterna бере оригінали — картинки, які канал надсилає файлом. Тут їх немає. Фото можна брати теж, але Telegram їх стискає.</value></data>
-  <data name="chp_onlyPhotosOn" xml:space="preserve"><value>Брати стиснені фото</value></data>
-  <data name="chp_onlyPhotosT" xml:space="preserve"><value>У @{channel} лише стиснені фото</value></data>
-  <data name="chp_photos" xml:space="preserve"><value>Брати стиснені фото</value></data>
-  <data name="chp_photosAuto" xml:space="preserve"><value>Увімкнула Laterna: у найновіших дописах каналу є фото, але немає жодного файлу. Вимкнути можна будь-коли.</value></data>
-  <data name="chp_photosHelp" xml:space="preserve"><value>Фото, які канал виклав не файлом. Telegram їх стискає — на великому екрані це буває помітно.</value></data>
+  <data name="chp_onlyPhotosB" xml:space="preserve"><value>Laterna бере оригінали — картинки, які канал надсилає файлом. Тут їх немає, лише фото, які зменшив Telegram. Їх теж можна брати.</value></data>
+  <data name="chp_onlyPhotosOn" xml:space="preserve"><value>Брати зменшені фото</value></data>
+  <data name="chp_onlyPhotosT" xml:space="preserve"><value>У @{channel} лише зменшені фото</value></data>
+  <data name="chp_photos" xml:space="preserve"><value>Брати зменшені фото</value></data>
+  <data name="chp_photosAuto" xml:space="preserve"><value>Laterna ввімкнула «Брати зменшені фото»: у найновіших дописах каналу є лише зменшені зображення, без файлів оригіналів. Вимкнути це можна в меню «⋮».</value></data>
+  <data name="chp_photosHelp" xml:space="preserve"><value>Картинки, які канал виклав як фото, а не файлом. Telegram зберігає їх стисненими й меншими за оригінал — на великому екрані це буває помітно.</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Позначте картинки нижче — беру лише їх.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Позначте хоча б одну картинку або виберіть інший режим.</value></data>
   <data name="chp_pickedPending" xml:space="preserve"><value>Вибрано {m}, ще не завантажено {n}</value></data>
@@ -255,8 +258,8 @@
   <data name="fl_total" xml:space="preserve"><value>Готово каналів: {k} з {m} · {size}</value></data>
   <data name="flt_orientName" xml:space="preserve"><value>Орієнтація: {value}</value></data>
   <data name="flt_viewName" xml:space="preserve"><value>Показ: {value}</value></data>
-  <data name="gal_compressed" xml:space="preserve"><value>стиснене</value></data>
-  <data name="gal_compressedTip" xml:space="preserve"><value>Стиснене фото: канал виклав його не файлом, тож оригіналу немає</value></data>
+  <data name="gal_compressed" xml:space="preserve"><value>зменшене</value></data>
+  <data name="gal_compressedTip" xml:space="preserve"><value>Зменшене фото: канал виклав його не файлом, і Telegram його стиснув. Оригіналу немає.</value></data>
   <data name="gal_confirmInvert" xml:space="preserve"><value>Інвертувати вибір?</value></data>
   <data name="gal_confirmInvertBody" xml:space="preserve"><value>Буде знято: {n}, позначено: {m}. Повернути можна лише по одній.</value></data>
   <data name="gal_confirmNone" xml:space="preserve"><value>Зняти галки в цій вкладці?</value></data>
@@ -1030,12 +1033,15 @@
   <data name="upd_ready" xml:space="preserve"><value>Версія {version} встановиться під час наступного запуску.</value></data>
   <data name="upd_releasePage" xml:space="preserve"><value>Сторінка релізу</value></data>
   <data name="upd_test" xml:space="preserve"><value>Тестова збірка — оновлень не перевіряю.</value></data>
-  <data name="view_compressed" xml:space="preserve"><value>Стиснене фото</value></data>
+  <data name="view_compressed" xml:space="preserve"><value>Зменшене фото</value></data>
+  <data name="view_fullFailed" xml:space="preserve"><value>Не вдалося завантажити — показую те, що є.</value></data>
   <data name="view_hint" xml:space="preserve"><value>Лише перегляд: екран не зміниться, доки не натиснете «Поставити»</value></data>
   <data name="view_more" xml:space="preserve"><value>Ще</value></data>
   <data name="view_nextName" xml:space="preserve"><value>Наступна картинка</value></data>
   <data name="view_of" xml:space="preserve"><value>{m} з {n}</value></data>
   <data name="view_ofName" xml:space="preserve"><value>Картинка {m} з {n}</value></data>
+  <data name="view_photoLoading" xml:space="preserve"><value>Завантажую фото… {done} з {total} МБ</value></data>
+  <data name="view_photoLoadingNoSize" xml:space="preserve"><value>Завантажую фото…</value></data>
   <data name="view_prevName" xml:space="preserve"><value>Попередня картинка</value></data>
   <data name="view_removed" xml:space="preserve"><value>Прибрано з «{name}»</value></data>
   <data name="view_save" xml:space="preserve"><value>Зберегти</value></data>

@@ -16,18 +16,26 @@ internal static class ExeSwap
     public const string AfterUpdateArg = "--after-update";
     /// <summary>Given to the downloaded exe started from update\: put yourself in place of this Laterna.exe, then start it.</summary>
     public const string FinishArg = "--finish-update";
+    /// <summary>0.4.3: the window was open when the update was installed — the new version opens it too.</summary>
+    public const string WindowArg = "--window";
+
+    /// <summary>The finisher's arguments: put yourself in place of <paramref name="exePath"/>; the window's state passed on.</summary>
+    internal static IReadOnlyList<string> FinisherArgs(string exePath, bool window) => window ? [FinishArg, exePath, WindowArg] : [FinishArg, exePath];
+
+    /// <summary>The new version's arguments after an update.</summary>
+    internal static IReadOnlyList<string> AfterUpdateArgs(bool window) => window ? [AfterUpdateArg, WindowArg] : [AfterUpdateArg];
 
     /// <summary>
     /// Starts the downloaded exe (in update\) to put itself in place of <paramref name="exePath"/> once this process has
     /// ended. The running exe is never renamed under itself: a single-file app still reads its own file while it runs.
     /// </summary>
-    public static bool StartFinisher(ReadyUpdate update, string exePath)
+
+    public static bool StartFinisher(ReadyUpdate update, string exePath, bool window = false)
     {
         try
         {
             var psi = new ProcessStartInfo(update.ExePath) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(update.ExePath)! };
-            psi.ArgumentList.Add(FinishArg);
-            psi.ArgumentList.Add(exePath);
+            foreach (var a in FinisherArgs(exePath, window)) psi.ArgumentList.Add(a);
             Process.Start(psi);
             return true;
         }
@@ -159,11 +167,13 @@ internal static class ExeSwap
     }
 
     /// <summary>Starts the exe at <paramref name="exePath"/> after this process ends (it waits for the single-instance lock).</summary>
-    public static bool StartAfterUpdate(string exePath)
+    public static bool StartAfterUpdate(string exePath, bool window = false)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(exePath, AfterUpdateArg) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exePath)! });
+            var psi = new ProcessStartInfo(exePath) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exePath)! };
+            foreach (var a in AfterUpdateArgs(window)) psi.ArgumentList.Add(a);
+            Process.Start(psi);
             return true;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)

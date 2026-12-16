@@ -124,7 +124,8 @@ public sealed class AppHost
     /// <summary>0.3.1: the tour is running (the old cache's master copies wait; set by the phone's pages).</summary>
     public Func<bool>? TourRunning { get; set; }
     /// <summary>Puts the downloaded version in place and starts it (true: the app should quit now).</summary>
-    public Func<bool> InstallUpdateNow { get; init; } = () => false;
+    /// <summary>0.4.3: the argument — the window is open (the new version opens it too; else it stays in the tray).</summary>
+    public Func<bool, bool> InstallUpdateNow { get; init; } = _ => false;
     /// <summary>Called once, after the first tick that went fine (the head removes what an update left behind).</summary>
     public Action StartedFine { get; init; } = () => { };
 

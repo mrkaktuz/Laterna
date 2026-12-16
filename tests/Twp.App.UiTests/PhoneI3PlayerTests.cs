@@ -394,7 +394,8 @@ public class PhoneI3PlayerTests
             var win = new Window { Content = view }; win.Show();
             AboutView.ResetCheckTapForTests();
             view.FindControl<Button>("VersionButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Wait.Until(() => feed.Calls > 0, enabled ? 10 : 1);
+            if (enabled) Wait.Until(() => feed.Calls > 0, 10);
+            else Wait.For(1000);                                                   // nothing may come: a pause, not a wait for it
             Assert.Equal(enabled ? 1 : 0, feed.Calls);
             // A second tap right after: no second request (one check per 30 s).
             view.FindControl<Button>("VersionButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

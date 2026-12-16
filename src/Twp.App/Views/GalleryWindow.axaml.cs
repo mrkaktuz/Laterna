@@ -48,6 +48,8 @@ public partial class GalleryWindow : Window
     internal (string Title, bool Avatar, string Letter, bool Problem) TabLook(string channel) => View.TabLook(channel);
     internal void ScrollTabsBy(double dx) => View.ScrollTabsBy(dx);
     internal void SetFilterForTests(GalleryFilter filter) => View.SetFilterForTests(filter);
+    internal void FailPageForTests() => View.FailPageForTests();
+    internal void ShowWaitForTests(int seconds) => View.ShowWait(seconds);
     internal void ShowTab(string channel) => View.ShowTab(channel);
 
     /// <summary>Never taller than 90 % of the screen's working area and fully on it (as the settings window).</summary>

@@ -130,31 +130,115 @@ public sealed class RequestPaceTests : IDisposable
         }
     }
 
-    [Fact] // 0.4.2: what is on screen goes first; the background still gets one turn in four while both wait
+    [Fact] // 0.4.2/0.4.3: what is on screen goes first; the background still goes, evenly (one in 2 s at most)
     public async Task TheScreenGoesFirstAndTheBackgroundNeverStops()
     {
         var ct = TestContext.Current.CancellationToken;
         for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct); // the minute is full
-        var order = new List<RequestKind>();
+        var order = new List<(RequestKind Kind, DateTimeOffset At)>();
         var room = new TaskCompletionSource();
-        RequestPace.Delay = (d, _) => { _now += d; return room.Task; };                  // the minute's room comes when the test says
+        RequestPace.Delay = async (d, _) => { await room.Task; if (d > TimeSpan.Zero) _now += d; }; // the room comes when the test says
         var holder = RequestPace.TurnAsync(RequestKind.Page, ct);                       // waits for room, holding the turn
         var waiting = new List<Task>();
         foreach (var kind in new[] { RequestKind.Index, RequestKind.Index, RequestKind.Index })
             waiting.Add(RequestPace.TurnAsync(kind, ct));
         for (var i = 0; i < 6; i++)
             waiting.Add(RequestPace.TurnAsync(RequestKind.Document, ct));
-        RequestPace.Granted = k => { lock (order) order.Add(k); };                       // the order the turns are given in
+        RequestPace.Granted = k => { lock (order) order.Add((k, _now)); };              // the order the requests go in
         room.SetResult();
         await holder;
         await Task.WhenAll(waiting);
         RequestPace.Granted = null;
-        // The background asked first, yet the screen's requests mostly come before it — but never four in a row.
-        Assert.True(order.Take(4).Count(k => k == RequestKind.Document) >= 2, string.Join(",", order));
-        for (var i = 0; i + RequestPace.BackgroundEvery <= order.Count; i++)
-            if (order.Skip(i).Take(RequestPace.BackgroundEvery).All(k => k == RequestKind.Document))
-                Assert.Fail($"four on-screen turns in a row while the background waited: {string.Join(",", order)}");
-        Assert.Equal(3, order.Count(k => k == RequestKind.Index));
+        var kinds = string.Join(",", order.Select(o => o.Kind));
+        // The background asked first, yet the screen's requests mostly come before it.
+        Assert.True(order.Take(4).Count(o => o.Kind == RequestKind.Document) >= 2, kinds);
+        var index = order.Where(o => o.Kind == RequestKind.Index).Select(o => o.At).ToList();
+        Assert.Equal(3, index.Count);                                                    // it never stops
+        for (var i = 1; i < index.Count; i++)
+            Assert.True(index[i] - index[i - 1] >= RequestPace.BackgroundStep, kinds);   // evenly, never a burst
+    }
+
+    [Fact] // 0.4.3: a burst of downloads ahead and the deep index, then a page opens — its turn comes within 5 s (0.4.2: a minute)
+    public async Task APageAfterABurstOfTheBackgroundGoesAtOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        // 200 requests of the background, as fast as the pace lets them (0.4.2: in bursts of 40, a minute each) — the page
+        // comes right after the last of them.
+        for (var i = 0; i < 200; i++)
+            await RequestPace.TurnAsync(i % 5 == 0 ? RequestKind.Index : RequestKind.Ahead, ct);
+        var opened = _now;
+        await RequestPace.TurnAsync(RequestKind.Page, ct);
+        for (var i = 0; i < 3; i++) await RequestPace.TurnAsync(RequestKind.Document, ct);   // the tiles' documents
+        Assert.True(_now - opened <= TimeSpan.FromSeconds(5), $"the page and its documents waited {(_now - opened).TotalSeconds:0.0} s");
+    }
+
+    [Fact] // 0.4.3: ten minutes of everything at once — the background ≤ 30 in any minute and 2 s apart, all ≤ 40, none in a wait
+    public async Task TheBackgroundKeepsItsShareOverTenMinutes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var random = new Random(43);
+        var start = _now;
+        var sent = new List<(DateTimeOffset At, RequestKind Kind)>();
+        RequestPace.Granted = k => sent.Add((_now, k));
+        DateTimeOffset? floodFrom = null, floodTo = null;
+        RequestKind[] kinds = [RequestKind.Ahead, RequestKind.Index, RequestKind.Page, RequestKind.Document, RequestKind.Analysis, RequestKind.Ahead];
+        while (_now < start.AddMinutes(10))
+        {
+            if (floodFrom is null && _now >= start.AddMinutes(4)) { TelegramWait.Notice(45, _now); floodFrom = _now; floodTo = _now.AddSeconds(45); }
+            await RequestPace.TurnAsync(kinds[random.Next(kinds.Length)], ct);
+            if (random.Next(4) == 0) _now = _now.AddMilliseconds(random.Next(100, 3000));
+        }
+        RequestPace.Granted = null;
+        var back = sent.Where(s => RequestPace.IsBackground(s.Kind)).Select(s => s.At).ToList();
+        Assert.True(back.Count > 100);
+        for (var i = 0; i < sent.Count; i++)
+        {
+            Assert.True(sent.Count(s => s.At >= sent[i].At && s.At < sent[i].At.AddMinutes(1)) <= RequestPace.PerMinute, $"all, window at {i}");
+            Assert.True(back.Count(t => t >= sent[i].At && t < sent[i].At.AddMinutes(1)) <= RequestPace.BackgroundPerMinute, $"background, window at {i}");
+        }
+        for (var i = 1; i < back.Count; i++) Assert.True(back[i] - back[i - 1] >= RequestPace.BackgroundStep, $"background {i}: a burst");
+        Assert.DoesNotContain(sent, s => s.At > floodFrom && s.At < floodTo);
+    }
+
+    [Fact] // 0.4.3: while the screen waits for its turn, a download ahead does not take one
+    public async Task DownloadsAheadGiveWayToAWaitingScreen()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct); // the minute is full
+        var order = new List<RequestKind>();
+        var room = new TaskCompletionSource();
+        RequestPace.Delay = async (d, _) => { await room.Task; if (d > TimeSpan.Zero) _now += d; };
+        var holder = RequestPace.TurnAsync(RequestKind.Page, ct);
+        var ahead = RequestPace.TurnAsync(RequestKind.Ahead, ct);                      // asked first
+        var docs = Enumerable.Range(0, 3).Select(_ => RequestPace.TurnAsync(RequestKind.Document, ct)).ToList();
+        RequestPace.Granted = k => { lock (order) order.Add(k); };
+        room.SetResult();
+        await Task.WhenAll([holder, ahead, .. docs]);
+        RequestPace.Granted = null;
+        Assert.Equal(RequestKind.Ahead, order[^1]);                                     // after every waiting tile
+    }
+
+    [Fact] // 0.4.3: the clock set back an hour — the next request goes within the step, not after the hour
+    public async Task AClockSetBackHoldsNothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        for (var i = 0; i < 5; i++) { await RequestPace.TurnAsync(RequestKind.Index, ct); await RequestPace.TurnAsync(RequestKind.Page, ct); }
+        _now -= TimeSpan.FromHours(1);
+        var back = _now;
+        await RequestPace.TurnAsync(RequestKind.Page, ct);
+        await RequestPace.TurnAsync(RequestKind.Index, ct);
+        Assert.True(_now - back <= RequestPace.BackgroundStep + TimeSpan.FromSeconds(1), $"waited {(_now - back).TotalSeconds:0} s after the clock went back");
+    }
+
+    [Fact] // 0.4.3: a minute after the background's last request the screen has the whole minute again (no share kept for it)
+    public async Task TheShareEndsAMinuteAfterTheBackground()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await RequestPace.TurnAsync(RequestKind.Index, ct);                              // the deep index asked, then stopped
+        _now += TimeSpan.FromMinutes(1.5);
+        var start = _now;
+        for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct);
+        Assert.True(_now - start < TimeSpan.FromSeconds(1), $"40 pages took {(_now - start).TotalSeconds:0} s");
     }
 
     [Fact] // a callback posted from the background (the UI's dispatcher keeps the context) asks as the screen when unmarked

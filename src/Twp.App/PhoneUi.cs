@@ -149,15 +149,58 @@ internal sealed partial class PhoneUi
 
     private Button? _gearButton;
 
-    /// <summary>A picture on the whole screen from the cache; a tap anywhere or "Back" closes it.</summary>
-    private void ShowViewer(Twp.Core.ChannelImage image)
+    /// <summary>
+    /// A picture on the whole screen; a tap anywhere or "Back" closes it. 0.4.3: it opens in the same frame
+    /// as the tap — with the original when it is here, else with the best there is (the thumbnail) and a pill "Loading
+    /// the photo…" while the original comes as the screen's request; leaving cancels it (never opened late).
+    /// </summary>
+    internal void ShowViewer(Twp.Core.ChannelImage image)
     {
-        if (_app.Engine.PathOf(image) is not { } path) return;
-        ShowViewer(path, T.Get("player.viewFrom", ("channel", image.Channel), ("post", image.MessageId)), _app.Engine.StoredAvatar(image.Channel));
+        var label = T.Get("player.viewFrom", ("channel", image.Channel), ("post", image.MessageId));
+        var avatar = _app.Engine.StoredAvatar(image.Channel);
+        if (_app.Engine.PathOf(image) is { } path) { ShowViewer(path, label, avatar); return; }
+        var view = ShowViewer(_app.Engine.CachedThumb(image), label, avatar);
+        view.Loading(image.IsPhoto ? T.Get("view.photoLoadingNoSize") : T.Get("gal.viewLoading", ("done", Mb(0)), ("total", Mb(image.Size))));
+        _ = LoadWholeAsync(image, view);
+    }
+
+    private static string Mb(long bytes) => (bytes / 1024.0 / 1024.0).ToString("0.0", T.Culture);
+
+    /// <summary>The original for an open whole screen: the screen's request, cancelled when the view closes.</summary>
+    private async Task LoadWholeAsync(Twp.Core.ChannelImage image, WholeView view)
+    {
+        var progress = new Progress<long>(done => view.Loading(image.IsPhoto && image.Size > 0
+            ? T.Get("view.photoLoading", ("done", Mb(done)), ("total", Mb(image.Size)))
+            : image.IsPhoto ? T.Get("view.photoLoadingNoSize") : T.Get("gal.viewLoading", ("done", Mb(done)), ("total", Mb(image.Size)))));
+        try
+        {
+            string? path;
+            using (Twp.Core.RequestPace.As(Twp.Core.RequestKind.Page)) path = await _app.Engine.GetOriginalAsync(image, progress, view.Closing);
+            if (view.Closing.IsCancellationRequested) return;
+            if (path is null) { view.Failed(T.Get("view.fullFailed")); return; }
+            view.Show(path);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Twp.Core.AppLog.Warn($"Original not loaded for the whole screen ({ex.GetType().Name}).");
+            if (!view.Closing.IsCancellationRequested) view.Failed(T.Get("view.fullFailed"));
+        }
+    }
+
+    /// <summary>An open whole-screen view: its picture swapped in, its pill, its closing.</summary>
+    internal sealed class WholeView
+    {
+        public required CancellationToken Closing { get; init; }
+        public required Action<string> Show { get; init; }
+        public required Action<string> Loading { get; init; }
+        public required Action<string> Failed { get; init; }
+        /// <summary>Tests: the pill's text now (null — none).</summary>
+        public required Func<string?> PillText { get; init; }
     }
 
     /// <summary>The whole-screen view of a picture file with its "@channel · post N" line (renders use it directly).</summary>
-    internal void ShowViewer(string path, string label, string? avatarFile = null)
+    internal WholeView ShowViewer(string? path, string label, string? avatarFile = null)
     {
         var picture = new Image { Stretch = Avalonia.Media.Stretch.UniformToFill };
         var from = new TextBlock { Text = label, FontSize = 13, LineHeight = 18,
@@ -184,9 +227,22 @@ internal sealed partial class PhoneUi
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
             Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(158, 0, 0, 0)),
             Child = new TextBlock { Text = T.Get("player.viewClose"), FontSize = 13, LineHeight = 18, Foreground = Avalonia.Media.Brushes.White } };
-        var root = new Panel { Name = "Viewer", Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#0F0E0D")), Children = { picture, top, hint } };
+        // 0.4.3: the pill while the original comes — a ring and the text, over "Tap to close" (which stays above it).
+        var pillText = new TextBlock { Name = "ViewerLoadingText", FontSize = 13, LineHeight = 18, Foreground = Avalonia.Media.Brushes.White, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var ring = MixUi.Icon("Icon.loader", 16, "Accent");
+        var pill = new Border { Name = "ViewerLoading", CornerRadius = new CornerRadius(18), Padding = new Thickness(14, 8), Margin = new Thickness(0, 0, 0, 28),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom, IsVisible = false,
+            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(184, 0, 0, 0)),
+            Child = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { ring, pillText } } };
+        var root = new Panel { Name = "Viewer", Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#0F0E0D")), Children = { picture, top, hint, pill } };
         PhonePage? page = null;
         var closed = false;
+        var closing = new CancellationTokenSource();
+        var bottom = 0.0;
+        var originalShown = false;
+        // "Tap to close" stands above the pill while it shows (never under it).
+        void PlaceHint() => hint.Margin = new Thickness(0, 0, 0, (pill.IsVisible ? 76 : 28) + bottom);
+        pill.PropertyChanged += (_, e) => { if (e.Property == Visual.IsVisibleProperty) PlaceHint(); };
         root.PointerReleased += (_, _) => { if (page is not null) Shell.Close(page); };
         var fade = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         fade.Tick += (_, _) => { fade.Stop(); hint.IsVisible = false; };
@@ -198,11 +254,12 @@ internal sealed partial class PhoneUi
             EdgeToEdge = true,
             TopInset = inset => fromRow.Margin = new Thickness(16, 12 + inset, 16, 40),
             Dark = () => true,
-            BottomInset = inset => hint.Margin = new Thickness(0, 0, 0, 28 + inset),
+            BottomInset = inset => { bottom = inset; PlaceHint(); pill.Margin = new Thickness(0, 0, 0, 28 + inset); },
             Shown = () => fade.Start(),
             Closed = () =>
             {
                 closed = true;
+                try { closing.Cancel(); } catch (ObjectDisposedException) { } // not disposed: the original's request may still hold its token
                 faceBitmap?.Dispose();
                 fade.Stop();
                 var old = picture.Source as IDisposable;
@@ -211,15 +268,51 @@ internal sealed partial class PhoneUi
                 if (Viewer == page) Viewer = null;
             },
         };
-        _ = Task.Run(() => { using var fs = File.OpenRead(path); return Avalonia.Media.Imaging.Bitmap.DecodeToWidth(fs, 1440); }).ContinueWith(t =>
+        void Show(string file, bool fadeIn)
         {
-            if (t.Exception is { } ex) { Twp.Core.AppLog.Warn($"Picture not shown ({ex.InnerException?.GetType().Name})."); return; }
-            if (closed) t.Result.Dispose();        // closed before the picture was ready: not left to a closed page
-            else picture.Source = t.Result;
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            _ = Task.Run(() => { using var fs = File.OpenRead(file); return Avalonia.Media.Imaging.Bitmap.DecodeToWidth(fs, 1440); }).ContinueWith(t =>
+            {
+                if (t.Exception is { } ex) { Twp.Core.AppLog.Warn($"Picture not shown ({ex.InnerException?.GetType().Name})."); return; }
+                if (closed || (!fadeIn && originalShown)) { t.Result.Dispose(); return; } // closed meanwhile, or the original is already in
+                if (fadeIn) originalShown = true;
+                var old = picture.Source as IDisposable;
+                if (fadeIn && !Motion.Off)
+                {
+                    picture.Opacity = 0.6;
+                    picture.Transitions = [new Avalonia.Animation.DoubleTransition { Property = Visual.OpacityProperty, Duration = Motion.Ms(180) }];
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => picture.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
+                }
+                picture.Source = t.Result;
+                old?.Dispose();
+                if (fadeIn) pill.IsVisible = false; // the original came (the first picture leaves the pill as it is)
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        if (path is not null) Show(path, fadeIn: false);
+        var view = new WholeView
+        {
+            Closing = closing.Token,
+            Show = file => { if (!closed) Show(file, fadeIn: true); },
+            Loading = text => { if (closed) return; pillText.Text = text; pill.IsVisible = true; },
+            Failed = text =>
+            {
+                if (closed) return;
+                pillText.Text = text;
+                ring.IsVisible = false;
+                pill.IsVisible = true;
+                var off = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                off.Tick += (_, _) => { off.Stop(); pill.IsVisible = false; };
+                off.Start();
+            },
+            PillText = () => pill.IsVisible ? pillText.Text : null,
+        };
         Viewer = page;
+        LastWholeView = view;
         Shell.Push(page);
+        return view;
     }
+
+    /// <summary>Tests: the last whole-screen view opened.</summary>
+    internal WholeView? LastWholeView { get; private set; }
 
     /// <summary>The whole-screen view, if one was opened (tests).</summary>
     internal PhonePage? Viewer { get; private set; }

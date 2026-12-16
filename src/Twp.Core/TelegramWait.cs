@@ -12,7 +12,10 @@ public static class TelegramWait
     public static event Action<int>? Asked;
 
     /// <summary>The library reported FLOOD_WAIT_<paramref name="seconds"/>.</summary>
-    public static void Notice(int seconds) => Notice(seconds, DateTimeOffset.UtcNow);
+    public static void Notice(int seconds) => Notice(seconds, Now());
+
+    /// <summary>The clock (tests set a model one, as <see cref="RequestPace"/>'s).</summary>
+    internal static Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
 
     /// <summary>The same at a given time (tests); one INFO line when a wait starts or grows.</summary>
     public static void Notice(int seconds, DateTimeOffset now)
@@ -40,7 +43,7 @@ public static class TelegramWait
         get
         {
             var t = Interlocked.Read(ref _untilTicks);
-            return t > DateTimeOffset.UtcNow.UtcTicks ? new DateTimeOffset(t, TimeSpan.Zero) : null;
+            return t > Now().UtcTicks ? new DateTimeOffset(t, TimeSpan.Zero) : null;
         }
     }
 
@@ -56,5 +59,5 @@ public static class TelegramWait
     }
 
     /// <summary>Tests: no wait.</summary>
-    public static void ResetForTests() => Interlocked.Exchange(ref _untilTicks, 0);
+    public static void ResetForTests() { Interlocked.Exchange(ref _untilTicks, 0); Now = () => DateTimeOffset.UtcNow; }
 }

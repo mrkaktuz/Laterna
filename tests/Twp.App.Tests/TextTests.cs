@@ -4,6 +4,7 @@ using Twp.Core.Engine;
 
 namespace Twp.App.Tests;
 
+[Collection("UI language")]
 public class PluralTests
 {
     [Theory]
@@ -40,6 +41,7 @@ public class PluralTests
     }
 }
 
+[Collection("UI language")]
 public class ResourceTests
 {
     private static string ResourcesDir([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
@@ -101,6 +103,7 @@ public class ResourceTests
     }
 }
 
+[Collection("UI language")]
 public class TrayTipTests
 {
     private static EngineStatus Ok(bool nothing = false, bool prot = false, bool notFound = false) =>
@@ -279,3 +282,6 @@ public class AppNameTests
         }
     }
 }
+
+[CollectionDefinition("UI language", DisableParallelization = true)]
+public class UiLanguageCollection;

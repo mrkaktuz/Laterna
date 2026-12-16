@@ -319,25 +319,28 @@ public partial class GalleryView
 
         private async Task LoadAsync(CancellationTokenSource cts)
         {
+            // 0.4.3: the cards together, as tiles (their documents go in one request) — not one after another.
             var images = _album.Images.Take(_cards.Count).ToList();
-            for (var i = 0; i < images.Count; i++)
-            {
-                try
-                {
-                    var path = await _owner.TilePathAsync(images[i], this, cts.Token); // 0.4.2: no request when downloaded
-                    if (path is null || cts.IsCancellationRequested) continue;
-                    var bmp = await NextPreview.SizedMaker(path, 200);
-                    if (bmp is null) continue;
-                    if (cts.IsCancellationRequested || _cts != cts) { bmp.Dispose(); return; }
-                    _bitmaps.Add(bmp);
-                    _cards[i].Source = bmp;
-                }
-                catch (OperationCanceledException) { return; }
-                catch (FloodWaitException ex) { _owner.ShowWait(ex.Seconds); return; }
-                catch (GalleryUnavailableException) { _owner._offline = true; _owner.UpdateBanners(); return; }
-                catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Album thumbnail not loaded ({ex.GetType().Name})."); }
-            }
+            await Task.WhenAll(images.Select((image, i) => LoadCardAsync(image, i, cts)));
             if (_cts == cts && !cts.IsCancellationRequested) _settled = true;
+        }
+
+        private async Task LoadCardAsync(ChannelImage image, int i, CancellationTokenSource cts)
+        {
+            try
+            {
+                var path = await _owner.TilePathAsync(image, this, cts.Token); // 0.4.2: no request when downloaded
+                if (path is null || cts.IsCancellationRequested) return;
+                var bmp = await NextPreview.SizedMaker(path, 200);
+                if (bmp is null) return;
+                if (cts.IsCancellationRequested || _cts != cts) { bmp.Dispose(); return; }
+                _bitmaps.Add(bmp);
+                _cards[i].Source = bmp;
+            }
+            catch (OperationCanceledException) { }
+            catch (FloodWaitException ex) { _owner.ShowWait(ex.Seconds); }
+            catch (GalleryUnavailableException) { _owner._offline = true; _owner.UpdateBanners(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Album thumbnail not loaded ({ex.GetType().Name})."); }
         }
 
         private async Task LoadAndDisposeAsync(CancellationTokenSource cts)

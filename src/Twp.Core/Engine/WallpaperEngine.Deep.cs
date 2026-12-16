@@ -81,16 +81,88 @@ public sealed partial class WallpaperEngine
     /// <summary>0.3.1: the channel's first sync is done (its newest posts are read, or it is empty).</summary>
     public bool Scanned(string channel) => _index.Existing(channel) is { } idx && (idx.NewestScannedId > 0 || idx.ReachedStart);
 
-    /// <summary>Channels (on, without a problem, already scanned once) whose deep index is not complete.</summary>
+    /// <summary>
+    /// Channels (on, without a problem, already scanned once) whose deep index is not complete or that are read again
+    /// (0.4.3: an index of 0.4.1 without photos and previews) — those read again first: the ones that take photos, the
+    /// one open on screen first of all.
+    /// </summary>
     private List<string> DeepPending()
     {
         List<string> channels;
+        string? open;
         lock (_gate)
         {
             var s = _settings.Settings;
             channels = [.. s.AllChannels.Where(c => !s.RuleOf(c).Off && !_channelProblems.ContainsKey(c))];
+            open = _openChannel;
         }
-        return [.. channels.Where(c => _index.Existing(c) is { NewestScannedId: > 0 } idx && idx.ChannelId != 0 && !DeepDone(idx))];
+        return [.. channels
+            .Select(c => (Name: c, Idx: _index.Existing(c)))
+            .Where(c => c.Idx is { NewestScannedId: > 0 } idx && idx.ChannelId != 0 && (NeedsReread(idx) || !DeepDone(idx)))
+            .OrderBy(c => NeedsReread(c.Idx!) ? 0 : 1)
+            .ThenBy(c => string.Equals(c.Name, open, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(c => TakesPhotos(c.Name) ? 0 : 1)
+            .Select(c => c.Name)];
+    }
+
+    /// <summary>
+    /// 0.4.3: a channel of the list still read for the first time (its newest posts not yet) or read again (an index
+    /// of 0.4.1): its page says so instead of «no pictures».
+    /// </summary>
+    public bool StillReading(string channel)
+    {
+        lock (_gate)
+        {
+            var s = _settings.Settings;
+            // As the deep run takes it: in the list, on, without a problem (a channel it skips never reads «Читаю…» for ever).
+            if (!s.AllChannels.Contains(channel, StringComparer.OrdinalIgnoreCase) || s.RuleOf(channel).Off || _channelProblems.ContainsKey(channel)) return false;
+        }
+        if (_index.Existing(channel) is not { } idx) return true;
+        if (idx.NewestScannedId == 0 && !idx.ReachedStart) return true;
+        return !idx.PhotosRead && idx.ChannelId != 0;
+    }
+
+    /// <summary>Tests: the deep run's order of channels now.</summary>
+    internal List<string> DeepPendingForTests() => DeepPending();
+
+    /// <summary>0.4.3: an index without photos and previews (0.4.1) is read again once.</summary>
+    private static bool NeedsReread(ChannelIndex idx) => !idx.PhotosRead;
+
+    private string? _openChannel;
+
+    /// <summary>0.4.3: the channel whose page is on screen (its reading again goes first); null when none.</summary>
+    public void ChannelOnScreen(string? channel)
+    {
+        lock (_gate) _openChannel = channel;
+    }
+
+    /// <summary>The page of <paramref name="channel"/> left the screen (another one that came meanwhile stays).</summary>
+    public void ChannelLeftScreen(string channel)
+    {
+        lock (_gate) if (string.Equals(_openChannel, channel, StringComparison.OrdinalIgnoreCase)) _openChannel = null;
+    }
+
+    /// <summary>
+    /// 0.4.3: one page of reading a 0.4.1 index again, newest first: its photos and previews come in (merged, nothing
+    /// doubled); done at the old index's oldest post, the channel's start, or <see cref="DeepIndexPosts"/> posts.
+    /// </summary>
+    private async Task RereadPageAsync(ITelegramSource source, ChannelRef channel, ChannelIndex idx, CancellationToken ct)
+    {
+        var before = idx.RereadBefore > 0 ? idx.RereadBefore : 0;
+        var page = await source.GetImagesAsync(channel, 0, DeepPage, before, ct);
+        ct.ThrowIfCancellationRequested();
+        LearnInline(page);
+        _index.Merge(channel.Username, page.Images);
+        // At most the newest DeepIndexPosts posts in all (the floor does not slide with the bookmark), down to the old index's end.
+        var floor = Math.Max(idx.OldestScannedId, idx.NewestScannedId + 1 - DeepIndexPosts);
+        if (page.OldestId <= 0 || page.ReachedStart || page.OldestId <= floor)
+        {
+            idx.PhotosRead = true;
+            idx.RereadBefore = 0;
+            AppLog.Info("A channel's index of an earlier version read again: its photos and previews are in.");
+            AfterPhotosChanged(channel.Username); // its page lists again (photos or the offer)
+        }
+        else idx.RereadBefore = page.OldestId;
     }
 
     /// <summary>
@@ -145,12 +217,24 @@ public sealed partial class WallpaperEngine
                 {
                     ct.ThrowIfCancellationRequested();
                     var idx = _index.For(name);
-                    if (DeepDone(idx)) continue;
+                    var reread = NeedsReread(idx);
+                    if (!reread && DeepDone(idx)) continue;
                     if (!await PaceAsync(ct)) return; // a FLOOD_WAIT of the account: stop (the finally keeps the index)
                     try
                     {
                         if (!refs.TryGetValue(name, out var channel)) refs[name] = channel = await source.ResolveChannelAsync(name, ct);
                         if (channel.ContentProtected || channel.Id != idx.ChannelId) { skip.Add(name); continue; } // the sync sorts it out
+                        if (reread)
+                        {
+                            lock (_gate) _lastDeepRequest = _clock.UtcNow;
+                            Interlocked.Increment(ref DeepRequests);
+                            await RereadPageAsync(source, channel, idx, ct);
+                            if (TrimChannel(name, kept) > 0) RebuildRotation();
+                            FillChanged();
+                            if (++pages % DeepSaveEvery == 0) SaveIndexQuietly();
+                            Raise();
+                            continue;
+                        }
                         var before = idx.OldestScannedId;
                         var limit = Math.Min(DeepPage, DeepIndexPosts - (idx.NewestScannedId - before + 1));
                         lock (_gate) _lastDeepRequest = _clock.UtcNow;

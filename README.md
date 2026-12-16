@@ -69,7 +69,8 @@ The next Windows version works like the phone app: mixes and two screens, **Desk
   Laterna, Close.
 - **Channels.** A channel's tiles show a blurred preview of each picture at once (also offline) and the thumbnail fades
   in over it — no grey squares; what is on screen goes to Telegram first. A channel with nothing to show says why (only
-  compressed photos — with the offer to take them — or no pictures at all). Under a filter the end of a channel says
+  compressed photos — with the offer to take them — or no pictures at all); the page of a channel read for the first
+  time says "Reading @channel…" instead of grey tiles ("Reading the channel…" in the list). A picture opens on the whole screen at once, its original coming in it. Under a filter the end of a channel says
   "M of N". `@username` on a channel's page opens the channel in Telegram (straight in Telegram Desktop when it is
   installed). An open album has its way back to the
   channel's posts (←, Esc, the mouse's back button). Banners, separators and other pictures that are not wallpapers

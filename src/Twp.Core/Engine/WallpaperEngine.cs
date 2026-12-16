@@ -602,7 +602,11 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         else
         {
             using var kind = RequestPace.As(RequestKind.Analysis);
-            newest = (await source.GetImagesAsync(channel, 0, CheckPosts, 0, ct).ConfigureAwait(false)).Images;
+            var scan = await source.GetImagesAsync(channel, 0, CheckPosts, 0, ct).ConfigureAwait(false);
+            newest = scan.Images;
+            // 0.4.3: what it found goes into the index (an index of 0.4.1 has no photos): shown at once, previews too.
+            LearnInline(scan);
+            _index.Merge(channel.Username, newest);
         }
         var on = _photoChoices.Decide(channel.Username, newest.Count(i => !i.IsPhoto), newest.Count(i => i.IsPhoto));
         if (on)
