@@ -2,7 +2,7 @@
 
 [Українською](PRIVACY.uk.md)
 
-Effective date: 17 December 2026. Applies to Laterna for Android (0.3.6 and later, Android 13 or newer) and Laterna for Windows (0.4.0 and later); what changed is listed under "Changes". The Windows test versions 0.2.0-rc.12 and rc.13 update themselves to 0.4; until then the earlier edition of this page applies to them ([the edition of 4 December 2026](PRIVACY-2026-12-04.md)).
+Effective date: 16 December 2026. Applies to Laterna for Android (0.3.6 and later, Android 13 or newer) and Laterna for Windows (0.4.0 and later); what changed is listed under "Changes". The Windows test versions 0.2.0-rc.12 and rc.13 update themselves to 0.4; until then the earlier edition of this page applies to them ([the edition of 4 December 2026](PRIVACY-2026-12-04.md)).
 
 ## Short version
 
@@ -115,7 +115,7 @@ Laterna is not intended for children. Telegram's age requirements apply.
 
 We will update this page and its effective date if Laterna's behavior changes. Contact: [GitHub Discussions](https://github.com/mrkaktuz/Laterna/discussions).
 
-Changed on 17 December 2026, with Laterna 0.4.2 for Windows and Android: pictures posted in a channel as photos (not files) are taken from it when you turn this on for the channel, or when Laterna, looking once at its 100 newest posts, finds only photos there (`photos.json`); they are downloaded, kept and deleted like the other pictures, and the index also keeps the posts with photos; the tiny previews that come inside the posts are kept by channel as blurred stand-ins for a channel's page (`previews\`); Start over also clears the compressed-photo choices; on Windows, `@username` opens the channel straight in Telegram Desktop (or another app for `tg:` links) when one is installed. This page also says more precisely that on Windows 11 the desktop menu item is only in the full menu ("Show more options" or Shift + right-click) and that Start over deletes the previews (`thumbs\`) too.
+Changed on 16 December 2026, with Laterna 0.4.2 for Windows and Android: pictures posted in a channel as photos (not files) are taken from it when you turn this on for the channel, or when Laterna, looking once at its 100 newest posts, finds only photos there (`photos.json`); they are downloaded, kept and deleted like the other pictures, and the index also keeps the posts with photos; the tiny previews that come inside the posts are kept by channel as blurred stand-ins for a channel's page (`previews\`); Start over also clears the compressed-photo choices; on Windows, `@username` opens the channel straight in Telegram Desktop (or another app for `tg:` links) when one is installed. This page also says more precisely that on Windows 11 the desktop menu item is only in the full menu ("Show more options" or Shift + right-click) and that Start over deletes the previews (`thumbs\`) too.
 
 Changed on 15 December 2026, with Laterna for Windows 0.4.1: the downloaded pictures can be moved to a folder you choose (`cache-location.txt`, `cache-move.json`, the folder `Laterna cache`; if a sync program uploads that folder, that service receives them); Laterna switches the desktop background to "Picture" when you set the desktop up or change its picture yourself, and leaves a mode you choose afterwards alone on its schedule; the item **Laterna: next wallpaper** in the desktop's right-click menu (on by default, a key under `HKEY_CURRENT_USER\Software\Classes`; it can be turned off).
 
