@@ -99,8 +99,27 @@ internal sealed partial class PhoneUi
         Avalonia.Automation.AutomationProperties.SetName(dots, T.Get("sel.start"));
         dots.Click += (_, _) =>
         {
-            var items = new StackPanel { Width = 240 };
+            var items = new StackPanel { Width = 300 };
             items.Children.Add(MenuItem("ChannelSelect", "Icon.check", T.Get("sel.start"), "Text", () => { CloseMenu(); gallery.StartSelecting(null); }));
+            // 0.4.2: «Брати стиснені фото» — a switch; a click turns it and closes the menu (the grid follows at once).
+            var photosOn = _app.Engine.TakesPhotos(channel);
+            var toggle = new ToggleSwitch { IsChecked = photosOn, OnContent = "", OffContent = "", IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
+            var photoLabel = new TextBlock { Text = T.Get("chp.photos"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+            var photoRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+            var shrink = MixUi.Icon("Icon.shrink", 16, "Muted");
+            Grid.SetColumn(photoLabel, 1);
+            Grid.SetColumn(toggle, 2);
+            photoRow.Children.AddRange([shrink, photoLabel, toggle]);
+            var help = MixUi.Muted(T.Get("chp.photosHelp"));
+            help.Margin = new Thickness(44, 0, 16, 8); // under the switch's row (its explanation, not its label)
+            var photos = new Button { Name = "ChannelPhotos", MinHeight = 44, Padding = new Thickness(16, 6, 16, 6), HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default,
+                Content = photoRow };
+            Avalonia.Automation.AutomationProperties.SetName(photos, T.Get("chp.photos"));
+            Avalonia.Automation.AutomationProperties.SetHelpText(photos, T.Get("chp.photosHelp"));
+            photos.Click += (_, _) => { CloseMenu(); _app.Engine.ChoosePhotos(channel, !photosOn); view.Update(); };
+            items.Children.Add(photos);
+            items.Children.Add(help);
             var delete = MenuItem("ChannelDeleteItem", "Icon.trash", T.Get("ch.removeName", ("channel", channel)), "Danger", () => { CloseMenu(); view.RequestDelete(); });
             delete.IsEnabled = view.CanDelete;
             items.Children.Add(delete);
@@ -110,7 +129,7 @@ internal sealed partial class PhoneUi
                 why.Margin = new Thickness(16, 0, 16, 12);
                 items.Children.Add(why);
             }
-            ShowMenu(dots, items, 240, highlight: false, "ChannelMenuCard");
+            ShowMenu(dots, items, 300, highlight: false, "ChannelMenuCard");
             MixMenuForTests = items;
         };
         bool AlbumInHeader() => !_app.Host.WindowLayout || !Shell.SplitShown;

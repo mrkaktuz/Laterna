@@ -94,7 +94,7 @@ public sealed partial class WallpaperEngine
         var idx = _index.Existing(channel);
         if (idx is null || (idx.NewestScannedId == 0 && !idx.ReachedStart)) return false;
         // A copy under the index's lock (the live list changes while it is read).
-        var newest = _index.Images(channel).Where(i => i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
+        var newest = ImagesOf(channel).Where(i => i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
         var need = newest.Count >= ReadyPictures ? ReadyPictures : DeepDone(idx) ? newest.Count : ReadyPictures;
         // 0.3.3: downloaded is enough — the master copies are made after (they held a channel back for minutes).
         var here = newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i));
@@ -112,7 +112,7 @@ public sealed partial class WallpaperEngine
         if (IsReady(channel)) return (ReadyPictures, ReadyPictures);
         var idx = _index.Existing(channel);
         if (idx is null) return (0, ReadyPictures);
-        var newest = _index.Images(channel).Where(i => i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
+        var newest = ImagesOf(channel).Where(i => i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
         var need = newest.Count >= ReadyPictures || !DeepDone(idx) ? ReadyPictures : newest.Count;
         return (Math.Min(need, newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i))), need);
     }
@@ -168,7 +168,7 @@ public sealed partial class WallpaperEngine
             var s = _settings.Settings;
             channels = [.. s.AllChannels.Where(c => !s.RuleOf(c).Off && !_channelProblems.ContainsKey(c))];
         }
-        var lists = channels.Select(c => _index.Images(c).Where(i => !i.IsTooLarge && !IsUnfetchable(i) && i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ChannelPictures).ToList()).ToList();
+        var lists = channels.Select(c => ImagesOf(c).Where(i => !i.IsTooLarge && !IsUnfetchable(i) && i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ChannelPictures).ToList()).ToList();
         var seen = first.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         var result = first;
         // 0.3.3: a channel's first pictures — the smaller half of its newest ReadyWindow (the large ones after).
@@ -187,6 +187,7 @@ public sealed partial class WallpaperEngine
     /// </summary>
     private async Task<bool> FillSomeAsync(ITelegramSource source, CancellationToken ct)
     {
+        using var kind = RequestPace.As(RequestKind.Ahead); // 0.4.2: behind what is on screen
         if (Wanted is null || _cache.NoWrites) return false;
         var (fitting, missing, limit) = LookAtFill();
         if (missing.Count == 0) { lock (_gate) _fillAllHere = true; Raise(); return false; }
@@ -312,11 +313,15 @@ public sealed partial class WallpaperEngine
     /// </summary>
     private int TrimChannel(string channel, ISet<string> kept)
     {
-        var counted = _index.Images(channel).Where(i => !kept.Contains(i.Key)).OrderByDescending(i => i.MessageId).ToList();
+        var counted = ImagesOf(channel).Where(i => !kept.Contains(i.Key)).OrderByDescending(i => i.MessageId).ToList();
         if (counted.Count <= ChannelPictures) return 0;
         var gone = counted.Skip(ChannelPictures).ToList();
         // The bookmark: the oldest post still counted — older ones are the network's again (the gallery reads them there).
-        _index.RemoveImages(channel, gone.Select(i => i.Key).ToHashSet(StringComparer.Ordinal), counted[ChannelPictures - 1].MessageId);
+        var bookmark = counted[ChannelPictures - 1].MessageId;
+        var keys = gone.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+        // 0.4.2: the photos not taken (not counted) older than the bookmark go too — the index stays within its 500.
+        foreach (var i in _index.Images(channel)) if (i.IsPhoto && i.MessageId < bookmark && !kept.Contains(i.Key)) keys.Add(i.Key);
+        _index.RemoveImages(channel, keys, bookmark);
         var protect = CurrentFileName();
         foreach (var i in gone)
             if (!string.Equals(i.CacheFileName, protect, StringComparison.OrdinalIgnoreCase)) { _cache.Remove(i); Masters.Forget(i.CacheFileName); }

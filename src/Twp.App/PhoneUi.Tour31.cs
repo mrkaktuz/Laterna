@@ -221,6 +221,7 @@ internal sealed partial class PhoneUi
         screens.SetMode(ScreenKind.Home, ScreenMode.None);
         screens.SetMode(ScreenKind.Lock, ScreenMode.None);
         _app.Engine.ClearHidden();
+        _app.Engine.ClearPhotoChoices(); // 0.4.2: as a new install — Laterna looks at each channel again
         try { File.Delete(NotifyOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         try { File.Delete(BatteryOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // 0.3.7: offered again too
         var now = _app.Engine.Settings;

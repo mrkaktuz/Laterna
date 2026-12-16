@@ -180,6 +180,232 @@ public class DesktopQaTests
         Stop(app, win);
     });
 
+    [Theory] // 0.4.2: strips and banners are never in the grid — under "All" too (and still under a filter)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StripsAreNotShownUnderAll(bool filtered) => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        DesktopW2RenderTests.Source!.Channels["stripy"] = new() { Count = 30, Strips = [29, 27, 24] };
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [.. app.Engine.Settings.AllChannels, "stripy"] }));
+        Settle();
+        ui.ShowChannel("stripy");
+        var gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); return gallery.LoadedCount > 0; }, 20);
+        gallery.SetOrientation(filtered ? ImageOrientation.Landscape : ImageOrientation.All);
+        Settle();
+        var shown = gallery.ShownImages;
+        Assert.NotEmpty(shown);
+        Assert.DoesNotContain(shown, i => i.MessageId is 29 or 27 or 24);
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.2: the tiles show their pictures' blurred previews at once — no grey square — until the thumbnails come
+    public void TilesShowTheirPreviewsAtOnce() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["previewed"] = new() { Count = 30, TinyPreviews = true };
+        tg.HoldOriginals = new TaskCompletionSource();                                  // not downloaded ahead (a tile would take it)
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [.. app.Engine.Settings.AllChannels, "previewed"] }));
+        Settle();
+        tg.HoldThumbs = new TaskCompletionSource();
+        ui.ShowChannel("previewed");
+        var gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); return gallery.LoadedCount > 0 && gallery.LiveTiles.Count(t => t.Image is not null) >= 6; }, 20);
+        Settle();
+        var tiles = gallery.LiveTiles.Where(t => t.Image is not null).ToList();
+        Assert.All(tiles, t => Assert.True(t.PreviewShown, $"post {t.Image!.MessageId} has no preview"));
+        Assert.DoesNotContain(tiles, t => t.Waiting);                                    // nothing pulses grey
+        Assert.NotEmpty(gallery.LiveAlbumPreviews);                                       // the albums' cards too
+        Assert.All(gallery.LiveAlbumPreviews, a => Assert.Equal(a.Cards, a.Previews));
+        tg.HoldThumbs.SetResult();
+        Wait.Until(() => { Settle(); return gallery.LiveTiles.Where(t => t.Image is not null).All(t => t.HasBitmap); }, 20);
+        Wait.For(300);
+        Settle();
+        Assert.DoesNotContain(gallery.LiveTiles, t => t.PreviewShown);          // the thumbnails took over
+        tg.HoldOriginals.SetResult();
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.2: downloaded pictures need no thumbnail request; tiles come back from memory; one timing line a page
+    public void TilesFromTheCacheAndFromMemory() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        Twp.Core.AppLog.Init(Path.Combine(dir, "logs"));
+        ThumbMemory.Clear();
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["cached"] = new() { Count = 12, AllLandscape = true };
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [.. app.Engine.Settings.AllChannels, "cached"] }));
+        Settle();
+        var first = app.Engine.LoadGalleryPageAsync("cached", 0, CancellationToken.None).GetAwaiter().GetResult();
+        Assert.Contains(first.Images, i => i.MessageId == 6);                               // an album (6, 7) too
+        foreach (var i in first.Images) Assert.NotNull(app.Engine.GetOriginalAsync(i).GetAwaiter().GetResult());
+        // The background download settles (it fetches the same pictures ahead; its cache trim runs meanwhile).
+        Wait.Until(() => { Settle(); return app.Engine.Fill.State == Twp.Core.Engine.FillState.Done && first.Images.All(i => app.Engine.CachedOriginal(i) is not null); }, 20);
+        var thumbs = tg.Thumbs;
+        ui.ShowChannel("cached");
+        var gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); return gallery.LoadedCount > 0 && gallery.LiveTiles.Where(t => t.Image is not null).All(t => t.HasBitmap); }, 20);
+        Assert.True(thumbs == tg.Thumbs, string.Join(", ", tg.ThumbKeys.Skip(thumbs)));  // from the downloaded pictures
+        Wait.Until(() => File.ReadAllText(Path.Combine(dir, "logs", "laterna.log")).Contains("Tiles: the first in"), 5);
+        Assert.Single(File.ReadAllLines(Path.Combine(dir, "logs", "laterna.log")), l => l.Contains("Tiles: the first in"));
+        ui.Shell.GoBack();
+        Settle();
+        Assert.True(ThumbMemory.KeptForTests.Count > 0);                                // the tiles left their bitmaps
+        ui.ShowChannel("cached");
+        gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); return gallery.LoadedCount > 0 && gallery.LiveTiles.Any(t => t.Image is not null); }, 20);
+        Settle();
+        Assert.Contains(gallery.LiveTiles, t => t.Image is not null && t.HasBitmap && !t.PreviewShown);
+        Assert.Equal(thumbs, tg.Thumbs);
+        Stop(app, win);
+        ThumbMemory.Clear();
+    });
+
+    [Fact] // memory of decoded thumbnails: within its limit, the oldest go first
+    public void ThumbMemoryKeepsItsLimit() => HeadlessApp.OnUi(() =>
+    {
+        ThumbMemory.Clear();
+        var limit = ThumbMemory.LimitBytes;
+        try
+        {
+            ThumbMemory.LimitBytes = 3 * 100 * 100 * 4;
+            for (var i = 0; i < 5; i++)
+                ThumbMemory.Give($"k{i}", new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(100, 100), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul));
+            Assert.Equal((3, 3L * 100 * 100 * 4), ThumbMemory.KeptForTests);
+            Assert.Null(ThumbMemory.Take("k0"));                                         // the oldest went
+            using var kept = ThumbMemory.Take("k4");
+            Assert.NotNull(kept);
+            Assert.Equal(2, ThumbMemory.KeptForTests.Count);
+        }
+        finally { ThumbMemory.LimitBytes = limit; ThumbMemory.Clear(); }
+    });
+
+    [Fact] // 0.4.2: a channel of compressed photos only — Laterna takes them (said on the page), each tile marked; off → the offer
+    public void CompressedPhotosOfAPhotoOnlyChannel() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["photos"] = new() { Count = 20, Photos = [.. Enumerable.Range(1, 20)], AllLandscape = true };
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [.. app.Engine.Settings.AllChannels, "photos"] }));
+        Wait.Until(() => { Settle(); return app.Engine.PhotosOf("photos").Checked; }, 20);
+        Assert.True(app.Engine.TakesPhotos("photos"));
+        ui.ShowChannel("photos");
+        var page = ui.ChannelMix!;
+        Wait.Until(() => { Settle(); return page.Gallery.LoadedCount > 0; }, 20);
+        Settle();
+        Assert.True(page.PhotosAutoShown);                                              // «Увімкнула Laterna…»
+        Assert.Contains(page.GetVisualDescendants().OfType<Border>(), b => b.Name == "CompressedMark");
+        app.Engine.ChoosePhotos("photos", false);                                       // the person turns them off
+        Wait.Until(() => { Settle(); return page.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "PhotosOn" && b.IsEffectivelyVisible); }, 20);
+        page.Update();
+        Assert.False(page.PhotosAutoShown);                                             // the person decided
+        Click(Find<Button>(page, "PhotosOn"));                                          // the empty state's offer
+        Wait.Until(() => { Settle(); return page.Gallery.LoadedCount > 0; }, 20);
+        Assert.True(app.Engine.PhotosOf("photos").Chosen);
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.2: a mixed channel keeps its photos off and marks nothing; a channel with nothing says so (no endless grey tiles)
+    public void MixedAndEmptyChannels() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["mixed"] = new() { Count = 20, Photos = [3, 5, 7], AllLandscape = true };
+        tg.Channels["nothing"] = new() { Count = 0 };
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = [.. app.Engine.Settings.AllChannels, "mixed", "nothing"] }));
+        Wait.Until(() => { Settle(); return app.Engine.PhotosOf("mixed").Checked; }, 20);
+        Assert.False(app.Engine.TakesPhotos("mixed"));
+        ui.ShowChannel("mixed");
+        var page = ui.ChannelMix!;
+        Wait.Until(() => { Settle(); return page.Gallery.LoadedCount > 0; }, 20);
+        Assert.DoesNotContain(page.Gallery.ShownImages, i => i.IsPhoto);
+        Assert.DoesNotContain(page.GetVisualDescendants().OfType<Border>(), b => b.Name == "CompressedMark");
+        ui.Shell.GoBack();
+        Settle();
+        ui.ShowChannel("nothing");
+        var empty = ui.ChannelMix!;
+        Wait.Until(() => { Settle(); return empty.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == T.Get("chp.noPicsT", ("channel", "nothing")) && t.IsEffectivelyVisible); }, 20);
+        Assert.DoesNotContain(empty.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("tile") && b.IsEffectivelyVisible);
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.2: a long channel of text only says so after at most 3 requests; a picture first met on the 2nd page shows
+    public void ChannelsWithoutPicturesOnTheirFirstPages() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["only_text"] = new() { Count = 1000, TextAbove = 0 };
+        tg.Channels["late_pics"] = new() { Count = 250, TextAbove = 100, AllLandscape = true }; // the newest 150 posts are text
+        Settle();
+        int Asked(string channel) { lock (tg.Pages) return tg.Pages.Count(p => p.Channel == channel); }
+        ui.ShowChannel("only_text");                                                    // a look: not in the list (no index of its own)
+        var empty = ui.ChannelMix!;
+        Wait.Until(() => { Settle(); return empty.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == T.Get("chp.noPicsT", ("channel", "only_text")) && t.IsEffectivelyVisible); }, 20);
+        Wait.For(500);
+        Settle();
+        Assert.InRange(Asked("only_text"), 1, 3);
+        ui.Shell.GoBack();
+        Settle();
+        ui.ShowChannel("late_pics");
+        var late = ui.ChannelMix!;
+        Wait.Until(() => { Settle(); return late.Gallery.LoadedCount > 0; }, 20);
+        Assert.DoesNotContain(late.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("chp.noPicsT", ("channel", "late_pics")) && t.IsEffectivelyVisible);
+        Assert.All(late.Gallery.ShownImages, i => Assert.True(i.MessageId <= 100));
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.2: a fast scroll — the tiles passed before their request started ask for nothing
+    public void AFastScrollAsksOnlyForWhatItStopsAt() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["long_pics"] = new() { Count = 300, AllLandscape = true };
+        tg.HoldOriginals = new TaskCompletionSource();                                  // nothing downloaded ahead
+        tg.HoldThumbs = new TaskCompletionSource();
+        Settle();
+        ui.ShowChannel("long_pics");
+        var gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); lock (tg.ThumbsAsked) return gallery.LoadedCount > 0 && tg.ThumbsAsked.Count > 0; }, 20);
+        Wait.For(400);
+        Settle();
+        var first = gallery.LiveTiles.Where(t => t.Image is not null).Select(t => t.Image!.Key).Concat(gallery.LiveAlbumImages.Select(i => i.Key)).ToHashSet();
+        for (var i = 0; i < 40; i++) { gallery.ScrollToEnd(); Wait.For(10); }          // to the end, past everything
+        Wait.Until(() => { Settle(); return gallery.LoadedCount >= 300; }, 20);
+        gallery.ScrollToEnd();
+        Settle();
+        tg.HoldThumbs.SetResult();
+        Wait.Until(() => { Settle(); return gallery.LiveTiles.Where(t => t.Image is not null).All(t => t.HasBitmap); }, 20);
+        var last = gallery.LiveTiles.Where(t => t.Image is not null).Select(t => t.Image!.Key).Concat(gallery.LiveAlbumImages.Select(i => i.Key)).ToHashSet();
+        // What went to Telegram: the source's hold stands where its batch and the account's pace wait (a request given
+        // up there is never sent), so what came through it is what was asked for.
+        List<string> asked;
+        lock (tg.ThumbKeys) asked = [.. tg.ThumbKeys.Where(k => k.StartsWith("long_pics/", StringComparison.Ordinal))];
+        var passed = asked.Where(k => !first.Contains(k) && !last.Contains(k)).ToList();
+        Assert.True(passed.Count <= Twp.Core.Engine.WallpaperEngine.ThumbParallel,
+            $"{passed.Count} thumbnails asked for tiles only passed by ({asked.Count} asked, {first.Count} first, {last.Count} last): {string.Join(",", passed)}");
+        tg.HoldOriginals.SetResult();
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.2: the end of a channel under a filter — «M з N»
+    public void TheEndUnderAFilterSaysMOfN() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        Settle();
+        ui.ShowChannel("vizualhub");
+        var gallery = ui.ChannelMix!.Gallery;
+        Wait.Until(() => { Settle(); gallery.ScrollToEnd(); return gallery.LoadedCount > 0 && gallery.GetVisualDescendants().OfType<TextBlock>().Any(t => (t.Text ?? "").StartsWith("That’s all", StringComparison.Ordinal)); }, 30);
+        gallery.SetOrientation(ImageOrientation.Portrait);
+        Settle();
+        gallery.ScrollToEnd();
+        Settle();
+        var end = gallery.GetVisualDescendants().OfType<TextBlock>().First(t => (t.Text ?? "").StartsWith("That’s all", StringComparison.Ordinal));
+        Assert.Matches(@"That’s all: \d+ of \d+ images? in @vizualhub", end.Text);
+        Stop(app, win);
+    });
+
     [Fact] // кр. 37: @username opens t.me/<username> — a click, with the address in the tooltip
     public void TheUsernameOpensTheChannelInTelegram() => OnDesktop(dir =>
     {

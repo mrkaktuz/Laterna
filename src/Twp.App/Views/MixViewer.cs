@@ -78,6 +78,7 @@ public sealed class MixViewer : UserControl
             _from.LineHeight = 20;
             _from.FontWeight = FontWeight.Medium;
             _from.Classes.Remove("muted");
+            _from.TextWrapping = TextWrapping.NoWrap; // one line, trimmed; the chip after it never is
             hintText.MaxLines = 1;
             hintText.TextWrapping = TextWrapping.NoWrap;
             hintText.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -85,7 +86,9 @@ public sealed class MixViewer : UserControl
             ToolTip.SetTip(hintText, T.Get("view.hint"));
             _hint.HorizontalAlignment = HorizontalAlignment.Stretch;
             _hint.Margin = new Thickness(0, 2, 0, 0);
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _from, _hint } };
+            var fromRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Children = { _from, _compressed } };
+            Grid.SetColumn(_compressed, 1);
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { fromRow, _hint } };
             _toMixBar = BarButton("ViewerToMix", "Icon.listPlus", T.Get("view.toMix"), null, () => { if (Current is { } c) ToMixRequested?.Invoke(c); });
             _saveBar = BarButton("ViewerSave", "Icon.save", T.Get("view.save"), T.Get("win.saveName"), () => { if (Current is { } c) SaveRequested?.Invoke(c); });
             var moreBar = BarButton("ViewerMore", "Icon.dots", null, T.Get("view.more"), () => { if (Current is { } c) MoreRequested?.Invoke(c); });
@@ -109,7 +112,12 @@ public sealed class MixViewer : UserControl
             _arrowPrev = Arrow("ViewerArrowPrev", "Icon.left", -1);
             _arrowNext = Arrow("ViewerArrowNext", "Icon.right", 1);
         }
-        else _body.Children.AddRange([count, _stage, _from, _hint, actions]);
+        else
+        {
+            _compressed.HorizontalAlignment = HorizontalAlignment.Center;
+            _compressed.Margin = new Thickness(0, 4, 0, 0);
+            _body.Children.AddRange([count, _stage, _from, _compressed, _hint, actions]);
+        }
         // The current picture, blurred, behind the player, fading into the page.
         _bgFade[!Border.BackgroundProperty] = this.GetResourceObservable("Bg").ToBinding();
         var fade = new Border { IsHitTestVisible = false };
@@ -214,6 +222,24 @@ public sealed class MixViewer : UserControl
         Avalonia.Automation.AutomationProperties.SetName(b, automation ?? label);
         b.Click += (_, _) => click();
         return b;
+    }
+
+    /// <summary>0.4.2: «Стиснене фото» — a chip after the source line (it never trims; the line does).</summary>
+    private readonly Border _compressed = MakeCompressedChip();
+
+    private static Border MakeCompressedChip()
+    {
+        var icon = MixUi.Icon("Icon.shrink", 16, "Accent");
+        var chip = new Border
+        {
+            Name = "ViewerCompressed", Height = 22, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 0, 8, 0), IsVisible = false,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { icon, new TextBlock { Text = T.Get("view.compressed"), FontSize = 12, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center } } },
+        };
+        chip[!Border.BackgroundProperty] = chip.GetResourceObservable("AccentSoft").ToBinding();
+        ToolTip.SetTip(chip, T.Get("gal.compressedTip"));
+        Avalonia.Automation.AutomationProperties.SetName(chip, T.Get("gal.compressedTip"));
+        return chip;
     }
 
     private readonly bool _desk;
@@ -364,6 +390,7 @@ public sealed class MixViewer : UserControl
         _prev.Opacity = _index > 0 ? shown : 0;
         _next.Opacity = _index + 1 < _pictures.Count ? shown : 0;
         _from.Text = Current is { } c ? T.Get("player.viewFrom", ("channel", c.Channel), ("post", c.MessageId)) : "";
+        _compressed.IsVisible = Current is { IsPhoto: true }; // 0.4.2: a compressed photo says so (never a file)
         if (_desk) { ToolTip.SetTip(_from, _from.Text); Arrows(); }
         SetBackground(Current is { } cur ? engine.PathOf(cur) : null);
         if (!_desk) _bgLayer.Height = Math.Max(0, _stage.Bounds.Bottom + 48);

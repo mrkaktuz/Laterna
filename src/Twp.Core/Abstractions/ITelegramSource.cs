@@ -73,3 +73,12 @@ public interface ITelegramSource : IAsyncDisposable
     /// <summary>The OS reported a network change: reconnect before the next call instead of waiting for a timeout.</summary>
     void MarkConnectionStale();
 }
+
+/// <summary>
+/// 0.4.2: a source that also hands over the tiny inline previews it meets outside the pages (the tiles' documents asked
+/// for together) — "channel", the picture's <see cref="ChannelImage.Key"/>, the JPEG.
+/// </summary>
+public interface IPreviewSource
+{
+    event Action<IReadOnlyList<(string Channel, string Key, byte[] Jpeg)>>? PreviewsSeen;
+}

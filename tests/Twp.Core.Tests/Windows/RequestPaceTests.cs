@@ -50,6 +50,30 @@ public sealed class RequestPaceTests : IDisposable
             Assert.True(sent.Count(s => s >= sent[i] && s < sent[i].AddMinutes(1)) <= RequestPace.PerMinute, $"window at {i}");
     }
 
+    [Fact] // 0.4.2: the same five minutes with the deep index and the photos' look asking too, and a FLOOD_WAIT in the middle
+    public async Task TheBackgroundStaysUnderTheSameCeilingAndWaitsOutAFlood()
+    {
+        var random = new Random(42);
+        var start = _now;
+        var ct = TestContext.Current.CancellationToken;
+        var sent = new List<(DateTimeOffset At, RequestKind Kind)>();
+        DateTimeOffset? floodFrom = null, floodTo = null;
+        for (var t = start; t < start.AddMinutes(5); t = t.AddSeconds(random.Next(2, 6)))
+        {
+            if (floodFrom is null && t >= start.AddMinutes(2)) { TelegramWait.Notice(30, _now); floodFrom = _now; floodTo = _now.AddSeconds(30); }
+            foreach (var kind in new[] { RequestKind.Page, RequestKind.Document, RequestKind.Index, RequestKind.Analysis, RequestKind.Document, RequestKind.Ahead })
+            {
+                if (_now < t) _now = t;
+                await RequestPace.TurnAsync(kind, ct);
+                sent.Add((_now, kind));
+            }
+        }
+        Assert.Contains(sent, s => RequestPace.IsBackground(s.Kind));
+        for (var i = 0; i < sent.Count; i++)
+            Assert.True(sent.Count(s => s.At >= sent[i].At && s.At < sent[i].At.AddMinutes(1)) <= RequestPace.PerMinute, $"window at {i}");
+        Assert.DoesNotContain(sent, s => s.At > floodFrom && s.At < floodTo);               // nothing during the wait (those of its instant went before it)
+    }
+
     [Fact]
     public async Task NothingGoesBeforeTheWaitEnds()
     {
@@ -104,5 +128,97 @@ public sealed class RequestPaceTests : IDisposable
             await turn;
             TelegramWait.ResetForTests();
         }
+    }
+
+    [Fact] // 0.4.2: what is on screen goes first; the background still gets one turn in four while both wait
+    public async Task TheScreenGoesFirstAndTheBackgroundNeverStops()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct); // the minute is full
+        var order = new List<RequestKind>();
+        var room = new TaskCompletionSource();
+        RequestPace.Delay = (d, _) => { _now += d; return room.Task; };                  // the minute's room comes when the test says
+        var holder = RequestPace.TurnAsync(RequestKind.Page, ct);                       // waits for room, holding the turn
+        var waiting = new List<Task>();
+        foreach (var kind in new[] { RequestKind.Index, RequestKind.Index, RequestKind.Index })
+            waiting.Add(RequestPace.TurnAsync(kind, ct));
+        for (var i = 0; i < 6; i++)
+            waiting.Add(RequestPace.TurnAsync(RequestKind.Document, ct));
+        RequestPace.Granted = k => { lock (order) order.Add(k); };                       // the order the turns are given in
+        room.SetResult();
+        await holder;
+        await Task.WhenAll(waiting);
+        RequestPace.Granted = null;
+        // The background asked first, yet the screen's requests mostly come before it — but never four in a row.
+        Assert.True(order.Take(4).Count(k => k == RequestKind.Document) >= 2, string.Join(",", order));
+        for (var i = 0; i + RequestPace.BackgroundEvery <= order.Count; i++)
+            if (order.Skip(i).Take(RequestPace.BackgroundEvery).All(k => k == RequestKind.Document))
+                Assert.Fail($"four on-screen turns in a row while the background waited: {string.Join(",", order)}");
+        Assert.Equal(3, order.Count(k => k == RequestKind.Index));
+    }
+
+    [Fact] // a callback posted from the background (the UI's dispatcher keeps the context) asks as the screen when unmarked
+    public void AnUnmarkedCallbackIsNotTheBackground()
+    {
+        RequestKind? seen = null;
+        using (RequestPace.As(RequestKind.Index))
+        {
+            ExecutionContext? posted;
+            using (RequestPace.Unmarked()) posted = ExecutionContext.Capture();
+            ExecutionContext.Run(posted!, _ => seen = RequestPace.KindHere(RequestKind.Page), null);
+            Assert.Equal(RequestKind.Index, RequestPace.KindHere(RequestKind.Page));      // the work itself stays background
+        }
+        Assert.Equal(RequestKind.Page, seen);
+    }
+
+    [Fact] // the engine's events, raised inside its sync and downloads ahead, carry no background mark to their handlers
+    public async Task TheEnginesEventsAreUnmarked()
+    {
+        await using var f = new Twp.Core.Tests.Engine.EngineFixture();
+        f.Telegram.Post(Twp.Core.Tests.Engine.FakeTelegram.Img(1), Twp.Core.Tests.Engine.FakeTelegram.Img(2));
+        var kinds = new List<RequestKind>();
+        f.Engine.StatusChanged += _ => { lock (kinds) kinds.Add(RequestPace.KindHere(RequestKind.Page)); };
+        f.Engine.SetSource(f.Telegram);
+        await f.SyncAsync();
+        lock (kinds)
+        {
+            Assert.NotEmpty(kinds);
+            Assert.All(kinds, k => Assert.Equal(RequestKind.Page, k));
+        }
+    }
+
+    [Fact] // the kind of the engine's background work flows into the calls made inside its scope
+    public void AScopeMarksTheBackground()
+    {
+        Assert.Equal(RequestKind.Page, RequestPace.KindHere(RequestKind.Page));
+        using (RequestPace.As(RequestKind.Index))
+        {
+            Assert.Equal(RequestKind.Index, RequestPace.KindHere(RequestKind.Document));
+            Assert.True(RequestPace.IsBackground(RequestPace.KindHere(RequestKind.Document)));
+        }
+        Assert.Equal(RequestKind.Document, RequestPace.KindHere(RequestKind.Document));
+    }
+
+    [Fact] // a request held longer than 2 s is noted once (who waited, how many wait); not when it went at once
+    public async Task ALongWaitIsNoted()
+    {
+        var dir = Directory.CreateTempSubdirectory("laterna-pacelog");
+        try
+        {
+            AppLog.Init(dir.FullName);
+            var before = AppLog.Detail;
+            AppLog.Detail = LogDetail.Dev;
+            try
+            {
+                await RequestPace.TurnAsync(RequestKind.Page, TestContext.Current.CancellationToken);   // at once: nothing
+                for (var i = 1; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, TestContext.Current.CancellationToken);
+                await RequestPace.TurnAsync(RequestKind.Document, TestContext.Current.CancellationToken); // waits ~60 s (fake clock)
+            }
+            finally { AppLog.Detail = before; }
+            var text = File.ReadAllText(Path.Combine(dir.FullName, "laterna.log"));
+            Assert.Single(text.Split('\n'), l => l.Contains("Account pace: a Document request waited", StringComparison.Ordinal));
+            Assert.DoesNotContain("a Page request waited", text, StringComparison.Ordinal);
+        }
+        finally { try { dir.Delete(true); } catch (IOException) { } }
     }
 }

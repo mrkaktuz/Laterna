@@ -27,6 +27,8 @@ public sealed class ChannelMixPageView : UserControl
 
     /// <summary>0.4.1: the page's own header carries the open album («←» + its name) — a narrow window, the phone.</summary>
     internal Func<bool>? AlbumInHeader { get; set; }
+    private readonly Grid _photosAuto = new() { Name = "PhotosAuto", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(16, 0, 16, 8) };
+    internal bool PhotosAutoShown => _photosAuto.IsVisible;
     private readonly Grid _hint = new() { Name = "SelectHint", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(16, 0, 16, 8) };
     private readonly Grid _selBar = new() { Name = "SelectionBar", ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 56 };
     private readonly TextBlock _selCount = new() { Name = "SelectionCount", FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -54,8 +56,9 @@ public sealed class ChannelMixPageView : UserControl
         var atText = new TextBlock { Text = "@" + channel, FontSize = 13, LineHeight = 18, FontWeight = FontWeight.Medium, TextDecorations = Avalonia.Media.TextDecorations.Underline,
             TextTrimming = TextTrimming.CharacterEllipsis };
         var at = new Button { Name = "ChannelLink", Classes = { "link" }, Content = atText, HorizontalAlignment = HorizontalAlignment.Left, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
-            // The phone: a zone of 44 without a taller row — mostly downwards, over the counter's line (not a control).
-            Padding = app.Host.WindowLayout ? default : new Thickness(0, 4, 0, 22), Margin = app.Host.WindowLayout ? default : new Thickness(0, -4, 0, -22) };
+            // The phone: a zone of 44 without a taller row — downwards, over the counter's line (not a control); never above the
+            // page's top (0.4.2: it stuck out of the page there).
+            Padding = app.Host.WindowLayout ? default : new Thickness(0, 0, 0, 26), Margin = app.Host.WindowLayout ? default : new Thickness(0, 0, 0, -26) };
         Avalonia.Automation.AutomationProperties.SetName(at, T.Get("ch.linkName", ("channel", channel)));
         if (app.Host.WindowLayout) ToolTip.SetTip(at, T.Get("ch.linkTip", ("channel", channel)));
         at.Click += (_, _) => app.Host.OpenUrl(new Uri($"https://t.me/{Uri.EscapeDataString(channel)}"));
@@ -73,6 +76,19 @@ public sealed class ChannelMixPageView : UserControl
         var hintText = MixUi.Muted(T.Get(app.Host.WindowLayout ? "win.selHint" : "chp.selHint")); // right-click, Ctrl+click
         Grid.SetColumn(hintText, 1);
         _hint.Children.AddRange([MixUi.Icon("Icon.info", 16, "Muted"), hintText]);
+        // 0.4.2: Laterna took this channel's compressed photos itself — said above the tip until the person decides.
+        var autoText = MixUi.Muted(T.Get("chp.photosAuto"));
+        Grid.SetColumn(autoText, 1);
+        _photosAuto.Children.AddRange([MixUi.Icon("Icon.shrink", 16, "Muted"), autoText]);
+        _photosAuto.IsVisible = app.Engine.PhotosOf(channel) is { Auto: true, Chosen: null };
+        void PhotosChanged(string c)
+        {
+            if (c.Equals(channel, StringComparison.OrdinalIgnoreCase))
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _photosAuto.IsVisible = app.Engine.PhotosOf(channel) is { Auto: true, Chosen: null });
+        }
+        app.Engine.PhotosChanged += PhotosChanged;
+        DetachedFromVisualTree += (_, _) => app.Engine.PhotosChanged -= PhotosChanged;
+        AttachedToVisualTree += (_, _) => { app.Engine.PhotosChanged -= PhotosChanged; app.Engine.PhotosChanged += PhotosChanged; };
         _hint.IsVisible = _hintWanted = hint;
         // 0.3.1: «Колір ▾ | Орієнтація ▾ | Альбоми / Кожна».
         // 0.4.1: the pictures of this device first — landscape on Windows and a tablet, portrait on a phone (not kept).
@@ -152,7 +168,9 @@ public sealed class ChannelMixPageView : UserControl
         Grid.SetRow(_albumBar, 4);
         Grid.SetRow(Gallery, 5);
         Grid.SetRow(_footer, 6);
-        root.Children.AddRange([_selBarHost, infoBox, _hint, Strip, _albumBar, Gallery, _footer]);
+        var tips = new StackPanel { Children = { _photosAuto, _hint } };
+        Grid.SetRow(tips, 2);
+        root.Children.AddRange([_selBarHost, infoBox, tips, Strip, _albumBar, Gallery, _footer]);
         Content = root;
         Gallery.SelectionModeChanged += on =>
         {
@@ -223,6 +241,7 @@ public sealed class ChannelMixPageView : UserControl
     public void Update()
     {
         UpdateIndex();
+        _photosAuto.IsVisible = _app.Engine.PhotosOf(_channel) is { Auto: true, Chosen: null };
         InMixKeys = [.. _mixes.All.SelectMany(_screens.PicturesOf).Where(i => i.Channel.Equals(_channel, StringComparison.OrdinalIgnoreCase)).Select(i => i.Key)];
         var (n, m) = ChannelsView.InMixes(_screens, _mixes, _channel);
         _counter.Text = ChannelsView.InMixesText(n, m);

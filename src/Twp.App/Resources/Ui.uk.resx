@@ -123,10 +123,18 @@
   <data name="chp_mode_word" xml:space="preserve"><value>За словом</value></data>
   <data name="chp_newCount" xml:space="preserve"><value>найновіших</value></data>
   <data name="chp_noCaptions" xml:space="preserve"><value>У дописах цього каналу немає підписів — за словом нічого не знайду.</value></data>
+  <data name="chp_noPicsB" xml:space="preserve"><value>У найновіших дописах каналу картинок немає — лише текст чи інше.</value></data>
+  <data name="chp_noPicsT" xml:space="preserve"><value>У @{channel} немає картинок</value></data>
   <data name="chp_noWalls" xml:space="preserve"><value>У @{channel} поки немає картинок, що годяться на шпалери, — лише банери й дрібні.</value></data>
   <data name="chp_notFoundBody" xml:space="preserve"><value>Канал не знайдено: його видалили, перейменували або закрили. Нових картинок з нього не буде.</value></data>
   <data name="chp_offHelp" xml:space="preserve"><value>Канал вимкнено: не оновлюю його й нічого з нього не беру. Що брати — збережу.</value></data>
   <data name="chp_on" xml:space="preserve"><value>Брати з цього каналу</value></data>
+  <data name="chp_onlyPhotosB" xml:space="preserve"><value>Laterna бере оригінали — картинки, які канал надсилає файлом. Тут їх немає. Фото можна брати теж, але Telegram їх стискає.</value></data>
+  <data name="chp_onlyPhotosOn" xml:space="preserve"><value>Брати стиснені фото</value></data>
+  <data name="chp_onlyPhotosT" xml:space="preserve"><value>У @{channel} лише стиснені фото</value></data>
+  <data name="chp_photos" xml:space="preserve"><value>Брати стиснені фото</value></data>
+  <data name="chp_photosAuto" xml:space="preserve"><value>Увімкнула Laterna: у найновіших дописах каналу є фото, але немає жодного файлу. Вимкнути можна будь-коли.</value></data>
+  <data name="chp_photosHelp" xml:space="preserve"><value>Фото, які канал виклав не файлом. Telegram їх стискає — на великому екрані це буває помітно.</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Позначте картинки нижче — беру лише їх.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Позначте хоча б одну картинку або виберіть інший режим.</value></data>
   <data name="chp_pickedPending" xml:space="preserve"><value>Вибрано {m}, ще не завантажено {n}</value></data>
@@ -247,6 +255,8 @@
   <data name="fl_total" xml:space="preserve"><value>Готово каналів: {k} з {m} · {size}</value></data>
   <data name="flt_orientName" xml:space="preserve"><value>Орієнтація: {value}</value></data>
   <data name="flt_viewName" xml:space="preserve"><value>Показ: {value}</value></data>
+  <data name="gal_compressed" xml:space="preserve"><value>стиснене</value></data>
+  <data name="gal_compressedTip" xml:space="preserve"><value>Стиснене фото: канал виклав його не файлом, тож оригіналу немає</value></data>
   <data name="gal_confirmInvert" xml:space="preserve"><value>Інвертувати вибір?</value></data>
   <data name="gal_confirmInvertBody" xml:space="preserve"><value>Буде знято: {n}, позначено: {m}. Повернути можна лише по одній.</value></data>
   <data name="gal_confirmNone" xml:space="preserve"><value>Зняти галки в цій вкладці?</value></data>
@@ -261,6 +271,14 @@
   <data name="gal_end_few" xml:space="preserve"><value>Це все: {n} зображення у @{channel}</value></data>
   <data name="gal_end_many" xml:space="preserve"><value>Це все: {n} зображень у @{channel}</value></data>
   <data name="gal_end_other" xml:space="preserve"><value>Це все: {n} зображень у @{channel}</value></data>
+  <data name="gal_endNone_one" xml:space="preserve"><value>Під фільтр нічого не підходить — у @{channel} усього {n} зображення</value></data>
+  <data name="gal_endNone_few" xml:space="preserve"><value>Під фільтр нічого не підходить — у @{channel} усього {n} зображення</value></data>
+  <data name="gal_endNone_many" xml:space="preserve"><value>Під фільтр нічого не підходить — у @{channel} усього {n} зображень</value></data>
+  <data name="gal_endNone_other" xml:space="preserve"><value>Під фільтр нічого не підходить — у @{channel} усього {n} зображень</value></data>
+  <data name="gal_endOf_one" xml:space="preserve"><value>Це все: {m} з {n} зображення у @{channel}</value></data>
+  <data name="gal_endOf_few" xml:space="preserve"><value>Це все: {m} з {n} зображень у @{channel}</value></data>
+  <data name="gal_endOf_many" xml:space="preserve"><value>Це все: {m} з {n} зображень у @{channel}</value></data>
+  <data name="gal_endOf_other" xml:space="preserve"><value>Це все: {m} з {n} зображень у @{channel}</value></data>
   <data name="gal_err" xml:space="preserve"><value>Не вдалося завантажити зображення.</value></data>
   <data name="gal_f_all" xml:space="preserve"><value>Усі</value></data>
   <data name="gal_f_land" xml:space="preserve"><value>Горизонтальні</value></data>
@@ -1012,6 +1030,7 @@
   <data name="upd_ready" xml:space="preserve"><value>Версія {version} встановиться під час наступного запуску.</value></data>
   <data name="upd_releasePage" xml:space="preserve"><value>Сторінка релізу</value></data>
   <data name="upd_test" xml:space="preserve"><value>Тестова збірка — оновлень не перевіряю.</value></data>
+  <data name="view_compressed" xml:space="preserve"><value>Стиснене фото</value></data>
   <data name="view_hint" xml:space="preserve"><value>Лише перегляд: екран не зміниться, доки не натиснете «Поставити»</value></data>
   <data name="view_more" xml:space="preserve"><value>Ще</value></data>
   <data name="view_nextName" xml:space="preserve"><value>Наступна картинка</value></data>

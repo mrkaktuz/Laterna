@@ -19,7 +19,7 @@ namespace Twp.App.UiTests;
 /// 1920×1032; layout checks and frames.
 /// </summary>
 [Collection("TelegramWait")]
-public class DesktopD17RenderTests
+public class Desktop041RenderTests
 {
     public static IEnumerable<object[]> Variants() =>
         from lang in new[] { "uk", "en" }
@@ -38,7 +38,7 @@ public class DesktopD17RenderTests
     public void TheNewStatesPassTheLayoutChecks(string lang, string theme, int width, int height)
     {
         var issues = new List<string>();
-        var dir = Directory.CreateTempSubdirectory("laterna-d17");
+        var dir = Directory.CreateTempSubdirectory("laterna-r041");
         var orient = TwpSettings.PlatformOrientation;
         try
         {
@@ -51,7 +51,7 @@ public class DesktopD17RenderTests
                     Ui.Theme(theme);
                     Localization.Apply(lang == "uk" ? UiLanguage.Uk : UiLanguage.En);
                     var (app, ui, win) = DesktopW2RenderTests.Desktop(dir.FullName, width, height, desktopMenu: new Menu());
-                    var prefix = $"d17-{lang}-{theme}-{width}-";
+                    var prefix = $"r041-{lang}-{theme}-{width}-";
                     void Check(string id)
                     {
                         for (var i = 0; i < 25; i++) { Ui.Pump(); Thread.Sleep(15); }

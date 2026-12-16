@@ -32,7 +32,7 @@ internal sealed class DesktopMenu(string? keyPath = null, string? exePath = null
         {
             key.SetValue("MUIVerb", text);
             key.SetValue("Icon", $"\"{_exe}\",0");
-            key.SetValue("Position", "Top");
+            key.DeleteValue("Position", throwOnMissingValue: false); // 0.4.2: with the other apps' items, not first
         }
         using var command = Registry.CurrentUser.CreateSubKey(_key + @"\command", writable: true);
         command.SetValue(null, $"\"{_exe}\" {NextArg}"); // always this exe (a moved folder is written again at the start)

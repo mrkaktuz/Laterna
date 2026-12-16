@@ -104,6 +104,7 @@ public partial class GalleryView : UserControl
         _app = app;
         _phone = phone;
         _onlyChannel = onlyChannel;
+        ThumbMemory.LimitBytes = app.Host.WindowLayout ? ThumbMemory.DesktopBytes : ThumbMemory.PhoneBytes; // 0.4.2
         InitializeComponent();
         OnlyPicked.Content = T.Get("gal.onlyPicked");
         ModeHintText.Text = T.Get("gal.modeHint");
@@ -156,6 +157,7 @@ public partial class GalleryView : UserControl
         _clock.Tick += (_, _) => UpdateWait();
         app.Engine.StatusChanged += OnStatus;
         TelegramWait.Asked += OnTelegramWait; // 0.4.1: the waits the library sits out show here too
+        _app.Engine.PhotosChanged += OnPhotosChanged; // 0.4.2: a channel's photos on or off — its page reads again
         SizeChanged += (_, _) => UpdateNarrow();
         if (phone) InitPhone();
     }
@@ -242,6 +244,7 @@ public partial class GalleryView : UserControl
         _closed = true;
         _app.Engine.StatusChanged -= OnStatus;
         TelegramWait.Asked -= OnTelegramWait;
+        _app.Engine.PhotosChanged -= OnPhotosChanged;
         _clock.Stop();
         _closing.Cancel();
         CloseViewer();
@@ -267,6 +270,7 @@ public partial class GalleryView : UserControl
         public int NextBefore;
         public bool End, Loading, Started, Error;
         public int Retries; // 0.4.1: Telegram's own failures (500) are tried again by themselves, twice
+        public int PhotosLeftOut; // 0.4.2: compressed photos of the read posts not shown (the channel's photos are off)
         public string? Problem; // "protected" / "notFound": a message instead of the grid
         public double Offset;
     }
@@ -398,8 +402,62 @@ public partial class GalleryView : UserControl
         old?.Dispose();
     }
 
+    // ---- 0.4.2: the timing line — how soon the tiles on screen show their pictures ----------------------------------
+
+    private long _timingFrom;
+    private long _firstTileMs = -1;
+
+    /// <summary>The rows made ahead (off screen) ask Telegram for their thumbnails this much later than the visible ones.</summary>
+    internal const int OffScreenDelayMs = 250;
+
+    /// <summary>The tile is (partly) inside the grid's visible area.</summary>
+    internal bool OnScreen(Control tile) =>
+        tile.TranslatePoint(default, Rows) is { } p && p.Y < Rows.Bounds.Height && p.Y + tile.Bounds.Height > 0;
+
+    /// <summary>
+    /// 0.4.2: what to decode for a tile (or an album's card) without a request when possible — its thumbnail in
+    /// thumbs\, else the downloaded picture's small copy (made one at a time if missing); else the thumbnail from
+    /// Telegram, a little later for the rows made ahead off screen.
+    /// </summary>
+    internal async Task<string?> TilePathAsync(ChannelImage image, Control tile, CancellationToken ct)
+    {
+        using var kind = RequestPace.As(RequestKind.Document); // the screen's, whatever context posted the load
+        var engine = _app.Engine;
+        var (thumb, original) = await Task.Run(() => (engine.CachedThumb(image), engine.CachedOriginal(image)), ct);
+        if (thumb is not null) return thumb;
+        // Its small copy — made now if missing, one original at a time (the phone's way decodes it at a reduced size), so
+        // a page of tiles never unpacks several large originals at once.
+        if (original is not null && await SmallCopies.SourceAsync(original) is var copy && copy != original) return copy;
+        // No small copy could be made: Telegram's thumbnail rather than the whole original for a tile.
+        if (!OnScreen(tile)) await Task.Delay(OffScreenDelayMs, ct);
+        return await engine.GetThumbAsync(image, ct);
+    }
+
+    /// <summary>A page (a tab) opens: the clock of the timing line starts.</summary>
+    private void StartTiming()
+    {
+        _timingFrom = Environment.TickCount64;
+        _firstTileMs = -1;
+    }
+
+    /// <summary>
+    /// A tile shows its picture: the first one and then all on screen (none waiting) give one INFO line a page —
+    /// "Tiles: the first in N ms, all K on screen in M ms" (to measure on the phone and the laptop without a stopwatch).
+    /// </summary>
+    internal void NoteTileShown()
+    {
+        if (_timingFrom == 0) return;
+        var ms = Environment.TickCount64 - _timingFrom;
+        if (_firstTileMs < 0) _firstTileMs = ms;
+        var onScreen = _live.Where(t => t.Image is not null && OnScreen(t)).ToList();
+        if (onScreen.Count == 0 || onScreen.Any(t => !t.HasBitmap && !t.Failed)) return;
+        _timingFrom = 0;
+        AppLog.Info($"Tiles: the first in {_firstTileMs} ms, all {onScreen.Count} on screen in {ms} ms.");
+    }
+
     private void Activate(TabState tab)
     {
+        StartTiming();
         if (_tab is { } old) old.Offset = _scroll?.Offset.Y ?? 0;
         _tab = tab;
         _filterPages = 0;
@@ -422,6 +480,7 @@ public partial class GalleryView : UserControl
 
     private async Task LoadMoreAsync(TabState tab)
     {
+        using var kind = RequestPace.As(RequestKind.Page); // 0.4.2: the screen's, whatever context posted it
         if (_closing.IsCancellationRequested) return; // the window is closed (its token is disposed)
         var before = tab.Images.Count;
         // No request while offline or paused (Resume asks again), nor after an error (until "Retry").
@@ -446,6 +505,7 @@ public partial class GalleryView : UserControl
             tab.Images.AddRange(page.Images.Where(i => known.Add((i.MessageId, i.DocumentId))));
             tab.NextBefore = page.NextBefore;
             tab.End = page.End;
+            tab.PhotosLeftOut += page.PhotosLeftOut;
             _offline = false;
         }
         catch (OperationCanceledException) { return; }
@@ -503,6 +563,7 @@ public partial class GalleryView : UserControl
     private void MaybeLoadMore()
     {
         if (_tab is not { } tab || _scroll is null || OnlyPicked.IsChecked == true || _gridHidden) return;
+        if (tab.Started && tab.Images.Count == 0) return; // 0.4.2: a first page (≤ 3 requests) of nothing says so; no more pages
         var rowHeight = TileHeight + TileGap;
         if (_scroll.Offset.Y + _scroll.Viewport.Height >= _scroll.Extent.Height - LoadAheadRows * rowHeight) _ = LoadMoreAsync(tab);
     }
@@ -512,7 +573,7 @@ public partial class GalleryView : UserControl
     /// <summary>A row of the grid: pictures (null = a grey tile of the first page) or, albums.</summary>
     private sealed record TileRow(IReadOnlyList<object?> Tiles, int Index);
     private enum FooterKind { More, End }
-    private sealed record FooterRow(FooterKind Kind, int Count, string Channel);
+    private sealed record FooterRow(FooterKind Kind, int Count, string Channel, int Of = 0);
     private sealed record HeaderRow;
     /// <summary>0.3.1: the line between the channel's index and the older pages from the network.</summary>
     private sealed record IndexEndRow;
@@ -614,8 +675,11 @@ public partial class GalleryView : UserControl
     private List<ChannelImage> Shown()
     {
         if (_tab is not { } tab) return [];
-        if (_album is { } album) return [.. album.Where(i => (!_filter.IsActive || _filter.Passes(i)) && ExtraFilter?.Invoke(i) != false)];
-        var all = OnlyPicked.IsChecked != true ? tab.Images
+        // 0.4.2: banners and strips are never shown, also under "All" (the filter's own check ran only when a filter
+        // was on); what was picked already stays.
+        bool Wallpaper(ChannelImage i) => i.Target != ImageTarget.NotWallpaper || IsPicked(i);
+        if (_album is { } album) return [.. album.Where(i => Wallpaper(i) && (!_filter.IsActive || _filter.Passes(i)) && ExtraFilter?.Invoke(i) != false)];
+        List<ChannelImage> all = OnlyPicked.IsChecked != true ? [.. tab.Images.Where(Wallpaper)]
             : [.. _app.Engine.Picked.Where(i => i.Channel.Equals(tab.Channel, StringComparison.OrdinalIgnoreCase))
                 .DistinctBy(i => i.Key).OrderByDescending(i => i.MessageId)];
         if (ExtraFilter is { } extra) all = [.. all.Where(extra)];
@@ -676,10 +740,27 @@ public partial class GalleryView : UserControl
                 if (!tab.Loading) { _filterPages++; _ = LoadMoreAsync(tab); }
                 return;
             }
-            ShowCenter("Icon.images", T.Get("gal.filterEmpty"), reset: true, more: canLoad);
-            if (tab.End && OnlyPicked.IsChecked != true)
+            // 0.4.2: the channel read to its end and nothing matches — how many there are, and «Скинути фільтри».
+            if (tab.End && OnlyPicked.IsChecked != true) ShowCenter("Icon.images", T.Plural("gal.endNone", Unfiltered(tab), ("channel", tab.Channel)), reset: true, more: false);
+            else ShowCenter("Icon.images", T.Get("gal.filterEmpty"), reset: true, more: canLoad);
+            return;
+        }
+        // 0.4.2: its first page read (≤ 3 requests) and no picture at all — why, instead of grey tiles for ever: only
+        // compressed photos (with the offer to take them), or no pictures. Telegram's wait comes first.
+        if (shown.Count == 0 && tab.Images.Count == 0 && tab.Started && !tab.Loading && OnlyPicked.IsChecked != true && _album is null
+            && _waitUntil is not { } nowWaiting)
+        {
+            if (tab.PhotosLeftOut > 0 && !_app.Engine.TakesPhotos(tab.Channel))
             {
-                CenterEnd.Text = T.Plural("gal.end", tab.Images.Count, ("channel", tab.Channel));
+                ShowCenter(HasIcon("Icon.shrink") ? "Icon.shrink" : "Icon.images", T.Get("chp.onlyPhotosT", ("channel", tab.Channel)), reset: false, more: false);
+                CenterEnd.Text = T.Get("chp.onlyPhotosB");
+                CenterEnd.IsVisible = true;
+                _photosOn.IsVisible = CenterButtons.IsVisible = true;
+            }
+            else
+            {
+                ShowCenter(HasIcon("Icon.imageOff") ? "Icon.imageOff" : "Icon.images", T.Get("chp.noPicsT", ("channel", tab.Channel)), reset: false, more: false);
+                CenterEnd.Text = T.Get("chp.noPicsB");
                 CenterEnd.IsVisible = true;
             }
             return;
@@ -718,10 +799,32 @@ public partial class GalleryView : UserControl
         }
         if (OnlyPicked.IsChecked != true && shown.Count > 0 && _album is null) // no channel line under an album
         {
-            if (tab.End) _rows.Add(new FooterRow(FooterKind.End, tab.Images.Count, tab.Channel));
+            // 0.4.2: under a filter, «M з N» — what is shown of what the channel gives.
+            var filtered = _filter.IsActive || ExtraFilter is not null;
+            if (tab.End) _rows.Add(new FooterRow(FooterKind.End, filtered ? shown.Count : tab.Images.Count, tab.Channel, filtered ? Unfiltered(tab) : 0));
             else if (tab.Loading) _rows.Add(new FooterRow(FooterKind.More, 0, tab.Channel));
         }
     }
+
+    /// <summary>0.4.2: the pictures of the tab without the filters (no banners; photos only when taken — the engine's list).</summary>
+    private int Unfiltered(TabState tab) => tab.Images.Count(i => i.Target != ImageTarget.NotWallpaper || IsPicked(i));
+
+    /// <summary>0.4.2: «Брати стиснені фото» of the empty state — the person's choice.</summary>
+    private readonly Button _photosOn = new() { Name = "PhotosOn", Classes = { "primary" }, MinHeight = 44, IsVisible = false };
+
+    /// <summary>A channel's photos on or off: its tab reads again from its newest post.</summary>
+    private void OnPhotosChanged(string channel) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_closed) return;
+        foreach (var tab in _tabs.Where(t => t.Channel.Equals(channel, StringComparison.OrdinalIgnoreCase)))
+        {
+            tab.Images.Clear();
+            tab.NextBefore = 0;
+            tab.End = tab.Started = tab.Error = false;
+            tab.PhotosLeftOut = 0;
+            if (tab == _tab) { Rebuild(); _ = LoadMoreAsync(tab); }
+        }
+    });
 
     private void ShowCenter(string icon, string text, bool reset, bool more)
     {
@@ -730,6 +833,7 @@ public partial class GalleryView : UserControl
         CenterText.Text = text;
         FilterReset.IsVisible = reset;
         FilterMore.IsVisible = more;
+        _photosOn.IsVisible = false;
         CenterButtons.IsVisible = reset || more;
         UpdateSelection(); // nothing to act on (10w/10y)
     }
@@ -793,7 +897,10 @@ public partial class GalleryView : UserControl
     {
         var text = new TextBlock
         {
-            Text = f.Kind == FooterKind.More ? T.Get("gal.more") : T.Plural("gal.end", f.Count, ("channel", f.Channel)),
+            Text = f.Kind == FooterKind.More ? T.Get("gal.more")
+                : f.Of > 0 ? T.Plural("gal.endOf", f.Of, ("m", f.Count), ("channel", f.Channel))
+                : T.Plural("gal.end", f.Count, ("channel", f.Channel)),
+            TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, Classes = { LayoutChecks_MayTrim },
             Foreground = Res("Muted"), FontSize = 13, LineHeight = 18, VerticalAlignment = VerticalAlignment.Center,
         };
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 16) };
@@ -812,6 +919,8 @@ public partial class GalleryView : UserControl
         public readonly ChannelImage? Image;
         private readonly Button _tile;
         private readonly Avalonia.Controls.Image _picture = new() { Stretch = Stretch.UniformToFill };
+        /// <summary>0.4.2: the blurred inline preview under the thumbnail until it comes (no grey square).</summary>
+        private readonly Avalonia.Controls.Image _preview = new() { Stretch = Stretch.UniformToFill, IsHitTestVisible = false };
         private readonly Border _frame = new() { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(3), IsHitTestVisible = false };
         private readonly Border _hiddenLabel, _portraitLabel;
         private readonly Button _check;
@@ -821,7 +930,19 @@ public partial class GalleryView : UserControl
         private Bitmap? _bitmap;
 
         /// <summary>Its picture is not shown yet (the skeleton pulses).</summary>
-        internal bool Waiting => _bitmap is null && !_failed;
+        internal bool Waiting => _bitmap is null && !_failed && _preview.Source is null;
+
+        /// <summary>Tests: the blurred preview is shown (the thumbnail has not come yet).</summary>
+        internal bool PreviewShown => _preview.Source is not null && _bitmap is null;
+
+        /// <summary>The blurred preview, when the picture has one: no skeleton then.</summary>
+        private void ShowPreview()
+        {
+            if (Image is not { } image || _bitmap is not null) return;
+            _preview.Opacity = 1;
+            _preview.Source = PreviewBlur.For(_owner._app.Engine, image);
+            if (_preview.Source is not null) _inner.Background = null;
+        }
 
         /// <summary>No picture will come (no thumbnail, or it could not be decoded): the tile stops "loading".</summary>
         private bool _failed;
@@ -837,6 +958,9 @@ public partial class GalleryView : UserControl
         private bool _wasDownloading;
 
         public bool HasBitmap => _bitmap is not null;
+
+        /// <summary>No picture will come for it (counted as done by the timing line).</summary>
+        internal bool Failed => _failed;
 
         private void ShowPicture()
         {
@@ -865,6 +989,7 @@ public partial class GalleryView : UserControl
             Height = height;
             var inner = _inner = new Grid { ClipToBounds = true, Background = owner.Skeleton };
             _picture.Opacity = 1;
+            inner.Children.Add(_preview);
             inner.Children.Add(_picture);
             _hiddenLabel = Label(T.Get("gal.hidden"));
             _portraitLabel = Label(T.Get("gal.portrait"));
@@ -947,6 +1072,23 @@ public partial class GalleryView : UserControl
             };
             // The rotation's rule: only Phone. 0.3.0: no such rule (the mixes have their own) — the "in a mix" pill is there.
             _portraitLabel.IsVisible = image.Target == ImageTarget.Phone && owner.Local is null;
+            if (image.IsPhoto)
+            {
+                // 0.4.2: a compressed photo says so — bottom left, as the album's pill (never on a file).
+                var compressed = _compressed = new Border
+                {
+                    Name = "CompressedMark", Height = 22, CornerRadius = new CornerRadius(11), Padding = new Thickness(7, 0), Margin = new Thickness(6),
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = owner.Desk,
+                    MaxWidth = Math.Max(0, width - 12), Background = new SolidColorBrush(Color.FromArgb(184, 0x14, 0x12, 0x10)),
+                    Child = new TextBlock { Text = T.Get("gal.compressed"), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White,
+                        VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { LayoutChecks_MayTrim } },
+                };
+                _tileWidth = width;
+                if (owner.Desk) ToolTip.SetTip(compressed, T.Get("gal.compressedTip"));
+                AutomationProperties.SetName(_tile, NextPreview.Caption(image) + ", " + T.Get("gal.compressedTip"));
+                inner.Children.Add(compressed);
+            }
+            ShowPreview();
             Refresh();
         }
 
@@ -959,12 +1101,20 @@ public partial class GalleryView : UserControl
         };
 
         private Border? _inMix;
+        private Border? _compressed;
+        private double _tileWidth;
+
+        /// <summary>The compressed mark takes the tile's width, short of the "in a mix" pill when it shows (bottom right).</summary>
+        private void FitCompressed()
+        {
+            if (_compressed is not null) _compressed.MaxWidth = Math.Max(0, _tileWidth - (InMixShown ? 42 : 12));
+        }
 
         /// <summary>0.3.0: "in a mix" — a 24 pill bottom right (decoration; where exactly is in the "To mix" sheet).</summary>
         private void UpdateInMix(ChannelImage image)
         {
             var on = _owner.InMix?.Invoke(image) == true;
-            if (!on) { if (_inMix is not null) _inMix.IsVisible = false; return; }
+            if (!on) { if (_inMix is not null) _inMix.IsVisible = false; FitCompressed(); return; }
             if (_inMix is null)
             {
                 var icon = new LineIcon { Size = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -976,6 +1126,7 @@ public partial class GalleryView : UserControl
                 _inner.Children.Add(_inMix);
             }
             _inMix.IsVisible = true;
+            FitCompressed();
         }
 
         internal bool InMixShown => _inMix?.IsVisible == true;
@@ -1155,6 +1306,17 @@ public partial class GalleryView : UserControl
             if (_owner._waitUntil is { } w && w > DateTimeOffset.UtcNow) return; // Resume loads it after the pause
             if (_owner._closing.IsCancellationRequested) return;
             if (_failed) { _failed = false; _inner.Background = _owner.Skeleton; } // tried again: it pulses again
+            // 0.4.2: decoded before and kept in memory — at once, no request, no fade.
+            if (ThumbMemory.Take(image.Key) is { } kept)
+            {
+                _bitmap = kept;
+                ShowPicture();
+                _preview.Source = null;
+                _inner.Background = null;
+                _owner.NoteTileShown();
+                return;
+            }
+            ShowPreview();
             _cts = CancellationTokenSource.CreateLinkedTokenSource(_owner._closing.Token);
             _ = LoadAsync(image, _cts);
         }
@@ -1170,24 +1332,29 @@ public partial class GalleryView : UserControl
         {
             try
             {
-                var path = await _owner._app.Engine.GetThumbAsync(image, cts.Token);
+                var path = await PathAsync(image, cts.Token);
                 if (cts.IsCancellationRequested) return;
                 if (path is null) { Fail(); return; }
                 var bmp = await NextPreview.SizedMaker(path, ThumbSide);
                 if (cts.IsCancellationRequested || _cts != cts) { bmp?.Dispose(); return; }
                 if (bmp is null) { Fail(); return; }
                 _bitmap = bmp;
-                // A thumbnail that took longer than 50 ms appears (opacity and scale, 220 ms), in waves of 12.
-                if (Environment.TickCount64 - _attachedAt >= 50 && !Motion.Off)
+                // 0.4.2: over its blurred preview the thumbnail fades in (opacity 0 → 1, 180 ms, CubicEaseOut) — not
+                // when it came within 100 ms or the system has animations off; then the preview goes.
+                if (Environment.TickCount64 - _attachedAt >= 100 && !Motion.Off)
                 {
+                    _picture.Transitions = null;
+                    _picture.RenderTransform = null;
                     _picture.Opacity = 0;
-                    var wait = _owner.NextRevealDelay();
-                    if (wait > TimeSpan.Zero) await Task.Delay(wait);
                     ShowPicture();
-                    Motion.Reveal(_picture, 220);
+                    _picture.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = Motion.Ms(180), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => _picture.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
+                    await Task.Delay(Motion.Ms(200));
+                    if (_bitmap == bmp) _preview.Source = null;
                 }
-                else ShowPicture();
+                else { ShowPicture(); _preview.Source = null; }
                 _inner.Background = null;
+                _owner.NoteTileShown();
             }
             catch (OperationCanceledException) { }
             catch (FloodWaitException ex) { _owner.ShowWait(ex.Seconds); }
@@ -1200,16 +1367,20 @@ public partial class GalleryView : UserControl
             }
         }
 
-        /// <summary>Stops a running load and frees the picture (the tile left the screen).</summary>
+        private Task<string?> PathAsync(ChannelImage image, CancellationToken ct) => _owner.TilePathAsync(image, this, ct);
+
+        /// <summary>Stops a running load and frees the picture (the tile left the screen; 0.4.2: kept in memory).</summary>
         public void Release()
         {
             var cts = _cts;
             _cts = null;
             try { cts?.Cancel(); } catch (ObjectDisposedException) { }
             _picture.Source = null;
-            _bitmap?.Dispose();
+            if (_bitmap is not null && Image is not null) ThumbMemory.Give(Image.Key, _bitmap);
+            else _bitmap?.Dispose();
             _bitmap = null;
             _inner.Background = _owner.Skeleton;
+            _preview.Source = null; // shown again (from the kept ones) when the tile comes back
             _gray?.Dispose();
             _gray = null;
         }
@@ -1472,6 +1643,13 @@ public partial class GalleryView : UserControl
             SetFilter(GalleryFilter.None);
         };
         FilterMore.Click += (_, _) => { _filterPages = 0; Rebuild(); };
+        _photosOn.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
+        {
+            new LineIcon { Data = Geo(HasIcon("Icon.shrink") ? "Icon.shrink" : "Icon.images"), Size = 16, Foreground = Res("OnAccent"), VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = T.Get("chp.onlyPhotosOn"), VerticalAlignment = VerticalAlignment.Center },
+        } };
+        _photosOn.Click += (_, _) => { if (_tab is { } t) _app.Engine.ChoosePhotos(t.Channel, true); };
+        CenterButtons.Children.Add(_photosOn);
     }
 
     /// <summary>Below 720 px "Landscape" / "Portrait" are icons (the text in the tooltip and the accessible name).</summary>
@@ -1854,6 +2032,7 @@ public partial class GalleryView : UserControl
 
     private async Task LoadViewedAsync(ChannelImage image, CancellationToken ct)
     {
+        using var kind = RequestPace.As(RequestKind.Page); // 0.4.2: the screen's
         try
         {
             // The thumbnail first (blurred, stretched) while the original is read or downloaded.

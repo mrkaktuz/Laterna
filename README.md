@@ -5,7 +5,9 @@
 
 Laterna picks up wallpapers from public Telegram channels (a new installation starts with a few, see below; you can change the list)
 and changes your desktop wallpaper on a schedule. It downloads the **original files** the channels post,
-not the compressed previews.
+not the compressed previews. A channel that posts only photos (not files) can be taken too: **Take compressed photos**
+in the channel's ⋮ menu — Laterna turns it on by itself for a channel whose newest posts have no files, and marks such
+pictures "compressed"; a photo beside the file of the same picture is never taken.
 
 **Android: beta. Windows: the new version (0.4) is in testing.** Builds and what changed: [Releases](../../releases).
 
@@ -53,7 +55,8 @@ The next Windows version works like the phone app: mixes and two screens, **Desk
   Laterna switches the background to "Picture" when it sets one, and the desktop card says so (with a button to Windows'
   settings). If you choose another mode in Windows afterwards, Laterna respects it on its schedule; **Next**, **Back** or
   the desktop's menu item switch back to "Picture". The desktop's right-click menu has **Laterna: next wallpaper**
-  (on Windows 11 under **Show more options**, or Shift+F10); a switch in Settings removes it (the key
+  (on Windows 11 in the full menu: Shift + right-click, or Shift+F10; Windows 11's new menu shows only packaged apps'
+  items); a switch in Settings removes it (the key
   `HKEY_CURRENT_USER\Software\Classes\DesktopBackground\Shell\Laterna.Next`) — turn it off before deleting Laterna.
 - **How to fit** (a mix's setting, and **Set as wallpaper**): Fill, Fit, Stretch, Tile, Center, with a preview at your
   main monitor's proportions; the way is applied on **Done** (**Cancel** or Esc keeps the old one).
@@ -64,7 +67,11 @@ The next Windows version works like the phone app: mixes and two screens, **Desk
   from Telegram (not for channels that restrict saving).
 - **The tray menu** drives the desktop: Next, Previous, Pause / Resume, Don't show this one, Refresh channels, Open
   Laterna, Close.
-- **Channels.** `@username` on a channel's page opens the channel in Telegram. An open album has its way back to the
+- **Channels.** A channel's tiles show a blurred preview of each picture at once (also offline) and the thumbnail fades
+  in over it — no grey squares; what is on screen goes to Telegram first. A channel with nothing to show says why (only
+  compressed photos — with the offer to take them — or no pictures at all). Under a filter the end of a channel says
+  "M of N". `@username` on a channel's page opens the channel in Telegram (straight in Telegram Desktop when it is
+  installed). An open album has its way back to the
   channel's posts (←, Esc, the mouse's back button). Banners, separators and other pictures that are not wallpapers
   (very long or tiny ones) are not shown or downloaded. When Telegram asks to wait, the page counts the seconds down and
   carries on by itself (it is not an error).

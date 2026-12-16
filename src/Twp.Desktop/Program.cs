@@ -123,8 +123,9 @@ internal static class Program
             Version = build.Split('+')[0], // without the commit hash
             OpenUrl = uri =>
             {
-                if (uri.Scheme != Uri.UriSchemeHttps) return; // only the fixed https addresses of About
-                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+                if (uri.Scheme != Uri.UriSchemeHttps) return; // only the fixed https addresses of About and t.me
+                var target = TelegramLink.Target(uri, TelegramLink.TelegramInstalled()); // 0.4.2: a channel straight in Telegram
+                Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true });
             },
             ThirdPartyNotices = ThirdPartyNotices.Read,
             Updater = updater,

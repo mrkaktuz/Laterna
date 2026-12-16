@@ -39,6 +39,7 @@ internal sealed class DesktopWindow : Window
             if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return; // "Close" in the tray shuts the app down
             e.Cancel = true; // the app lives in the tray
             Hide();
+            ThumbMemory.Clear(); // 0.4.2: no bitmaps kept while it waits in the tray
         };
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         PointerPressed += (_, e) =>

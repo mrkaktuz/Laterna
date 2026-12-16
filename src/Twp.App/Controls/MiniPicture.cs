@@ -72,6 +72,7 @@ public sealed class MiniPicture : Border
         var width = DecodeAt;
         _ = Task.Run(async () =>
         {
+            using var kind = RequestPace.As(RequestKind.Document); // 0.4.2: the screen's, whatever context posted it
             var file = await engine.GetThumbAsync(image).ConfigureAwait(false);
             if (file is null) return null;
             using var fs = File.OpenRead(file);

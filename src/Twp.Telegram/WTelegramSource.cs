@@ -5,14 +5,23 @@ using WTelegram;
 
 namespace Twp.Telegram;
 
-public sealed partial class WTelegramSource : ITelegramSource
+public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
 {
     private const int PageSize = 100;
 
     private readonly TelegramOptions _options;
     private readonly Stream _sessionStore;
     private readonly Client _client;
-    private readonly SemaphoreSlim _downloads = new(2, 2);
+    /// <summary>Thumbnails' and originals' transfers (0.4.2: their own slots; the request first, then a slot).</summary>
+    private readonly TransferSlots _slots = new(ThumbSlots, 2, DownloadIdleTimeout);
+    /// <summary>
+    /// 0.4.2: the thumbnails' own slots — small files; an original downloaded ahead (up to 100 MB) never holds the tiles
+    /// on screen back.
+    /// </summary>
+    internal const int ThumbSlots = 3;
+    private readonly DocumentBatcher<MessageMedia> _documentBatch;
+    /// <summary>0.4.2: the tiles' documents asked for within this time go as one request.</summary>
+    internal static readonly TimeSpan DocumentGather = TimeSpan.FromMilliseconds(40);
     private readonly Dictionary<long, (Document Doc, long At)> _documents = new(); // At: Environment.TickCount64 (not the wall clock)
     // rc.11: a remembered document's file reference expires after some hours; the night's sync then
     // met FILE_REFERENCE_EXPIRED on every download (one of the library's parallel parts failed unobserved). Older than
@@ -109,6 +118,7 @@ public sealed partial class WTelegramSource : ITelegramSource
     {
         _options = options;
         _sessionStore = sessionStore;
+        _documentBatch = new DocumentBatcher<MessageMedia>(FetchDocumentsAsync, DocumentGather);
         _client = new Client(Config, sessionStore)
         {
             FloodRetryThreshold = options.FloodWaitAutoSeconds,
@@ -207,17 +217,8 @@ public sealed partial class WTelegramSource : ITelegramSource
         var channel = await GetChannelAsync(channelRef.Username, ct);
         if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(channelRef.Username);
         if (channel.photo is not ChatPhoto) return false;
-        await _downloads.WaitAsync(ct);
-        Task? transfer = null;
-        try
-        {
-            var type = await Rpc(() => Started(_client.DownloadProfilePhotoAsync(channel, destination, big: false), t => transfer = t), ct);
-            return type != 0;
-        }
-        finally
-        {
-            ReleaseAfter(transfer);
-        }
+        return await _slots.RunAsync(thumb: false, _ => Task.FromResult(channel), async (c, started) =>
+            await Rpc(() => Started(_client.DownloadProfilePhotoAsync(c, destination, big: false), started), ct) != 0, ct);
     }
 
     private async Task<Channel> GetChannelAsync(string username, CancellationToken ct)
@@ -281,6 +282,7 @@ public sealed partial class WTelegramSource : ITelegramSource
                 {
                     result.Add(img);
                     if (m.media is MessageMediaDocument { document: Document doc } && StrippedThumb.Of(doc) is { } jpeg) inline[img.Key] = jpeg;
+                    else if (m.media is MessageMediaPhoto { photo: Photo photo } && StrippedThumb.Of(photo) is { } pj) inline[img.Key] = pj;
                 }
             }
             offsetId = page.Messages.Min(m => m.ID);
@@ -289,7 +291,9 @@ public sealed partial class WTelegramSource : ITelegramSource
             // A short page is not proof of the channel start (only id 1 or an empty page is).
         }
         // An album may be cut at the page border; the engine spreads captions again over its whole index.
-        return new HistoryScan(AlbumCaptions.Spread(result).OrderByDescending(i => i.MessageId).ToList(), newest, oldest, reachedStart) { Inline = inline };
+        // 0.4.2: a photo beside a file of the same post or album is that file compressed — only the file.
+        var images = TlMapping.WithoutPhotoTwins(result);
+        return new HistoryScan(AlbumCaptions.Spread(images).OrderByDescending(i => i.MessageId).ToList(), newest, oldest, reachedStart) { Inline = inline };
     }
 
     // Note: cancellation only stops waiting (WaitAsync); the library transfer may finish in the background.
@@ -297,17 +301,16 @@ public sealed partial class WTelegramSource : ITelegramSource
     public async Task DownloadAsync(ChannelImage image, Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
     {
         if (image.IsTooLarge) throw new ImageTooLargeException(image);
-        await RequestPace.TurnAsync(ct); // an original counts in the account's pace
-        await _downloads.WaitAsync(ct);
-        Task? transfer = null;
-        try
+        await RequestPace.TurnAsync(RequestPace.KindHere(RequestKind.Page), ct); // an original counts in the account's pace
+        if (image.IsPhoto) { await DownloadPhotoAsync(image, destination, ct, thumb: false); return; }
+        // 0.4.2: the document before the slot — a request waiting for the account's turn never holds a download slot.
+        await _slots.RunAsync(thumb: false, c => GetDocumentAsync(image, refresh: false, c), async (doc, started) =>
         {
-            var doc = await GetDocumentAsync(image, refresh: false, ct);
             // The size in the local index is not trusted: check the document itself.
             if (doc.size is <= 0 or > ChannelImage.MaxDownloadBytes) throw new ImageTooLargeException(image with { Size = doc.size });
             try
             {
-                await DownloadDocumentAsync(doc, destination, progress, ct, t => transfer = t);
+                await DownloadDocumentAsync(doc, destination, progress, ct, started);
             }
             catch (TelegramRequestException ex) when (ex.Error.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal))
             {
@@ -315,66 +318,65 @@ public sealed partial class WTelegramSource : ITelegramSource
                 destination.SetLength(0);
                 doc = await GetDocumentAsync(image, refresh: true, ct);
                 if (doc.size is <= 0 or > ChannelImage.MaxDownloadBytes) throw new ImageTooLargeException(image with { Size = doc.size });
-                await DownloadDocumentAsync(doc, destination, progress, ct, t => transfer = t);
+                await DownloadDocumentAsync(doc, destination, progress, ct, started);
             }
-        }
-        finally
-        {
-            ReleaseAfter(transfer);
-        }
+            return true;
+        }, ct);
     }
 
-    /// <summary>gallery: the document's own thumbnail (≤ 1 MB). Uses the same 2-download limit as originals.</summary>
+    /// <summary>gallery: the document's own thumbnail (≤ 1 MB), in the thumbnails' own slots (0.4.2).</summary>
     public async Task DownloadThumbAsync(ChannelImage image, Stream destination, CancellationToken ct = default)
     {
-        await _downloads.WaitAsync(ct);
-        Task? transfer = null;
-        try
+        if (image.IsPhoto) { await DownloadPhotoAsync(image, destination, ct, thumb: true); return; }
+        // 0.4.2: the document first (asked for with the page's other tiles), then a slot for the transfer only.
+        await _slots.RunAsync(thumb: true, c => GetDocumentAsync(image, refresh: false, c), async (doc, started) =>
         {
-            var doc = await GetDocumentAsync(image, refresh: false, ct);
             var thumb = TlMapping.LargestThumb(doc) ?? throw new ImageGoneException(image);
             try
             {
-                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), t => transfer = t), ct, file: true);
+                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), started), ct, file: true);
             }
             catch (TelegramRequestException ex) when (ex.Error.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal))
             {
                 destination.SetLength(0);
                 doc = await GetDocumentAsync(image, refresh: true, ct);
                 thumb = TlMapping.LargestThumb(doc) ?? throw new ImageGoneException(image);
-                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), t => transfer = t), ct, file: true);
+                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), started), ct, file: true);
             }
-        }
-        finally
+            return true;
+        }, ct);
+    }
+
+    /// <summary>
+    /// 0.4.2: a post's photo — its biggest size (an original's slot), or a smaller one for a tile (a thumbnail's slot);
+    /// an expired file reference is read again once, as for a document.
+    /// </summary>
+    private async Task DownloadPhotoAsync(ChannelImage image, Stream destination, CancellationToken ct, bool thumb)
+    {
+        await _slots.RunAsync(thumb, c => GetPhotoAsync(image, c), async (photo, started) =>
         {
-            ReleaseAfter(transfer);
-        }
+            PhotoSizeBase Size(Photo p) => (thumb ? TlMapping.ThumbSize(p) : TlMapping.LargestSize(p)) ?? throw new ImageGoneException(image);
+            var size = Size(photo);
+            if (!thumb && TlMapping.BytesOf(size) > ChannelImage.MaxDownloadBytes) throw new ImageTooLargeException(image);
+            try
+            {
+                await Rpc(() => Started(_client.DownloadFileAsync(photo, destination, size), started), ct, file: true);
+            }
+            catch (TelegramRequestException ex) when (ex.Error.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal))
+            {
+                destination.SetLength(0);
+                photo = await GetPhotoAsync(image, ct); // the batch asks again (nothing is kept for photos)
+                size = Size(photo);
+                await Rpc(() => Started(_client.DownloadFileAsync(photo, destination, size), started), ct, file: true);
+            }
+            return true;
+        }, ct);
     }
 
     private static Task<T> Started<T>(Task<T> task, Action<Task> started)
     {
         started(task);
         return task;
-    }
-
-    /// <summary>
-    /// Frees a download slot. Cancelling only stops waiting: a library transfer still running keeps its slot until it
-    /// really ends, so there are never more than two transfers at once.
-    /// </summary>
-    private void ReleaseAfter(Task? transfer)
-    {
-        if (transfer is not { IsCompleted: false }) { _downloads.Release(); return; }
-        // At most the idle timeout: a transfer the library never ends (its connection was reset) must not take the
-        // slot for good. Released exactly once, whichever comes first.
-        var released = 0;
-        void Release(bool late)
-        {
-            if (Interlocked.Exchange(ref released, 1) != 0) return;
-            if (late) AppLog.Info("A cancelled transfer did not end in time; its download slot is freed.");
-            try { _downloads.Release(); } catch (ObjectDisposedException) { }
-        }
-        transfer.ContinueWith(_ => Release(late: false), TaskScheduler.Default);
-        Task.Delay(DownloadIdleTimeout).ContinueWith(_ => Release(late: true), TaskScheduler.Default);
     }
 
     private async Task<Document> GetDocumentAsync(ChannelImage image, bool refresh, CancellationToken ct)
@@ -385,13 +387,52 @@ public sealed partial class WTelegramSource : ITelegramSource
         if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(image.Channel);
         lock (_gate)
             if (!refresh && _documents.TryGetValue(image.DocumentId, out var cached) && Environment.TickCount64 - cached.At < (long)DocumentTtl.TotalMilliseconds) return cached.Doc;
-        var res = await Rpc(() => _client.Channels_GetMessages(channel, new InputMessageID { id = image.MessageId }), ct);
-        var doc = res.Messages.OfType<Message>().Where(m => !m.flags.HasFlag(Message.Flags.noforwards)).Select(m => (m.media as MessageMediaDocument)?.document as Document)
-            .FirstOrDefault(d => d?.id == image.DocumentId);
-        if (doc is null) throw new ImageGoneException(image);
-        Remember(doc);
+        // 0.4.2: with the other tiles of the moment, one request for the channel (DocumentBatcher).
+        var media = await _documentBatch.GetAsync(image.Channel, image.MessageId, RequestPace.KindHere(RequestKind.Document), ct);
+        if (media is not MessageMediaDocument { document: Document doc } || doc.id != image.DocumentId) throw new ImageGoneException(image);
         return doc;
     }
+
+    /// <summary>0.4.2: a post's photo (asked for with the other tiles, as documents are).</summary>
+    private async Task<Photo> GetPhotoAsync(ChannelImage image, CancellationToken ct)
+    {
+        var channel = await GetChannelAsync(image.Channel, ct);
+        if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(image.Channel);
+        var media = await _documentBatch.GetAsync(image.Channel, image.MessageId, RequestPace.KindHere(RequestKind.Document), ct);
+        if (media is not MessageMediaPhoto { photo: Photo photo } || -photo.id != image.DocumentId) throw new ImageGoneException(image);
+        return photo;
+    }
+
+    /// <summary>The documents of several posts of a channel in one request (protected posts give none).</summary>
+    private async Task<IReadOnlyDictionary<int, MessageMedia>> FetchDocumentsAsync(string username, IReadOnlyList<int> ids, RequestKind kind, CancellationToken ct)
+    {
+        var channel = await GetChannelAsync(username, ct);
+        if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(username);
+        var res = await Rpc(() => _client.Channels_GetMessages(channel, [.. ids.Select(id => (InputMessage)new InputMessageID { id = id })]), ct, kind: kind);
+        var found = new Dictionary<int, MessageMedia>();
+        var previews = new List<(string, string, byte[])>();
+        foreach (var m in res.Messages.OfType<Message>())
+        {
+            if (m.flags.HasFlag(Message.Flags.noforwards)) continue;
+            if (m.media is MessageMediaDocument { document: Document doc } md)
+            {
+                found[m.id] = md;
+                Remember(doc);
+                if (StrippedThumb.Of(doc) is { } jpeg) previews.Add((username, $"{username.ToLowerInvariant()}/{doc.id}", jpeg));
+            }
+            else if (m.media is MessageMediaPhoto { photo: Photo photo } mp)
+            {
+                found[m.id] = mp;
+                if (StrippedThumb.Of(photo) is { } jpeg) previews.Add((username, $"{username.ToLowerInvariant()}/{-photo.id}", jpeg));
+            }
+        }
+        if (previews.Count > 0) PreviewsSeen?.Invoke(previews); // 0.4.2: an index of 0.4.1 gets its previews this way
+        return found;
+    }
+
+    /// <summary>0.4.2: the inline previews met while asking for the tiles' documents.</summary>
+    public event Action<IReadOnlyList<(string Channel, string Key, byte[] Jpeg)>>? PreviewsSeen;
+
 
     public void MarkConnectionStale() => _broken = true;
 
@@ -502,12 +543,12 @@ public sealed partial class WTelegramSource : ITelegramSource
     /// 0.3.4: a file's transfer runs on another data centre's connection — when it is
     /// cut, only it is tried again; the whole client is not reset (that cut every other transfer too).
     /// </param>
-    private async Task<T> Rpc<T>(Func<Task<T>> call, CancellationToken ct, TimeSpan? timeout = null, bool file = false)
+    private async Task<T> Rpc<T>(Func<Task<T>> call, CancellationToken ct, TimeSpan? timeout = null, bool file = false, RequestKind? kind = null)
     {
         // 0.4.1: the account's one pace (file parts only wait out a FLOOD_WAIT; an original's download is counted once,
         // at its start).
         if (file) await RequestPace.WaitOutFloodAsync(ct);
-        else await RequestPace.TurnAsync(ct);
+        else await RequestPace.TurnAsync(kind ?? RequestPace.KindHere(RequestKind.Page), ct);
         await ConnectAsync(ct);
         Task<T>? task = null;
         try
@@ -581,7 +622,7 @@ public sealed partial class WTelegramSource : ITelegramSource
     {
         _disposed = true;
         await _client.DisposeAsync();
-        _downloads.Dispose();
+        _slots.Dispose();
         _reconnect.Dispose();
     }
 }

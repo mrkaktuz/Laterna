@@ -5,7 +5,8 @@ namespace Twp.Core.Engine;
 
 /// <summary>A page of a channel's images for the gallery, newest first.</summary>
 /// <param name="NextBefore">Message id to ask below for the next page (0 = the end was reached).</param>
-public sealed record GalleryPage(IReadOnlyList<ChannelImage> Images, int NextBefore, bool End);
+/// <param name="PhotosLeftOut">0.4.2: compressed photos of these posts not shown (the channel's photos are off).</param>
+public sealed record GalleryPage(IReadOnlyList<ChannelImage> Images, int NextBefore, bool End, int PhotosLeftOut = 0);
 
 public enum PickResult
 {
@@ -35,8 +36,11 @@ public sealed partial class WallpaperEngine
     public const int GalleryRequestsPerPage = 3;
     /// <summary>A page asks again (up to the request limit) until it has at least this many images.</summary>
     public const int GalleryMinImages = 30;
-    /// <summary>At most this many thumbnail downloads at once.</summary>
-    public const int ThumbParallel = 2;
+    /// <summary>
+    /// At most this many thumbnails asked for at once — 0.4.2: a screen of tiles (was 2), so their documents go to Telegram
+    /// as one request; the source keeps its own few transfer slots.
+    /// </summary>
+    public const int ThumbParallel = 12;
 
     /// <summary>A channel's small profile photo (≈ 160 px JPEG); anything bigger is refused. At most 10 channels: ≤ 2.5 MB.</summary>
     public const long MaxAvatarBytes = 256 * 1024;
@@ -61,7 +65,7 @@ public sealed partial class WallpaperEngine
         lock (_gate) valid = SettingsValidator.Validate(_settings.Settings.WithSource(channel, draft), hasPicked: true, pickedIn: _ => true).Valid;
         if (valid is null) return new HashSet<string>();
         var picked = _picked.Snapshot();
-        return ImageSelector.Select(_index.Images(channel), valid, _blacklist, picked)
+        return ImageSelector.Select(ImagesOf(channel), valid, _blacklist, picked)
             .Where(i => string.Equals(i.Channel, channel, StringComparison.OrdinalIgnoreCase)).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
     }
 
@@ -218,6 +222,8 @@ public sealed partial class WallpaperEngine
     /// </summary>
     public async Task<GalleryPage> LoadGalleryPageAsync(string channel, int beforeMessageId, CancellationToken ct = default)
     {
+        // 0.4.2: the channel's previews read now, off the UI thread — its tiles ask for them as they show.
+        if (beforeMessageId == 0) await Task.Run(() => _previews.Warm(channel), ct).ConfigureAwait(false);
         // What the index holds is served from it — the newest posts since the last sync come with one request on top,
         // and only past the index's oldest post do the pages come from the network again (as before).
         var known = IndexedRange(channel);
@@ -235,20 +241,24 @@ public sealed partial class WallpaperEngine
                 var newer = await source.GetImagesAsync(reference, top.Newest, GalleryPageMessages, 0, ct).ConfigureAwait(false);
                 LearnInline(newer);
                 // Nothing newer, or all of it in one page: the index follows without a gap.
-                if (newer.NewestId == 0 || newer.OldestId <= top.Newest + 1) return FromIndex(channel, top.Newest + 1, top, newer.Images);
+                IReadOnlyList<ChannelImage> fresh = TakesPhotos(channel) ? newer.Images : [.. newer.Images.Where(i => !i.IsPhoto)];
+                if (newer.NewestId == 0 || newer.OldestId <= top.Newest + 1) return FromIndex(channel, top.Newest + 1, top, fresh);
             }
             var images = new List<ChannelImage>();
             var before = beforeMessageId;
+            var photos = TakesPhotos(channel);
+            var leftOut = 0;
             for (var request = 0; request < GalleryRequestsPerPage; request++)
             {
                 var scan = await source.GetImagesAsync(reference, 0, GalleryPageMessages, before, ct).ConfigureAwait(false);
                 LearnInline(scan);
-                images.AddRange(scan.Images);
-                if (scan.ReachedStart || scan.OldestId <= 1) return new GalleryPage(Ordered(images), 0, End: true);
+                leftOut += photos ? 0 : scan.Images.Count(i => i.IsPhoto);
+                images.AddRange(photos ? scan.Images : scan.Images.Where(i => !i.IsPhoto));
+                if (scan.ReachedStart || scan.OldestId <= 1) return new GalleryPage(Ordered(images), 0, End: true, leftOut);
                 before = scan.OldestId;
                 if (images.Count >= GalleryMinImages) break;
             }
-            return new GalleryPage(Ordered(images), before, End: false);
+            return new GalleryPage(Ordered(images), before, End: false, leftOut);
         }
         catch (FloodWaitException ex) { NoteFlood(ex); throw; }
         catch (NotAuthorizedException) { lock (_gate) _authorized = false; Raise(); throw new GalleryUnavailableException("signed out"); }
@@ -272,9 +282,11 @@ public sealed partial class WallpaperEngine
     /// </summary>
     private GalleryPage FromIndex(string channel, int before, (int Newest, int Oldest, bool AtStart, long ChannelId) range, IReadOnlyList<ChannelImage> newer)
     {
-        var images = newer.Concat(_index.Images(channel).Where(i => i.MessageId < before && i.MessageId >= range.Oldest))
+        var images = newer.Concat(ImagesOf(channel).Where(i => i.MessageId < before && i.MessageId >= range.Oldest))
             .OrderByDescending(i => i.MessageId).DistinctBy(i => (i.MessageId, i.DocumentId)).ToList();
-        return range.AtStart ? new GalleryPage(images, 0, End: true) : new GalleryPage(images, range.Oldest, End: false);
+        // 0.4.2: the photos of these posts left out (the channel's photos are off) — the page offers them when nothing else is there.
+        var leftOut = TakesPhotos(channel) ? 0 : _index.Images(channel).Count(i => i.IsPhoto && i.MessageId < before && i.MessageId >= range.Oldest);
+        return range.AtStart ? new GalleryPage(images, 0, End: true, leftOut) : new GalleryPage(images, range.Oldest, End: false, leftOut);
     }
 
     // ---- channel avatars ----------------------------------------------------------------------------------
@@ -440,6 +452,9 @@ public sealed partial class WallpaperEngine
             _thumbGate.Release();
         }
     }
+
+    /// <summary>0.4.2: the thumbnail file when it is in thumbs\ already (no request), else null.</summary>
+    public string? CachedThumb(ChannelImage image) => _thumbs.Has(ThumbOf(image)) ? _thumbs.PathOf(ThumbOf(image)) : null;
 
     /// <summary>Keeps thumbs\ within <see cref="ThumbLimitBytes"/>, oldest first.</summary>
     public void EvictThumbs() => _thumbs.Evict(ThumbLimit, new HashSet<string>(), null);

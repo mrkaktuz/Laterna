@@ -33,6 +33,9 @@ public sealed record ChannelImage(
 
     public bool IsTooLarge => Size <= 0 || Size > MaxDownloadBytes;
 
+    /// <summary>0.4.2: a post's photo — Telegram's compressed picture, not a file (its id is negative; see the mapping).</summary>
+    public bool IsPhoto => DocumentId < 0;
+
     public ImageTarget Target => ImageClassifier.IsWallpaper(Width, Height, SizeIsExact) ? ImageClassifier.Classify(Width, Height, Caption) : ImageTarget.NotWallpaper;
 
     /// <summary>

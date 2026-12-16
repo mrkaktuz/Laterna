@@ -34,6 +34,10 @@ public static class StrippedThumb
         0xFA, 0xFF, 0xDA, 0x00, 0x0C, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3F, 0x00,
     ];
 
+    /// <summary>0.4.2: the JPEG of a photo's stripped thumbnail, or null when it has none.</summary>
+    public static byte[]? Of(Photo photo) =>
+        photo.sizes?.OfType<PhotoStrippedSize>().FirstOrDefault() is { bytes: { } bytes } ? Expand(bytes) : null;
+
     /// <summary>The JPEG of a document's stripped thumbnail, or null when it has none (or of another format).</summary>
     public static byte[]? Of(Document doc) =>
         doc.thumbs?.OfType<PhotoStrippedSize>().FirstOrDefault() is { bytes: { } bytes } ? Expand(bytes) : null;

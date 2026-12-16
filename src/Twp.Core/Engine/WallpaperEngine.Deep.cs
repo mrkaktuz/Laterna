@@ -46,8 +46,9 @@ public sealed partial class WallpaperEngine
     public Task DeepTask { get { lock (_gate) return _deepTask; } }
 
     /// <summary>Whether the channel's deep index is complete: enough pictures, its start, or the post ceiling.</summary>
-    private static bool DeepDone(ChannelIndex idx) =>
-        idx.ReachedStart || idx.OldestScannedId <= 1 || idx.Images.Count >= DeepIndexImages
+    private bool DeepDone(ChannelIndex idx) =>
+        // 0.4.2: the pictures the channel gives (its photos only when they are taken), so photos never push files out.
+        idx.ReachedStart || idx.OldestScannedId <= 1 || ImagesOf(idx.Channel).Count >= DeepIndexImages
         || idx.NewestScannedId - idx.OldestScannedId + 1 >= DeepIndexPosts;
 
     /// <summary>
@@ -64,7 +65,7 @@ public sealed partial class WallpaperEngine
         }
         var idx = _index.Existing(channel);
         if (idx is null || idx.NewestScannedId == 0) return idx is { ReachedStart: true } ? null : 0; // not read yet (an empty channel: nothing to index)
-        return DeepDone(idx) ? null : idx.Images.Count;
+        return DeepDone(idx) ? null : ImagesOf(channel).Count;
     }
 
     /// <summary>
@@ -126,6 +127,7 @@ public sealed partial class WallpaperEngine
 
     private async Task RunDeepAsync(ITelegramSource source, CancellationToken ct)
     {
+        using var kind = RequestPace.As(RequestKind.Index); // 0.4.2: behind what is on screen
         var pages = 0;
         try
         {
@@ -234,6 +236,9 @@ public sealed partial class WallpaperEngine
         ct.ThrowIfCancellationRequested();
         lock (_gate) return _floodUntil is not { } f || f <= _clock.UtcNow;
     }
+
+    /// <summary>Tests: the index on disk now.</summary>
+    internal void SaveIndexForTests() => SaveIndexQuietly();
 
     private void SaveIndexQuietly()
     {

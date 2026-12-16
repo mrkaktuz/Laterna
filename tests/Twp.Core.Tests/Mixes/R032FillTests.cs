@@ -57,6 +57,29 @@ public class R032FillTests
         Assert.Equal(FillState.Done, f.Engine.Fill.State);
     }
 
+    [Fact] // 0.4.2: a mixed channel, photos off — every third post a photo: still 500 files, and no untaken photo older than them
+    public async Task UntakenPhotosNeitherStopTheIndexNorStayBehindIt()
+    {
+        static ChannelImage Post(int i) => i % 3 == 0
+            ? MultiTelegram.Img("mixed_pics", i) with { Width = 1080, Height = 1920, DocumentId = -(900_000 + i), MimeType = "image/jpeg", FileName = "" }
+            : MultiTelegram.Img("mixed_pics", i) with { Width = 1080, Height = 1920 };
+        var (f, t, _, _) = Phone(t =>
+        {
+            t.Post("mixed_pics", Enumerable.Range(1, 1500).Select(Post).ToArray());
+            foreach (var i in Enumerable.Range(1, 1500)) t.Channels["mixed_pics"].Messages.Add(i);
+        }, ["mixed_pics"]);
+        await using var _f = f;
+        await Run(f, t);
+        Assert.False(f.Engine.TakesPhotos("mixed_pics"));
+        var known = f.Engine.KnownImages("mixed_pics");
+        Assert.Equal(WallpaperEngine.ChannelPictures, known.Count);
+        Assert.DoesNotContain(known, i => i.IsPhoto);
+        f.Engine.SaveIndexForTests();
+        var raw = ImageIndex.Load(f.Paths.IndexFile).Images("mixed_pics");
+        Assert.DoesNotContain(raw, i => i.IsPhoto && i.MessageId < known.Min(k => k.MessageId));
+        Assert.Contains(raw, i => i.IsPhoto);                                                // the newer ones stay: on at once when chosen
+    }
+
     [Fact] // A channel is used once its first 50 are here (all of them when it has fewer)
     public async Task AChannelIsUsedOnceItsFirstFiftyAreHere()
     {

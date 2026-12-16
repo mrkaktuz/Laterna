@@ -109,6 +109,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         _cache = new ImageCache(paths.CacheDir, external: paths.CacheMoved);
         _picked = PickedImages.Load(paths.SelectionFile);
         _thumbs = new ImageCache(paths.ThumbsDir);
+        _previews = new PreviewStore(paths.PreviewsDir);
+        _photoChoices = new PhotoChoices(paths.PhotosFile);
         _avatars = new ImageCache(paths.AvatarsDir);
         _rotation = new RotationQueue(random);
         _pausedFile = paths.PausedFile;
@@ -245,6 +247,11 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         lock (_gate)
         {
             if (_disposed) return;
+            if (!ReferenceEquals(source, _source))
+            {
+                if (_source is IPreviewSource before) before.PreviewsSeen -= KeepPreviews;
+                if (source is IPreviewSource after) after.PreviewsSeen += KeepPreviews;
+            }
             _source = source;
             _authorized = source is not null;
             _protected = _notFound = false;
@@ -524,7 +531,89 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     public Func<string, IReadOnlyList<ChannelImage>, bool>? NeedsOlderPosts { get; set; }
 
     /// <summary>0.3.0: the posts known of a channel (its index), newest first.</summary>
-    public IReadOnlyList<ChannelImage> KnownImages(string channel) => _index.Images(channel);
+    public IReadOnlyList<ChannelImage> KnownImages(string channel) => ImagesOf(channel);
+
+    // ---- 0.4.2: compressed photos ------------------------------------------------------------------------------
+
+    private readonly PhotoChoices _photoChoices;
+
+    /// <summary>
+    /// A channel's pictures as the app uses them: its files, and its compressed photos only when they are taken
+    /// (<see cref="TakesPhotos"/>) — with photos off a channel gives exactly what 0.4.1 gave.
+    /// </summary>
+    private IReadOnlyList<ChannelImage> ImagesOf(string channel)
+    {
+        var all = _index.Images(channel);
+        return all.Any(i => i.IsPhoto) && !_photoChoices.Takes(channel) ? [.. all.Where(i => !i.IsPhoto)] : all;
+    }
+
+    /// <summary>The compressed photos of this channel are taken (the person's choice, else Laterna's).</summary>
+    public bool TakesPhotos(string channel) => _photoChoices.Takes(channel);
+
+    /// <summary>The channel's photo choice: the person's (null — untouched), Laterna's own, and whether it looked.</summary>
+    public PhotoChoices.Entry PhotosOf(string channel) => _photoChoices.Of(channel);
+
+    /// <summary>The person turned «Брати стиснені фото» on or off: everything that lists pictures follows at once.</summary>
+    public void ChoosePhotos(string channel, bool on)
+    {
+        _photoChoices.Choose(channel, on);
+        AppLog.Info($"Compressed photos of a channel {(on ? "on" : "off")} (the person's choice).");
+        AfterPhotosChanged(channel);
+    }
+
+    /// <summary>«Почати з нуля»: the photo choices go — the person's and Laterna's (it looks at each channel again).</summary>
+    public void ClearPhotoChoices()
+    {
+        var had = _photoChoices.Clear();
+        if (had.Count == 0) return;
+        AppLog.Info("Compressed photo choices cleared (started over).");
+        AfterPhotosChanged();
+        using var unmarked = RequestPace.Unmarked(); // the handlers ask as the screen, not as this work
+        foreach (var c in had) PhotosChanged?.Invoke(c);
+    }
+
+    /// <summary>Raised when a channel's photos are taken or not any more (the pages list again).</summary>
+    public event Action<string>? PhotosChanged;
+
+    private void AfterPhotosChanged(string? channel = null)
+    {
+        RebuildRotation();
+        FillChanged();
+        Raise();
+        using var unmarked = RequestPace.Unmarked(); // the pages ask again as the screen, not as the sync that decided
+        if (channel is not null) PhotosChanged?.Invoke(channel);
+    }
+
+    /// <summary>
+    /// Laterna looks once at a channel the person has not decided about: its newest posts (the index's newest page when
+    /// the channel was just read from the start; else one request of its own, in the background's share of the pace).
+    /// No files and some photos → photos on, said on the channel's page.
+    /// </summary>
+    private async Task CheckPhotosAsync(ITelegramSource source, ChannelRef channel, bool readFromStart, CancellationToken ct)
+    {
+        if (_photoChoices.Of(channel.Username) is { Checked: true } or { Chosen: not null }) return;
+        IReadOnlyList<ChannelImage> newest;
+        if (readFromStart)
+        {
+            var all = _index.Images(channel.Username);
+            var top = all.Count == 0 ? 0 : all.Max(i => i.MessageId);
+            newest = [.. all.Where(i => i.MessageId > top - CheckPosts)];
+        }
+        else
+        {
+            using var kind = RequestPace.As(RequestKind.Analysis);
+            newest = (await source.GetImagesAsync(channel, 0, CheckPosts, 0, ct).ConfigureAwait(false)).Images;
+        }
+        var on = _photoChoices.Decide(channel.Username, newest.Count(i => !i.IsPhoto), newest.Count(i => i.IsPhoto));
+        if (on)
+        {
+            AppLog.Info("A channel with only compressed photos in its newest posts: its photos are taken (Laterna's choice).");
+            AfterPhotosChanged(channel.Username);
+        }
+    }
+
+    /// <summary>The newest posts Laterna looks at to decide about a channel's photos (one page).</summary>
+    public const int CheckPosts = 100;
 
     /// <summary>0.3.0: hidden everywhere ("Don't show again").</summary>
     public bool IsHiddenKey(string key) => _blacklist.Contains(key);
@@ -570,12 +659,47 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// <summary>Tests: runs for the mixes' downloads only (no scan).</summary>
     internal int LightRuns;
 
+    private readonly PreviewStore _previews;
+
+    /// <summary>0.4.2: Telegram's tiny inline preview of a picture (a JPEG of ~1 KB) if it came with a page; null otherwise.</summary>
+    public byte[]? PreviewOf(ChannelImage image) => _previews.Of(image);
+
+    /// <summary>0.4.2: previews that came with other answers (the tiles' documents asked for together).</summary>
+    public void KeepPreviews(IEnumerable<(string Channel, string Key, byte[] Jpeg)> previews)
+    {
+        try { _previews.Add(previews); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Previews not kept ({ex.GetType().Name})."); return; }
+        SavePreviewsSoon(); // not on the tiles' way: their documents are handed out first
+    }
+
+    private int _previewSaveSoon;
+
+    /// <summary>Writes the previews a moment later, once for everything that came meanwhile.</summary>
+    private void SavePreviewsSoon()
+    {
+        if (Interlocked.Exchange(ref _previewSaveSoon, 1) == 1) return;
+        _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ =>
+        {
+            Volatile.Write(ref _previewSaveSoon, 0);
+            try { _previews.Save(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Previews not saved ({ex.GetType().Name})."); }
+        }, TaskScheduler.Default);
+    }
+
     /// <summary>Tests: labels learned from inline thumbnails.</summary>
     internal int InlineLabels;
 
     private void LearnInline(HistoryScan scan)
     {
-        if (ClassifyInline is not { } classify || scan.Inline is not { Count: > 0 } inline) return;
+        if (scan.Inline is not { Count: > 0 } inline) return;
+        // 0.4.2: kept for the tiles (a blurred preview at once).
+        try
+        {
+            _previews.Add(scan.Images.Where(i => inline.ContainsKey(i.Key)).Select(i => (i, inline[i.Key])));
+            _previews.Save();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Previews not kept ({ex.GetType().Name})."); }
+        if (ClassifyInline is not { } classify) return;
         foreach (var image in scan.Images)
         {
             if (!inline.TryGetValue(image.Key, out var jpeg) || _colors.Of(image.CacheFileName) is not null) continue;
@@ -757,7 +881,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (AutoSyncAllowed()) _ = StartSync(force: true);
         }
         Raise();
-        SettingsApplied?.Invoke(valid.Settings);
+        using (RequestPace.Unmarked()) SettingsApplied?.Invoke(valid.Settings);
         return [];
     }
 
@@ -814,6 +938,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
 
     private async Task RunSyncAsync(ITelegramSource source, CancellationToken ct)
     {
+        using var kind = RequestPace.As(RequestKind.Ahead); // 0.4.2: behind what is on screen
         Raise();
         ValidSettings valid;
         lock (_gate) valid = _settings;
@@ -900,6 +1025,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 .Select(i => i.CacheFileName).ToHashSet(StringComparer.Ordinal));
             // 0.3.1: the index of a channel removed from the list goes too (its captions are not kept for nothing).
             if (_index.Keep(valid.Settings.AllChannels) > 0) _index.Save();
+            // 0.4.2: the previews and the photo choices of a channel removed go too.
+            _previews.Keep(valid.Settings.AllChannels);
+            _photoChoices.Keep(valid.Settings.AllChannels);
             // 0.3.2: every channel keeps its newest ChannelPictures (an index of 0.3.1 had up to 1000).
             TrimAll();
             FillChanged();
@@ -907,7 +1035,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             Dictionary<string, int> fresh;
             lock (_gate) fresh = new(_newThisSync, StringComparer.OrdinalIgnoreCase);
             if (fresh.Count > 0)
-                try { NewPictures?.Invoke(fresh); }
+                try { using (RequestPace.Unmarked()) NewPictures?.Invoke(fresh); }
                 catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"New pictures not announced ({ex.GetType().Name})."); }
         }
         catch (FloodWaitException ex)
@@ -972,15 +1100,23 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         var known = _index.For(channel.Username);
         _index.SetTitle(channel.Username, ChannelTitle.Clean(channel.Title));
         _index.SetPhoto(channel.Username, channel.PhotoId); // the gallery's avatar version, learned without another request
+        var fromStart = known.NewestScannedId == 0;
         if (known.ChannelId != channel.Id)
         {
             if (known.ChannelId != 0 || known.NewestScannedId != 0)
                 AppLog.Warn($"@{channel.Username} now belongs to another channel (or the index has no id); its index is reset.");
             _index.Reset(channel.Username, channel.Id);
             lock (_gate) _readyChannels.Remove(channel.Username);
+            fromStart = true;
         }
         await ScanAsync(source, channel, valid, ct);
         _index.Save();
+        // 0.4.2: once a channel — whether it posts only compressed photos (a failure here does not fail the sync).
+        try { await CheckPhotosAsync(source, channel, fromStart, ct); }
+        catch (Exception ex) when (ex is not (OperationCanceledException or FloodWaitException or OutOfMemoryException))
+        {
+            AppLog.Warn($"Channel's photos not checked ({ex.GetType().Name}); again with the next sync.");
+        }
     }
 
     /// <summary>A channel's own backoff (the error steps); "Update now" and a settings change retry at once.</summary>
@@ -1065,10 +1201,11 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
 
     // 0.3.2: a phone keeps a channel's newest ChannelPictures — never reads older ones only to trim them again.
     private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => Wanted is not null && NeedsOlderPosts is { } needs
-        ? idx.Images.Count < ChannelPictures && needs(idx.Channel, idx.Images)
+        // 0.4.2: the pictures the channel gives (photos only when taken) — untaken photos never stop the index early.
+        ? ImagesOf(idx.Channel) is var given && given.Count < ChannelPictures && needs(idx.Channel, given)
         : valid.RuleOf(idx.Channel).Rule is var rule ? rule.Mode switch
     {
-        SourceMode.Latest => ImageSelector.Select(idx.Images, valid, _blacklist).Count < rule.LatestCount,
+        SourceMode.Latest => ImageSelector.Select(ImagesOf(idx.Channel), valid, _blacklist).Count < rule.LatestCount,
         SourceMode.Keywords => idx.NewestScannedId - idx.OldestScannedId < KeywordScanLimit,
         _ => false,
     } : false;
@@ -1269,7 +1406,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     /// <summary>A file is in the cache: the screens hear of it (their first picture), the pages follow.</summary>
     private void AfterDownload(ChannelImage image)
     {
-        try { Downloaded?.Invoke(image); }
+        try { using (RequestPace.Unmarked()) Downloaded?.Invoke(image); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"A download's listener failed ({ex.GetType().Name})."); }
         Raise();
     }
@@ -1289,7 +1426,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         ValidSettings valid;
         lock (_gate) valid = _settings;
         // 0.3.0 (a phone): what the screens' mixes and their pictures want, instead of the settings' one rotation.
-        var selection = Wanted is { } wanted ? wanted() : ImageSelector.Select(valid.Settings.AllChannels.SelectMany(_index.Images), valid, _blacklist, _picked.Snapshot());
+        var selection = Wanted is { } wanted ? wanted() : ImageSelector.Select(valid.Settings.AllChannels.SelectMany(ImagesOf), valid, _blacklist, _picked.Snapshot());
         var available = selection.Where(_cache.Has).ToDictionary(i => i.Key, StringComparer.Ordinal);
         // rc.10: every channel gives nothing by its own settings ("Selected" with no tick, "By word" with no words) —
         // the mix is empty and nothing changes; not the case below of "nothing found / not downloaded yet".
@@ -1818,6 +1955,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         var handler = StatusChanged;
         if (handler is null) return;
         var status = Status;
+        // 0.4.2: raised inside the sync or the downloads ahead — what the handlers start (a page asked again after the
+        // network came back) is the screen's, never the background's (the UI's dispatcher keeps this context).
+        using var unmarked = RequestPace.Unmarked();
         try { handler(status); }
         catch (Exception ex) { AppLog.Error("Status handler failed", ex); }
     }
@@ -1851,6 +1991,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         try { await SyncTask; } catch (OperationCanceledException) { }
         try { await DeepTask; } catch (Exception) { }
         try { await MasterTask; } catch (Exception) { }
+        try { _previews.Save(); } catch (Exception ex) when (ex is not OutOfMemoryException) { } // what came last (a save was due)
         try { await _authCheck; } catch (Exception) { }
         lock (_gate) _authCts?.Dispose();
         lock (_gate) _syncCts?.Dispose();

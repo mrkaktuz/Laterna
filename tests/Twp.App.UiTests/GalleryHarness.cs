@@ -23,6 +23,14 @@ internal sealed class GalleryTelegram : ITelegramSource
         public bool AllLandscape;
         /// <summary>rc.12: no post has a caption.</summary>
         public bool NoCaptions;
+        /// <summary>0.4.2: these posts are strips (1280×120 — separators, banners), not wallpapers.</summary>
+        public HashSet<int> Strips = [];
+        /// <summary>0.4.2: the inline previews are Telegram-sized (40×25), so the tiles can show them blurred.</summary>
+        public bool TinyPreviews;
+        /// <summary>0.4.2: these posts are compressed photos (1280×1707), not files.</summary>
+        public HashSet<int> Photos = [];
+        /// <summary>0.4.2: posts above this id are text only (no picture).</summary>
+        public int TextAbove = int.MaxValue;
     }
 
     public int PhotoDownloads;
@@ -30,6 +38,10 @@ internal sealed class GalleryTelegram : ITelegramSource
     public readonly Dictionary<string, Chan> Channels = new(StringComparer.OrdinalIgnoreCase);
     public readonly List<(string Channel, int Before)> Pages = [];
     public int Thumbs;
+    /// <summary>The pictures whose thumbnails were asked for.</summary>
+    public readonly List<string> ThumbKeys = [];
+    /// <summary>The same, as they reach the source (before <see cref="HoldThumbs"/>).</summary>
+    public readonly List<string> ThumbsAsked = [];
     public Exception? PageError;
     /// <summary>Thrown by the next page request only (then the pages come).</summary>
     public Exception? PageErrorOnce;
@@ -43,6 +55,32 @@ internal sealed class GalleryTelegram : ITelegramSource
     public readonly HashSet<(string Channel, int Id)> Mono = [];
 
     private bool IsMono(ChannelImage i) => Mono.Contains((i.Channel.ToLowerInvariant(), i.MessageId));
+
+    /// <summary>0.4.2: a 40×25 PNG — the size of Telegram's inline previews.</summary>
+    private static byte[] Tiny
+    {
+        get
+        {
+            if (_tiny is not null) return _tiny;
+            using var bmp = new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(40, 25), new Avalonia.Vector(96, 96),
+                Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+            using (var fb = bmp.Lock())
+            {
+                var row = new int[40];
+                for (var y = 0; y < 25; y++)
+                {
+                    for (var x = 0; x < 40; x++) row[x] = unchecked((int)(0xFF000000 | (uint)(x * 6) << 16 | 0x8040));
+                    System.Runtime.InteropServices.Marshal.Copy(row, 0, fb.Address + y * fb.RowBytes, 40);
+                }
+            }
+            using var ms = new MemoryStream();
+#pragma warning disable CS0618 // fine for a test image
+            bmp.Save(ms);
+#pragma warning restore CS0618
+            return _tiny = ms.ToArray();
+        }
+    }
+    private static byte[]? _tiny;
 
     /// <summary>A 320×200 PNG; call once on the session's thread before use.</summary>
     public static void MakeImage()
@@ -116,10 +154,14 @@ internal sealed class GalleryTelegram : ITelegramSource
         var top = beforeMessageId == 0 ? c.Count : beforeMessageId - 1;
         var ids = Enumerable.Range(1, Math.Max(0, top)).Reverse().Where(i => i > afterMessageId).Take(maxMessages).ToList();
         var images = ids.Select(i => Img(channel.Username, i)).Select(i => c.AllLandscape && i.Height > i.Width ? i with { Width = 1920, Height = 1080 } : i)
-            .Select(i => c.NoCaptions ? i with { Caption = "" } : i).ToList();
+            .Select(i => c.NoCaptions ? i with { Caption = "" } : i)
+            .Select(i => c.Strips.Contains(i.MessageId) ? i with { Width = 1280, Height = 120, SizeIsExact = true } : i)
+            .Select(i => c.Photos.Contains(i.MessageId) ? i with { DocumentId = -i.DocumentId - 1, MimeType = "image/jpeg", FileName = "", Width = c.AllLandscape ? 1707 : 1280, Height = c.AllLandscape ? 1280 : 1707, SizeIsExact = true } : i)
+            .Where(i => i.MessageId <= c.TextAbove)
+            .ToList();
         var reachedStart = ids.Count == 0 || ids.Min() == 1;
         // 0.3.0: every post has its inline thumbnail (the test image itself stands for it).
-        var inline = images.ToDictionary(i => i.Key, i => IsMono(i) ? _grey! : _png!);
+        var inline = images.ToDictionary(i => i.Key, i => c.TinyPreviews ? Tiny : IsMono(i) ? _grey! : _png!);
         return new HistoryScan(images, ids.Count == 0 ? 0 : ids.Max(), ids.Count == 0 ? 0 : ids.Min(), reachedStart) { Inline = inline };
     }
 
@@ -132,9 +174,15 @@ internal sealed class GalleryTelegram : ITelegramSource
         progress?.Report(_png!.Length);
     }
 
+    /// <summary>0.4.2: thumbnails wait for this (the tiles show their previews meanwhile).</summary>
+    public TaskCompletionSource? HoldThumbs;
+
     public async Task DownloadThumbAsync(ChannelImage image, Stream destination, CancellationToken ct = default)
     {
+        lock (ThumbsAsked) ThumbsAsked.Add(image.Key);
+        if (HoldThumbs is { } hold) await hold.Task.WaitAsync(ct);
         Interlocked.Increment(ref Thumbs);
+        lock (ThumbKeys) ThumbKeys.Add(image.Key);
         await destination.WriteAsync(_png!, ct);
     }
 

@@ -247,16 +247,23 @@
     <!-- 4. The grid of thumbnails (rows are virtualized) and the centred states -->
     <Grid Grid.Row="3">
       <ListBox x:Name="Rows" Background="Transparent" Padding="16,0,8,8" SelectionMode="Single"
-               ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <!-- 0.4.2: half a screen of rows above and below is made ahead (their thumbnails come after the visible ones) -->
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel CacheLength="0.5" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+      </ListBox>
       <StackPanel x:Name="CenterState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="24" IsVisible="False">
         <c:LineIcon x:Name="CenterIcon" Size="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
         <TextBlock x:Name="CenterText" FontSize="18" LineHeight="24" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" />
-        <!-- nothing loaded matches the filters -->
+        <TextBlock x:Name="CenterEnd" Classes="small muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="False" />
+        <!-- nothing loaded matches the filters; 0.4.2: the offer to take a channel's photos (the text above, the action under it) -->
         <StackPanel x:Name="CenterButtons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" IsVisible="False">
           <Button x:Name="FilterReset" />
           <Button x:Name="FilterMore" Classes="primary" />
         </StackPanel>
-        <TextBlock x:Name="CenterEnd" Classes="small muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="False" />
       </StackPanel>
     </Grid>
 

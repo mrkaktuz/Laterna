@@ -38,11 +38,11 @@ public sealed partial class WallpaperEngine
     public bool HasNoCaptions(IEnumerable<string> channels)
     {
         var names = channels.ToList();
-        return names.Count > 0 && names.Any(c => _index.Images(c).Count > 0) && names.All(c => WordsOf(c).Count == 0);
+        return names.Count > 0 && names.Any(c => ImagesOf(c).Count > 0) && names.All(c => WordsOf(c).Count == 0);
     }
 
     /// <summary>0.3.1 («слова ще збираються»): no channel's index has a post yet.</summary>
-    public bool WordsPending(IEnumerable<string> channels) => channels.All(c => _index.Images(c).Count == 0 && _index.Existing(c) is not { ReachedStart: true });
+    public bool WordsPending(IEnumerable<string> channels) => channels.All(c => ImagesOf(c).Count == 0 && _index.Existing(c) is not { ReachedStart: true });
 
     private static IReadOnlyList<WordHint> Hints(IReadOnlyList<WordHint> all, string? prefix, IReadOnlyCollection<string> taken, int max)
     {
@@ -59,7 +59,7 @@ public sealed partial class WallpaperEngine
     }
 
     /// <summary>rc.12: the channel's index is read and none of its posts has a word in its caption.</summary>
-    public bool HasNoCaptions(string channel) => _index.Images(channel).Count > 0 && WordsOf(channel).Count == 0;
+    public bool HasNoCaptions(string channel) => ImagesOf(channel).Count > 0 && WordsOf(channel).Count == 0;
 
     private static string Bare(WordHint w) => w.IsTag ? w.Text[1..] : w.Text;
 
@@ -74,7 +74,7 @@ public sealed partial class WallpaperEngine
 
     private IReadOnlyList<WordHint> WordsOfCore(string channel)
     {
-        var images = _index.Images(channel);
+        var images = ImagesOf(channel);
         var version = images.Count == 0 ? 0 : HashCode.Combine(images.Count, images[0].MessageId, images[^1].MessageId);
         lock (_wordsGate) if (_words.TryGetValue(channel, out var known) && known.Version == version) return known.Words;
         var words = new Dictionary<string, int>(StringComparer.Ordinal);

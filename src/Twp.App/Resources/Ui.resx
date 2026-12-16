@@ -123,10 +123,18 @@
   <data name="chp_mode_word" xml:space="preserve"><value>By word</value></data>
   <data name="chp_newCount" xml:space="preserve"><value>newest</value></data>
   <data name="chp_noCaptions" xml:space="preserve"><value>Posts in this channel have no captions — I can’t find anything by word.</value></data>
+  <data name="chp_noPicsB" xml:space="preserve"><value>The channel’s latest posts have no pictures — only text or other things.</value></data>
+  <data name="chp_noPicsT" xml:space="preserve"><value>@{channel} has no pictures</value></data>
   <data name="chp_noWalls" xml:space="preserve"><value>@{channel} has nothing fit for wallpaper yet — only banners and small pictures.</value></data>
   <data name="chp_notFoundBody" xml:space="preserve"><value>Channel not found: it was deleted, renamed or made private. No new pictures will come from it.</value></data>
   <data name="chp_offHelp" xml:space="preserve"><value>The channel is off: I don’t update it or take anything from it. Your choice is kept.</value></data>
   <data name="chp_on" xml:space="preserve"><value>Take from this channel</value></data>
+  <data name="chp_onlyPhotosB" xml:space="preserve"><value>Laterna takes originals — pictures the channel sends as files. There are none here. You can take photos too, but Telegram compresses them.</value></data>
+  <data name="chp_onlyPhotosOn" xml:space="preserve"><value>Take compressed photos</value></data>
+  <data name="chp_onlyPhotosT" xml:space="preserve"><value>@{channel} has only compressed photos</value></data>
+  <data name="chp_photos" xml:space="preserve"><value>Take compressed photos</value></data>
+  <data name="chp_photosAuto" xml:space="preserve"><value>Turned on by Laterna: the channel’s latest posts have photos but no files. You can turn it off anytime.</value></data>
+  <data name="chp_photosHelp" xml:space="preserve"><value>Photos the channel posted as photos, not files. Telegram compresses them — on a big screen it can show.</value></data>
   <data name="chp_pickedHelp" xml:space="preserve"><value>Tick pictures below — I take only those.</value></data>
   <data name="chp_pickedNone" xml:space="preserve"><value>Tick at least one picture or choose another mode.</value></data>
   <data name="chp_pickedPending" xml:space="preserve"><value>{m} selected, {n} not downloaded yet</value></data>
@@ -247,6 +255,8 @@
   <data name="fl_total" xml:space="preserve"><value>Channels ready: {k} of {m} · {size}</value></data>
   <data name="flt_orientName" xml:space="preserve"><value>Orientation: {value}</value></data>
   <data name="flt_viewName" xml:space="preserve"><value>View: {value}</value></data>
+  <data name="gal_compressed" xml:space="preserve"><value>compressed</value></data>
+  <data name="gal_compressedTip" xml:space="preserve"><value>Compressed photo: the channel posted it as a photo, not a file, so there’s no original</value></data>
   <data name="gal_confirmInvert" xml:space="preserve"><value>Invert the selection?</value></data>
   <data name="gal_confirmInvertBody" xml:space="preserve"><value>This clears {n} and ticks {m}. You can only undo it one by one.</value></data>
   <data name="gal_confirmNone" xml:space="preserve"><value>Clear the ticks in this tab?</value></data>
@@ -261,6 +271,14 @@
   <data name="gal_end_few" xml:space="preserve"><value>That’s all: {n} images in @{channel}</value></data>
   <data name="gal_end_many" xml:space="preserve"><value>That’s all: {n} images in @{channel}</value></data>
   <data name="gal_end_other" xml:space="preserve"><value>That’s all: {n} images in @{channel}</value></data>
+  <data name="gal_endNone_one" xml:space="preserve"><value>Nothing matches the filter — @{channel} has {n} image in total</value></data>
+  <data name="gal_endNone_few" xml:space="preserve"><value>Nothing matches the filter — @{channel} has {n} images in total</value></data>
+  <data name="gal_endNone_many" xml:space="preserve"><value>Nothing matches the filter — @{channel} has {n} images in total</value></data>
+  <data name="gal_endNone_other" xml:space="preserve"><value>Nothing matches the filter — @{channel} has {n} images in total</value></data>
+  <data name="gal_endOf_one" xml:space="preserve"><value>That’s all: {m} of {n} image in @{channel}</value></data>
+  <data name="gal_endOf_few" xml:space="preserve"><value>That’s all: {m} of {n} images in @{channel}</value></data>
+  <data name="gal_endOf_many" xml:space="preserve"><value>That’s all: {m} of {n} images in @{channel}</value></data>
+  <data name="gal_endOf_other" xml:space="preserve"><value>That’s all: {m} of {n} images in @{channel}</value></data>
   <data name="gal_err" xml:space="preserve"><value>Couldn’t load the images.</value></data>
   <data name="gal_f_all" xml:space="preserve"><value>All</value></data>
   <data name="gal_f_land" xml:space="preserve"><value>Landscape</value></data>
@@ -1012,6 +1030,7 @@
   <data name="upd_ready" xml:space="preserve"><value>Version {version} will be installed on the next start.</value></data>
   <data name="upd_releasePage" xml:space="preserve"><value>Release page</value></data>
   <data name="upd_test" xml:space="preserve"><value>Test build — I don’t check for updates.</value></data>
+  <data name="view_compressed" xml:space="preserve"><value>Compressed photo</value></data>
   <data name="view_hint" xml:space="preserve"><value>Just browsing: your screen won’t change until you tap “Set”</value></data>
   <data name="view_more" xml:space="preserve"><value>More</value></data>
   <data name="view_nextName" xml:space="preserve"><value>Next picture</value></data>

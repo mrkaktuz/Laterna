@@ -73,6 +73,7 @@ public class W041DesktopTests : IDisposable
         {
             Assert.Equal("Laterna: next wallpaper", k!.GetValue("MUIVerb"));
             Assert.Equal("\"C:\\Apps\\Laterna\\Laterna.exe\",0", k.GetValue("Icon"));
+            Assert.Null(k.GetValue("Position"));                                        // 0.4.2: not first, with the other apps' items
         }
         using (var c = Registry.CurrentUser.OpenSubKey(key + @"\command"))
             Assert.Equal("\"C:\\Apps\\Laterna\\Laterna.exe\" --next", c!.GetValue(null));
@@ -93,6 +94,20 @@ public class W041DesktopTests : IDisposable
         NextSignal.Raise();
         Assert.True(got.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
     }
+}
+
+public class TelegramLinkTests
+{
+    [Theory] // 0.4.2: a channel's link straight in Telegram when it takes tg:, else the browser; nothing else is turned
+    [InlineData("https://t.me/vizualhub", true, "tg://resolve?domain=vizualhub")]
+    [InlineData("https://t.me/vizualhub", false, "https://t.me/vizualhub")]
+    [InlineData("https://t.me/abc", true, "https://t.me/abc")]                      // too short for a username
+    [InlineData("https://t.me/bad__name", true, "https://t.me/bad__name")]          // not a username by Telegram's rule
+    [InlineData("https://t.me/vizualhub?start=x", true, "https://t.me/vizualhub?start=x")]
+    [InlineData("https://t.me/s/vizualhub", true, "https://t.me/s/vizualhub")]
+    [InlineData("https://github.com/mrkaktuz", true, "https://github.com/mrkaktuz")]
+    public void ChannelLinks(string url, bool installed, string expected) =>
+        Assert.Equal(expected, TelegramLink.Target(new Uri(url), installed).OriginalString);
 }
 
 [CollectionDefinition("Desktop mode", DisableParallelization = true)]

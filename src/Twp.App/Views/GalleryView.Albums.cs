@@ -258,13 +258,36 @@ public partial class GalleryView
             _owner._liveAlbums.Add(this);
             _settled = false;
             Refresh();
+            ShowPreviews();
             var cts = _cts = CancellationTokenSource.CreateLinkedTokenSource(_owner._closing.Token);
             _ = LoadAndDisposeAsync(cts);
             _owner.EnsurePulse();
         }
 
+        /// <summary>The album's pictures.</summary>
+        internal IReadOnlyList<ChannelImage> Images => _album.Images;
+
+        /// <summary>0.4.2: a card without its thumbnail shows its picture's blurred preview (no grey card).</summary>
+        private void ShowPreviews()
+        {
+            var images = _album.Images.Take(_cards.Count).ToList();
+            for (var i = 0; i < images.Count; i++)
+                if (_cards[i].Source is null) _cards[i].Source = PreviewBlur.For(_owner._app.Engine, images[i]); // kept by PreviewBlur
+        }
+
+        /// <summary>Tests: cards showing a blurred preview (their thumbnails not come yet).</summary>
+        internal int PreviewsShown => _cards.Count(c => c.Source is not null && !Own(c.Source));
+
+        private bool Own(Avalonia.Media.IImage? source) => source is Bitmap b && _bitmaps.Contains(b);
+
+        /// <summary>Tests: the cards of the stack.</summary>
+        internal int Cards => Math.Min(_cards.Count, _album.Images.Count);
+
         /// <summary>Its stack is not complete yet (the skeleton pulses).</summary>
         internal bool Waiting => !_settled && _cards.Any(c => c.Source is null);
+
+        /// <summary>Some card still lacks its thumbnail (a preview may stand in).</summary>
+        private bool Unfinished => !_settled && _cards.Any(c => !Own(c.Source));
 
         /// <summary>Its load ran to the end: a card still empty has no picture to come (no pulse for it).</summary>
         private bool _settled;
@@ -272,12 +295,13 @@ public partial class GalleryView
         /// <summary>Resume: load again what a FLOOD wait or going offline left grey.</summary>
         internal void Load()
         {
-            if (!Waiting || _owner._closed) return;
+            if (!Unfinished || _owner._closed) return;
             try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
             foreach (var c in _cards) c.Source = null;
             foreach (var b in _bitmaps) b.Dispose();
             _bitmaps.Clear();
             _settled = false;
+            ShowPreviews();
             var cts = _cts = CancellationTokenSource.CreateLinkedTokenSource(_owner._closing.Token);
             _ = LoadAndDisposeAsync(cts);
         }
@@ -300,7 +324,7 @@ public partial class GalleryView
             {
                 try
                 {
-                    var path = await _owner._app.Engine.GetThumbAsync(images[i], cts.Token);
+                    var path = await _owner.TilePathAsync(images[i], this, cts.Token); // 0.4.2: no request when downloaded
                     if (path is null || cts.IsCancellationRequested) continue;
                     var bmp = await NextPreview.SizedMaker(path, 200);
                     if (bmp is null) continue;
@@ -324,4 +348,10 @@ public partial class GalleryView
     }
 
     private readonly HashSet<AlbumView> _liveAlbums = [];
+
+    /// <summary>Tests: the pictures of the album cards on screen (and in the rows made ahead).</summary>
+    internal IReadOnlyList<ChannelImage> LiveAlbumImages => [.. _liveAlbums.SelectMany(a => a.Images)];
+
+    /// <summary>Tests: each album card on screen — its cards, and how many show a blurred preview now.</summary>
+    internal IReadOnlyList<(int Cards, int Previews)> LiveAlbumPreviews => [.. _liveAlbums.Select(a => (a.Cards, a.PreviewsShown))];
 }

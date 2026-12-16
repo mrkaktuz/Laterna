@@ -32,6 +32,10 @@ public sealed class AppPaths(string root)
     public string SelectionFile => Path.Combine(Root, "selection.json");
     /// <summary>Gallery thumbnails, with their own size limit.</summary>
     public string ThumbsDir => Path.Combine(Root, "thumbs");
+    /// <summary>0.4.2: Telegram's tiny inline previews, one file a channel (a tile shows one blurred at once).</summary>
+    public string PreviewsDir => Path.Combine(Root, "previews");
+    /// <summary>0.4.2: per channel, whether its compressed photos are taken (the person's choice or Laterna's).</summary>
+    public string PhotosFile => Path.Combine(Root, "photos.json");
     /// <summary>Small profile photos of the channels (gallery tabs), one per channel.</summary>
     public string AvatarsDir => Path.Combine(Root, "avatars");
     /// <summary>

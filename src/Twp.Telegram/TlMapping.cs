@@ -24,10 +24,62 @@ internal static class TlMapping
         doc.thumbs?.Where(t => t is PhotoSize { w: > 0, h: > 0 } or PhotoSizeProgressive { w: > 0, h: > 0 })
             .MaxBy(t => (long)t.Width * t.Height);
 
+    /// <summary>0.4.2: the biggest size Telegram keeps of a photo (its exact pixels), or null.</summary>
+    public static PhotoSizeBase? LargestSize(Photo photo) =>
+        photo.sizes?.Where(s => s is PhotoSize { w: > 0, h: > 0 } or PhotoSizeProgressive { w: > 0, h: > 0 }).MaxBy(s => (long)s.Width * s.Height);
+
+    /// <summary>0.4.2: a photo's size for a tile — the smallest whose longer side is at least 320 px, else the biggest.</summary>
+    public static PhotoSizeBase? ThumbSize(Photo photo)
+    {
+        var real = photo.sizes?.Where(s => s is PhotoSize { w: > 0, h: > 0 } or PhotoSizeProgressive { w: > 0, h: > 0 }).ToList() ?? [];
+        return real.Where(s => Math.Max(s.Width, s.Height) >= 320).MinBy(s => (long)s.Width * s.Height) ?? real.MaxBy(s => (long)s.Width * s.Height);
+    }
+
+    /// <summary>The bytes of a photo's size (a progressive one: its full size).</summary>
+    public static long BytesOf(PhotoSizeBase size) => size switch
+    {
+        PhotoSize s => s.size,
+        PhotoSizeProgressive p when p.sizes is { Length: > 0 } => p.sizes[^1],
+        _ => 0,
+    };
+
+    /// <summary>
+    /// 0.4.2: a post's photo (Telegram's compressed picture, not a file): its biggest size, exact. Its document id is the
+    /// photo's id negated — the key and the cache name never meet a file's (whose ids are positive).
+    /// </summary>
+    private static ChannelImage? ToPhotoImage(string channel, Message m, Photo photo)
+    {
+        if (LargestSize(photo) is not { } largest || photo.id <= 0) return null;
+        return new ChannelImage(
+            Channel: channel,
+            MessageId: m.id,
+            GroupId: m.grouped_id == 0 ? null : m.grouped_id,
+            Date: new DateTimeOffset(DateTime.SpecifyKind(m.date, DateTimeKind.Utc)),
+            Caption: m.message ?? "",
+            FileName: "",
+            MimeType: "image/jpeg",
+            Size: BytesOf(largest),
+            DocumentId: -photo.id,
+            Width: largest.Width,
+            Height: largest.Height,
+            SizeIsExact: true);
+    }
+
+    /// <summary>
+    /// 0.4.2: a photo in a post or an album that has a file picture is the same picture compressed — left out.
+    /// </summary>
+    public static List<ChannelImage> WithoutPhotoTwins(IReadOnlyList<ChannelImage> images)
+    {
+        var filePosts = images.Where(i => !i.IsPhoto).Select(i => i.MessageId).ToHashSet();
+        var fileGroups = images.Where(i => !i.IsPhoto && i.GroupId is not null).Select(i => i.GroupId!.Value).ToHashSet();
+        return [.. images.Where(i => !i.IsPhoto || !filePosts.Contains(i.MessageId) && (i.GroupId is not { } g || !fileGroups.Contains(g)))];
+    }
+
     /// <summary>Image document of a post, or null (not an image, or a protected post).</summary>
     public static ChannelImage? ToImage(string channel, Message m)
     {
         if (m.flags.HasFlag(Message.Flags.noforwards)) return null; // protected post: never download
+        if (m.media is MessageMediaPhoto { photo: Photo photo }) return ToPhotoImage(channel, m, photo);
         if (m.media is not MessageMediaDocument { document: Document doc }) return null;
         if (!MimeTypes.IsSupportedImage(doc.mime_type)) return null;
 

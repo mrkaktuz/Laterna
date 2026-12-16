@@ -31,6 +31,9 @@ concurrency:
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  # The Android workload set of the pinned SDK (global.json): the APK, its runtime and THIRD-PARTY-NOTICES stay the same
+  # between a pre-run and the tag's run. A new one is taken on purpose, with the SDK, the lock files and the notices.
+  TWP_WORKLOAD_SET: '10.0.405.1'
   DOTNET_NOLOGO: '1'
   AVALONIA_TELEMETRY_OPTOUT: '1' # Avalonia.BuildServices: no build telemetry from CI
 
@@ -284,7 +287,7 @@ jobs:
           global-json-file: global.json
       - name: Android workload
         run: |
-          dotnet workload install android
+          dotnet workload install android --version "$TWP_WORKLOAD_SET"
           dotnet workload --version
       - name: APK checker traps
         run: python3 -I tools/check_apk.py selftest
@@ -607,7 +610,7 @@ jobs:
           global-json-file: global.json
       - name: Android workload
         run: |
-          dotnet workload install android
+          dotnet workload install android --version "$TWP_WORKLOAD_SET"
           dotnet workload --version
       - name: Unsigned release APK (API keys)
         id: build
@@ -671,8 +674,9 @@ jobs:
           # The very APK the build job made.
           echo "$WANT_SHA256  unsigned/yydev.laterna.apk" | sha256sum -c -
           if [ -z "$KEYSTORE_B64" ]; then
-            echo '::notice::No release key (TWP_ANDROID_KEYSTORE): this release has no APK.'
-            echo "built=false" >> "$GITHUB_OUTPUT"; exit 0
+            # The tag releases Android (release-heads): a release without its APK would leave the phones behind.
+            echo '::error::No release key (TWP_ANDROID_KEYSTORE): the release is stopped.'
+            exit 1
           fi
           v="${GITHUB_REF_NAME#v}"
           apk="Laterna-$v-android.apk"
@@ -700,12 +704,13 @@ jobs:
 
   publish-release:
     name: Draft GitHub Release
-    needs: [release-plan, build-release, build-release-android, sign-android]
-    # Every head the tag releases must have built (a skipped head is one the tag does not release).
+    needs: [release-plan, build-release, build-release-android, sign-android, android-emulator]
+    # Every head the tag releases must have built (a skipped head is one the tag does not release); an Android release
+    # also needs its emulator runs green.
     if: >-
       always() && needs.release-plan.result == 'success' &&
       (needs.release-plan.outputs.windows != 'true' || needs.build-release.result == 'success') &&
-      (needs.release-plan.outputs.android != 'true' || needs.sign-android.result == 'success')
+      (needs.release-plan.outputs.android != 'true' || (needs.sign-android.result == 'success' && needs.android-emulator.result == 'success'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write

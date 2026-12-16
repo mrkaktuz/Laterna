@@ -53,6 +53,9 @@ internal sealed partial class PhoneUi
         Shell.ShowOverlay(layer);
     }
 
+    /// <summary>Tests: the open menu closes.</summary>
+    internal void CloseMenuForTests() => CloseMenu();
+
     private void CloseMenu()
     {
         MenuForTests = null;

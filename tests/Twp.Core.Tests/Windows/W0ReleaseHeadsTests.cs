@@ -47,4 +47,16 @@ public class W0ReleaseHeadsTests
             [new(Updater.AssetName(V("0.4.0-dev"), "win-x64"), new Uri("https://github.com/z"), 1)]); // still uploading
         Assert.Null(Updater.Pick(V("0.2.0-rc.13"), [zipOnly], "win-x64"));
     }
+
+    [Fact] // 0.4.2-dev (both heads): 0.4.1-dev on the laptop takes its zip; a phone on 0.3.7-beta sees it only on the dev channel
+    public void TheDevReleaseOfBothHeads()
+    {
+        ReleaseInfo[] feed = [R("0.4.2-dev", "win-x64", "android"), R("0.4.1-dev", "win-x64", "android"), R("0.3.7-beta", "android")];
+        var laptop = Updater.Pick(V("0.4.1-dev"), feed, "win-x64");
+        Assert.Equal("0.4.2-dev", laptop!.Version.ToString());
+        Assert.Contains(laptop.Assets, a => a.Name == Updater.AssetName(V("0.4.2-dev"), "win-x64"));
+        Assert.Null(Updater.Pick(V("0.3.7-beta"), feed, "android"));                                     // beta: not a dev release
+        Assert.Equal("0.4.2-dev", Updater.Pick(V("0.3.7-beta"), feed, "android", Twp.Core.Update.ReleaseChannel.Dev)!.Version.ToString());
+        Assert.Equal("0.4.2-dev", Updater.Pick(V("0.4.1-dev"), feed, "android")!.Version.ToString()); // the 0.4.1-dev APK
+    }
 }
