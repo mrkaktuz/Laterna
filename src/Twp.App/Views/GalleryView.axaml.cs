@@ -134,7 +134,7 @@ public partial class GalleryView : UserControl
         Rows.TemplateApplied += (_, e) =>
         {
             _scroll = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
-            if (_scroll is not null) _scroll.ScrollChanged += (_, _) => MaybeLoadMore();
+            if (_scroll is not null) _scroll.ScrollChanged += (_, _) => { MaybeLoadMore(); Frames.Scrolled(this, _tab?.Channel); };
         };
         Rows.SelectionChanged += (_, _) => { if (Rows.SelectedIndex >= 0) Rows.SelectedIndex = -1; }; // rows are not chosen
         Rows.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) Relayout(); };
@@ -425,9 +425,15 @@ public partial class GalleryView : UserControl
     /// thumbs\, else the downloaded picture's small copy (made one at a time if missing); else the thumbnail from
     /// Telegram, a little later for the rows made ahead off screen.
     /// </summary>
-    internal async Task<string?> TilePathAsync(ChannelImage image, Control tile, CancellationToken ct)
+    /// <remarks>
+    /// 0.4.4: <paramref name="behind"/> — an album's back card: its document is asked for after the tiles in front (as
+    /// are the rows made ahead off screen), so a screen of albums never holds the tiles' fronts or the whole screen.
+    /// </remarks>
+    /// <summary>0.4.4: the scrolling's frame times, one line in the log per scroll (<see cref="ScrollFrames"/>).</summary>
+    internal ScrollFrames Frames { get; } = new();
+
+    internal async Task<string?> TilePathAsync(ChannelImage image, Control tile, CancellationToken ct, bool behind = false)
     {
-        using var kind = RequestPace.As(RequestKind.Document); // the screen's, whatever context posted the load
         var engine = _app.Engine;
         var (thumb, original) = await Task.Run(() => (engine.CachedThumb(image), engine.CachedOriginal(image)), ct);
         if (thumb is not null) return thumb;
@@ -435,7 +441,8 @@ public partial class GalleryView : UserControl
         // a page of tiles never unpacks several large originals at once.
         if (original is not null && await SmallCopies.SourceAsync(original) is var copy && copy != original) return copy;
         // No small copy could be made: Telegram's thumbnail rather than the whole original for a tile.
-        if (!OnScreen(tile)) await Task.Delay(OffScreenDelayMs, ct);
+        if (!OnScreen(tile)) { await Task.Delay(OffScreenDelayMs, ct); behind = behind || !OnScreen(tile); }
+        using var kind = RequestPace.As(behind ? RequestKind.DocumentBehind : RequestKind.Document); // the screen's, whatever context posted the load
         return await engine.GetThumbAsync(image, ct);
     }
 
@@ -759,7 +766,7 @@ public partial class GalleryView : UserControl
         if (shown.Count == 0 && tab.Images.Count == 0 && tab.Started && !tab.Loading && OnlyPicked.IsChecked != true && _album is null
             && _waitUntil is not { } nowWaiting)
         {
-            if (_app.Engine.StillReading(tab.Channel) && !(tab.PhotosLeftOut > 0 && !_app.Engine.TakesPhotos(tab.Channel)))
+            if (Reading(tab))
             {
                 ShowFirstReading(tab); // 0.4.3: read (again) — its pictures come, not «no pictures»
                 return;
@@ -859,7 +866,8 @@ public partial class GalleryView : UserControl
         ShowCenter("Icon.loader", T.Get("chp.firstReadT", ("channel", tab.Channel)), reset: false, more: false);
         CenterEnd.Text = TelegramWait.Until is { } w && w > DateTimeOffset.UtcNow
             ? T.Get("chp.floodMore", ("s", (int)Math.Ceiling((w - DateTimeOffset.UtcNow).TotalSeconds)))
-            : T.Get("chp.firstReadB");
+            // 0.4.4: waiting for the look at its photos (a minute or two) — not «a few seconds».
+            : T.Get(tab.PhotosLeftOut > 0 && _app.Engine.AwaitsPhotosLook(tab.Channel) ? "chp.firstReadPhotosB" : "chp.firstReadB");
         CenterEnd.IsVisible = true;
     }
 
@@ -1994,6 +2002,18 @@ public partial class GalleryView : UserControl
         }, TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// The page waits for the channel's first reading: still read, and its photos not decided
+    /// yet — no offer to take them before Laterna looked (it may take them itself a minute later); the offer comes when
+    /// the look said "not taken".
+    /// </summary>
+    private bool Reading(TabState tab)
+    {
+        var photosOnly = tab.PhotosLeftOut > 0 && !_app.Engine.TakesPhotos(tab.Channel);
+        if (photosOnly) return _app.Engine.AwaitsPhotosLook(tab.Channel);
+        return _app.Engine.StillReading(tab.Channel);
+    }
+
     private void ApplyStatus(EngineStatus status) => Dispatcher.UIThread.Post(() =>
     {
         if (!IsVisible) return;
@@ -2001,7 +2021,7 @@ public partial class GalleryView : UserControl
         if (status.State is EngineState.Offline or EngineState.Login) _offline = true;
         else if (wasOffline) Resume();
         // 0.4.3: the first reading ended (its newest posts are in): the page asks again for what is there now.
-        if (_firstReadingShown && _tab is { } reading && !_app.Engine.StillReading(reading.Channel) && !reading.Loading)
+        if (_firstReadingShown && _tab is { } reading && !Reading(reading) && !reading.Loading)
         {
             reading.Images.Clear();
             reading.NextBefore = 0;
@@ -2084,12 +2104,19 @@ public partial class GalleryView : UserControl
 
     private async Task LoadViewedAsync(ChannelImage image, CancellationToken ct)
     {
-        using var kind = RequestPace.As(RequestKind.Page); // 0.4.2: the screen's
+        using var kind = RequestPace.As(RequestKind.Viewer); // 0.4.4: the opened picture, before the tiles
         try
         {
             // The thumbnail first (blurred, stretched) while the original is read or downloaded.
             if (_app.Engine.CachedOriginal(image) is null)
             {
+                // 0.4.4: the blurred preview at once while the thumbnail comes (shared: SetViewBitmap never disposes it).
+                if (_app.Engine.CachedThumb(image) is null && PreviewBlur.For(_app.Engine, image) is { } blur)
+                {
+                    ViewImage.Source = blur;
+                    ViewImage.Effect = null;
+                    ViewImage.Stretch = Stretch.Uniform;
+                }
                 var thumb = await _app.Engine.GetThumbAsync(image, ct);
                 if (thumb is not null && !ct.IsCancellationRequested)
                 {
@@ -2231,6 +2258,9 @@ public partial class GalleryView : UserControl
     internal void ScrollTabsBy(double dx) => ScrollTabs(dx);
 
     /// <summary>Tests: the active tab's state in one line.</summary>
+    /// <summary>0.4.4, tests: the offer to take a channel's compressed photos shows now; the first-reading state shows now.</summary>
+    internal (bool Offer, bool FirstReading) PhotosStateForTests => (_photosOn.IsVisible && CenterState.IsVisible, _firstReadingShown);
+
     internal string StateForTests => _tab is { } t ? $"loading {t.Loading} started {t.Started} images {t.Images.Count} offline {_offline} hidden {_gridHidden} header {_header is not null} center {CenterState.IsVisible} wait {_waitUntil} rows {_rows.Count}" : "no tab";
 
     /// <summary>Tests: the active tab's page failed (0.4.3: its pages come from the index, so a request seldom fails there).</summary>

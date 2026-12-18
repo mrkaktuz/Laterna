@@ -166,6 +166,14 @@ public sealed partial class MainActivity : AvaloniaMainActivity
 
     private static void OpenFrom(global::Android.Content.Intent? intent)
     {
+        // 0.4.4: laterna://mix/… from a browser, a camera, another app — the import page (the link checked there).
+        if (intent?.Action == global::Android.Content.Intent.ActionView && intent.DataString is { Length: > 0 and <= 12000 } link
+            && link.StartsWith("laterna://", StringComparison.OrdinalIgnoreCase))
+        {
+            intent.SetData(null);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => Twp.App.AppHost.Current.RequestOpen("link:" + link));
+            return;
+        }
         var open = intent?.GetStringExtra("laterna.open");
         // 0.3.7: "channels" and "channel:<name>" too (a channel's name: letters, digits, "_"; the page checks it is in the list).
         if (open is null || open is not ("wallpapers" or "update" or "channels") && !ChannelOpen().IsMatch(open)) return;

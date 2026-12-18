@@ -16,6 +16,9 @@ public partial class App : Application
     /// <summary>Windows 0.4.1: «Next picture» from the desktop's context menu.</summary>
     public static void NextFromDesktopMenu() => (Current as App)?._controller?.NextFromDesktopMenu();
 
+    /// <summary>0.4.4: a <c>laterna://</c> link from outside — the import page (never added by itself).</summary>
+    public static void OpenLink(string link) => (Current as App)?._controller?.OpenLink(link);
+
     /// <summary>
     /// Windows 0.4.0: the system's "Save as" over the app's window for an original; true saved, false failed, null
     /// cancelled. The suggested name and its type (one choice: the original's own format).

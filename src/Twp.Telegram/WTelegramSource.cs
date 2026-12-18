@@ -303,8 +303,10 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
         if (image.IsTooLarge) throw new ImageTooLargeException(image);
         await RequestPace.TurnAsync(RequestPace.KindHere(RequestKind.Page), ct); // an original counts in the account's pace
         if (image.IsPhoto) { await DownloadPhotoAsync(image, destination, ct, thumb: false); return; }
+        // 0.4.4: the original from the post's comments — its document from the discussion group's message.
+        Func<bool, CancellationToken, Task<Document>> get = image.HasOriginal ? (_, c) => GetOriginalDocumentAsync(image, c) : (refresh, c) => GetDocumentAsync(image, refresh, c);
         // 0.4.2: the document before the slot — a request waiting for the account's turn never holds a download slot.
-        await _slots.RunAsync(thumb: false, c => GetDocumentAsync(image, refresh: false, c), async (doc, started) =>
+        await _slots.RunAsync(thumb: false, c => get(false, c), async (doc, started) =>
         {
             // The size in the local index is not trusted: check the document itself.
             if (doc.size is <= 0 or > ChannelImage.MaxDownloadBytes) throw new ImageTooLargeException(image with { Size = doc.size });
@@ -316,7 +318,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
             {
                 // File references expire; re-read the message for a fresh one and retry once.
                 destination.SetLength(0);
-                doc = await GetDocumentAsync(image, refresh: true, ct);
+                doc = await get(true, ct);
                 if (doc.size is <= 0 or > ChannelImage.MaxDownloadBytes) throw new ImageTooLargeException(image with { Size = doc.size });
                 await DownloadDocumentAsync(doc, destination, progress, ct, started);
             }
@@ -327,7 +329,8 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
     /// <summary>gallery: the document's own thumbnail (≤ 1 MB), in the thumbnails' own slots (0.4.2).</summary>
     public async Task DownloadThumbAsync(ChannelImage image, Stream destination, CancellationToken ct = default)
     {
-        if (image.IsPhoto) { await DownloadPhotoAsync(image, destination, ct, thumb: true); return; }
+        // 0.4.4: a photo with its original in the comments — the post's photo gives the thumbnail.
+        if (image.IsPhoto || image.HasOriginal) { await DownloadPhotoAsync(image, destination, ct, thumb: true); return; }
         // 0.4.2: the document first (asked for with the page's other tiles), then a slot for the transfer only.
         await _slots.RunAsync(thumb: true, c => GetDocumentAsync(image, refresh: false, c), async (doc, started) =>
         {
@@ -404,11 +407,12 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
     }
 
     /// <summary>The documents of several posts of a channel in one request (protected posts give none).</summary>
-    private async Task<IReadOnlyDictionary<int, MessageMedia>> FetchDocumentsAsync(string username, IReadOnlyList<int> ids, RequestKind kind, CancellationToken ct)
+    /// <remarks>0.4.4: a null kind — the batch took its turn of the pace already (<see cref="DocumentBatcher{TResult}"/>).</remarks>
+    private async Task<IReadOnlyDictionary<int, MessageMedia>> FetchDocumentsAsync(string username, IReadOnlyList<int> ids, RequestKind? kind, CancellationToken ct)
     {
         var channel = await GetChannelAsync(username, ct);
         if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(username);
-        var res = await Rpc(() => _client.Channels_GetMessages(channel, [.. ids.Select(id => (InputMessage)new InputMessageID { id = id })]), ct, kind: kind);
+        var res = await Rpc(() => _client.Channels_GetMessages(channel, [.. ids.Select(id => (InputMessage)new InputMessageID { id = id })]), ct, kind: kind, counted: kind is null);
         var found = new Dictionary<int, MessageMedia>();
         var previews = new List<(string, string, byte[])>();
         foreach (var m in res.Messages.OfType<Message>())
@@ -543,11 +547,11 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
     /// 0.3.4: a file's transfer runs on another data centre's connection — when it is
     /// cut, only it is tried again; the whole client is not reset (that cut every other transfer too).
     /// </param>
-    private async Task<T> Rpc<T>(Func<Task<T>> call, CancellationToken ct, TimeSpan? timeout = null, bool file = false, RequestKind? kind = null)
+    private async Task<T> Rpc<T>(Func<Task<T>> call, CancellationToken ct, TimeSpan? timeout = null, bool file = false, RequestKind? kind = null, bool counted = false)
     {
         // 0.4.1: the account's one pace (file parts only wait out a FLOOD_WAIT; an original's download is counted once,
-        // at its start).
-        if (file) await RequestPace.WaitOutFloodAsync(ct);
+        // at its start). 0.4.4: a request whose turn was taken already (a batch of documents) only waits out a FLOOD_WAIT.
+        if (file || counted) await RequestPace.WaitOutFloodAsync(ct);
         else await RequestPace.TurnAsync(kind ?? RequestPace.KindHere(RequestKind.Page), ct);
         await ConnectAsync(ct);
         Task<T>? task = null;

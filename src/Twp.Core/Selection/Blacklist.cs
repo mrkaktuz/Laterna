@@ -82,6 +82,21 @@ public sealed class Blacklist : IBlacklist
         }
     }
 
+    /// <summary>0.4.4: the hidden pictures' keys (a backup).</summary>
+    public IReadOnlyList<string> Keys { get { lock (_gate) return [.. _keys]; } }
+
+    /// <summary>0.4.4: the list becomes these keys (a backup's way back).</summary>
+    public void ReplaceAll(IEnumerable<string> keys)
+    {
+        lock (_gate)
+        {
+            var list = keys.Distinct(StringComparer.Ordinal).ToList();
+            Save(list);
+            _keys.Clear();
+            foreach (var k in list) _keys.Add(k);
+        }
+    }
+
     /// <summary>Clears the list ("Show hidden images again").</summary>
     public void Clear()
     {

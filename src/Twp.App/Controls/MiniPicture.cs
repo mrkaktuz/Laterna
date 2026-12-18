@@ -16,6 +16,7 @@ public sealed class MiniPicture : Border
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill };
     private string? _path;
     private int _gen;
+    private IImage? _standIn; // 0.4.4: the blurred preview shown until the thumbnail comes (shared: never disposed here)
 
     public MiniPicture(double width, double height, double radius)
     {
@@ -27,8 +28,13 @@ public sealed class MiniPicture : Border
         var clip = new Border { CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = new Panel { Children = { _image, Overlay } } };
         clip[!BackgroundProperty] = this.GetResourceObservable("Surface2").ToBinding();
         Child = clip;
-        DetachedFromVisualTree += (_, _) => Show(null);
+        // 0.4.4: a picture moved to another parent (the list going beside a page on a wide window) shows it again —
+        // 0.4.3 freed it on leaving and never asked again.
+        DetachedFromVisualTree += (_, _) => { var again = _again; Show(null); _again = again; };
+        AttachedToVisualTree += (_, _) => { if (_path is null && _again is { } again) again(); };
     }
+
+    private Action? _again; // what was shown last, to show it again when the picture comes back
 
     /// <summary>The width to decode at (0: twice <see cref="Layoutable.Width"/>), for a picture whose size the layout decides.</summary>
     public int DecodeWidth { get; set; }
@@ -54,7 +60,10 @@ public sealed class MiniPicture : Border
     /// <summary>The cached original's path (its small copy is shown), or null for the grey placeholder.</summary>
     public string? Path => _path;
 
-    internal bool HasPicture => _image.Source is not null;
+    internal bool HasPicture => _image.Source is not null && !ReferenceEquals(_image.Source, _standIn);
+
+    /// <summary>0.4.4, tests: the blurred preview is shown (no thumbnail yet).</summary>
+    internal bool ShowsStandIn => _standIn is not null && ReferenceEquals(_image.Source, _standIn);
 
     /// <summary>
     /// A post's picture: its small copy when it is downloaded, else Telegram's thumbnail of it (fetched once, cached like
@@ -63,11 +72,14 @@ public sealed class MiniPicture : Border
     public void ShowImage(ChannelImage? image, Twp.Core.Engine.WallpaperEngine engine)
     {
         if (image is null) { Show(null); return; }
-        if (engine.PathOf(image) is { } path) { Show(path); return; }
+        if (engine.PathOf(image) is { } path) { Show(path); _again = () => ShowImage(image, engine); return; }
         var key = "thumb:" + image.Key;
         if (key == _path) return;
         Show(null);
         _path = key;
+        _again = () => ShowImage(image, engine);
+        // 0.4.4: the picture's blurred preview at once (0.4.3: a grey card until the thumbnail came, up to a minute).
+        _image.Source = _standIn = PreviewBlur.For(engine, image);
         var gen = _gen;
         var width = DecodeAt;
         _ = Task.Run(async () =>
@@ -88,11 +100,12 @@ public sealed class MiniPicture : Border
 
     public void Show(string? original)
     {
+        _again = original is null ? null : () => Show(original);
         if (original == _path) return;
         _path = original;
         var gen = ++_gen;
-        var old = _image.Source as IDisposable;
-        _image.Source = null;
+        var old = ReferenceEquals(_image.Source, _standIn) ? null : _image.Source as IDisposable;
+        _image.Source = _standIn = null;
         old?.Dispose();
         if (original is null) return;
         var width = DecodeAt;

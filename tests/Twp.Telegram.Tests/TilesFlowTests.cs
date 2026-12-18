@@ -58,26 +58,22 @@ public sealed class TilesFlowTests : IDisposable
     [Fact] // the only tile on screen gave up: the post still waited for by the background goes in the background's turn
     public async Task AGivenUpTileLeavesTheBatchToTheBackground()
     {
-        var kinds = new List<RequestKind>();
-        var batch = new DocumentBatcher<Doc>((_, ids, kind, _) =>
-        {
-            lock (kinds) kinds.Add(kind);
-            return Task.FromResult<IReadOnlyDictionary<int, Doc>>(ids.ToDictionary(i => i, i => new Doc(i)));
-        }, TimeSpan.FromMilliseconds(80));
+        var batch = new DocumentBatcher<Doc>((_, ids, _, _) =>
+            Task.FromResult<IReadOnlyDictionary<int, Doc>>(ids.ToDictionary(i => i, i => new Doc(i))), TimeSpan.FromMilliseconds(80));
         var ct = TestContext.Current.CancellationToken;
         using var away = new CancellationTokenSource();
         var tile = batch.GetAsync("ch", 1, RequestKind.Document, away.Token);
         var ahead = batch.GetAsync("ch", 1, RequestKind.Ahead, ct);
         await away.CancelAsync();
         await ahead;
-        Assert.Equal([RequestKind.Ahead], kinds);
+        Assert.Equal(RequestKind.Ahead, Assert.Single(batch.Sent).Kind);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tile);
     }
 
-    [Fact] // more than a request takes: in chunks; on screen when anyone looking asked; a failure reaches everyone
+    [Fact] // 0.4.4: a batch per kind, in chunks (the first on the batch's turn, the next on its own); a failure reaches everyone
     public async Task ChunksKindsAndFailures()
     {
-        var kinds = new List<RequestKind>();
+        var kinds = new List<RequestKind?>();
         var batch = new DocumentBatcher<Doc>((_, ids, kind, _) =>
         {
             lock (kinds) kinds.Add(kind);
@@ -86,10 +82,71 @@ public sealed class TilesFlowTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var many = Enumerable.Range(1, 150).Select(i => batch.GetAsync("a", i, i == 150 ? RequestKind.Document : RequestKind.Ahead, ct)).ToList();
         await Task.WhenAll(many);
-        Assert.Equal([100, 50], batch.Sent.Select(s => s.Ids.Length));
-        Assert.Equal([RequestKind.Ahead, RequestKind.Document], kinds);                  // the chunk with a tile on screen goes first in the pace
+        var document = Assert.Single(batch.Sent, s => s.Kind == RequestKind.Document);
+        Assert.Equal([150], document.Ids);                                                // the tile on screen in its own batch
+        Assert.Equal([100, 49], batch.Sent.Where(s => s.Kind == RequestKind.Ahead).Select(s => s.Ids.Length));
+        Assert.Equal(2, kinds.Count(k => k is null));                                     // each batch's first chunk on its turn
+        Assert.Equal([RequestKind.Ahead], kinds.Where(k => k is not null));               // the second chunk takes its own
         var failing = new DocumentBatcher<Doc>((_, _, _, _) => throw new TimeoutException(), TimeSpan.FromMilliseconds(10));
         await Assert.ThrowsAsync<TimeoutException>(() => failing.GetAsync("a", 1, RequestKind.Document, ct));
+    }
+
+    [Fact] // 0.4.4: 9 albums and 7 single tiles ask one by one over a second while
+    // the minute is full — the tiles' fronts go in one request when the turn comes (0.4.3: a batch closed after 40 ms, one
+    // turn each); the back cards ask after their fronts, in their own batch behind; the whole screen's original goes
+    // before that batch
+    public async Task AScreenOfAlbumsIsAFewRequestsAndTheWholeScreenGoesFirst()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        RequestPace.Window = TimeSpan.FromSeconds(3);
+        for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct);  // the minute is full
+        var order = new List<RequestKind>();
+        RequestPace.Granted = k => { lock (order) order.Add(k); };
+        var batch = new DocumentBatcher<Doc>((_, ids, _, _) =>
+            Task.FromResult<IReadOnlyDictionary<int, Doc>>(ids.ToDictionary(i => i, i => new Doc(i))), TimeSpan.FromMilliseconds(40));
+        Task? whole = null;
+        var cards = Enumerable.Range(0, 16).Select(async t =>
+        {
+            await Task.Delay(t * 60, ct);                                                // one by one, as rows are made
+            var front = 100 * t;
+            await batch.GetAsync("ch", front, RequestKind.Document, ct);
+            if (t >= 9) return;                                                         // a single tile
+            if (t == 0) whole = RequestPace.TurnAsync(RequestKind.Viewer, ct);          // opened meanwhile
+            await Task.WhenAll(Enumerable.Range(1, 2).Select(b => batch.GetAsync("ch", front + b, RequestKind.DocumentBehind, ct)));
+        }).ToList();
+        await Task.WhenAll(cards);
+        await whole!;
+        RequestPace.Granted = null;
+        var fronts = batch.Sent.Where(s => s.Kind == RequestKind.Document).ToList();
+        var behind = batch.Sent.Where(s => s.Kind == RequestKind.DocumentBehind).ToList();
+        Assert.True(fronts.Count <= 2, $"the fronts took {fronts.Count} requests");     // 0.4.3: 16
+        Assert.Equal(16, fronts.Sum(s => s.Ids.Length));
+        Assert.True(behind.Count <= 2, $"the back cards took {behind.Count} requests"); // 0.4.3: 9 (one an album)
+        Assert.Equal(18, behind.Sum(s => s.Ids.Length));
+        Assert.True(order.IndexOf(RequestKind.Viewer) < order.IndexOf(RequestKind.DocumentBehind), string.Join(", ", order));
+    }
+
+    [Fact] // 0.4.4: a batch whose every tile scrolled away before its turn leaves the line — no request, no turn taken
+    public async Task ABatchNobodyWaitsForTakesNoTurn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        RequestPace.Window = TimeSpan.FromSeconds(2);
+        for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct);
+        var calls = 0;
+        var batch = new DocumentBatcher<Doc>((_, ids, _, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult<IReadOnlyDictionary<int, Doc>>(ids.ToDictionary(i => i, i => new Doc(i)));
+        }, TimeSpan.FromMilliseconds(20));
+        using var away = new CancellationTokenSource();
+        var tiles = Enumerable.Range(1, 5).Select(i => batch.GetAsync("ch", i, RequestKind.Document, away.Token)).ToList();
+        await Task.Delay(200, ct);                                                      // waiting for the turn
+        await away.CancelAsync();                                                       // scrolled three screens down
+        foreach (var t in tiles) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => t);
+        await Task.Delay(TimeSpan.FromSeconds(2.5), ct);                                // the minute frees
+        Assert.Equal(0, calls);
+        Assert.Empty(batch.Sent);
+        Assert.Equal(0, RequestPace.InLastMinute);                                       // no turn taken for nothing
     }
 
     /// <summary>
@@ -144,7 +201,7 @@ public sealed class TilesFlowTests : IDisposable
         try { await Task.Delay(7000, ct); } catch (OperationCanceledException) { }                    // the minute is full
         var batch = new DocumentBatcher<Doc>(async (_, ids, kind, c) =>
         {
-            await Ask(kind, c);
+            if (kind is { } k) await Ask(k, c); else await Task.Delay(20, c); // null: the batch took its turn already
             return ids.ToDictionary(i => i, i => new Doc(i));
         }, TimeSpan.FromMilliseconds(20));
         var watch = Stopwatch.StartNew();
@@ -172,8 +229,8 @@ public sealed class TilesFlowTests : IDisposable
         return done ? took : TimeSpan.MaxValue;
     }
 
-    [Theory] // the grey tiles of 0.4.1: which causes reproduce — a request a tile (Г1) alone does not; with the deep index (Г2)
-    // or a neighbour channel paging through photos (Г3) filling the minute, a page of 12 waits over 1 s (≈ 10 s real and more)
+    [Theory] // the grey tiles of 0.4.1: which causes reproduce — a request a tile alone does not; with the deep index
+    // or a neighbour channel paging through photos filling the minute, a page of 12 waits over 1 s (≈ 10 s real and more)
     [InlineData("index", false)]
     [InlineData("deep", true)]
     [InlineData("photos", true)]

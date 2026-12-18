@@ -55,6 +55,8 @@ public sealed class PhonePage
     /// another one opened from the list takes its place (not a page over it).
     /// </summary>
     public bool Detail { get; init; }
+    /// <summary>Windows 0.4.4: what a detail page shows ("channel:name", "mix:id") — its list marks that row while beside it.</summary>
+    public string? Key { get; init; }
 }
 
 /// <summary>0.3.0 (Н): the bottom bar's tabs, in their order.</summary>
@@ -754,7 +756,11 @@ public sealed class PhoneShell : UserControl
         page.Shown?.Invoke(); // first: a page fills itself on its first showing, the insets go over that
         RefreshBar();
         ApplyInsets();
+        SplitKeyChanged?.Invoke(SplitShown && _stack.Count == 2 ? page.Key : null);
     }
+
+    /// <summary>Windows 0.4.4: the page beside the list changed (its <see cref="PhonePage.Key"/>; null — none beside it).</summary>
+    public event Action<string?>? SplitKeyChanged;
 
     // ---- System bars, keyboard, "Back" -------------------------------------------------------
 
@@ -788,6 +794,16 @@ public sealed class PhoneShell : UserControl
                 if (!Here()) return;
                 _keyboard = e.NewState == InputPaneState.Open ? e.EndRect.Height : 0;
                 ApplyInsets();
+                // 0.4.4: the keyboard told as 32 high at its start (only its strip) and
+                // not again when it had risen — a sheet's field stayed under it. Its height is read again a moment later.
+                if (e.NewState == InputPaneState.Open)
+                    foreach (var ms in new[] { 150, 450, 900 })
+                        DispatcherTimer.RunOnce(() =>
+                        {
+                            if (!Here() || pane.State != InputPaneState.Open) return;
+                            var h = pane.OccludedRect.Height;
+                            if (h > _keyboard + 1) { _keyboard = h; ApplyInsets(); }
+                        }, TimeSpan.FromMilliseconds(ms));
                 // The focused field stays above the keyboard.
                 if (_keyboard > 0 && top.FocusManager?.GetFocusedElement() is Control focused)
                     Dispatcher.UIThread.Post(() => focused.BringIntoView(new Rect(0, -16, focused.Bounds.Width, focused.Bounds.Height + 32)), DispatcherPriority.Background);

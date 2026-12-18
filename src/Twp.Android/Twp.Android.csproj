@@ -45,6 +45,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
+    <!-- 0.4.4: the QR scanner reads frames with ZXing.Net (Apache-2.0, pure .NET, no Google Play Services). -->
+    <PackageReference Include="ZXing.Net" />
   </ItemGroup>
   <ItemGroup>
     <!-- The shared libraries are RID-neutral: one build of them for every Android ABI. -->

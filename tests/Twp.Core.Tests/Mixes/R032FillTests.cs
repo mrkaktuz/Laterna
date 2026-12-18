@@ -80,6 +80,78 @@ public class R032FillTests
         Assert.Contains(raw, i => i.IsPhoto);                                                // the newer ones stay: on at once when chosen
     }
 
+    [Fact] // 0.4.4: a channel removed while its files are downloaded ahead — the file under
+    // way stops at once, no part file stays, none of its files is asked for any more; the other channel goes on; added
+    // again, its downloads start over
+    public async Task ARemovedChannelStopsItsDownloadsAtOnce()
+    {
+        var (f, t, _, _) = Phone(t => { Channel(t, "gone_pics", 120); Channel(t, "stay_pics", 60); }, ["gone_pics", "stay_pics"]);
+        await using var _f = f;
+        t.HoldDownloads = new TaskCompletionSource();
+        t.HoldOnly = i => i.Channel == "gone_pics" && i.MessageId <= 40;                       // its older files, downloaded ahead
+        f.Engine.SetSource(t);
+        await f.Engine.WhenIdleAsync();                                                        // the sync and its first pictures
+        var wait = DateTime.UtcNow.AddSeconds(20);
+        bool Held() { lock (t.Downloads) return t.Downloads.Any(d => d.StartsWith("gone_pics/") && int.Parse(d.Split('/')[1]) <= 40); }
+        while (!Held() && DateTime.UtcNow < wait) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.True(Held(), "no file of the channel under way ahead");
+        int asked;
+        lock (t.Downloads) asked = t.Downloads.Count(d => d.StartsWith("gone_pics/"));
+        var removedAt = DateTime.UtcNow;
+        Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { Channels = ["stay_pics"] }));
+        // The file under way stops within a second (the hold is never released for it).
+        wait = DateTime.UtcNow.AddSeconds(1);
+        bool Stopped() { lock (t.Cancelled) return t.Cancelled.Any(d => d.StartsWith("gone_pics/")); }
+        while (!Stopped() && DateTime.UtcNow < wait) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(Stopped(), "the file under way was not stopped within a second");
+        Assert.NotEqual("gone_pics", f.Engine.Fill.Channel);                                 // the counts without it at once
+        Assert.True(f.Engine.Fill.Total <= 60, $"the banner still counts {f.Engine.Fill.Total}");
+        Assert.DoesNotContain(Directory.EnumerateFiles(f.Paths.CacheDir, "*", SearchOption.AllDirectories), p => p.EndsWith(".part", StringComparison.OrdinalIgnoreCase));
+        Assert.True(DateTime.UtcNow - removedAt <= TimeSpan.FromSeconds(1.5));
+        t.HoldDownloads.SetResult();
+        await f.Engine.WhenIdleAsync();
+        await f.Engine.DeepTask;
+        lock (t.Downloads) Assert.Equal(asked, t.Downloads.Count(d => d.StartsWith("gone_pics/"))); // nothing more of it
+        Assert.Equal(60, Here(f, "stay_pics"));                                               // the other one went on
+        Assert.Equal(0, Here(f, "gone_pics"));
+        // Added again: its downloads start over by the usual rules.
+        Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { Channels = ["stay_pics", "gone_pics"] }));
+        await f.Engine.SyncNowAsync();
+        await f.Engine.DeepTask;
+        Assert.True(Here(f, "gone_pics") > 0);
+    }
+
+    [Fact] // 0.4.4: a new channel of compressed photos only —
+    // its first reading stops at its newest 500 pictures even before Laterna decided to take its photos (0.4.3: it read on
+    // to 3000 posts, then trimmed)
+    public async Task TheFirstReadingStopsAtFiveHundredBeforeThePhotosAreDecided()
+    {
+        static ChannelImage Post(int i) => MultiTelegram.Img("photo_pics", i) with { Width = 1080, Height = 1920, DocumentId = -(900_000 + i), MimeType = "image/jpeg", FileName = "" };
+        var (f, t, _, _) = Phone(t =>
+        {
+            t.Post("photo_pics", Enumerable.Range(1, 3000).Select(Post).ToArray());
+            foreach (var i in Enumerable.Range(1, 3000)) t.Channels["photo_pics"].Messages.Add(i);
+        }, ["photo_pics"]);
+        await using var _f = f;
+        f.Engine.NeedsOlderPosts = (_, _) => true; // a mix that wants every picture (the phone's «Нове з каналів» across all)
+        await Run(f, t);
+        Assert.True(f.Engine.TakesPhotos("photo_pics"));
+        Assert.Equal(WallpaperEngine.ChannelPictures, f.Engine.KnownImages("photo_pics").Count);
+        Assert.True(t.HistoryCalls.Count <= WallpaperEngine.ChannelPictures / 100 + 3, $"{t.HistoryCalls.Count} history requests");
+    }
+
+    [Fact] // 0.4.4: before Laterna looked at a channel's photos, its photos count for the depth — 600 photos
+    // read, not looked at yet → complete (0.4.3: not complete, it read on to 3000 posts); looked at and not taken → not complete
+    public async Task PhotosCountForTheDepthUntilLookedAt()
+    {
+        await using var f = new EngineFixture();
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["photo_pics"] }));
+        var photos = Enumerable.Range(1001, 600).Select(i => MultiTelegram.Img("photo_pics", i) with { DocumentId = -(900_000 + i), MimeType = "image/jpeg", FileName = "", Width = 1080, Height = 1920 }).ToList();
+        Assert.True(f.Engine.DeepDoneForTests("photo_pics", photos));                       // not looked at: the photos count
+        f.Engine.ChoosePhotos("photo_pics", false);                                          // decided: not taken
+        Assert.False(f.Engine.DeepDoneForTests("photo_pics"));                               // files only count: read on
+    }
+
     [Fact] // A channel is used once its first 50 are here (all of them when it has fewer)
     public async Task AChannelIsUsedOnceItsFirstFiftyAreHere()
     {

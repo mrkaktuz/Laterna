@@ -27,6 +27,9 @@ internal static class Program
             var (id, hash) = BuiltInKeys.Get();
             return ApiKeyResolver.Resolve(CustomApiKeys.None, null, null, id, hash) is { Source: ApiKeySource.BuiltIn } ? 0 : 3;
         }
+        // 0.4.4: started by a laterna:// link — only `--link <link>`, nothing else is read (a link with quotes in it must
+        // never smuggle in another flag, e.g. --finish-update with a path of its own).
+        args = MixLinkProtocol.Sanitize(args);
         // Started by an update (the downloaded exe installing itself, or the installed one): the previous process is
         // still ending, so wait for its single-instance lock a little.
         var afterUpdate = args.Contains(ExeSwap.AfterUpdateArg);
@@ -50,6 +53,7 @@ internal static class Program
             // Windows 0.4.0: started again by hand — the running app brings its window up.
             // 0.4.1: the desktop menu's «Next picture» — the running one changes the desktop, no window.
             else if (args.Contains(DesktopMenu.NextArg)) NextSignal.Raise();
+            else if (MixLinkProtocol.LinkOf(args) is { } handed) MixLinkProtocol.HandOver(paths.Root, handed); // 0.4.4
             else if (!args.Contains(RunKeyAutoStart.AutostartArg)) ShowSignal.Raise();
             return 0; // already running (tray)
         }
@@ -96,6 +100,7 @@ internal static class Program
             Paths = paths,
             Protector = new DpapiProtector(),
             Wallpaper = wallpaper,
+            DeviceForBackups = BiosModel(), // 0.4.4: «Windows · maker model», never the computer's name
             UsesScreens = true, // Windows 0.4.0: mixes and screens, as on a phone
             ScreensHoldAfterFailure = true, // A refused lock screen change is tried again after its interval
             AutoStart = autoStart,
@@ -120,6 +125,7 @@ internal static class Program
             StartedByHand = !args.Contains(RunKeyAutoStart.AutostartArg) && !args.Contains(DesktopMenu.NextArg) && (!afterUpdate || window),
             DesktopMenu = new DesktopMenu(),
             NextOnStart = args.Contains(DesktopMenu.NextArg),
+            LinkOnStart = MixLinkProtocol.LinkOf(args), // 0.4.4: laterna:// with no Laterna running
             TelegramFor = keys => ApiKeys.For(keys, version),
             OpenFolder = dir => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = false }),
             TrayIcon = WindowsTheme.TrayIcon,
@@ -164,6 +170,8 @@ internal static class Program
 #endif
         ShowSignal.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(App.App.ShowFromSecondStart));
         NextSignal.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(App.App.NextFromDesktopMenu));
+        MixLinkProtocol.Register();
+        MixLinkProtocol.Listen(paths.Root, link => Avalonia.Threading.Dispatcher.UIThread.Post(() => App.App.OpenLink(link)));
         try
         {
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
@@ -224,4 +232,23 @@ internal static class Program
     // Also used by the Avalonia designer.
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App.App>().UsePlatformDetect().WithInterFont().LogToTrace();
+
+    /// <summary>0.4.4: «Windows · maker model» from the BIOS (no admin rights needed); «Windows» when it says nothing useful.</summary>
+    private static string BiosModel()
+    {
+        if (!OperatingSystem.IsWindows()) return "Windows";
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
+            var maker = (key?.GetValue("SystemManufacturer") as string)?.Trim() ?? "";
+            var model = (key?.GetValue("SystemProductName") as string)?.Trim() ?? "";
+            static bool Filler(string v) => v.Length == 0 || v.Contains("To be filled", StringComparison.OrdinalIgnoreCase) || v.Contains("System Product", StringComparison.OrdinalIgnoreCase)
+                || v.Contains("Default string", StringComparison.OrdinalIgnoreCase) || v.Contains("O.E.M", StringComparison.OrdinalIgnoreCase);
+            var text = string.Join(' ', new[] { maker, model }.Where(v => !Filler(v)));
+            text = new string([.. text.Where(c => !char.IsControl(c))]);
+            if (text.Length > 60) text = text[..60];
+            return text.Length == 0 ? "Windows" : $"Windows · {text}";
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return "Windows"; }
+    }
 }

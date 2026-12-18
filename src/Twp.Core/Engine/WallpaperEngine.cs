@@ -608,12 +608,34 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             LearnInline(scan);
             _index.Merge(channel.Username, newest);
         }
-        var on = _photoChoices.Decide(channel.Username, newest.Count(i => !i.IsPhoto), newest.Count(i => i.IsPhoto));
+        // 0.4.4: photos with open comments — their originals may be there: the look waits for the comments' probe
+        // (the deep run's; the page reads «Читаю…» meanwhile), then decides with the originals found.
+        if (CommentsProbePending(channel.Username, newest)) { AppLog.Info("The photos' look waits for the comments' originals."); return; }
+        DecidePhotos(channel.Username, newest);
+    }
+
+    private void DecidePhotos(string channel, IReadOnlyList<ChannelImage> newest)
+    {
+        var on = _photoChoices.Decide(channel, newest.Count(i => !i.IsPhoto), newest.Count(i => i.IsPhoto));
         if (on)
         {
             AppLog.Info("A channel with only compressed photos in its newest posts: its photos are taken (Laterna's choice).");
-            AfterPhotosChanged(channel.Username);
+            AfterPhotosChanged(channel);
         }
+        Raise();
+    }
+
+    private bool CommentsProbePending(string channel, IReadOnlyList<ChannelImage> newest) =>
+        newest.Any(i => i.IsPhoto && i.Comments > 0) && _index.Existing(channel) is { } idx && !idx.CommentsFound && idx.CommentsMisses < CommentsProbe;
+
+    /// <summary>0.4.4: the comments' probe of a channel ended — its photos' look, if it waited, decides now (from the index).</summary>
+    private void PhotosLookAfterComments(string channel)
+    {
+        if (_photoChoices.Of(channel) is { Checked: true } or { Chosen: not null }) return;
+        if (_index.Existing(channel) is not { } idx || !idx.CommentsFound && idx.CommentsMisses < CommentsProbe) return;
+        var all = _index.Images(channel);
+        var top = all.Count == 0 ? 0 : all.Max(i => i.MessageId);
+        DecidePhotos(channel, [.. all.Where(i => i.MessageId > top - CheckPosts)]);
     }
 
     /// <summary>The newest posts Laterna looks at to decide about a channel's photos (one page).</summary>
@@ -621,6 +643,20 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
 
     /// <summary>0.3.0: hidden everywhere ("Don't show again").</summary>
     public bool IsHiddenKey(string key) => _blacklist.Contains(key);
+
+    /// <summary>0.4.4: «Не показувати» (a backup).</summary>
+    public IReadOnlyList<string> HiddenKeys => _blacklist.Keys;
+
+    /// <summary>0.4.4: «Не показувати» becomes these (a backup's way back); the rotation follows.</summary>
+    public void SetHidden(IEnumerable<string> keys)
+    {
+        _blacklist.ReplaceAll(keys);
+        RebuildRotation();
+        Raise();
+    }
+
+    /// <summary>0.4.4: the person's own «Брати зменшені фото» choices (a backup).</summary>
+    public IReadOnlyDictionary<string, bool> ChosenPhotos => _photoChoices.Chosen();
 
     /// <summary>
     /// 0.3.0: what is wanted changed (a mix, a screen): worked out again, and downloaded with the next sync — now, unless
@@ -824,10 +860,11 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             AppLog.Warn($"Settings not saved ({ex.GetType().Name}).");
             return [new SettingsProblem(SettingsError.SaveFailed)];
         }
-        bool sourceChanged, limitLowered, fitChanged, targetChanged;
+        bool sourceChanged, limitLowered, fitChanged, targetChanged, channelRemoved;
         lock (_gate)
         {
             var old = _settings.Settings;
+            channelRemoved = old.AllChannels.Except(valid.Settings.AllChannels, StringComparer.OrdinalIgnoreCase).Any();
             limitLowered = valid.Settings.CacheLimitGb < old.CacheLimitGb;
             fitChanged = old.Fit != valid.Settings.Fit && _wallpaper.SupportsFit;
             targetChanged = ScreenFor(old.Target) != ScreenFor(valid.Settings.Target);
@@ -840,6 +877,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             _fillAllHere = false;
         }
         RebuildRotation();
+        // 0.4.4: a channel removed — the downloads' counts (the banner, Android's notification) without it at once
+        // (0.4.3: they named it ~16 s more, until the next look of the downloads).
+        if (channelRemoved && Wanted is not null) { LookAtFill(); Raise(); }
         // A new position or target: the wallpaper on screen is set again with it (no step to the next one, the interval
         // goes on; a screen taken out of the target keeps what it has).
         if (fitChanged || targetChanged) _reapplyTask = ReapplyCurrentAsync();
@@ -891,6 +931,15 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
 
     /// <summary>New settings were applied (a phone re-plans its background work: the interval).</summary>
     public event Action<TwpSettings>? SettingsApplied;
+
+    /// <summary>0.4.4: a sync completed (the schedule's or by hand) — the automatic backup looks then.</summary>
+    public event Action? SyncCompleted;
+
+    /// <summary>0.4.4: the signed-in source (a shared mix's import looks its channels up there); null — not signed in.</summary>
+    public ITelegramSource? SignedInSource { get { lock (_gate) return _authorized ? _source : null; } }
+
+    /// <summary>0.4.4: the person's «Збережене» through the signed-in source (null — not signed in / no such source).</summary>
+    public Twp.Core.Backups.ISavedMessages? Saved { get { lock (_gate) return _authorized ? _source as Twp.Core.Backups.ISavedMessages : null; } }
 
     /// <summary>A source change waits for a network the automatic sync may use (rc.10).</summary>
     private bool _sourceSyncDue;
@@ -1023,6 +1072,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 _failuresInRow = 0;
             }
             SaveState();
+            // 0.4.4: the automatic backup looks after the channels' check (its own rules: agreed, changed, 6 h).
+            try { SyncCompleted?.Invoke(); } catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"After the sync ({ex.GetType().Name})."); }
             // 0.3.0: the labels of posts no longer known (a channel removed, the index trimmed) go: colors.json stays small.
             // Pictures kept by hand (a static mix, a screen's one picture) keep their labels too, also of a channel removed.
             _colors.Keep(valid.Settings.AllChannels.SelectMany(_index.Images).Concat(KeptPictures?.Invoke() ?? [])
@@ -1206,7 +1257,8 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     // 0.3.2: a phone keeps a channel's newest ChannelPictures — never reads older ones only to trim them again.
     private bool NeedsOlder(ValidSettings valid, ChannelIndex idx) => Wanted is not null && NeedsOlderPosts is { } needs
         // 0.4.2: the pictures the channel gives (photos only when taken) — untaken photos never stop the index early.
-        ? ImagesOf(idx.Channel) is var given && given.Count < ChannelPictures && needs(idx.Channel, given)
+        // 0.4.4: before the look at its photos they count too (a channel of photos only: its newest 500, not 3000 posts).
+        ? ImagesOf(idx.Channel) is var given && PicturesForDepth(idx.Channel) < ChannelPictures && needs(idx.Channel, given)
         : valid.RuleOf(idx.Channel).Rule is var rule ? rule.Mode switch
     {
         SourceMode.Latest => ImageSelector.Select(ImagesOf(idx.Channel), valid, _blacklist).Count < rule.LatestCount,

@@ -19,10 +19,19 @@ pictures "compressed"; a photo beside the file of the same picture is never take
 ## How it works
 
 - You sign in with your own Telegram account by scanning a QR code (Telegram → Settings → Devices → Link Desktop Device).
-- Laterna only **reads** public channels (not groups). It doesn’t post, join channels or read your chats.
+- Laterna **reads** public channels (not groups) and, under a post that has only a compressed photo, its comments — to take
+  the original the channel posted there. It doesn’t post, join channels or groups,
+  mark anything as read or read your chats — in Saved Messages it only looks for its own backups.
+- It writes only to your **Saved Messages**: backups of your channels and mixes, when you make one or turn automatic
+  backups on (`#laterna_backup`; it deletes only its own older backups, keeping up to 10 per device). Saved Messages is a Telegram cloud chat, not
+  end-to-end encrypted; the backups stay there after you remove Laterna (search for `#laterna_backup` to delete
+  them).
 - The session is stored only on your computer, encrypted for your Windows user (DPAPI).
 - Channels that restrict saving content are respected: Laterna does not download from them.
-- Images are kept in a local cache. Nothing is uploaded anywhere; there is no Laterna server.
+- Images are kept in a local cache. Apart from the backups in your Saved Messages, nothing is uploaded
+  anywhere; there is no Laterna server.
+- A mix can be shared as a link (`laterna://mix/…`) or a QR code: the mix’s name, the channels’ @names and the post
+  numbers — not a secret, and nothing about you or your account.
 
 ## Install and first start
 
@@ -34,9 +43,12 @@ pictures "compressed"; a photo beside the file of the same picture is never take
    if you have one. Laterna downloads the first pictures of the channels (a new installation starts with @vizualhub)
    and then offers to put «New from channels» on the desktop every hour: **Yes, set it** — or **Later** and set the
    screens up yourself in **Wallpaper → Change** (until then nothing is changed on your computer).
-4. Left click on the tray icon opens the window. To remove Laterna: turn off "Start with Windows" and the desktop menu
+4. Left click on the tray icon opens the window (it keeps its size, place and «maximized» between starts).
+   A backup comes back in **Settings → Backups → Restore from a backup** (on this or another device: add to what is
+   there, or replace everything). To remove Laterna: turn off "Start with Windows" and the desktop menu
    item and sign out of Telegram in the settings, close Laterna from the tray and delete the folder with `Laterna.exe`,
-   `%LocalAppData%\Laterna` and, if you moved the cache, `Laterna cache` in the folder you chose. Windows keeps its own copies of your wallpapers: choose others in Windows Settings →
+   `%LocalAppData%\Laterna` and, if you moved the cache, `Laterna cache` in the folder you chose, and the key
+   `HKEY_CURRENT_USER\Software\Classes\laterna`. Backups in Saved Messages stay in your Telegram account. Windows keeps its own copies of your wallpapers: choose others in Windows Settings →
    Personalization.
 
 Limits: channels that restrict saving content are skipped.
@@ -200,13 +212,14 @@ started fine; if the new version ever does not start, quit Laterna and rename `L
 
 ## Your Telegram account
 
-Telegram monitors accounts that sign in through unofficial apps. Laterna only reads public channels, downloads only a few files at a time
+Telegram monitors accounts that sign in through unofficial apps. Laterna mostly reads public channels (and the comments under their posts), sends only its backups to your Saved Messages, downloads only a few files at a time
 and respects Telegram's rate limits, but we cannot guarantee that Telegram will never limit your
 account. Use at your own risk.
 
 ## Content and copyright
 
-Laterna does not host, provide or re-upload any images. It downloads files from a Telegram channel you choose, to your own
+Laterna does not host, provide or re-upload any images. It downloads files that a Telegram channel you choose
+posted (in its posts or, for originals, in the comments under them), to your own
 device, the same way you could save them in Telegram yourself; on Android it only scales them down to your screen and
 does not alter them otherwise. Images belong to their authors. Use them only as
 personal, non-commercial wallpapers and respect the authors' and channel's terms. You are responsible for the channels

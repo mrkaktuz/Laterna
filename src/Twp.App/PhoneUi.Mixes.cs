@@ -33,6 +33,7 @@ internal sealed partial class PhoneUi
         view.SetDownloadBanner(NewUpdateHint(NavTab.Mixes));
         view.MixRequested += ShowMix;
         view.AddRequested += () => ShowNewMix(null);
+        view.GetRequested += ShowGetMix; // 0.4.4
         return new PhonePage
         {
             Content = view,
@@ -62,7 +63,7 @@ internal sealed partial class PhoneUi
         view.TileMenuRequested += (m, image, tile) => ShowMixTileMenu(view, m, image, tile);
         view.RemoveRequested += (m, image) => RemoveFromMix(m, image, view.UpdateFromEngine);
         Control? actions = null;
-        if (mix.Removable || mix.Renamable)
+        // 0.4.4: ⋮ on every mix — «Поділитись» first (the built-in ones have only it).
         {
             var dots = new Button { Name = "MixMenu", Classes = { "ghost" }, Width = 44, Height = 44, Padding = default, Content = MixUi.Icon("Icon.dots", 24, "Text") };
             ((LineIcon)dots.Content).HorizontalAlignment = HorizontalAlignment.Center;
@@ -74,6 +75,7 @@ internal sealed partial class PhoneUi
         page = new PhonePage
         {
             Detail = true, // beside its list on a wide window
+            Key = "mix:" + id,
             Content = view,
             Title = () => mixes.Find(id) is { } m ? MixUi.NameOf(m) : "",
             Actions = actions,
@@ -98,8 +100,11 @@ internal sealed partial class PhoneUi
             b.Click += (_, _) => { CloseMenu(); click(); };
             return b;
         }
+        var share = Item("MixShare", "Icon.share2", T.Get("mix.share"), "Text", () => ShowShare(id));
+        if (ScreensOrThrow.PicturesOf(mix).Count == 0) { share.IsEnabled = false; share.Opacity = 0.4; Avalonia.Controls.ToolTip.SetTip(share, T.Get("mix.shareEmpty")); }
+        items.Children.Add(share);
         if (mix.Renamable) items.Children.Add(Item("MixRename", "Icon.pencil", T.Get("mix.rename"), "Text", () => ShowRename(id)));
-        items.Children.Add(Item("MixDelete", "Icon.trash", T.Get("mix.delete"), "Danger", () => ShowDeleteMix(id)));
+        if (mix.Removable) items.Children.Add(Item("MixDelete", "Icon.trash", T.Get("mix.delete"), "Danger", () => ShowDeleteMix(id)));
         ShowMenu(anchor, items, 240, highlight: false, "MixMenuCard");
         MixMenuForTests = items;
     }

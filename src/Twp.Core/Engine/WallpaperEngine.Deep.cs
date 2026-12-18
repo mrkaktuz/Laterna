@@ -48,8 +48,28 @@ public sealed partial class WallpaperEngine
     /// <summary>Whether the channel's deep index is complete: enough pictures, its start, or the post ceiling.</summary>
     private bool DeepDone(ChannelIndex idx) =>
         // 0.4.2: the pictures the channel gives (its photos only when they are taken), so photos never push files out.
-        idx.ReachedStart || idx.OldestScannedId <= 1 || ImagesOf(idx.Channel).Count >= DeepIndexImages
+        // 0.4.4: before Laterna looked at its photos they count too — a channel of photos only stops at its newest 500, not
+        // at 3000 posts to be trimmed a moment later when the photos are taken (the run's log 17.12: 1476 removed); taken
+        // off after the look, the deep index goes on for its files.
+        idx.ReachedStart || idx.OldestScannedId <= 1 || PicturesForDepth(idx.Channel) >= DeepIndexImages
         || idx.NewestScannedId - idx.OldestScannedId + 1 >= DeepIndexPosts;
+
+    /// <summary>Tests: put posts in a channel's index (no look at its photos) and ask whether its deep index is complete.</summary>
+    internal bool DeepDoneForTests(string channel, IEnumerable<ChannelImage>? merge = null)
+    {
+        var idx = _index.For(channel);
+        if (merge is not null)
+        {
+            var list = merge.ToList();
+            _index.Merge(channel, list);
+            idx.NewestScannedId = list.Max(i => i.MessageId);
+            idx.OldestScannedId = list.Min(i => i.MessageId); // read down to there, the channel goes on below
+        }
+        return DeepDone(idx);
+    }
+
+    private int PicturesForDepth(string channel) =>
+        _photoChoices.Of(channel) is { Checked: false, Chosen: null } ? _index.Images(channel).Count : ImagesOf(channel).Count;
 
     /// <summary>
     /// «Індексується… N картинок»: the pictures the channel's index holds while its deep index is not complete; null
@@ -109,6 +129,20 @@ public sealed partial class WallpaperEngine
     /// 0.4.3: a channel of the list still read for the first time (its newest posts not yet) or read again (an index
     /// of 0.4.1): its page says so instead of «no pictures».
     /// </summary>
+    /// <summary>
+    /// 0.4.4: the channel waits for its look at the photos (whether Laterna takes its compressed photos) — in the list, on,
+    /// without a problem, and not looked at yet.
+    /// </summary>
+    public bool AwaitsPhotosLook(string channel)
+    {
+        lock (_gate)
+        {
+            var s = _settings.Settings;
+            if (!s.AllChannels.Contains(channel, StringComparer.OrdinalIgnoreCase) || s.RuleOf(channel).Off || _channelProblems.ContainsKey(channel)) return false;
+        }
+        return !PhotosOf(channel).Checked;
+    }
+
     public bool StillReading(string channel)
     {
         lock (_gate)
@@ -171,7 +205,7 @@ public sealed partial class WallpaperEngine
     /// </summary>
     private void StartDeep(bool afterSync = true)
     {
-        if (DeepPending().Count == 0 && !FillPending()) return;
+        if (DeepPending().Count == 0 && !FillPending() && !CommentsPending()) return;
         lock (_gate)
         {
             if (_disposed || _syncing || _deepRunning || _source is null || !_authorized || !_network) return;
@@ -211,7 +245,9 @@ public sealed partial class WallpaperEngine
                 var pending = DeepPending().Where(c => !skip.Contains(c)).ToList();
                 // 0.3.2: between the rounds of pages, the channels' pictures are downloaded (FillBatch at a time).
                 var filling = FillPending() && await FillSomeAsync(source, ct);
-                if (pending.Count == 0 && !filling) break;
+                // 0.4.4: a few posts' comments for their originals, between the rounds.
+                var comments = await CommentsSomeAsync(source, refs, ct);
+                if (pending.Count == 0 && !filling && !comments) break;
                 // Channels in turn, one page each: every channel's gallery fills at the same time.
                 foreach (var name in pending)
                 {

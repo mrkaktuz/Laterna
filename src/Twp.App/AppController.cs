@@ -130,6 +130,7 @@ public sealed partial class AppController : IAsyncDisposable
     {
         if (_started) return;
         _started = true;
+        _ = _host.Backups; // 0.4.4: the automatic backup follows the syncs from now on
         // From now on the pages own the session file (a background sync that has it open hands it over).
         BackgroundWork.PagesStarted(); // a short lock: the job opens its session outside it
         _timer.Start(); // rotation from the cache runs whatever happens below
@@ -184,11 +185,15 @@ public sealed partial class AppController : IAsyncDisposable
         if (Window is { } window && SignedIn && _host.StartedByHand) window.ShowUp();
         RefreshDesktopMenu();
         if (_host.NextOnStart && SignedIn) NextFromDesktopMenu();
+        if (_host.LinkOnStart is { } link) OpenLink(link);
         await TickAsync();
     }
 
     /// <summary>Windows 0.4.1: the marker of a desktop menu item the person turned off (the item is not put back).</summary>
     internal string DesktopMenuOffFile => Path.Combine(_host.Paths.Root, "desktop-menu.off");
+
+    /// <summary>Windows 0.4.4: the window's place and size between starts (<see cref="WindowPlacement"/>).</summary>
+    internal string WindowFile => Path.Combine(_host.Paths.Root, "window.json");
 
     /// <summary>
     /// Windows 0.4.1: the desktop menu's item is there unless the person turned it off — written again at every start
@@ -223,6 +228,20 @@ public sealed partial class AppController : IAsyncDisposable
     }
 
     /// <summary>Windows 0.4.1: «Next picture» from the desktop's context menu — as the tray's «Next» (the desktop).</summary>
+    /// <summary>0.4.4: a shared mix's link from outside: the window comes up with the import page (or why not).</summary>
+    private (string Link, long At) _lastLink;
+
+    public void OpenLink(string link)
+    {
+        // The same link again within 10 s (a page opening it over and over) — once.
+        if (_lastLink.Link == link && Environment.TickCount64 - _lastLink.At < 10_000) return;
+        _lastLink = (link, Environment.TickCount64);
+        AppLog.Info("A mix's link opened from outside.");
+        Window?.ShowUp();
+        if (!SignedIn || Phone is not { } phone) { AppLog.Info("A mix's link before signing in: said so."); Phone?.Shell.ShowToast(T.Get("imp.signInT")); return; }
+        phone.OpenLink(link);
+    }
+
     public void NextFromDesktopMenu()
     {
         // Signed out, or the desktop is not on a mix: nothing to go next to — the window on «Шпалери» says what to do.

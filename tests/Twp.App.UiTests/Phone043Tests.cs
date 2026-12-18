@@ -75,13 +75,153 @@ public class Phone043Tests
         Assert.Equal(ui.Viewer, ui.Shell.Top);
         Assert.NotNull(ui.LastWholeView!.PillText());                                     // "Loading…" while it comes
         Wait.Until(() => { lock (tg.OriginalKinds) return tg.OriginalKinds.Any(o => o.Key == image.Key); }, 5);
-        lock (tg.OriginalKinds) Assert.Contains((image.Key, RequestKind.Page), tg.OriginalKinds); // the screen's request, not behind the background
+        lock (tg.OriginalKinds) Assert.Contains((image.Key, RequestKind.Viewer), tg.OriginalKinds); // 0.4.4: the screen's first, not behind the tiles or the background
         tg.HoldOriginals!.SetResult();
         Wait.Until(() => { Settle(); return ui.LastWholeView!.PillText() is null; }, 20);
         Assert.Null(ui.LastWholeView!.PillText());                                        // came: the pill is gone
         ui.Shell.GoBack();
         Settle();
         Assert.Null(ui.Viewer);                                                           // closes
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.4: no thumbnail yet — the whole screen and a viewer's card show the blurred preview at once, not black or grey
+    public void NoThumbnailYetShowsTheBlurredPreview() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = Ready(dir, holdOriginals: true, channels: t => t.Channels["vizualhub"] = new() { Count = 30, TinyPreviews = true });
+        tg.HoldThumbs = new TaskCompletionSource();                                      // the thumbnails wait (the minute is busy)
+        ui.ShowChannel("vizualhub");
+        var page = ui.ChannelMix!;
+        Wait.Until(() => { Settle(); return page.Gallery.ShownImages.Count > 0; }, 20);
+        var image = page.Gallery.ShownImages.First(i => app.Engine.CachedThumb(i) is null && app.Engine.PathOf(i) is null);
+        Assert.NotNull(app.Engine.PreviewOf(image));                                     // the index has its tiny preview
+        ui.ShowViewer(image);
+        Settle();
+        Assert.True(ui.LastWholeView!.StandIn(), "the whole screen is black: no blurred preview");
+        Assert.NotNull(ui.LastWholeView!.PillText());
+        ui.Shell.GoBack();
+        Settle();
+        var card = new Twp.App.Controls.MiniPicture(200, 300, 12);
+        win.Content = card;                                                               // a viewer's card
+        card.ShowImage(image, app.Engine);
+        Settle();
+        Assert.True(card.ShowsStandIn, "the viewer's card is grey: no blurred preview");
+        Assert.False(card.HasPicture);                                                    // not the thumbnail yet
+        tg.HoldThumbs.SetResult();
+        Wait.Until(() => { Settle(); return card.HasPicture; }, 10);
+        Assert.False(card.ShowsStandIn);                                                  // the thumbnail replaced it
+        tg.HoldOriginals!.SetResult();
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.4: «Зробити копію зараз» sends a backup to «Збережене»; the backups' page lists it; «Додати до наявного»
+    // brings back a channel removed meanwhile; «Замінити все» backs the present state up first
+    public void ABackupGoesToSavedAndComesBack() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = Ready(dir, channels: t => t.Channels["second_pics"] = new() { Count = 10 }, list: ["vizualhub", "second_pics"]);
+        ui.ShowSettings();
+        Settle();
+        var now = Find<Button>(ui.Settings!, "BackupNow");
+        Click(now);
+        Wait.Until(() => { Settle(); lock (tg.Saved) return tg.Saved.Count == 1; }, 10);
+        lock (tg.Saved) Assert.Contains(Twp.Core.Backups.BackupService.Tag, tg.Saved[0].File.Caption);
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub"] })); // removed meanwhile
+        ui.ShowBackups();
+        Wait.Until(() => { Settle(); return ui.BackupsListForTests?.Children.OfType<Button>().Any() == true; }, 10);
+        Click(ui.BackupsListForTests!.Children.OfType<Button>().First());
+        Wait.Until(() => { Settle(); return ui.RestoreForTests is not null; }, 10);
+        Click(ui.RestoreForTests!.Value.Go);                                               // «Додати до наявного»
+        Wait.Until(() => { Settle(); return app.Engine.Settings.AllChannels.Contains("second_pics"); }, 10);
+        Assert.Equal(["vizualhub", "second_pics"], app.Engine.Settings.AllChannels);
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.4: the backups' card once — «Увімкнути» agrees, the first backup goes, the card never comes back;
+    // automatic backups are off until then
+    public void TheBackupsOfferAgreesOnce() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = Ready(dir, channels: t => { t.Channels["second_pics"] = new() { Count = 10 }; t.Channels["third_pics"] = new() { Count = 10 }; },
+            list: ["vizualhub", "second_pics", "third_pics"]);
+        Assert.False(app.Host.Backups.State.Auto);
+        Wait.Until(() => { Settle(); ui.Update(); return ui.BackupOfferForTests is not null; }, 30);
+        var card = ui.BackupOfferForTests!;
+        Click(Find<Button>(card, "BackupOfferYes"));
+        Wait.Until(() => { Settle(); lock (tg.Saved) return tg.Saved.Count == 1; }, 10);
+        Assert.True(app.Host.Backups.State.Auto);
+        lock (tg.Saved) Assert.Single(tg.Saved);
+        ui.Update();
+        Settle();
+        Assert.False(card.IsEffectivelyVisible && card.GetVisualAncestors().Any());               // gone, never again
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.4: a shared mix's link — the import page says what will be added (a channel new to the list, a skipped
+    // one) and nothing changes before «Додати»; then the mix is there with its pictures and the channel in the list
+    public void ASharedMixComesInByItsLink() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = Ready(dir, channels: t => t.Channels["second_pics"] = new() { Count = 20 });
+        var share = new Twp.Core.Sharing.MixShare("Від друга", WallpaperFit.Fill, [("second_pics", 3), ("second_pics", 5), ("vizualhub", 7), ("closed_one", 9)]);
+        var link = Twp.Core.Sharing.MixLink.Encode(share);
+        var before = app.Host.Mixes!.All.Count;
+        ui.OpenLink($"Добірка «Від друга» для Laterna: {link}");
+        Wait.Until(() => { Settle(); return ui.ImportForTests.Plan is not null; }, 10);
+        var plan = ui.ImportForTests.Plan!;
+        Assert.Equal(["second_pics"], plan.ChannelsToAdd.Select(c => c.Channel));
+        Assert.Equal(["closed_one"], plan.Skipped.Select(c => c.Channel));
+        Assert.Equal(3, plan.Pictures.Count);
+        Assert.Equal(before, app.Host.Mixes!.All.Count);                                  // nothing yet
+        Assert.DoesNotContain("second_pics", app.Engine.Settings.AllChannels);
+        Click(ui.ImportForTests.Add!);
+        Settle();
+        var mix = Assert.Single(app.Host.Mixes!.All, m => m.Name == "Від друга");
+        Assert.Equal(3, mix.Manual.Count);
+        Assert.Contains("second_pics", app.Engine.Settings.AllChannels);
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.4: a channel of photos only opened while it is read the first time — never the offer
+    // to take its photos before Laterna looked (it takes them itself); «Читаю…» meanwhile, then its pictures
+    public void NoPhotosOfferBeforeTheLook() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = Ready(dir, channels: t => { t.Channels["photos"] = new() { Count = 20, Photos = [.. Enumerable.Range(1, 20)] }; t.HoldLook = new TaskCompletionSource(); t.HoldLookChannel = "photos"; },
+            list: ["vizualhub", "photos"]);
+        ui.ShowChannel("photos");
+        var page = ui.ChannelMix!;
+        var seen = new List<string>();
+        Wait.For(1500);                                                                 // its page read; the look waits
+        Settle();
+        Assert.False(app.Engine.PhotosOf("photos").Checked);
+        Assert.False(page.Gallery.PhotosStateForTests.Offer, page.Gallery.StateForTests);
+        Assert.True(page.Gallery.PhotosStateForTests.FirstReading, page.Gallery.StateForTests);
+        tg.HoldLook!.SetResult();
+        Wait.Until(() =>
+        {
+            Settle();
+            var (offer, reading) = page.Gallery.PhotosStateForTests;
+            var looked = app.Engine.PhotosOf("photos").Checked;
+            var state = $"{(looked ? "looked" : "not looked")}{(offer ? " offer" : "")}{(reading ? " reading" : "")}";
+            if (seen.Count == 0 || seen[^1] != state) seen.Add(state);
+            return looked && page.Gallery.LoadedCount > 0;
+        }, 30);
+        Assert.DoesNotContain(seen, s => s.StartsWith("not looked offer", StringComparison.Ordinal));
+        Assert.DoesNotContain(seen, s => s.Contains("offer", StringComparison.Ordinal));  // it takes them itself: never offered
+        Assert.True(app.Engine.TakesPhotos("photos"), string.Join(" → ", seen));
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.4: the page opened while the channel is read the first time — Laterna's note about
+    // compressed photos, shown later, wraps whole on a phone (0.4.3: cut to one line)
+    public void ThePhotosNoteShownLaterWrapsWhole() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = Ready(dir, 360, 800, channels: t => t.Channels["photos"] = new() { Count = 20, Photos = [.. Enumerable.Range(1, 20)] },
+            list: ["vizualhub", "photos"]);
+        ui.ShowChannel("photos");                                                       // before its photos were decided
+        var page = ui.ChannelMix!;
+        Wait.Until(() => { Settle(); return page.PhotosAutoShown; }, 30);
+        Settle();
+        var note = page.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == T.Get("chp.photosAuto"));
+        var lines = note.TextLayout.TextLines.Count;
+        Assert.True(lines >= 2 && note.Bounds.Height >= note.TextLayout.Height - 0.5, $"the note: {lines} line(s), {note.Bounds.Height:0} of {note.TextLayout.Height:0} high");
         Stop(app, win);
     });
 

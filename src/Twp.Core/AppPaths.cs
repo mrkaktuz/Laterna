@@ -26,6 +26,8 @@ public sealed class AppPaths(string root)
     public string PausedFile => Path.Combine(Root, "paused");
     /// <summary>present once the first-run tour has been shown.</summary>
     public string TourFile => Path.Combine(Root, "tour.shown");
+    /// <summary>0.4.4: this installation's backups (its id, the agreement, its own backups' messages).</summary>
+    public string BackupsFile => Path.Combine(Root, "backups.json");
     /// <summary>Android: the ids of the wallpaper Laterna set last (<see cref="Engine.WallpaperIdTracker"/>).</summary>
     public string WallpaperIdsFile => Path.Combine(Root, "wallpaper-ids.json");
     /// <summary>Images ticked in the gallery.</summary>

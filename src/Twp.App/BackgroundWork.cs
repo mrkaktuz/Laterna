@@ -142,7 +142,11 @@ public static class BackgroundWork
                     if (!engine.HasSource) return;
                 }
             }
+            _ = host.Backups; // 0.4.4: the automatic backup rides on the sync (the same job and network rule)
             await engine.SyncIfDueAsync();
+            // 0.4.4: the automatic backup within the job (its rules decide; the job must not end in the middle of it).
+            try { await host.Backups.MakeAsync(automatic: true); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Automatic backup not made ({ex.GetType().Name}); again after the next check."); }
             AppLog.Info("Background sync done.");
             // The daily "is there a newer version" rides on the sync job (Wi-Fi; at most once a day, Updater decides).
             if (host.Updater is { } updater)

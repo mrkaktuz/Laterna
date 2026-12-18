@@ -11,7 +11,7 @@ using Twp.Core.Settings;
 namespace Twp.App;
 
 /// <summary>
-/// 0.3.0 (К, 31s–31t12): the "Channels" tab — the list with "N pictures in M mixes", a channel's page with its
+/// 0.3.0: the "Channels" tab — the list with "N pictures in M mixes", a channel's page with its
 /// gallery: a picture's menu (view, Set…, to a mix, save, hide), choosing several and adding them to mixes, deleting the
 /// channel with what its mixes lose.
 /// </summary>
@@ -139,6 +139,7 @@ internal sealed partial class PhoneUi
         page = new PhonePage
         {
             Detail = true, // beside its list on a wide window
+            Key = "channel:" + channel,
             Content = view,
             // 0.4.1: an open album names the header in a narrow window and on the phone (its «←» closes it).
             Title = () => gallery.OpenAlbumImages is { Count: > 0 } album && AlbumInHeader() ? T.Get("alb.title", ("n", album.Count))

@@ -88,4 +88,18 @@
   <StreamGeometry x:Key="Icon.more">M11,12 A1,1 0 1 0 13,12 A1,1 0 1 0 11,12 Z M18,12 A1,1 0 1 0 20,12 A1,1 0 1 0 18,12 Z M4,12 A1,1 0 1 0 6,12 A1,1 0 1 0 4,12 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.shrink">M15,15 l6 6m-6-6v4.8m0-4.8h4.8 M9 19.8V15m0 0H4.2M9 15l-6 6 M15 4.2V9m0 0h4.8M15 9l6-6 M9 4.2V9m0 0H4.2M9 9 3 3</StreamGeometry>
   <StreamGeometry x:Key="Icon.imageOff">M2,2 L22,22 M10.41 10.41a2 2 0 1 1-2.83-2.83 M13.5,13.5 L6,21 M18,12 L21,15 M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59 M21 15V5a2 2 0 0 0-2-2H9</StreamGeometry>
+  <StreamGeometry x:Key="Icon.copy">M10,8 H20 A2,2 0 0 1 22,10 V20 A2,2 0 0 1 20,22 H10 A2,2 0 0 1 8,20 V10 A2,2 0 0 1 10,8 Z M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2</StreamGeometry>
+  <StreamGeometry x:Key="Icon.share2">M15,5 A3,3 0 1 0 21,5 A3,3 0 1 0 15,5 Z M3,12 A3,3 0 1 0 9,12 A3,3 0 1 0 3,12 Z M15,19 A3,3 0 1 0 21,19 A3,3 0 1 0 15,19 Z M8.59,13.51 L15.42,17.49 M15.41,6.51 L8.59,10.49</StreamGeometry>
+  <StreamGeometry x:Key="Icon.qr">M4,3 H7 A1,1 0 0 1 8,4 V7 A1,1 0 0 1 7,8 H4 A1,1 0 0 1 3,7 V4 A1,1 0 0 1 4,3 Z M17,3 H20 A1,1 0 0 1 21,4 V7 A1,1 0 0 1 20,8 H17 A1,1 0 0 1 16,7 V4 A1,1 0 0 1 17,3 Z M4,16 H7 A1,1 0 0 1 8,17 V20 A1,1 0 0 1 7,21 H4 A1,1 0 0 1 3,20 V17 A1,1 0 0 1 4,16 Z M21 16h-3a2 2 0 0 0-2 2v3 M21 21v.01 M12 7v3a2 2 0 0 1-2 2H7 M3 12h.01 M12 3h.01 M12 16v.01 M16 12h1 M21 12v.01 M12 21v-1</StreamGeometry>
+  <StreamGeometry x:Key="Icon.clipPaste">M11 14h10 M16 4h2a2 2 0 0 1 2 2v1.344 M17,18 l4-4-4-4 M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113 M9,2 H15 A1,1 0 0 1 16,3 V5 A1,1 0 0 1 15,6 H9 A1,1 0 0 1 8,5 V3 A1,1 0 0 1 9,2 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.cameraOff">M2,2 L22,22 M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16 M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5 M14.121 15.121A3 3 0 1 1 9.88 10.88</StreamGeometry>
+  <StreamGeometry x:Key="Icon.smartphone">M7,2 H17 A2,2 0 0 1 19,4 V20 A2,2 0 0 1 17,22 H7 A2,2 0 0 1 5,20 V4 A2,2 0 0 1 7,2 Z M12 18h.01</StreamGeometry>
+  <StreamGeometry x:Key="Icon.laptop">M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z M20.054 15.987H3.946</StreamGeometry>
+  <StreamGeometry x:Key="Icon.archive">M3,3 H21 A1,1 0 0 1 22,4 V7 A1,1 0 0 1 21,8 H3 A1,1 0 0 1 2,7 V4 A1,1 0 0 1 3,3 Z M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8 M10 12h4</StreamGeometry>
+  <StreamGeometry x:Key="Icon.archiveRestore">M3,3 H21 A1,1 0 0 1 22,4 V7 A1,1 0 0 1 21,8 H3 A1,1 0 0 1 2,7 V4 A1,1 0 0 1 3,3 Z M4 8v11a2 2 0 0 0 2 2h2 M20 8v11a2 2 0 0 1-2 2h-2 M9,15 l3-3 3 3 M12 12v9</StreamGeometry>
+  <StreamGeometry x:Key="Icon.flashlight">M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z M6,6 L18,6 M12,12 L12,12</StreamGeometry>
+  <StreamGeometry x:Key="Icon.checkC">M2,12 A10,10 0 1 0 22,12 A10,10 0 1 0 2,12 Z M9,12 l2 2 4-4</StreamGeometry>
+  <StreamGeometry x:Key="Icon.plusC">M2,12 A10,10 0 1 0 22,12 A10,10 0 1 0 2,12 Z M8 12h8 M12 8v8</StreamGeometry>
+  <StreamGeometry x:Key="Icon.expand">M8 3H5a2 2 0 0 0-2 2v3 M21 8V5a2 2 0 0 0-2-2h-3 M3 16v3a2 2 0 0 0 2 2h3 M16 21h3a2 2 0 0 0 2-2v-3</StreamGeometry>
+  <StreamGeometry x:Key="Icon.login">M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4 M10,17 l5-5-5-5 M15 12H3</StreamGeometry>
 </ResourceDictionary>

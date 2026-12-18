@@ -49,6 +49,88 @@
   <data name="bg_offerNo" xml:space="preserve"><value>No thanks</value></data>
   <data name="bg_offerT" xml:space="preserve"><value>Change wallpapers on time?</value></data>
   <data name="bg_offerYes" xml:space="preserve"><value>Allow</value></data>
+  <data name="bk_add" xml:space="preserve"><value>Add to what you have</value></data>
+  <data name="bk_addHelp" xml:space="preserve"><value>I’ll add the channels, mixes and hidden pictures you don’t have here. What you already have stays as it is.</value></data>
+  <data name="bk_added" xml:space="preserve"><value>Added from the backup: {what}. I’ll download the pictures in the background.</value></data>
+  <data name="bk_auto" xml:space="preserve"><value>Automatic backups</value></data>
+  <data name="bk_autoHelp" xml:space="preserve"><value>When something changes, I’ll send a backup to your Saved Messages in Telegram — at most once every 6 h.</value></data>
+  <data name="bk_bad" xml:space="preserve"><value>Couldn’t read the backup: the file is damaged or isn’t a Laterna backup. Nothing changed.</value></data>
+  <data name="bk_caption" xml:space="preserve"><value>Laterna backup: channels and mixes&#10;Device: {device}&#10;Made: {date}, {time} · Laterna {version}&#10;Channels: {c} · Mixes: {m} · Pictures in mixes: {p} · Hidden: {h}&#10;To restore: Laterna → Settings → Backups. Your Telegram sign-in and keys never go into a backup.&#10;Laterna keeps up to 10 backups per device and deletes older ones itself.&#10;#laterna_backup</value></data>
+  <data name="bk_counts" xml:space="preserve"><value>{channels} · {mixes} · {pics}</value></data>
+  <data name="bk_done" xml:space="preserve"><value>Backup sent to Saved Messages</value></data>
+  <data name="bk_emptyB" xml:space="preserve"><value>There are no Laterna backups in Saved Messages. Make the first one in Settings — “Back up now”; it’ll show up here and on your other devices with Laterna.</value></data>
+  <data name="bk_emptyT" xml:space="preserve"><value>No backups yet</value></data>
+  <data name="bk_errB" xml:space="preserve"><value>No connection — I can’t look through Saved Messages. The backups are still there — try again.</value></data>
+  <data name="bk_errT" xml:space="preserve"><value>Couldn’t get the backups</value></data>
+  <data name="bk_fail" xml:space="preserve"><value>No connection — the backup wasn’t made. Check your internet and try again.</value></data>
+  <data name="bk_failOther" xml:space="preserve"><value>Couldn’t back up. Try again.</value></data>
+  <data name="bk_failRestore" xml:space="preserve"><value>Couldn’t restore — your data stayed as it was. Try again.</value></data>
+  <data name="bk_find" xml:space="preserve"><value>Backups are ordinary messages tagged #laterna_backup in your Saved Messages. You can delete them there.</value></data>
+  <data name="bk_from" xml:space="preserve"><value>{device} · {when}</value></data>
+  <data name="bk_goAdd" xml:space="preserve"><value>Add</value></data>
+  <data name="bk_last" xml:space="preserve"><value>Last backup from this device: {when}</value></data>
+  <data name="bk_lastFailed" xml:space="preserve"><value>Couldn’t back up {when} — I’ll try again on schedule</value></data>
+  <data name="bk_listHelp" xml:space="preserve"><value>All Laterna backups in your Saved Messages — from this and other devices, newest first.</value></data>
+  <data name="bk_listT" xml:space="preserve"><value>Backups</value></data>
+  <data name="bk_loading" xml:space="preserve"><value>Looking for backups in Saved Messages…</value></data>
+  <data name="bk_loggedOut" xml:space="preserve"><value>Backups work while you’re signed in to Telegram.</value></data>
+  <data name="bk_login" xml:space="preserve"><value>Sign in to Telegram to use backups.</value></data>
+  <data name="bk_making" xml:space="preserve"><value>Backing up…</value></data>
+  <data name="bk_more" xml:space="preserve"><value>and {n} more</value></data>
+  <data name="bk_nCh_one" xml:space="preserve"><value>{n} channel</value></data>
+  <data name="bk_nCh_few" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="bk_nCh_many" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="bk_nCh_other" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="bk_nMx_one" xml:space="preserve"><value>{n} mix</value></data>
+  <data name="bk_nMx_few" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="bk_nMx_many" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="bk_nMx_other" xml:space="preserve"><value>{n} mixes</value></data>
+  <data name="bk_nPic_one" xml:space="preserve"><value>{n} picture</value></data>
+  <data name="bk_nPic_few" xml:space="preserve"><value>{n} pictures</value></data>
+  <data name="bk_nPic_many" xml:space="preserve"><value>{n} pictures</value></data>
+  <data name="bk_nPic_other" xml:space="preserve"><value>{n} pictures</value></data>
+  <data name="bk_newer" xml:space="preserve"><value>Made by a newer Laterna version — update to open it</value></data>
+  <data name="bk_none" xml:space="preserve"><value>No backups from this device yet</value></data>
+  <data name="bk_now" xml:space="preserve"><value>Back up now</value></data>
+  <data name="bk_offOpen" xml:space="preserve"><value>No connection — the backup wasn’t opened and nothing changed. Try again.</value></data>
+  <data name="bk_offerB" xml:space="preserve"><value>When something changes, I’ll send a file with your channels, mixes and hidden pictures to your Telegram Saved Messages — you can restore them from there on this or another device. Your sign-in and keys stay out of it; I keep up to 10 backups and delete older ones. You can turn this off in Settings.</value></data>
+  <data name="bk_offerDone" xml:space="preserve"><value>Backups are on — sending the first one now</value></data>
+  <data name="bk_offerNo" xml:space="preserve"><value>No thanks</value></data>
+  <data name="bk_offerT" xml:space="preserve"><value>Back up your channels and mixes?</value></data>
+  <data name="bk_offerYes" xml:space="preserve"><value>Turn on</value></data>
+  <data name="bk_older" xml:space="preserve"><value>Show older</value></data>
+  <data name="bk_openLoading" xml:space="preserve"><value>Opening the backup…</value></data>
+  <data name="bk_preCopy" xml:space="preserve"><value>Backing up the current state…</value></data>
+  <data name="bk_preFail" xml:space="preserve"><value>Couldn’t back up what you have now — so nothing was replaced. Try again.</value></data>
+  <data name="bk_replace" xml:space="preserve"><value>Replace everything</value></data>
+  <data name="bk_replaceHelp" xml:space="preserve"><value>Channels, mixes and hidden pictures become as in the backup. First I’ll back up what you have now, so you can undo it.</value></data>
+  <data name="bk_replaced" xml:space="preserve"><value>Restored from the backup. What you had before is in Saved Messages. I’ll download the pictures in the background.</value></data>
+  <data name="bk_restore" xml:space="preserve"><value>Restore from a backup</value></data>
+  <data name="bk_restoreHelp" xml:space="preserve"><value>Backups from all your devices</value></data>
+  <data name="bk_restoring" xml:space="preserve"><value>Restoring…</value></data>
+  <data name="bk_rowName" xml:space="preserve"><value>Backup: {device}, {when}</value></data>
+  <data name="bk_sBad" xml:space="preserve"><value>Some entries in the backup couldn’t be read — I’ll skip them.</value></data>
+  <data name="bk_sChAdd" xml:space="preserve"><value>Channels to add: {names}</value></data>
+  <data name="bk_sChGone" xml:space="preserve"><value>Channels to remove: {names}</value></data>
+  <data name="bk_sHide" xml:space="preserve"><value>Hidden pictures: +{n}</value></data>
+  <data name="bk_sHideR" xml:space="preserve"><value>Hidden pictures: {a} now, {b} after</value></data>
+  <data name="bk_sKeep" xml:space="preserve"><value>Your Telegram sign-in, screens and app settings stay as they are.</value></data>
+  <data name="bk_sMxAdd" xml:space="preserve"><value>Mixes to add: {names}</value></data>
+  <data name="bk_sMxChg" xml:space="preserve"><value>Mixes to change: {names}</value></data>
+  <data name="bk_sMxGone" xml:space="preserve"><value>Mixes to remove: {names}</value></data>
+  <data name="bk_sMxNoFit" xml:space="preserve"><value>Won’t be added — 20 mixes already: {names}</value></data>
+  <data name="bk_sNoFit" xml:space="preserve"><value>Won’t be added — 10 channels already: {names}. Their pictures in the mixes will show up once you add these channels.</value></data>
+  <data name="bk_sNothing" xml:space="preserve"><value>Nothing will change — everything here already matches the backup.</value></data>
+  <data name="bk_sScreen" xml:space="preserve"><value>Where “{name}” is on a screen, the current picture stays — or the screen’s other mixes carry on.</value></data>
+  <data name="bk_sumT" xml:space="preserve"><value>What changes</value></data>
+  <data name="bk_thisDev" xml:space="preserve"><value>this device</value></data>
+  <data name="bk_today" xml:space="preserve"><value>today, {time}</value></data>
+  <data name="bk_wait" xml:space="preserve"><value>Telegram asks to wait until {time} — the backup wasn’t made. Try again after that.</value></data>
+  <data name="bk_waitList" xml:space="preserve"><value>Telegram asks to wait until {time} — I’ll show the backups after that.</value></data>
+  <data name="bk_what" xml:space="preserve"><value>A backup holds your channels, mixes and hidden pictures — never your Telegram sign-in or keys. You can restore them on this or another device. I keep up to 10 backups from this device and delete older ones.</value></data>
+  <data name="bk_win" xml:space="preserve"><value>Windows · {maker} {model}</value></data>
+  <data name="bk_winBare" xml:space="preserve"><value>Windows</value></data>
+  <data name="bk_yesterday" xml:space="preserve"><value>yesterday, {time}</value></data>
   <data name="ch_add" xml:space="preserve"><value>Add channel</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>A public channel. I start with its 10 latest portrait pictures — you can change that later.</value></data>
   <data name="ch_bgHint" xml:space="preserve"><value>Channels update by themselves every {h} h on Wi-Fi</value></data>
@@ -113,6 +195,7 @@
   <data name="chp_delete" xml:space="preserve"><value>Remove</value></data>
   <data name="chp_deleteLast" xml:space="preserve"><value>This is the only channel. Add another one before removing it.</value></data>
   <data name="chp_firstReadB" xml:space="preserve"><value>Looking for pictures in the latest posts. The first ones usually show up here in a few seconds; I’ll load the rest in the background.</value></data>
+  <data name="chp_firstReadPhotosB" xml:space="preserve"><value>So far the latest posts have only compressed photos. I’ll finish reading the channel and decide whether to take them — it can take a few minutes.</value></data>
   <data name="chp_firstReadT" xml:space="preserve"><value>Reading @{channel}…</value></data>
   <data name="chp_floodMore" xml:space="preserve"><value>Telegram asks to wait — I’ll carry on in {s} s</value></data>
   <data name="chp_floodMoreTime" xml:space="preserve"><value>Telegram asks to wait — I’ll carry on at {time}</value></data>
@@ -331,8 +414,18 @@
   <data name="gal_viewLoading" xml:space="preserve"><value>Loading the original… {done} of {total} MB</value></data>
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Couldn’t load the original — showing the thumbnail.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Post {post} · {date}</value></data>
+  <data name="get_bad" xml:space="preserve"><value>This isn’t a Laterna mix link. Check that it was copied in full.</value></data>
+  <data name="get_help" xml:space="preserve"><value>The link someone shared with you — the whole message is fine too. Spaces and line breaks don’t matter.</value></data>
+  <data name="get_newer" xml:space="preserve"><value>This link is from a newer version of Laterna. Update Laterna to open it.</value></data>
+  <data name="get_open" xml:space="preserve"><value>Open</value></data>
+  <data name="get_or" xml:space="preserve"><value>or paste the link</value></data>
+  <data name="get_pasteNone" xml:space="preserve"><value>There’s no mix link on the clipboard.</value></data>
+  <data name="get_pasteWin" xml:space="preserve"><value>Ctrl+V to paste.</value></data>
+  <data name="get_ph" xml:space="preserve"><value>laterna://mix/… or a message with it</value></data>
+  <data name="get_scan" xml:space="preserve"><value>Scan QR</value></data>
   <data name="gs_app" xml:space="preserve"><value>App</value></data>
   <data name="gs_bg" xml:space="preserve"><value>Background work</value></data>
+  <data name="gs_bk" xml:space="preserve"><value>Backups</value></data>
   <data name="gs_clear" xml:space="preserve"><value>Clear cache</value></data>
   <data name="gs_clearB" xml:space="preserve"><value>Frees {size}. Pictures on the screens and the next ones stay; the rest downloads again when needed. The index stays.</value></data>
   <data name="gs_clearOk" xml:space="preserve"><value>Clear</value></data>
@@ -342,7 +435,7 @@
   <data name="gs_dl" xml:space="preserve"><value>Downloads</value></data>
   <data name="gs_nt" xml:space="preserve"><value>Notifications</value></data>
   <data name="gs_reset" xml:space="preserve"><value>Start from scratch</value></data>
-  <data name="gs_resetB" xml:space="preserve"><value>All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the two defaults. You stay signed in, then the tour starts.</value></data>
+  <data name="gs_resetB" xml:space="preserve"><value>All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the two defaults. You stay signed in, then the tour starts. Backups in Saved Messages and the automatic backups switch stay as they are.</value></data>
   <data name="gs_resetHelp" xml:space="preserve"><value>Like a fresh install, but you stay signed in to Telegram.</value></data>
   <data name="gs_resetT" xml:space="preserve"><value>Start from scratch?</value></data>
   <data name="gs_store" xml:space="preserve"><value>Storage</value></data>
@@ -375,6 +468,31 @@
   <data name="idx_end" xml:space="preserve"><value>Older posts from Telegram below</value></data>
   <data name="idx_queued" xml:space="preserve"><value>Index queued</value></data>
   <data name="idx_run" xml:space="preserve"><value>Indexing… {n} found</value></data>
+  <data name="imp_added" xml:space="preserve"><value>“{name}” added. I’ll download the pictures in the background.</value></data>
+  <data name="imp_adding" xml:space="preserve"><value>Adding…</value></data>
+  <data name="imp_allSkipB" xml:space="preserve"><value>None of its channels opens as public: they were deleted, renamed, made private or aren’t available to your account. Nothing was added.</value></data>
+  <data name="imp_allSkipT" xml:space="preserve"><value>Can’t add this mix</value></data>
+  <data name="imp_chLimit" xml:space="preserve"><value>You’ll have {n} of 10 channels</value></data>
+  <data name="imp_checking" xml:space="preserve"><value>Checking channels: {done} of {total}…</value></data>
+  <data name="imp_fail" xml:space="preserve"><value>Couldn’t add the mix. Nothing changed — try again.</value></data>
+  <data name="imp_flood" xml:space="preserve"><value>Telegram asks to wait — I’ll check the channels at {time}</value></data>
+  <data name="imp_fullB" xml:space="preserve"><value>Delete one to add this one.</value></data>
+  <data name="imp_fullT" xml:space="preserve"><value>You already have 20 mixes</value></data>
+  <data name="imp_go" xml:space="preserve"><value>Add</value></data>
+  <data name="imp_gone" xml:space="preserve"><value>Posts deleted from the channels</value></data>
+  <data name="imp_have" xml:space="preserve"><value>Already here</value></data>
+  <data name="imp_nameTaken" xml:space="preserve"><value>You already have a “{name}” mix — the new one will be called “{new}”.</value></data>
+  <data name="imp_noFit" xml:space="preserve"><value>Won’t add — 10 channels already</value></data>
+  <data name="imp_noFitHelp" xml:space="preserve"><value>Their pictures will be in the mix but hidden until you add these channels.</value></data>
+  <data name="imp_offline" xml:space="preserve"><value>No connection — I can’t check the channels. Nothing was added.</value></data>
+  <data name="imp_private" xml:space="preserve"><value>doesn’t open as a public channel</value></data>
+  <data name="imp_result" xml:space="preserve"><value>I’ll add {m} of {n} pictures</value></data>
+  <data name="imp_signInB" xml:space="preserve"><value>Without signing in I can’t check the link’s channels. Nothing changed.</value></data>
+  <data name="imp_signInT" xml:space="preserve"><value>Sign in to Telegram first</value></data>
+  <data name="imp_skip" xml:space="preserve"><value>I’ll skip</value></data>
+  <data name="imp_skipB" xml:space="preserve"><value>These channels were deleted, renamed, made private or aren’t available to your account. Their pictures won’t go into the mix.</value></data>
+  <data name="imp_title" xml:space="preserve"><value>Add the “{name}” mix?</value></data>
+  <data name="imp_willAdd" xml:space="preserve"><value>Channels to add</value></data>
   <data name="login_emailBody" xml:space="preserve"><value>Add a login email in the Telegram app, then come back here.</value></data>
   <data name="login_emailTitle" xml:space="preserve"><value>Telegram asks for a login email</value></data>
   <data name="login_errBody" xml:space="preserve"><value>Telegram didn’t respond properly. Try again in a minute.</value></data>
@@ -396,7 +514,7 @@
   <data name="login_phoneNext" xml:space="preserve"><value>Next</value></data>
   <data name="login_phonePrivacy" xml:space="preserve"><value>Your number goes only to Telegram so it can send a code. Laterna doesn’t store it.</value></data>
   <data name="login_phoneSending" xml:space="preserve"><value>Requesting a code…</value></data>
-  <data name="login_privacy" xml:space="preserve"><value>Laterna only reads the channel. You can unlink it anytime: Telegram → Devices → “{device}”.</value></data>
+  <data name="login_privacy" xml:space="preserve"><value>Laterna reads the channels in your list and writes only to your Saved Messages — its own backups. You can unlink it anytime: Telegram → Devices → “{device}”.</value></data>
   <data name="login_qrAuto" xml:space="preserve"><value>The code refreshes by itself</value></data>
   <data name="login_qrLoading" xml:space="preserve"><value>Preparing the code…</value></data>
   <data name="login_retry" xml:space="preserve"><value>Try again</value></data>
@@ -411,8 +529,8 @@
   <data name="login_tgOr" xml:space="preserve"><value>or with your phone number</value></data>
   <data name="login_title" xml:space="preserve"><value>Sign in to Telegram</value></data>
   <data name="login_why1" xml:space="preserve"><value>Through the Telegram API, only a user account (not a bot) can read channel history.</value></data>
-  <data name="login_why2" xml:space="preserve"><value>Laterna only reads the public channels in your list and downloads their images. It doesn’t request or show your chats or messages.</value></data>
-  <data name="login_why3" xml:space="preserve"><value>It doesn’t post or send anything on your behalf, join channels or mark anything as read.</value></data>
+  <data name="login_why2" xml:space="preserve"><value>Laterna reads the public channels in your list (and in a mix link you open) and downloads their images; to find an original, it may read the comments under a channel post. It doesn’t read or show your private chats or groups; in Saved Messages it looks only for its own backups.</value></data>
+  <data name="login_why3" xml:space="preserve"><value>It doesn’t join channels or groups, post, message anyone or mark anything as read. The only thing it sends is its backups to your own Saved Messages, and the only thing it deletes is its own older backups there.</value></data>
   <data name="login_why4" xml:space="preserve"><value>Laterna’s source code is public on GitHub, so you can see what the app does.</value></data>
   <data name="login_whyTitle" xml:space="preserve"><value>Why sign in?</value></data>
   <data name="logout_body" xml:space="preserve"><value>The session will end and wallpapers will stop updating. Downloaded files stay in the folder.</value></data>
@@ -454,6 +572,7 @@
   <data name="mix_emptyB" xml:space="preserve"><value>Add pictures from channel galleries or with “Add to mix” while browsing.</value></data>
   <data name="mix_emptyT" xml:space="preserve"><value>Nothing here yet</value></data>
   <data name="mix_fitName" xml:space="preserve"><value>How to fit: {value}. Change</value></data>
+  <data name="mix_get" xml:space="preserve"><value>Get a mix</value></data>
   <data name="mix_max" xml:space="preserve"><value>You can have up to 20 mixes of your own</value></data>
   <data name="mix_menu" xml:space="preserve"><value>Mix actions</value></data>
   <data name="mix_noneB" xml:space="preserve"><value>A mix is a set of pictures for a screen: the newest from channels, by word, or picked by you.</value></data>
@@ -469,6 +588,8 @@
   <data name="mix_ruleEmptyB" xml:space="preserve"><value>Change the rule or wait for new posts in the channels.</value></data>
   <data name="mix_ruleEmptyT" xml:space="preserve"><value>Nothing matches the rule right now</value></data>
   <data name="mix_ruleSnap" xml:space="preserve"><value>Snapshot of a rule: doesn’t update</value></data>
+  <data name="mix_share" xml:space="preserve"><value>Share</value></data>
+  <data name="mix_shareEmpty" xml:space="preserve"><value>The mix is empty — nothing to share yet</value></data>
   <data name="mix_static" xml:space="preserve"><value>Hand-picked</value></data>
   <data name="more_hideHelp" xml:space="preserve"><value>Removed from all mixes</value></data>
   <data name="more_remove" xml:space="preserve"><value>Remove from “{name}”</value></data>
@@ -625,6 +746,19 @@
   <data name="save_login" xml:space="preserve"><value>Sign in to Telegram to download the original.</value></data>
   <data name="save_offline" xml:space="preserve"><value>No connection — can’t download the original. Nothing was saved.</value></data>
   <data name="save_protected" xml:space="preserve"><value>@{channel} now restricts saving — nothing was saved.</value></data>
+  <data name="scan_aim" xml:space="preserve"><value>Point the camera at the mix code</value></data>
+  <data name="scan_deniedB" xml:space="preserve"><value>I can’t read the code without the camera. You can allow it in Android settings — or paste the link someone shared with you.</value></data>
+  <data name="scan_deniedT" xml:space="preserve"><value>No access to the camera</value></data>
+  <data name="scan_noCam" xml:space="preserve"><value>This device has no camera. Paste the link instead.</value></data>
+  <data name="scan_notOurs" xml:space="preserve"><value>That’s not a Laterna mix code</value></data>
+  <data name="scan_paste" xml:space="preserve"><value>Paste a link</value></data>
+  <data name="scan_permB" xml:space="preserve"><value>The camera works only here, while the scanner is open. I read the frames on the phone — they aren’t saved or sent anywhere.</value></data>
+  <data name="scan_permOk" xml:space="preserve"><value>Allow camera</value></data>
+  <data name="scan_permT" xml:space="preserve"><value>Camera for the code</value></data>
+  <data name="scan_private" xml:space="preserve"><value>Frames never leave the phone and aren’t saved.</value></data>
+  <data name="scan_settings" xml:space="preserve"><value>Open settings</value></data>
+  <data name="scan_title" xml:space="preserve"><value>Scan QR</value></data>
+  <data name="scan_torch" xml:space="preserve"><value>Flashlight</value></data>
   <data name="scr_change" xml:space="preserve"><value>Change</value></data>
   <data name="scr_changeName" xml:space="preserve"><value>Change: {screen}</value></data>
   <data name="scr_home" xml:space="preserve"><value>Home screen</value></data>
@@ -834,6 +968,26 @@
   <data name="set_updCh_stable" xml:space="preserve"><value>Stable</value></data>
   <data name="set_updChDone" xml:space="preserve"><value>Update channel: {channel}</value></data>
   <data name="set_updChHelp" xml:space="preserve"><value>Stable — only versions for everyone. Beta — test builds too. Dev — work-in-progress builds too; they can have bugs. Changing the channel reinstalls nothing: I’ll offer a version from the chosen channel at the next check if it’s newer than this one.</value></data>
+  <data name="sh_close" xml:space="preserve"><value>Close</value></data>
+  <data name="sh_copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="sh_copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="sh_dense" xml:space="preserve"><value>The code is dense: if the camera can’t read it, open it full screen or send the link instead.</value></data>
+  <data name="sh_full" xml:space="preserve"><value>Full screen</value></data>
+  <data name="sh_nCh_one" xml:space="preserve"><value>{n} channel</value></data>
+  <data name="sh_nCh_few" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="sh_nCh_many" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="sh_nCh_other" xml:space="preserve"><value>{n} channels</value></data>
+  <data name="sh_note" xml:space="preserve"><value>The link isn’t secret: anyone who gets it or sees the QR can read the mix name, channel @names and post numbers. There’s nothing about you, your device or your account in it.</value></data>
+  <data name="sh_qrHelp" xml:space="preserve"><value>On another phone: Laterna → “Mixes” → “Get a mix” → “Scan QR”.</value></data>
+  <data name="sh_qrHelpWin" xml:space="preserve"><value>Scan it with Laterna on your phone: Mixes → Get a mix.</value></data>
+  <data name="sh_qrName" xml:space="preserve"><value>QR for the “{name}” mix. Tap to open full screen</value></data>
+  <data name="sh_send" xml:space="preserve"><value>Send</value></data>
+  <data name="sh_sendText" xml:space="preserve"><value>The “{name}” mix for Laterna: {link}</value></data>
+  <data name="sh_snapshot" xml:space="preserve"><value>I share a snapshot: they get the pictures in the mix right now, without the rule — new ones won’t be added.</value></data>
+  <data name="sh_string" xml:space="preserve"><value>Mix link</value></data>
+  <data name="sh_sub" xml:space="preserve"><value>{pics} from {channels}</value></data>
+  <data name="sh_tgNote" xml:space="preserve"><value>Telegram won’t make a laterna:// link tappable — the recipient copies the message and pastes it into Laterna.</value></data>
+  <data name="sh_title" xml:space="preserve"><value>Share “{name}”</value></data>
   <data name="src_coll" xml:space="preserve"><value>Mix on a schedule</value></data>
   <data name="src_collHelp" xml:space="preserve"><value>Changes pictures from a mix</value></data>
   <data name="src_empty" xml:space="preserve"><value>The mix is empty — keeping the current one</value></data>
@@ -1133,7 +1287,7 @@
   <data name="win_putDesk" xml:space="preserve"><value>On the desktop</value></data>
   <data name="win_putDoneDesk" xml:space="preserve"><value>Set on the desktop</value></data>
   <data name="win_removeHint" xml:space="preserve"><value>To remove a picture, right-click it</value></data>
-  <data name="win_resetB" xml:space="preserve"><value>All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the default ones. You stay signed in to Telegram.</value></data>
+  <data name="win_resetB" xml:space="preserve"><value>All mixes, screen settings, hidden pictures and the cache will be gone. Channels go back to the default ones. You stay signed in to Telegram. Backups in Saved Messages and the automatic backups switch stay as they are.</value></data>
   <data name="win_same" xml:space="preserve"><value>Same as desktop</value></data>
   <data name="win_sameHelp" xml:space="preserve"><value>The same picture as on the desktop</value></data>
   <data name="win_save" xml:space="preserve"><value>Save as…</value></data>

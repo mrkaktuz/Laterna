@@ -11,7 +11,7 @@ using Screens = Twp.Core.Mixes.Screens;
 namespace Twp.App;
 
 /// <summary>
-/// 0.3.0 (Н + Ш, Android): three tabs — "Channels", "Wallpapers" (the start tab: the two screens), "Mixes" — under
+/// 0.3.0: three tabs — "Channels", "Wallpapers" (the start tab: the two screens), "Mixes" — under
 /// the bottom bar, each with its own stack; the "Change" sheet, the first choice (C1) and the
 /// self-update's permission sheet.
 /// </summary>
@@ -111,6 +111,9 @@ internal sealed partial class PhoneUi
     internal void OpenFromNotification(string open)
     {
         if (!Shell.TabsOn || _tour31 is not null) return;
+        // 0.4.4: a shared mix's link (Android's laterna:// intent).
+        if (open.StartsWith("link:", StringComparison.Ordinal)) { Shell.SwitchTab(NavTab.Mixes); Shell.PopToRoot(); OpenLink(open["link:".Length..]); return; }
+        if (open == "getmix") { Shell.SwitchTab(NavTab.Mixes); Shell.PopToRoot(); ShowGetMix(); return; } // 0.4.4: the scanner's «Вставити посилання»
         if (open == "channels" || open.StartsWith("channel:", StringComparison.Ordinal))
         {
             Shell.SwitchTab(NavTab.Channels);
@@ -134,7 +137,41 @@ internal sealed partial class PhoneUi
         && !NotifyOfferWanted() && !File.Exists(BatteryOfferMarker) && _app.Host.BatteryUnrestricted?.Invoke() != true;
 
     private Control? OfferWanted() => DeskOfferWanted() ? _deskOffer ??= DeskOffer()
-        : NotifyOfferWanted() ? _notifyOffer ??= NotifyOffer() : BatteryOfferWanted() ? _batteryOffer ??= BatteryOffer() : null;
+        : NotifyOfferWanted() ? _notifyOffer ??= NotifyOffer() : BatteryOfferWanted() ? _batteryOffer ??= BatteryOffer()
+        : BackupOfferWanted() ? _backupOffer ??= BackupOffer() : null;
+
+    // ---- 0.4.4: the offer of automatic backups — once, after the first offers, while they are off -------------------
+
+    private Border? _backupOffer;
+    private string BackupOfferMarker => System.IO.Path.Combine(_app.Host.Paths.Root, "backup-offer.done");
+
+    private bool BackupOfferWanted() =>
+        !Tour31Running && _app.Engine.Status.LastSync is not null && _app.Engine.Saved is not null && !File.Exists(BackupOfferMarker)
+        && !_app.Host.Backups.State.Auto && (MixesOrThrow.All.Any(m => m.Kind == MixKind.Custom) || _app.Engine.Settings.AllChannels.Count > 2);
+
+    internal Border? BackupOfferForTests => _backupOffer;
+
+    private Border BackupOffer()
+    {
+        void Done()
+        {
+            try { File.WriteAllBytes(BackupOfferMarker, []); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            _screensView?.SetOffer(null);
+        }
+        return OfferCard("BackupOffer", "Icon.archive", T.Get("bk.offerT"), T.Get("bk.offerB"), ("BackupOfferNo", T.Get("bk.offerNo")), ("BackupOfferYes", T.Get("bk.offerYes")),
+            no: Done, yes: () =>
+            {
+                Done();
+                _app.Host.Backups.SetAuto(true);
+                AppLog.Info("Automatic backups on (the offer card).");
+                Shell.ShowToast(T.Get("bk.offerDone"));
+                _ = Task.Run(async () =>
+                {
+                    try { await _app.Host.Backups.MakeAsync(automatic: false); }
+                    catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"The first backup not made ({ex.GetType().Name})."); }
+                });
+            });
+    }
 
     // ---- Windows 0.4.0: no tour — one offer over the cards while the desktop is not set up ----------
 

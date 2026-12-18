@@ -72,6 +72,7 @@ NOTICE_FILES = ("THIRD-PARTY-NOTICES.txt", "THIRD-PARTY-NOTICES.TXT", "ThirdPart
 OWN_TEXT = {
     "avalonia": "avalonia-licence.md",          # every Avalonia.* package (github.com/AvaloniaUI/Avalonia/licence.md)
     "tmds.dbus.protocol": "tmds-dbus-COPYING",  # github.com/tmds/Tmds.DBus/COPYING
+    "zxing.net": "zxing-net-COPYING",           # 0.4.4: github.com/micjahn/ZXing.Net/COPYING (the package ships none)
 }
 
 LINE = "=" * 40  # fits the About window without wrapping
@@ -100,6 +101,7 @@ UPSTREAM_NOTICES = [
     ("Kotlin standard library (Xamarin.Kotlin.StdLib)", "kotlin-NOTICE.txt", "https://github.com/JetBrains/kotlin/tree/master/license"),
     ("kotlinx.coroutines (Xamarin.KotlinX.Coroutines.*)", "kotlinx-coroutines-NOTICE.txt", "https://github.com/Kotlin/kotlinx.coroutines/tree/master/license"),
     ("kotlinx.serialization (Xamarin.KotlinX.Serialization.*)", "kotlinx-serialization-NOTICE.txt", "https://github.com/Kotlin/kotlinx.serialization/tree/master/license"),
+    ("ZXing (ported by ZXing.Net)", "zxing-NOTICE.txt", "https://github.com/zxing/zxing/blob/master/NOTICE"),
 ]
 
 

@@ -34,6 +34,12 @@ public sealed class AppHost
     public string Version { get; init; } = "0.0.0";
     /// <summary>Opens a web page in the default browser (only fixed https addresses are passed).</summary>
     public Action<Uri> OpenUrl { get; init; } = _ => { };
+
+    /// <summary>0.4.4, Android: opens the QR scanner (null — no camera, or Windows).</summary>
+    public Action? ScanQr { get; init; }
+
+    /// <summary>0.4.4, Android: the system's share sheet with a text (null — no such sheet: Windows).</summary>
+    public Action<string>? ShareText { get; init; }
     /// <summary>
     /// The sign-in pages are shown: no screenshot of them in "Recents" (the number or the code would be saved to disk,
     ///  — Android: FLAG_SECURE on while true.
@@ -197,6 +203,9 @@ public sealed class AppHost
     /// <summary>Windows 0.4.1: started by that item while not running — the next picture once the screens are up.</summary>
     public bool NextOnStart { get; init; }
 
+    /// <summary>Windows 0.4.4: Laterna was started by a <c>laterna://</c> link (opened once the pages are up).</summary>
+    public string? LinkOnStart { get; init; }
+
     /// <summary>Windows 0.4.0: the main monitor's width / height (the cards' pictures); null — 16:9.</summary>
     public Func<double>? DesktopRatio { get; init; }
 
@@ -242,6 +251,72 @@ public sealed class AppHost
 
     /// <summary>0.3.0: the home and lock screens (a phone); null on Windows.</summary>
     public Twp.Core.Mixes.Screens? Screens { get { _ = Engine; return _screens; } }
+
+    /// <summary>
+    /// 0.4.4: the device as a backup's caption names it — its maker and model (Android: Build.MANUFACTURER + MODEL;
+    /// Windows: «Windows» and the maker and model from the BIOS), never the computer's or the phone's own name.
+    /// </summary>
+    public string DeviceForBackups { get; init; } = "";
+
+    private Twp.Core.Backups.BackupService? _backups;
+
+    /// <summary>0.4.4: the backups in «Збережене» (made once the engine is there).</summary>
+    public Twp.Core.Backups.BackupService Backups
+    {
+        get
+        {
+            var engine = Engine;
+            lock (this)
+                return _backups ??= MakeBackups(engine);
+        }
+    }
+
+    private Twp.Core.Backups.BackupService MakeBackups(Twp.Core.Engine.WallpaperEngine engine)
+    {
+        var service = new Twp.Core.Backups.BackupService(new EngineSaved(engine), Paths.BackupsFile, () => BackupNow(engine), BackupCaption, new Twp.Core.Engine.SystemClock());
+        engine.SyncCompleted += () => _ = Task.Run(async () =>
+        {
+            try
+            {
+                var (sent, skip) = await service.MakeAsync(automatic: true);
+                if (sent is not null) Twp.Core.AppLog.Info("Automatic backup made.");
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { Twp.Core.AppLog.Warn($"Automatic backup not made ({ex.GetType().Name}); again after the next check."); }
+        });
+        return service;
+    }
+
+    /// <summary>What a backup holds now: the channels, their own sources and photo choices, the mixes, «Не показувати».</summary>
+    internal Twp.Core.Backups.BackupData BackupNow(Twp.Core.Engine.WallpaperEngine engine)
+    {
+        var s = engine.Settings;
+        return new Twp.Core.Backups.BackupData
+        {
+            Channels = [.. s.AllChannels],
+            Sources = s.Sources is { Count: > 0 } src ? new(src, StringComparer.OrdinalIgnoreCase) : null,
+            Photos = engine.ChosenPhotos is { Count: > 0 } p ? new(p, StringComparer.OrdinalIgnoreCase) : null,
+            Mixes = [.. Mixes?.All ?? []],
+            Hidden = [.. engine.HiddenKeys],
+        };
+    }
+
+    private string BackupCaption(Twp.Core.Backups.BackupData d)
+    {
+        var now = DateTimeOffset.Now;
+        return T.Get("bk.caption", ("device", DeviceForBackups.Length > 0 ? DeviceForBackups : T.Get("bk.winBare")), ("date", now.ToString("d", T.Culture)),
+            ("time", now.ToString("t", T.Culture)), ("version", Version), ("c", d.Channels.Count), ("m", d.Mixes.Count(m => m.Kind == Twp.Core.Mixes.MixKind.Custom)),
+            ("p", d.Mixes.Sum(m => m.Manual.Count)), ("h", d.Hidden.Count));
+    }
+
+    /// <summary>The signed-in source's «Збережене», whichever source the engine has now.</summary>
+    private sealed class EngineSaved(Twp.Core.Engine.WallpaperEngine engine) : Twp.Core.Backups.ISavedMessages
+    {
+        private Twp.Core.Backups.ISavedMessages S => engine.Saved ?? throw new Twp.Core.NotAuthorizedException("Not signed in.");
+        public Task<Twp.Core.Backups.SavedFile> SendFileAsync(byte[] content, string fileName, string caption, CancellationToken ct = default) => S.SendFileAsync(content, fileName, caption, ct);
+        public Task<IReadOnlyList<Twp.Core.Backups.SavedFile>> FindAsync(string tag, int limit, CancellationToken ct = default) => S.FindAsync(tag, limit, ct);
+        public Task<byte[]> DownloadAsync(Twp.Core.Backups.SavedFile file, int maxBytes, CancellationToken ct = default) => S.DownloadAsync(file, maxBytes, ct);
+        public Task DeleteAsync(IReadOnlyList<int> messageIds, CancellationToken ct = default) => S.DeleteAsync(messageIds, ct);
+    }
 
     /// <summary>The system's animation scale (Android ANIMATOR_DURATION_SCALE; 0 = no motion).</summary>
     public Func<double> AnimationScale { get; init; } = () => 1;

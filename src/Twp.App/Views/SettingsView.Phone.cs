@@ -232,6 +232,7 @@ public partial class SettingsView
             content.HorizontalAlignment = HorizontalAlignment.Center;
             content.Children.Add(CacheGoneSlot()); // Windows 0.4.1: the cache folder's drive is gone
             content.Children.Add(Group("gs.dl", first: true, sync, cache, DiskCard()));
+            content.Children.Add(BackupsGroup()); // 0.4.4
             content.Children.Add(Group("gs.app", first: false, lang, theme, autostart, DesktopMenuRow(), autoUpdate, KeysSection, aboutList));
             content.Children.Add(_diagnostics = DiagnosticsGroup());
             return;
@@ -239,6 +240,7 @@ public partial class SettingsView
         if (!screens) content.Children.Add(Group("gs.wall", first: true, interval, TargetSection, FitPSection)); // rc.12: after "Where to set"
         if (screens) content.Children.Add(Group("gs.dl", first: true, sync, NetworkSection, cache, StorageLabel(), StorageCard()));
         else content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
+        if (screens) content.Children.Add(BackupsGroup()); // 0.4.4: between «Завантаження» and «Застосунок»
         if (screens && _app.Host.AskNotifications is not null) content.Children.Add(Group("gs.nt", first: false, NotificationsCard()));
         if (screens && _app.Host.AskBatteryUnrestricted is not null) content.Children.Add(Group("gs.bg", first: false, BackgroundCard()));
         if (screens) content.Children.Add(Group("gs.app", first: false, theme, lang, autoUpdate, KeysSection, HintsCard(), aboutList));

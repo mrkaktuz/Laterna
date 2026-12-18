@@ -29,12 +29,30 @@ public sealed record ChannelImage(
     /// Stable local file name: channel_message_document.ext. The extension comes only from the
     /// (whitelisted) MIME type, never from the remote file name.
     /// </summary>
-    public string CacheFileName => $"{Channel}_{MessageId}_{DocumentId}{MimeTypes.ToExtension(MimeType)}";
+    /// <remarks>0.4.4: an original found in the comments has a file of its own (a JPEG original never taken for the cached photo).</remarks>
+    public string CacheFileName => $"{Channel}_{MessageId}_{(OriginalId != 0 ? OriginalId : DocumentId)}{MimeTypes.ToExtension(MimeType)}";
 
     public bool IsTooLarge => Size <= 0 || Size > MaxDownloadBytes;
 
-    /// <summary>0.4.2: a post's photo — Telegram's compressed picture, not a file (its id is negative; see the mapping).</summary>
-    public bool IsPhoto => DocumentId < 0;
+    /// <summary>
+    /// 0.4.2: a post's photo — Telegram's compressed picture, not a file (its id is negative; see the mapping). 0.4.4: a
+    /// photo whose original the channel posted in its comments is a file (<see cref="HasOriginal"/>).
+    /// </summary>
+    public bool IsPhoto => DocumentId < 0 && OriginalId == 0;
+
+    /// <summary>
+    /// 0.4.4: the replies to the post when its comments are open (0 — closed, none, or not known); a photo with replies
+    /// may have its original in them.
+    /// </summary>
+    public int Comments { get; init; }
+
+    /// <summary>0.4.4: the original's file, posted by the channel in the post's comments (0 — none).</summary>
+    public long OriginalId { get; init; }
+    /// <summary>0.4.4: the discussion group and its message that hold the original.</summary>
+    public long OriginalChat { get; init; }
+    public int OriginalMessage { get; init; }
+
+    public bool HasOriginal => OriginalId != 0;
 
     public ImageTarget Target => ImageClassifier.IsWallpaper(Width, Height, SizeIsExact) ? ImageClassifier.Classify(Width, Height, Caption) : ImageTarget.NotWallpaper;
 

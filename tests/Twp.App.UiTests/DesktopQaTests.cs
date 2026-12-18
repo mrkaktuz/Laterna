@@ -405,8 +405,9 @@ public class DesktopQaTests
         Stop(app, win);
     });
 
-    [Fact] // 0.4.3: an open album — its cards come together, and no «loading more» line under it
-    public void AnOpenAlbumHasNoLoadingMoreAndItsCardsComeTogether() => OnDesktop(dir =>
+    [Fact] // 0.4.3: an open album — no «loading more» line under it. 0.4.4: an album's front card is asked with the
+    // tiles, its back cards (blurred meanwhile) only after the front came — then together
+    public void AnOpenAlbumHasNoLoadingMoreAndItsBackCardsWaitForTheFront() => OnDesktop(dir =>
     {
         var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
         var tg = DesktopW2RenderTests.Source!;
@@ -420,10 +421,19 @@ public class DesktopQaTests
         Wait.Until(() => { Settle(); return gallery.LiveAlbumImages.Count >= 2; }, 20);
         Wait.For(300);
         Settle();
-        // Both cards of an album asked before either came (together, not one after another).
-        var album = gallery.LiveAlbumImages.GroupBy(i => i.GroupId).First(g => g.Count() >= 2).Select(i => i.Key).ToList();
-        lock (tg.ThumbsAsked) Assert.All(album, k => Assert.Contains(k, tg.ThumbsAsked));
+        // Only the front cards asked while nothing came (the front: the last of the cards shown, drawn on top).
+        var albums = gallery.LiveAlbumImages.GroupBy(i => i.GroupId).Where(g => g.Count() >= 2).Select(g => g.Select(i => i.Key).Take(3).ToList()).ToList();
+        Assert.NotEmpty(albums);
+        Wait.Until(() => { lock (tg.ThumbsAsked) return albums.Any(c => tg.ThumbsAsked.Contains(c[^1])); }, 5);
+        List<string> album;
+        lock (tg.ThumbsAsked)
+        {
+            album = albums.First(c => tg.ThumbsAsked.Contains(c[^1]));                   // a front card asked …
+            foreach (var cards in albums) Assert.All(cards.SkipLast(1), k => Assert.DoesNotContain(k, tg.ThumbsAsked)); // … no back card
+        }
         tg.HoldThumbs.SetResult();
+        Wait.Until(() => { Settle(); lock (tg.ThumbsAsked) return album.All(tg.ThumbsAsked.Contains); }, 10);
+        lock (tg.ThumbsAsked) Assert.All(album, k => Assert.Contains(k, tg.ThumbsAsked)); // the back cards came after
         gallery.OpenAlbum([.. gallery.LiveAlbumImages.Where(i => album.Contains(i.Key))]);
         Settle();
         gallery.ScrollToEnd();
@@ -432,6 +442,41 @@ public class DesktopQaTests
         Assert.True(gallery.AlbumOpen);
         Assert.DoesNotContain(gallery.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("gal.more") && t.IsEffectivelyVisible);
         tg.HoldOriginals.SetResult();
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.4: two columns — the open channel's and the open mix's rows marked, exactly
+    // one, kept when the list is built again; the mix's cover is there beside an open mix (0.4.3: empty)
+    public void TwoColumnsMarkWhatIsOpenAndKeepTheCover() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 760);
+        var tg = DesktopW2RenderTests.Source!;
+        tg.Channels["second_pics"] = new() { Count = 20 };
+        Assert.Empty(app.Engine.ApplySettings(app.Engine.Settings with { Channels = ["vizualhub", "second_pics"] }));
+        PhoneScreensTests.StartScreens(app, ui);
+        ui.Shell.SwitchTab(NavTab.Channels);
+        ui.ShowChannel("vizualhub");
+        Settle();
+        Assert.True(ui.Shell.SplitShown);
+        Assert.Equal(["vizualhub"], ui.ChannelsTab!.OpenRowsForTests);
+        ui.ShowChannel("second_pics");
+        Settle();
+        Assert.Equal(["second_pics"], ui.ChannelsTab!.OpenRowsForTests);              // moved with the page
+        ui.ChannelsTab!.Update();                                                       // the list built again (a sync)
+        Settle();
+        Assert.Equal(["second_pics"], ui.ChannelsTab!.OpenRowsForTests);
+        ui.Shell.GoBack();
+        Settle();
+        Assert.Empty(ui.ChannelsTab!.OpenRowsForTests);                                 // nothing beside it: none
+        ui.Shell.SwitchTab(NavTab.Mixes);
+        Settle();
+        var mix = app.Host.Mixes!.All.First(m => app.Host.Screens!.PicturesOf(m).Count > 0);
+        ui.ShowMix(mix.Id);
+        Settle();
+        Assert.Equal([mix.Id], ui.MixesTab!.OpenRowsForTests);
+        var row = Find<Button>(ui.MixesTab!, $"Mix_{mix.Id}");
+        Wait.Until(() => { Settle(); return row.GetVisualDescendants().OfType<Twp.App.Controls.MiniPicture>().Any(p => p.HasPicture || p.ShowsStandIn); }, 10);
+        Assert.Contains(row.GetVisualDescendants().OfType<Twp.App.Controls.MiniPicture>(), p => p.HasPicture || p.ShowsStandIn); // the cover
         Stop(app, win);
     });
 

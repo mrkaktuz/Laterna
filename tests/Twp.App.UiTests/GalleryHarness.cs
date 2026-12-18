@@ -8,7 +8,7 @@ namespace Twp.App.UiTests;
 /// "Telegram" for gallery tests: channels with N image posts (message ids 1..N), thumbnails and originals as small
 /// PNGs made on the session's thread. Everything answers at once unless held.
 /// </summary>
-internal sealed class GalleryTelegram : ITelegramSource
+internal sealed class GalleryTelegram : ITelegramSource, Twp.Core.Backups.ISavedMessages
 {
     public sealed class Chan
     {
@@ -49,6 +49,9 @@ internal sealed class GalleryTelegram : ITelegramSource
     /// <summary>0.4.3: each original asked for, with the account's kind it was asked as.</summary>
     public readonly List<(string Key, Twp.Core.RequestKind Kind)> OriginalKinds = [];
     public TaskCompletionSource? HoldPages;
+    /// <summary>0.4.4: the look at a channel's photos waits for this.</summary>
+    public TaskCompletionSource? HoldLook;
+    public string? HoldLookChannel;
     public Exception? OriginalError;
     private static byte[]? _png;
     private static byte[]? _grey;
@@ -150,6 +153,8 @@ internal sealed class GalleryTelegram : ITelegramSource
     {
         lock (Pages) Pages.Add((channel.Username, beforeMessageId));
         if (HoldPages is { } hold) await hold.Task.WaitAsync(ct);
+        // 0.4.4: the sync's reading of a channel (and so the look at its photos) waits for this; the gallery's pages do not.
+        if (HoldLook is { } look && channel.Username == HoldLookChannel && Twp.Core.RequestPace.KindHere(Twp.Core.RequestKind.Page) != Twp.Core.RequestKind.Page) await look.Task.WaitAsync(ct);
         if (PageError is { } e) throw e;
         if (Interlocked.Exchange(ref PageErrorOnce, null) is { } once) throw once;
         var c = Channels[channel.Username];
@@ -175,6 +180,40 @@ internal sealed class GalleryTelegram : ITelegramSource
         if (OriginalError is { } e) throw e;
         await destination.WriteAsync(IsMono(image) ? _grey! : _png!, ct);
         progress?.Report(_png!.Length);
+    }
+
+    /// <summary>0.4.4: a shared mix's posts (the channel's pictures with those ids).</summary>
+    public Task<IReadOnlyList<ChannelImage>> GetPostsAsync(ChannelRef channel, IReadOnlyList<int> messageIds, CancellationToken ct = default)
+    {
+        if (!Channels.TryGetValue(channel.Username, out var c)) return Task.FromResult<IReadOnlyList<ChannelImage>>([]);
+        return Task.FromResult<IReadOnlyList<ChannelImage>>([.. messageIds.Where(i => i >= 1 && i <= c.Count).Select(i => Img(channel.Username, i))]);
+    }
+
+    // ---- 0.4.4: «Збережене» ----
+    public readonly List<(Twp.Core.Backups.SavedFile File, byte[] Bytes)> Saved = [];
+    private int _savedNext = 500;
+
+    public Task<Twp.Core.Backups.SavedFile> SendFileAsync(byte[] content, string fileName, string caption, CancellationToken ct = default)
+    {
+        Twp.Core.Backups.SavedFile f;
+        lock (Saved) { f = new(++_savedNext, DateTimeOffset.UtcNow, caption, fileName, content.Length, 7000 + _savedNext); Saved.Add((f, content)); }
+        return Task.FromResult(f);
+    }
+
+    public Task<IReadOnlyList<Twp.Core.Backups.SavedFile>> FindAsync(string tag, int limit, CancellationToken ct = default)
+    {
+        lock (Saved) return Task.FromResult<IReadOnlyList<Twp.Core.Backups.SavedFile>>([.. Saved.Select(x => x.File).Where(f => f.Caption.Contains(tag, StringComparison.Ordinal)).Reverse().Take(limit)]);
+    }
+
+    public Task<byte[]> DownloadAsync(Twp.Core.Backups.SavedFile file, int maxBytes, CancellationToken ct = default)
+    {
+        lock (Saved) return Task.FromResult(Saved.First(x => x.File.MessageId == file.MessageId).Bytes);
+    }
+
+    public Task DeleteAsync(IReadOnlyList<int> messageIds, CancellationToken ct = default)
+    {
+        lock (Saved) Saved.RemoveAll(x => messageIds.Contains(x.File.MessageId));
+        return Task.CompletedTask;
     }
 
     /// <summary>0.4.2: thumbnails wait for this (the tiles show their previews meanwhile).</summary>

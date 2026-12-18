@@ -62,8 +62,28 @@ internal static class TlMapping
             DocumentId: -photo.id,
             Width: largest.Width,
             Height: largest.Height,
-            SizeIsExact: true);
+            SizeIsExact: true) { Comments = OpenComments(m) };
     }
+
+    /// <summary>
+    /// 0.4.4: an image file in a post's comments that may be its original — posted as the channel itself or as the
+    /// discussion group (an anonymous admin); never a person's, an admin's under their own name, a forwarded one, a
+    /// protected message or one of a group that restricts saving. Null otherwise.
+    /// </summary>
+    public static Twp.Core.Abstractions.CommentFile? CommentFileOf(Message m, long channelId, ISet<long> protectedGroups)
+    {
+        if (m.fwd_from is not null || m.flags.HasFlag(Message.Flags.noforwards)) return null;
+        var group = m.peer_id is PeerChannel pc ? pc.channel_id : 0;
+        if (group == 0 || protectedGroups.Contains(group)) return null;
+        if (m.from_id is not PeerChannel from || (from.channel_id != channelId && from.channel_id != group)) return null;
+        if (m.media is not MessageMediaDocument { document: Document doc } || !MimeTypes.IsSupportedImage(doc.mime_type)) return null;
+        var size = doc.attributes?.OfType<DocumentAttributeImageSize>().FirstOrDefault();
+        var name = doc.attributes?.OfType<DocumentAttributeFilename>().FirstOrDefault()?.file_name ?? "";
+        return new Twp.Core.Abstractions.CommentFile(doc.id, group, m.id, doc.mime_type, name, doc.size, size?.w, size?.h);
+    }
+
+    /// <summary>0.4.4: the post's replies when its comments are open (the post says so: no request).</summary>
+    public static int OpenComments(Message m) => m.replies is { } r && r.flags.HasFlag(MessageReplies.Flags.comments) ? Math.Max(0, r.replies) : 0;
 
     /// <summary>
     /// 0.4.2: a photo in a post or an album that has a file picture is the same picture compressed — left out.

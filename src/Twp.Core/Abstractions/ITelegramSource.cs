@@ -17,6 +17,9 @@ public sealed record AccountInfo(long UserId, string DisplayName);
 
 /// <param name="ContentProtected">Channel forbids saving content (Telegram "restrict saving content"). Laterna must not download from it.</param>
 /// <param name="PhotoId">The channel's profile photo (a new id = a new photo); 0 = no photo (gallery tabs).</param>
+/// <summary>0.4.4: an image file in a post's comments, posted by the channel itself or the group's anonymous admin.</summary>
+public sealed record CommentFile(long DocumentId, long Chat, int MessageId, string MimeType, string FileName, long Size, int? Width, int? Height);
+
 public sealed record ChannelRef(string Username, long Id, string Title, bool ContentProtected, long PhotoId = 0);
 
 /// <param name="NewestId">Highest message id seen (0 if none).</param>
@@ -66,6 +69,21 @@ public interface ITelegramSource : IAsyncDisposable
     /// </summary>
     Task<bool> DownloadChannelPhotoAsync(ChannelRef channel, Stream destination, CancellationToken ct = default) =>
         Task.FromResult(false);
+
+    /// <summary>
+    /// 0.4.4: the pictures of the given posts of a channel (a shared mix's import), up to 100 a request; posts gone,
+    /// protected or without a picture give none.
+    /// </summary>
+    Task<IReadOnlyList<ChannelImage>> GetPostsAsync(ChannelRef channel, IReadOnlyList<int> messageIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<ChannelImage>>([]);
+
+    /// <summary>
+    /// 0.4.4: the image files in a post's comments posted by the channel itself or its group's anonymous admin (never a
+    /// person's, an admin's under their own name, or a forwarded one); one request (≤ 20 replies). Nothing else of the
+    /// comments is kept.
+    /// </summary>
+    Task<IReadOnlyList<CommentFile>> GetCommentFilesAsync(ChannelRef channel, int messageId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<CommentFile>>([]);
 
     /// <summary>Terminates the session on Telegram's side.</summary>
     Task LogOutAsync(CancellationToken ct = default);

@@ -15,6 +15,14 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <!-- 0.4.4: a shared mix's link (laterna://mix/…; a QR carries it in capitals) opens the import page — never adds by itself. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="laterna" />
+        <data android:scheme="LATERNA" />
+      </intent-filter>
     </activity>
     <service android:name="yydev.laterna.KeepAliveService" android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -22,6 +30,11 @@
     </service>
   </application>
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- 0.4.4: the QR scanner of «Отримати добірку» only (asked when it opens); a device without a camera installs too. -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <!-- WallpaperManager (a normal permission, granted at install; no storage permission) -->
   <uses-permission android:name="android.permission.SET_WALLPAPER" />

@@ -319,17 +319,22 @@ public partial class GalleryView
 
         private async Task LoadAsync(CancellationTokenSource cts)
         {
-            // 0.4.3: the cards together, as tiles (their documents go in one request) — not one after another.
+            // 0.4.4: the front card with the tiles; the back ones (blurred meanwhile) only after it, behind the tiles in
+            // front (0.4.3: all cards at once — a screen of 9 albums took the minute's turns from the whole screen).
             var images = _album.Images.Take(_cards.Count).ToList();
-            await Task.WhenAll(images.Select((image, i) => LoadCardAsync(image, i, cts)));
+            if (images.Count == 0) return;
+            var front = images.Count - 1; // the straight one, drawn last (on top)
+            await LoadCardAsync(images[front], front, cts, behind: false);
+            if (cts.IsCancellationRequested) return;
+            await Task.WhenAll(images.Take(front).Select((image, i) => LoadCardAsync(image, i, cts, behind: true)));
             if (_cts == cts && !cts.IsCancellationRequested) _settled = true;
         }
 
-        private async Task LoadCardAsync(ChannelImage image, int i, CancellationTokenSource cts)
+        private async Task LoadCardAsync(ChannelImage image, int i, CancellationTokenSource cts, bool behind)
         {
             try
             {
-                var path = await _owner.TilePathAsync(image, this, cts.Token); // 0.4.2: no request when downloaded
+                var path = await _owner.TilePathAsync(image, this, cts.Token, behind); // 0.4.2: no request when downloaded
                 if (path is null || cts.IsCancellationRequested) return;
                 var bmp = await NextPreview.SizedMaker(path, 200);
                 if (bmp is null) return;

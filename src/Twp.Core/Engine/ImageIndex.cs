@@ -33,6 +33,11 @@ public sealed class ChannelIndex
     /// <summary>0.4.3: the reading again goes on below this post (0 = from the newest); the bookmark across restarts.</summary>
     public int RereadBefore { get; set; }
     public List<ChannelImage> Images { get; set; } = [];
+    /// <summary>0.4.4: the posts whose comments were looked at for an original (not asked again).</summary>
+    public List<int>? CommentsLooked { get; set; }
+    /// <summary>0.4.4: comments looked at with no original from the channel (≥ 5): its comments are not asked any more.</summary>
+    public int CommentsMisses { get; set; }
+    public bool CommentsFound { get; set; }
 }
 
 public sealed class IndexFile
@@ -123,6 +128,19 @@ public sealed class ImageIndex
         return dropped;
     }
 
+    /// <summary>0.4.4: a post's comments looked at (under the index's lock: saved together) — found, a miss, or closed for good.</summary>
+    public void CommentsLooked(string channel, int post, bool found, bool closed, int probe)
+    {
+        lock (_lock)
+        {
+            var c = For(channel);
+            (c.CommentsLooked ??= []).Add(post);
+            if (found) c.CommentsFound = true;
+            else if (closed) { c.CommentsFound = false; c.CommentsMisses = Math.Max(c.CommentsMisses, probe); } // closed now: no more asks
+            else if (!c.CommentsFound) c.CommentsMisses++;
+        }
+    }
+
     /// <summary>The (mutable) index of a channel, created if missing. For the sync thread.</summary>
     public ChannelIndex For(string channel)
     {
@@ -163,7 +181,15 @@ public sealed class ImageIndex
             var c = For(channel);
             var byId = new Dictionary<(int, long), ChannelImage>();
             foreach (var i in c.Images) byId[(i.MessageId, i.DocumentId)] = i;
-            foreach (var i in incoming) byId[(i.MessageId, i.DocumentId)] = i with { Channel = c.Channel, Caption = Short(i.Caption) };
+            foreach (var i in incoming)
+            {
+                var next = i with { Channel = c.Channel, Caption = Short(i.Caption) };
+                // 0.4.4: a post read again keeps the original found in its comments.
+                if (!next.HasOriginal && byId.TryGetValue((i.MessageId, i.DocumentId), out var had) && had.HasOriginal)
+                    next = next with { OriginalId = had.OriginalId, OriginalChat = had.OriginalChat, OriginalMessage = had.OriginalMessage,
+                        MimeType = had.MimeType, FileName = had.FileName, Size = had.Size, Width = had.Width, Height = had.Height, SizeIsExact = had.SizeIsExact };
+                byId[(i.MessageId, i.DocumentId)] = next;
+            }
             c.Images = AlbumCaptions.Spread(byId.Values).OrderByDescending(i => i.MessageId).ToList();
         }
     }

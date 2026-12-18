@@ -10,7 +10,7 @@ using Screens = Twp.Core.Mixes.Screens;
 namespace Twp.App.Views;
 
 /// <summary>
-/// 0.3.0 (К, 31t–31t12): a channel's page — @username and "N pictures in M mixes", "Delete", the hint about
+/// 0.3.0: a channel's page — @username and "N pictures in M mixes", "Delete", the hint about
 /// choosing, the colour filter and the channel's gallery without ticks: a tap opens the picture's menu, a long press
 /// starts choosing several (a bar of its own at the top, "Add to mix… (n)" at the bottom).
 /// </summary>
@@ -29,6 +29,19 @@ public sealed class ChannelMixPageView : UserControl
     internal Func<bool>? AlbumInHeader { get; set; }
     private readonly Grid _photosAuto = new() { Name = "PhotosAuto", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(16, 0, 16, 8) };
     internal bool PhotosAutoShown => _photosAuto.IsVisible;
+
+    /// <summary>
+    /// 0.4.4: the note shown later (the channel's first reading decided) is measured again with its
+    /// row — on the phone it came cut to one line. Not reproduced headless; the whole column is measured again.
+    /// </summary>
+    private void ShowPhotosAuto(bool on)
+    {
+        if (_photosAuto.IsVisible == on) return;
+        _photosAuto.IsVisible = on;
+        foreach (var c in _photosAuto.Children) c.InvalidateMeasure();
+        for (Avalonia.Visual? v = _photosAuto; v is Layoutable l && v != this; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v)) l.InvalidateMeasure();
+        InvalidateMeasure();
+    }
     private readonly Grid _hint = new() { Name = "SelectHint", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6, Margin = new Thickness(16, 0, 16, 8) };
     private readonly Grid _selBar = new() { Name = "SelectionBar", ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Height = 56 };
     private readonly TextBlock _selCount = new() { Name = "SelectionCount", FontSize = 18, LineHeight = 24, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -97,7 +110,7 @@ public sealed class ChannelMixPageView : UserControl
         void PhotosChanged(string c)
         {
             if (c.Equals(channel, StringComparison.OrdinalIgnoreCase))
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => _photosAuto.IsVisible = app.Engine.PhotosOf(channel) is { Auto: true, Chosen: null });
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPhotosAuto(app.Engine.PhotosOf(channel) is { Auto: true, Chosen: null }));
         }
         app.Engine.PhotosChanged += PhotosChanged;
         DetachedFromVisualTree += (_, _) => app.Engine.PhotosChanged -= PhotosChanged;
@@ -255,7 +268,7 @@ public sealed class ChannelMixPageView : UserControl
     public void Update()
     {
         UpdateIndex();
-        _photosAuto.IsVisible = _app.Engine.PhotosOf(_channel) is { Auto: true, Chosen: null };
+        ShowPhotosAuto(_app.Engine.PhotosOf(_channel) is { Auto: true, Chosen: null });
         InMixKeys = [.. _mixes.All.SelectMany(_screens.PicturesOf).Where(i => i.Channel.Equals(_channel, StringComparison.OrdinalIgnoreCase)).Select(i => i.Key)];
         var (n, m) = ChannelsView.InMixes(_screens, _mixes, _channel);
         _counter.Text = ChannelsView.InMixesText(n, m);

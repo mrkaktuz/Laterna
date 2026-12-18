@@ -12,7 +12,7 @@ using Screens = Twp.Core.Mixes.Screens;
 namespace Twp.App.Views;
 
 /// <summary>
-/// 0.3.0 (К): the "Channels" tab — the sync's state and "Update", the channels with "N pictures in M
+/// 0.3.0: the "Channels" tab — the sync's state and "Update", the channels with "N pictures in M
 /// mixes" (or their problem), "Add channel".
 /// </summary>
 public sealed class ChannelsView : UserControl
@@ -193,6 +193,7 @@ public sealed class ChannelsView : UserControl
         if (key == _key) return;
         _key = key;
         _rows.Children.Clear();
+        _rowsBy.Clear();
         _indexHosts.Clear();
         foreach (var c in channels)
         {
@@ -220,6 +221,19 @@ public sealed class ChannelsView : UserControl
         l[!Border.BackgroundProperty] = l.GetResourceObservable("Border").ToBinding();
         return l;
     }
+
+    private string? _open;
+    private readonly Dictionary<string, Button> _rowsBy = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Windows 0.4.4: the channel open beside the list (null: none) — its row marked, also after the list is built again.</summary>
+    internal void Highlight(string? channel)
+    {
+        _open = channel;
+        foreach (var (c, row) in _rowsBy) MixUi.MarkOpen(row, string.Equals(c, channel, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Tests: the channels whose rows are marked open.</summary>
+    internal IReadOnlyList<string> OpenRowsForTests => [.. _rowsBy.Where(r => r.Value.Classes.Contains("open")).Select(r => r.Key)];
 
     private Button Row(string channel, (int Pictures, int Mixes) count, ChannelProblem? problem)
     {
@@ -261,6 +275,8 @@ public sealed class ChannelsView : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default, Content = grid };
         Avalonia.Automation.AutomationProperties.SetName(row, $"{(titled ? title + ", " : "")}@{channel}. {counterText.Text}");
         row.Click += (_, _) => ChannelRequested?.Invoke(channel);
+        _rowsBy[channel] = row;
+        if (string.Equals(channel, _open, StringComparison.OrdinalIgnoreCase)) MixUi.MarkOpen(row, true);
         return row;
     }
 

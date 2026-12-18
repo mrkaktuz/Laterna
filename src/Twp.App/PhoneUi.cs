@@ -29,6 +29,12 @@ internal sealed partial class PhoneUi
         _app = app;
         Shell = new PhoneShell { Desktop = app.Host.WindowLayout };
         if (app.Host.WindowLayout) app.CacheMoveEnded += OnCacheMoveEnded; // one PhoneUi a process
+        // Windows 0.4.4: the row of what is open beside the list is marked.
+        Shell.SplitKeyChanged += key =>
+        {
+            _channelsView?.Highlight(key is { } k && k.StartsWith("channel:", StringComparison.Ordinal) ? k["channel:".Length..] : null);
+            _mixesView?.Highlight(key is { } m && m.StartsWith("mix:", StringComparison.Ordinal) ? m["mix:".Length..] : null);
+        };
     }
 
     public PhoneShell Shell { get; }
@@ -159,7 +165,9 @@ internal sealed partial class PhoneUi
         var label = T.Get("player.viewFrom", ("channel", image.Channel), ("post", image.MessageId));
         var avatar = _app.Engine.StoredAvatar(image.Channel);
         if (_app.Engine.PathOf(image) is { } path) { ShowViewer(path, label, avatar); return; }
-        var view = ShowViewer(_app.Engine.CachedThumb(image), label, avatar);
+        // 0.4.4: no thumbnail yet — the picture's blurred preview from the index (0.4.3: a black screen until the original).
+        var thumb = _app.Engine.CachedThumb(image);
+        var view = ShowViewer(thumb, label, avatar, thumb is null ? PreviewBlur.For(_app.Engine, image) : null);
         view.Loading(image.IsPhoto ? T.Get("view.photoLoadingNoSize") : T.Get("gal.viewLoading", ("done", Mb(0)), ("total", Mb(image.Size))));
         _ = LoadWholeAsync(image, view);
     }
@@ -175,7 +183,7 @@ internal sealed partial class PhoneUi
         try
         {
             string? path;
-            using (Twp.Core.RequestPace.As(Twp.Core.RequestKind.Page)) path = await _app.Engine.GetOriginalAsync(image, progress, view.Closing);
+            using (Twp.Core.RequestPace.As(Twp.Core.RequestKind.Viewer)) path = await _app.Engine.GetOriginalAsync(image, progress, view.Closing); // 0.4.4: before the tiles
             if (view.Closing.IsCancellationRequested) return;
             if (path is null) { view.Failed(T.Get("view.fullFailed")); return; }
             view.Show(path);
@@ -197,12 +205,16 @@ internal sealed partial class PhoneUi
         public required Action<string> Failed { get; init; }
         /// <summary>Tests: the pill's text now (null — none).</summary>
         public required Func<string?> PillText { get; init; }
+        /// <summary>0.4.4, tests: the blurred preview is shown (no thumbnail, the original not come yet).</summary>
+        public required Func<bool> StandIn { get; init; }
     }
 
     /// <summary>The whole-screen view of a picture file with its "@channel · post N" line (renders use it directly).</summary>
-    internal WholeView ShowViewer(string? path, string label, string? avatarFile = null)
+    /// <param name="standIn">0.4.4: shown until a picture comes (a blurred preview, shared: never disposed here).</param>
+    internal WholeView ShowViewer(string? path, string label, string? avatarFile = null, Avalonia.Media.IImage? standIn = null)
     {
-        var picture = new Image { Stretch = Avalonia.Media.Stretch.UniformToFill };
+        var picture = new Image { Stretch = Avalonia.Media.Stretch.UniformToFill, Source = standIn };
+        IDisposable? Owned(object? source) => ReferenceEquals(source, standIn) ? null : source as IDisposable;
         var from = new TextBlock { Text = label, FontSize = 13, LineHeight = 18,
             Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F2EFEA")), Margin = new Thickness(16, 12) };
         // The avatar (28) and "@channel · post N" on a gradient from the top edge (under the status bar too).
@@ -262,7 +274,7 @@ internal sealed partial class PhoneUi
                 try { closing.Cancel(); } catch (ObjectDisposedException) { } // not disposed: the original's request may still hold its token
                 faceBitmap?.Dispose();
                 fade.Stop();
-                var old = picture.Source as IDisposable;
+                var old = Owned(picture.Source);
                 picture.Source = null;
                 old?.Dispose();
                 if (Viewer == page) Viewer = null;
@@ -275,7 +287,7 @@ internal sealed partial class PhoneUi
                 if (t.Exception is { } ex) { Twp.Core.AppLog.Warn($"Picture not shown ({ex.InnerException?.GetType().Name})."); return; }
                 if (closed || (!fadeIn && originalShown)) { t.Result.Dispose(); return; } // closed meanwhile, or the original is already in
                 if (fadeIn) originalShown = true;
-                var old = picture.Source as IDisposable;
+                var old = Owned(picture.Source);
                 if (fadeIn && !Motion.Off)
                 {
                     picture.Opacity = 0.6;
@@ -304,6 +316,7 @@ internal sealed partial class PhoneUi
                 off.Start();
             },
             PillText = () => pill.IsVisible ? pillText.Text : null,
+            StandIn = () => standIn is not null && ReferenceEquals(picture.Source, standIn),
         };
         Viewer = page;
         LastWholeView = view;
@@ -613,6 +626,7 @@ internal sealed partial class PhoneUi
         };
         view.StartOverRequested += () => ShowConfirm(T.Get("gs.resetT"), T.Get(_app.Host.WindowLayout ? "win.resetB" : "gs.resetB"), T.Get("set.cancel"), T.Get("gs.reset"), danger: true, () => _ = StartOverAsync()); // No tour on Windows
         view.ToastRequested += Shell.ShowToast;
+        view.BackupsRequested += ShowBackups; // 0.4.4
         view.MoveCacheRequested += ConfirmCacheMove;
         view.ResetCacheRequested += ResetCacheFolder;
         // Windows 0.4.1: the autostart and the updates switches say what they did (their result is not seen at once).

@@ -13,6 +13,14 @@ public enum RequestKind
     Ahead,
     /// <summary>A channel looked at when it is added (whether it posts files or only photos).</summary>
     Analysis,
+    /// <summary>0.4.4: the original of the picture opened in the viewer or on the whole screen — the screen's first.</summary>
+    Viewer,
+    /// <summary>0.4.4: the documents of what is not in front yet — albums' back cards, the rows made ahead off screen.</summary>
+    DocumentBehind,
+    /// <summary>0.4.4: a backup or an import the person waits for (after what the screen shows).</summary>
+    Wanted,
+    /// <summary>0.4.4: an automatic backup — background, and it gives way to the screen as downloads ahead do.</summary>
+    Backup,
 }
 
 /// <summary>
@@ -27,6 +35,9 @@ public enum RequestKind
 /// one in <see cref="BackgroundStep"/> at most (no bursts), and a background request that cannot go waits outside the
 /// turn; downloads ahead never take a turn while the screen waits. So a page opened during a large download ahead finds
 /// its room at once (0.4.2: up to a minute, behind a burst of the downloads).
+/// 0.4.4: the screen's line goes by <see cref="Rank"/> — the picture opened on the whole screen first, the albums' back
+/// cards and the rows made ahead after the tiles in front (0.4.3: one line in the order asked, so a screen of 9 albums
+/// held the whole screen's original for a minute).
 /// </summary>
 public static class RequestPace
 {
@@ -103,7 +114,26 @@ public static class RequestPace
     /// <summary>The kind in force here: the scope's, else <paramref name="fallback"/>.</summary>
     public static RequestKind KindHere(RequestKind fallback) => Current.Value ?? fallback;
 
-    public static bool IsBackground(RequestKind kind) => kind is RequestKind.Index or RequestKind.Ahead or RequestKind.Analysis;
+    public static bool IsBackground(RequestKind kind) => kind is RequestKind.Index or RequestKind.Ahead or RequestKind.Analysis or RequestKind.Backup;
+
+    /// <summary>0.4.4: background work that never takes a turn while the screen waits (downloads ahead, automatic backups).</summary>
+    public static bool GivesWay(RequestKind kind) => kind is RequestKind.Ahead or RequestKind.Backup;
+
+    /// <summary>
+    /// 0.4.4: the order of the screen's requests (lower first; the same rank in the order asked) — the picture opened on
+    /// the whole screen, then a channel's page, the tiles' documents, what is behind them, and what the person waits for
+    /// off the screen. The background is ranked after them (its turns come by its share, <see cref="Release"/>).
+    /// </summary>
+    public static int Rank(RequestKind kind) => kind switch
+    {
+        RequestKind.Viewer => 0,
+        RequestKind.Page => 1,
+        RequestKind.Document => 2,
+        RequestKind.DocumentBehind => 3,
+        RequestKind.Wanted => 4,
+        RequestKind.Index or RequestKind.Analysis => 5,
+        _ => 6, // downloads ahead, automatic backups
+    };
 
     /// <summary>Waits for this request's turn (the account's wait first, then the minute's room) and counts it.</summary>
     public static Task TurnAsync(CancellationToken ct = default) => TurnAsync(KindHere(RequestKind.Page), ct);
@@ -112,7 +142,7 @@ public static class RequestPace
     {
         var asked = Now();
         var background = IsBackground(kind);
-        var reserves = background && kind != RequestKind.Ahead; // downloads ahead always give way, the index and the look get a share
+        var reserves = background && !GivesWay(kind); // downloads ahead and backups always give way, the index and the look get a share
         if (reserves) { Interlocked.Increment(ref _reservePending); Interlocked.Exchange(ref _lastReserveAskTicks, asked.UtcTicks); }
         try
         {
@@ -147,7 +177,7 @@ public static class RequestPace
                             var share = SentBack.Count >= BackgroundPerMinute ? SentBack.Peek() + Window - now : TimeSpan.Zero;
                             if (share > Window) share = Window; // a clock set back: never more than a minute
                             outside = share;
-                            if (kind == RequestKind.Ahead && ScreenWaits()) outside = outside > BackgroundStep ? outside : BackgroundStep;
+                            if (GivesWay(kind) && ScreenWaits()) outside = outside > BackgroundStep ? outside : BackgroundStep;
                             if (outside > TimeSpan.Zero) break;
                             var step = _lastBack + BackgroundStep - now;
                             if (step > BackgroundStep) step = BackgroundStep; // a clock set back
@@ -206,7 +236,12 @@ public static class RequestPace
         {
             if (!_held) { _held = true; Count(kind); return Task.CompletedTask; }
             w = new Waiter(kind, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-            var node = (IsBackground(kind) ? Back : Front).AddLast(w);
+            // 0.4.4: by rank — the whole screen's original before a page, a page before the tiles' documents, and so on;
+            // the same rank in the order asked.
+            var line = IsBackground(kind) ? Back : Front;
+            var after = line.Last;
+            while (after is not null && Rank(after.Value.Kind) > Rank(kind)) after = after.Previous;
+            var node = after is null ? line.AddFirst(w) : line.AddAfter(after, w);
             if (ct.CanBeCanceled)
                 w.Registration = ct.Register(() =>
                 {

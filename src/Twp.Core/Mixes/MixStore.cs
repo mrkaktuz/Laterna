@@ -85,11 +85,7 @@ public sealed class MixStore
             var ok = new List<Mix>();
             foreach (var m in list)
             {
-                if (m is null || string.IsNullOrWhiteSpace(m.Id) || !seen.Add(m.Id) || !Enum.IsDefined(m.Kind) || !Enum.IsDefined(m.Fit)) continue;
-                m.Manual = m.Manual?.Where(i => i is not null).Take(Mix.MaxManual).ToList() ?? [];
-                m.Excluded ??= [];
-                if (m.Auto && m.Rule is null) m.Auto = false;
-                if (m.Rule is { } r) { r.Channels ??= []; r.Colors = r.Colors?.Where(Enum.IsDefined).ToList() ?? []; r.Keywords ??= ""; }
+                if (m is null || !seen.Add(m.Id ?? "") || !Sane(m)) continue;
                 ok.Add(m);
             }
             return ok;
@@ -150,6 +146,38 @@ public sealed class MixStore
             if (_mixes.Any(m => m.Id != except && string.Equals(m.Name.Trim(), n, StringComparison.CurrentCultureIgnoreCase)))
                 return MixError.NameTaken;
         return MixError.None;
+    }
+
+    /// <summary>0.4.4: the mixes become these (a backup's way back; the caller merged them — <see cref="Twp.Core.Backups.BackupMerge"/>).</summary>
+    public MixError ReplaceAll(IReadOnlyList<Mix> mixes)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var ok = mixes.Select(m => m.Copy()).Where(m => seen.Add(m.Id ?? "") && Sane(m)).Take(Mix.MaxCustom).ToList();
+        lock (_gate) { _mixes.Clear(); _mixes.AddRange(ok); }
+        return Save();
+    }
+
+    /// <summary>
+    /// A mix as it may be kept (the file, a backup — nobody vouches for either): an id, a known kind and way of placing,
+    /// a name, its lists, a rule with its lists and its count in range; automatic only with a rule. False — left out.
+    /// </summary>
+    public static bool Sane(Mix m)
+    {
+        if (string.IsNullOrWhiteSpace(m.Id) || m.Id.Length > 64 || !Enum.IsDefined(m.Kind) || !Enum.IsDefined(m.Fit)) return false;
+        m.Name ??= "";
+        m.Manual = m.Manual?.Where(i => i is not null).Take(Mix.MaxManual).ToList() ?? [];
+        m.Excluded ??= [];
+        if (m.Auto && m.Rule is null) m.Auto = false;
+        if (m.Rule is { } r)
+        {
+            r.Channels ??= [];
+            r.Colors = r.Colors?.Where(Enum.IsDefined).ToList() ?? [];
+            r.Keywords ??= "";
+            if (!Enum.IsDefined(r.Take)) r.Take = MixTake.Latest;
+            if (!Enum.IsDefined(r.Orientation)) r.Orientation = ImageOrientation.Portrait;
+            r.Count = Math.Clamp(r.Count, 1, Mix.MaxManual);
+        }
+        return true;
     }
 
     /// <summary>A new mix of the person's own: automatic with a rule, or static (a snapshot of <paramref name="pictures"/>, or empty).</summary>

@@ -21,6 +21,8 @@ public sealed class MultiTelegram : ITelegramSource
     /// <summary>0.3.0: the inline thumbnails of posts, by image key (what a scan returns with them).</summary>
     public Dictionary<string, byte[]> InlineThumbs { get; } = new(StringComparer.Ordinal);
     public List<string> Downloads { get; } = [];
+    /// <summary>0.4.4: the downloads stopped while held.</summary>
+    public List<string> Cancelled { get; } = [];
     public Dictionary<string, int> Resolves { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> MaxPerScan { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Exception? FailHistoryOf { get; set; }
@@ -42,6 +44,16 @@ public sealed class MultiTelegram : ITelegramSource
 
     public Exception? ResolveError { get; set; }
     public Dictionary<string, string> Titles { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>0.4.4: a post's comments' files from the channel (by channel and post); the threads asked.</summary>
+    public Func<string, int, IReadOnlyList<CommentFile>>? CommentFiles { get; set; }
+    public List<(string Channel, int Post)> CommentsAsked { get; } = [];
+
+    public Task<IReadOnlyList<CommentFile>> GetCommentFilesAsync(ChannelRef channel, int messageId, CancellationToken ct = default)
+    {
+        lock (CommentsAsked) CommentsAsked.Add((channel.Username, messageId));
+        return Task.FromResult(CommentFiles?.Invoke(channel.Username, messageId) ?? []);
+    }
 
     public Task<ChannelRef> ResolveChannelAsync(string username, CancellationToken ct = default)
     {
@@ -93,10 +105,10 @@ public sealed class MultiTelegram : ITelegramSource
         var now = Interlocked.Increment(ref _parallel);
         lock (Downloads) { Downloads.Add($"{image.Channel}/{image.MessageId}"); _maxParallel = Math.Max(_maxParallel, now); }
         await Task.Yield();
-        if (HoldDownloads is { } hold)
+        if (HoldDownloads is { } hold && (HoldOnly?.Invoke(image) ?? true))
         {
             try { await hold.Task.WaitAsync(ct); }
-            catch { Interlocked.Decrement(ref _parallel); throw; }
+            catch { Interlocked.Decrement(ref _parallel); lock (Cancelled) Cancelled.Add($"{image.Channel}/{image.MessageId}"); throw; }
         }
         destination.SetLength(image.Size);
         destination.Position = 0;
@@ -113,6 +125,8 @@ public sealed class MultiTelegram : ITelegramSource
     public Exception? ThumbError { get; set; }
     public TaskCompletionSource? HoldThumbs { get; set; }
     public TaskCompletionSource? HoldDownloads { get; set; }
+    /// <summary>0.4.4: only these downloads wait for <see cref="HoldDownloads"/> (null: all).</summary>
+    public Func<ChannelImage, bool>? HoldOnly { get; set; }
     private int _thumbParallel, _maxThumbParallel;
     public int MaxParallelThumbs => _maxThumbParallel;
 

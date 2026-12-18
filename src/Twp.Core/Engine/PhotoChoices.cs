@@ -40,6 +40,12 @@ public sealed class PhotoChoices(string file)
         return on;
     }
 
+    /// <summary>0.4.4: the person's own choices (a backup holds these; Laterna's own are made again).</summary>
+    public IReadOnlyDictionary<string, bool> Chosen()
+    {
+        lock (_gate) return Map().Where(e => e.Value.Chosen is not null).ToDictionary(e => e.Key, e => e.Value.Chosen!.Value, StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>The channels in the list keep their choices; the others' go (with a sync, as the index's).</summary>
     public void Keep(IEnumerable<string> channels)
     {

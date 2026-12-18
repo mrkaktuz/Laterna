@@ -218,6 +218,46 @@ public sealed class RequestPaceTests : IDisposable
         Assert.Equal(RequestKind.Ahead, order[^1]);                                     // after every waiting tile
     }
 
+    [Fact] // 0.4.4: the screen's line by rank — the whole screen's original, a page, the tiles in front, what is behind, then
+    // what the person waits for off screen; the same rank in the order asked
+    public async Task TheScreensLineGoesByRank()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct); // the minute is full
+        var order = new List<RequestKind>();
+        var room = new TaskCompletionSource();
+        RequestPace.Delay = async (d, _) => { await room.Task; if (d > TimeSpan.Zero) _now += d; };
+        var holder = RequestPace.TurnAsync(RequestKind.Document, ct);                    // holds the turn, waiting for room
+        RequestKind[] asked = [RequestKind.Wanted, RequestKind.DocumentBehind, RequestKind.Document, RequestKind.Page, RequestKind.Viewer, RequestKind.DocumentBehind];
+        var waiting = asked.Select(k => RequestPace.TurnAsync(k, ct)).ToList();
+        RequestPace.Granted = k => { lock (order) order.Add(k); };
+        room.SetResult();
+        await Task.WhenAll([holder, .. waiting]);
+        RequestPace.Granted = null;
+        Assert.Equal([RequestKind.Document, RequestKind.Viewer, RequestKind.Page, RequestKind.Document, RequestKind.DocumentBehind, RequestKind.DocumentBehind, RequestKind.Wanted], order);
+    }
+
+    [Fact] // 0.4.4: an automatic backup gives way as downloads ahead do — never a turn while the screen waits
+    public async Task AnAutomaticBackupGivesWayToAWaitingScreen()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        for (var i = 0; i < RequestPace.PerMinute; i++) await RequestPace.TurnAsync(RequestKind.Page, ct);
+        var order = new List<RequestKind>();
+        var room = new TaskCompletionSource();
+        RequestPace.Delay = async (d, _) => { await room.Task; if (d > TimeSpan.Zero) _now += d; };
+        var holder = RequestPace.TurnAsync(RequestKind.Page, ct);
+        var backup = RequestPace.TurnAsync(RequestKind.Backup, ct);                     // asked first
+        var wanted = RequestPace.TurnAsync(RequestKind.Wanted, ct);
+        var docs = Enumerable.Range(0, 3).Select(_ => RequestPace.TurnAsync(RequestKind.Document, ct)).ToList();
+        RequestPace.Granted = k => { lock (order) order.Add(k); };
+        room.SetResult();
+        await Task.WhenAll([holder, backup, wanted, .. docs]);
+        RequestPace.Granted = null;
+        Assert.Equal(RequestKind.Backup, order[^1]);                                    // after every waiting request of the screen
+        Assert.True(RequestPace.IsBackground(RequestKind.Backup) && RequestPace.GivesWay(RequestKind.Backup));
+        Assert.False(RequestPace.IsBackground(RequestKind.Wanted));
+    }
+
     [Fact] // 0.4.3: the clock set back an hour — the next request goes within the step, not after the hour
     public async Task AClockSetBackHoldsNothing()
     {

@@ -120,6 +120,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         {
             Paths = paths,
             AsksFirstWallpaper = true, // 0.3.0: the screens' first choice replaces it
+            DeviceForBackups = $"{Android.OS.Build.Manufacturer} {Android.OS.Build.Model}".Trim(), // 0.4.4: never the phone's own name
             UsesScreens = true,        // 0.3.0: mixes and two screens
             CanInstallPackages = () => Platform.AndroidInstaller.CanInstall(context),
             OpenInstallPermission = () => Platform.AndroidInstaller.OpenPermission(context),
@@ -145,6 +146,25 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
                 intent.AddFlags(ActivityFlags.NewTask);
                 try { context.StartActivity(intent); }
                 catch (ActivityNotFoundException) { AppLog.Warn("No browser to open a link."); }
+            },
+            // 0.4.4: the QR scanner (only with a camera).
+            ScanQr = context.PackageManager?.HasSystemFeature(global::Android.Content.PM.PackageManager.FeatureCameraAny) == true ? () =>
+            {
+                var scan = new Intent(context, typeof(ScannerActivity));
+                scan.AddFlags(ActivityFlags.NewTask);
+                try { context.StartActivity(scan); }
+                catch (ActivityNotFoundException) { AppLog.Warn("Scanner not started."); }
+            } : null,
+            // 0.4.4: «Надіслати» — the system's share sheet with the mix's text (its link inside).
+            ShareText = text =>
+            {
+                var send = new Intent(Intent.ActionSend);
+                send.SetType("text/plain");
+                send.PutExtra(Intent.ExtraText, text);
+                var chooser = Intent.CreateChooser(send, (string?)null)!;
+                chooser.AddFlags(ActivityFlags.NewTask);
+                try { context.StartActivity(chooser); }
+                catch (ActivityNotFoundException) { AppLog.Warn("Nothing to share a mix with."); }
             },
             // the calling code of the SIM's country, else of the network, else of the system region (no permission).
             CountryIso = () =>

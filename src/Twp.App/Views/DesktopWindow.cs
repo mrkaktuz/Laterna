@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 
@@ -31,11 +32,16 @@ internal sealed class DesktopWindow : Window
         Width = 1120;
         Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Restore();
+        // 0.4.4: the normal bounds follow the window while it is neither maximized nor minimized.
+        PositionChanged += (_, _) => Track();
+        Resized += (_, _) => Track();
         try { Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Twp.App/Assets/app.ico"))); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { Twp.Core.AppLog.Info($"Window icon not loaded ({ex.GetType().Name})."); }
         Content = ui.Shell;
         Closing += (_, e) =>
         {
+            Keep(); // 0.4.4: to the tray, quitting, an update — the next start opens it the same
             if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return; // "Close" in the tray shuts the app down
             e.Cancel = true; // the app lives in the tray
             Hide();
@@ -47,6 +53,41 @@ internal sealed class DesktopWindow : Window
             if (e.GetCurrentPoint(this).Properties.IsXButton1Pressed) { _ui.Shell.GoBack(); e.Handled = true; }
         };
     }
+
+    private PixelRect? _normal;
+    private bool _maximizeOnOpen;
+
+    private void Track()
+    {
+        if (WindowState != WindowState.Normal || !IsVisible) return;
+        var scale = RenderScaling > 0 ? RenderScaling : 1;
+        _normal = new PixelRect(Position, new PixelSize((int)Math.Round(Bounds.Width * scale), (int)Math.Round(Bounds.Height * scale)));
+    }
+
+    /// <summary>Windows 0.4.4: the window's place for the next start (<see cref="WindowPlacement"/>).</summary>
+    internal void Keep()
+    {
+        Track();
+        if (_normal is not { } n) return;
+        new WindowPlacement(n.X, n.Y, n.Width, n.Height, WindowState == WindowState.Maximized).Save(_app.WindowFile);
+    }
+
+    private void Restore()
+    {
+        if (WindowPlacement.Load(_app.WindowFile) is not { } saved) return;
+        var screens = Screens?.All.Select(s => new WindowPlacement.Area(s.WorkingArea.X, s.WorkingArea.Y, s.WorkingArea.Width, s.WorkingArea.Height, s.Scaling, s.IsPrimary)).ToList() ?? [];
+        var p = saved.Fit(screens, MinW, MinH);
+        var scale = screens.FirstOrDefault(a => p.X >= a.X && p.X < a.X + a.Width && p.Y >= a.Y && p.Y < a.Y + a.Height) is { Scale: > 0 } on ? on.Scale : 1;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Position = new PixelPoint(p.X, p.Y);
+        Width = Math.Max(MinW, p.Width / scale);
+        Height = Math.Max(MinH, p.Height / scale);
+        _normal = new PixelRect(p.X, p.Y, p.Width, p.Height);
+        if (p.Maximized && !_maximizeOnOpen) { _maximizeOnOpen = true; Opened += (_, _) => { if (_maximizeOnOpen) { _maximizeOnOpen = false; WindowState = WindowState.Maximized; } }; }
+    }
+
+    /// <summary>Tests: the bounds the window keeps (null until known).</summary>
+    internal PixelRect? NormalForTests => _normal;
 
     /// <summary>Brings the window up (from the tray, a notification of the app, a second start).</summary>
     public void ShowUp()

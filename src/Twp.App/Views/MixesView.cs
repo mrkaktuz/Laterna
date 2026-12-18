@@ -12,6 +12,29 @@ namespace Twp.App.Views;
 /// <summary>0.3.0: what the mixes' pages share — names, covers, the screen chip, the count line.</summary>
 internal static class MixUi
 {
+    /// <summary>
+    /// Windows 0.4.4: the row of what is open beside the list — AccentSoft under it,
+    /// radius 12, a 3 px Accent bar on its left; one row at a time.
+    /// </summary>
+    internal static void MarkOpen(Button row, bool open)
+    {
+        row.Classes.Set("open", open);
+        if (open)
+        {
+            row[!Button.BackgroundProperty] = row.GetResourceObservable("AccentSoft").ToBinding();
+            row[!Button.BorderBrushProperty] = row.GetResourceObservable("Accent").ToBinding();
+            row.BorderThickness = new Thickness(3, 0, 0, 0);
+            row.CornerRadius = new CornerRadius(12);
+        }
+        else
+        {
+            row.ClearValue(Button.BackgroundProperty);
+            row.Background = Brushes.Transparent;
+            row.BorderThickness = default;
+            row.CornerRadius = default;
+        }
+    }
+
     public static string NameOf(Mix m) => ScreensView.NameOf(m);
 
     /// <summary>The cover (56, radius 10): the first picture as the left half and the next two as squares on the right; grey with "layers" when empty.</summary>
@@ -216,6 +239,7 @@ public sealed class MixesView : UserControl
     public void Update()
     {
         _rows.Children.Clear();
+        _rowsBy.Clear();
         var all = _mixes.All;
         foreach (var m in all)
         {
@@ -238,7 +262,24 @@ public sealed class MixesView : UserControl
             IsEnabled = !full, Content = addGrid };
         add.Click += (_, _) => AddRequested?.Invoke();
         _rows.Children.Add(add);
+        // 0.4.4: «Отримати добірку» — a shared mix by its link (or a QR on a phone).
+        _rows.Children.Add(Line());
+        var qr = MixUi.Icon("Icon.qr", 20, full ? "Muted" : "Accent");
+        qr.HorizontalAlignment = HorizontalAlignment.Center;
+        var getText = new TextBlock { Text = T.Get("mix.get"), FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        getText[!TextBlock.ForegroundProperty] = getText.GetResourceObservable(full ? "Muted" : "Accent").ToBinding();
+        var getGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("56,*"), ColumnSpacing = 12 };
+        Grid.SetColumn(getText, 1);
+        getGrid.Children.AddRange([qr, getText]);
+        var get = new Button { Name = "MixGet", Classes = { "row" }, MinHeight = 64, Padding = new Thickness(12, 0), HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default,
+            IsEnabled = !full, Content = getGrid };
+        get.Click += (_, _) => GetRequested?.Invoke();
+        _rows.Children.Add(get);
     }
+
+    /// <summary>0.4.4: «Отримати добірку» was tapped.</summary>
+    public event Action? GetRequested;
 
     private static Border Line()
     {
@@ -246,6 +287,19 @@ public sealed class MixesView : UserControl
         l[!Border.BackgroundProperty] = l.GetResourceObservable("Border").ToBinding();
         return l;
     }
+
+    private string? _open;
+    private readonly Dictionary<string, Button> _rowsBy = [];
+
+    /// <summary>Windows 0.4.4: the mix open beside the list (null: none) — its row marked, also after the list is built again.</summary>
+    internal void Highlight(string? mixId)
+    {
+        _open = mixId;
+        foreach (var (id, row) in _rowsBy) MixUi.MarkOpen(row, id == mixId);
+    }
+
+    /// <summary>Tests: the mixes whose rows are marked open.</summary>
+    internal IReadOnlyList<string> OpenRowsForTests => [.. _rowsBy.Where(r => r.Value.Classes.Contains("open")).Select(r => r.Key)];
 
     private Button Row(Mix m)
     {
@@ -272,6 +326,8 @@ public sealed class MixesView : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default, Content = grid };
         Avalonia.Automation.AutomationProperties.SetName(row, $"{MixUi.NameOf(m)}, {count}");
         row.Click += (_, _) => MixRequested?.Invoke(m.Id);
+        _rowsBy[m.Id] = row;
+        if (m.Id == _open) MixUi.MarkOpen(row, true);
         return row;
     }
 }

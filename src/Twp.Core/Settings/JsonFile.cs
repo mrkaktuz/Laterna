@@ -15,6 +15,8 @@ namespace Twp.Core.Settings;
 [JsonSerializable(typeof(Twp.Core.Engine.WallpaperIdsFile))]
 [JsonSerializable(typeof(Twp.Core.Mixes.MixesFile))]
 [JsonSerializable(typeof(Twp.Core.Mixes.ScreensFile))]
+[JsonSerializable(typeof(Twp.Core.Backups.BackupData))]
+[JsonSerializable(typeof(Twp.Core.Backups.BackupState))]
 internal sealed partial class CoreJsonContext : JsonSerializerContext;
 
 /// <summary>Small JSON/binary files of the app: atomic writes, size limits, safe reads.</summary>

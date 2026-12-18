@@ -224,6 +224,7 @@ internal sealed partial class PhoneUi
         _app.Engine.ClearPhotoChoices(); // 0.4.2: as a new install — Laterna looks at each channel again
         try { File.Delete(NotifyOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         try { File.Delete(BatteryOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // 0.3.7: offered again too
+        try { File.Delete(BackupOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // 0.4.4: the backups' card again (while they are off)
         var now = _app.Engine.Settings;
         // The person's own switches stay — above all "Check for updates" (never turned on silently).
         var fresh = TwpSettings.ForNewInstall() with

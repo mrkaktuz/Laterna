@@ -208,6 +208,9 @@ public sealed partial class WallpaperEngine
                     if (_floodUntil is { } f && f > _clock.UtcNow) return false;
                     _fillChannel = image.Channel;
                 }
+                // 0.4.4: a channel removed meanwhile — none of its files more; the round ends and the next look counts
+                // the banner again without it.
+                if (!Listed(image.Channel)) return true;
                 if (LowOnSpace(image)) { lock (_gate) _fillProblem = FillState.LowSpace; Raise(); return false; }
                 if (_cache.TotalBytes() + image.Size > limit) _cache.Evict(limit - image.Size, keep, CurrentFileName(), onlyUnkept: true);
                 bool ok;
@@ -224,6 +227,12 @@ public sealed partial class WallpaperEngine
             return stored;
         }
         finally { lock (_gate) _fillRunning = false; }
+    }
+
+    /// <summary>0.4.4: the channel is in the list now.</summary>
+    private bool Listed(string channel)
+    {
+        lock (_gate) return _settings.Settings.AllChannels.Contains(channel, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>What fits the cache, what of it is missing — the counts of the banner.</summary>
