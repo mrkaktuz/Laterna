@@ -64,6 +64,7 @@ public sealed partial class WallpaperEngine
             if (!await PaceAsync(ct)) return false;
             var idx = _index.For(name);
             if (idx.CommentsMisses >= CommentsProbe && !idx.CommentsFound) continue; // its probe ended in this batch
+            Doing(ActivityKind.Comments, name);
             try
             {
                 if (!refs.TryGetValue(name, out var channel)) refs[name] = channel = await source.ResolveChannelAsync(name, ct);
@@ -105,10 +106,15 @@ public sealed partial class WallpaperEngine
         return true;
     }
 
-    /// <summary>Each photo its file by proportion (± 2 %), in the thread's order; a file without a pair is not a picture.</summary>
+    /// <summary>
+    /// Each photo its file by proportion (± 2 %), in the thread's order; a file without a pair is not a picture. 0.4.6:
+    /// a post of one photo with exactly one file under it — that file, whatever its proportion (a channel may post a
+    /// square preview of a phone wallpaper).
+    /// </summary>
     internal static List<ChannelImage> Match(IReadOnlyList<ChannelImage> photos, IReadOnlyList<CommentFile> files)
     {
         var left = files.Where(f => f.Width is > 0 && f.Height is > 0 && f.Size is > 0 and <= ChannelImage.MaxDownloadBytes).ToList();
+        if (photos.Count == 1 && left.Count == 1) return [WithOriginal(photos[0], left[0])];
         var result = new List<ChannelImage>();
         foreach (var p in photos)
         {
@@ -117,12 +123,14 @@ public sealed partial class WallpaperEngine
             var f = left.FirstOrDefault(f => Math.Abs((double)f.Width!.Value / f.Height!.Value / ratio - 1) <= 0.02);
             if (f is null) continue;
             left.Remove(f);
-            result.Add(p with
-            {
-                OriginalId = f.DocumentId, OriginalChat = f.Chat, OriginalMessage = f.MessageId,
-                MimeType = f.MimeType, FileName = f.FileName, Size = f.Size, Width = f.Width, Height = f.Height, SizeIsExact = true,
-            });
+            result.Add(WithOriginal(p, f));
         }
         return result;
     }
+
+    private static ChannelImage WithOriginal(ChannelImage p, CommentFile f) => p with
+    {
+        OriginalId = f.DocumentId, OriginalChat = f.Chat, OriginalMessage = f.MessageId,
+        MimeType = f.MimeType, FileName = f.FileName, Size = f.Size, Width = f.Width, Height = f.Height, SizeIsExact = f.SizeIsExact,
+    };
 }

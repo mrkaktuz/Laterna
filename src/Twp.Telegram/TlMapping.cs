@@ -66,21 +66,29 @@ internal static class TlMapping
     }
 
     /// <summary>
-    /// 0.4.4: an image file in a post's comments that may be its original — posted as the channel itself or as the
-    /// discussion group (an anonymous admin); never a person's, an admin's under their own name, a forwarded one, a
-    /// protected message or one of a group that restricts saving. Null otherwise.
+    /// 0.4.4: an image file in a post's comments that may be its original — posted as the channel itself, as the
+    /// discussion group (an anonymous admin) or (0.4.6) by a person <paramref name="isGroupAdmin"/> says is the group's
+    /// admin; never anyone else's, a forwarded one, a protected message or one of a group that restricts saving. A file
+    /// sent without its image size takes the proportion of its largest thumbnail. Null otherwise.
     /// </summary>
-    public static Twp.Core.Abstractions.CommentFile? CommentFileOf(Message m, long channelId, ISet<long> protectedGroups)
+    public static Twp.Core.Abstractions.CommentFile? CommentFileOf(Message m, long channelId, ISet<long> protectedGroups, Func<long, bool>? isGroupAdmin = null)
     {
         if (m.fwd_from is not null || m.flags.HasFlag(Message.Flags.noforwards)) return null;
         var group = m.peer_id is PeerChannel pc ? pc.channel_id : 0;
         if (group == 0 || protectedGroups.Contains(group)) return null;
-        if (m.from_id is not PeerChannel from || (from.channel_id != channelId && from.channel_id != group)) return null;
+        var byChannel = m.from_id is PeerChannel from && (from.channel_id == channelId || from.channel_id == group);
+        var byAdmin = m.from_id is PeerUser user && isGroupAdmin is not null && isGroupAdmin(user.user_id);
+        if (!byChannel && !byAdmin) return null;
         if (m.media is not MessageMediaDocument { document: Document doc } || !MimeTypes.IsSupportedImage(doc.mime_type)) return null;
-        var size = doc.attributes?.OfType<DocumentAttributeImageSize>().FirstOrDefault();
         var name = doc.attributes?.OfType<DocumentAttributeFilename>().FirstOrDefault()?.file_name ?? "";
-        return new Twp.Core.Abstractions.CommentFile(doc.id, group, m.id, doc.mime_type, name, doc.size, size?.w, size?.h);
+        if (doc.attributes?.OfType<DocumentAttributeImageSize>().FirstOrDefault() is { w: > 0, h: > 0 } size)
+            return new Twp.Core.Abstractions.CommentFile(doc.id, group, m.id, doc.mime_type, name, doc.size, size.w, size.h);
+        var thumb = doc.thumbs?.OfType<PhotoSize>().Where(t => t.w > 0 && t.h > 0).MaxBy(t => (long)t.w * t.h);
+        return new Twp.Core.Abstractions.CommentFile(doc.id, group, m.id, doc.mime_type, name, doc.size, thumb?.w, thumb?.h, SizeIsExact: false);
     }
+
+    /// <summary>0.4.6: a person posted this message (the group's admins are asked only for such a file).</summary>
+    public static bool ByPerson(Message m) => m.from_id is PeerUser;
 
     /// <summary>0.4.4: the post's replies when its comments are open (the post says so: no request).</summary>
     public static int OpenComments(Message m) => m.replies is { } r && r.flags.HasFlag(MessageReplies.Flags.comments) ? Math.Max(0, r.replies) : 0;

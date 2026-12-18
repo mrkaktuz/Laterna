@@ -55,7 +55,7 @@
   <data name="bk_auto" xml:space="preserve"><value>Автоматичні копії</value></data>
   <data name="bk_autoHelp" xml:space="preserve"><value>Коли щось зміниться, надішлю копію у ваше «Збережене» в Telegram — не частіше ніж раз на 6 год.</value></data>
   <data name="bk_bad" xml:space="preserve"><value>Не вдалося прочитати копію: файл пошкоджений або це не копія Laterna. Нічого не змінено.</value></data>
-  <data name="bk_caption" xml:space="preserve"><value>Копія Laterna: канали й добірки&#10;Пристрій: {device}&#10;Зроблено: {date}, {time} · Laterna {version}&#10;Канали: {c} · Добірки: {m} · Картинки в добірках: {p} · Сховані: {h}&#10;Відновити: Laterna → Налаштування → «Копії». Вхід у Telegram і ключі в копію не потрапляють.&#10;Laterna тримає до 10 копій з кожного пристрою й сама видаляє старіші.&#10;#laterna_backup</value></data>
+  <data name="bk_caption" xml:space="preserve"><value>Копія Laterna&#10;Пристрій: {model}&#10;Зроблено: {date}, {time} · Laterna {version}&#10;Канали: {c} · Добірки: {m} · Картинки в добірках: {p} · Сховані: {h}&#10;Відновити: Laterna → Налаштування → «Копії»&#10;#laterna_backup</value></data>
   <data name="bk_counts" xml:space="preserve"><value>{channels} · {mixes} · {pics}</value></data>
   <data name="bk_done" xml:space="preserve"><value>Копію надіслано в «Збережене»</value></data>
   <data name="bk_emptyB" xml:space="preserve"><value>У «Збереженому» немає копій Laterna. Першу можна зробити в налаштуваннях — «Зробити копію зараз»; вона з’явиться тут і на інших ваших пристроях з Laterna.</value></data>
@@ -131,18 +131,27 @@
   <data name="bk_win" xml:space="preserve"><value>Windows · {maker} {model}</value></data>
   <data name="bk_winBare" xml:space="preserve"><value>Windows</value></data>
   <data name="bk_yesterday" xml:space="preserve"><value>учора, {time}</value></data>
+  <data name="cc_counting" xml:space="preserve"><value>Рахую файли…</value></data>
+  <data name="cc_name" xml:space="preserve"><value>Очищую кеш: {done} з {size}</value></data>
+  <data name="cc_note" xml:space="preserve"><value>Поки чищу, решта Laterna зачекає. Завантаження продовжу після цього.</value></data>
+  <data name="cc_prog" xml:space="preserve"><value>Файли: {n} з {total} · {done} з {size}</value></data>
+  <data name="cc_title" xml:space="preserve"><value>Очищую кеш…</value></data>
   <data name="ch_add" xml:space="preserve"><value>Додати канал</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>Публічний канал. Спершу беру з нього 10 нових вертикальних — змінити можна потім.</value></data>
   <data name="ch_bgHint" xml:space="preserve"><value>Канали оновлюються самі раз на {h} год, коли є Wi-Fi</value></data>
   <data name="ch_bgHintAny" xml:space="preserve"><value>Канали оновлюються самі раз на {h} год</value></data>
   <data name="ch_configure" xml:space="preserve"><value>Налаштувати @{channel}</value></data>
   <data name="ch_count" xml:space="preserve"><value>{n} у добірці</value></data>
+  <data name="ch_delAll" xml:space="preserve"><value>Видалити звідусіль</value></data>
+  <data name="ch_delAllB" xml:space="preserve"><value>Видалю його файли з кешу, а картинки — з усіх добірок і зі схованих. Якщо додасте канал знову, почну з нуля: вибрані вручну картинки не повернуться. Копії у «Збереженому» лишаться.</value></data>
   <data name="ch_delBody" xml:space="preserve"><value>Його картинки одразу зникнуть з добірки. Канал можна додати знову.</value></data>
-  <data name="ch_delBody0" xml:space="preserve"><value>У добірках його картинок немає. Канал можна додати знову.</value></data>
-  <data name="ch_delBodyN_one" xml:space="preserve"><value>З {mixes} зникне {n} картинка. Канал можна додати знову — вона повернеться.</value></data>
-  <data name="ch_delBodyN_few" xml:space="preserve"><value>З {mixes} зникнуть {n} картинки. Канал можна додати знову — вони повернуться.</value></data>
-  <data name="ch_delBodyN_many" xml:space="preserve"><value>З {mixes} зникне {n} картинок. Канал можна додати знову — вони повернуться.</value></data>
-  <data name="ch_delBodyN_other" xml:space="preserve"><value>З {mixes} зникне {n} картинок. Канал можна додати знову — вони повернуться.</value></data>
+  <data name="ch_delBody0" xml:space="preserve"><value>У добірках його картинок немає.</value></data>
+  <data name="ch_delBodyN_one" xml:space="preserve"><value>З {mixes} зникне {n} картинка.</value></data>
+  <data name="ch_delBodyN_few" xml:space="preserve"><value>З {mixes} зникнуть {n} картинки.</value></data>
+  <data name="ch_delBodyN_many" xml:space="preserve"><value>З {mixes} зникне {n} картинок.</value></data>
+  <data name="ch_delBodyN_other" xml:space="preserve"><value>З {mixes} зникне {n} картинок.</value></data>
+  <data name="ch_delKeep" xml:space="preserve"><value>Лишити в кеші</value></data>
+  <data name="ch_delKeepB" xml:space="preserve"><value>Файли полежать у кеші, доки їх не витіснять нові. Якщо додасте канал знову, його картинки повернуться в добірки, а те, що збереглось у кеші, не доведеться качати знову.</value></data>
   <data name="ch_delOk" xml:space="preserve"><value>Видалити</value></data>
   <data name="ch_delTitle" xml:space="preserve"><value>Видалити @{channel}?</value></data>
   <data name="ch_failed" xml:space="preserve"><value>Не вдалося оновити — спробую ще</value></data>
@@ -415,22 +424,29 @@
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Оригінал не завантажився — показую мініатюру.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Допис {post} · {date}</value></data>
   <data name="get_bad" xml:space="preserve"><value>Це не посилання на добірку Laterna. Перевірте, чи скопійовано його до кінця.</value></data>
+  <data name="get_camHint" xml:space="preserve"><value>Якщо QR прочитала камера телефона, посилання вже в буфері обміну — натисніть «Вставити».</value></data>
+  <data name="get_clear" xml:space="preserve"><value>Очистити поле</value></data>
   <data name="get_help" xml:space="preserve"><value>Посилання, яким з вами поділились, — можна разом з усім повідомленням. Пробіли й переноси не завадять.</value></data>
   <data name="get_newer" xml:space="preserve"><value>Це посилання з новішої версії Laterna. Оновіть Laterna, щоб його відкрити.</value></data>
   <data name="get_open" xml:space="preserve"><value>Відкрити</value></data>
   <data name="get_or" xml:space="preserve"><value>або вставте посилання</value></data>
+  <data name="get_paste" xml:space="preserve"><value>Вставити</value></data>
+  <data name="get_pasteName" xml:space="preserve"><value>Вставити посилання з буфера обміну</value></data>
   <data name="get_pasteNone" xml:space="preserve"><value>У буфері обміну немає посилання на добірку.</value></data>
   <data name="get_pasteWin" xml:space="preserve"><value>Ctrl+V — вставити.</value></data>
   <data name="get_ph" xml:space="preserve"><value>laterna://mix/… або повідомлення з ним</value></data>
   <data name="get_scan" xml:space="preserve"><value>Сканувати QR</value></data>
+  <data name="get_title" xml:space="preserve"><value>Імпортувати добірку</value></data>
   <data name="gs_app" xml:space="preserve"><value>Застосунок</value></data>
   <data name="gs_bg" xml:space="preserve"><value>Робота у фоні</value></data>
   <data name="gs_bk" xml:space="preserve"><value>Копії</value></data>
   <data name="gs_clear" xml:space="preserve"><value>Очистити кеш</value></data>
   <data name="gs_clearB" xml:space="preserve"><value>Звільню {size}. Картинки на екранах і наступні в черзі лишаться, решта докачається, коли знадобиться. Індекс не чіпаю.</value></data>
+  <data name="gs_clearFail" xml:space="preserve"><value>Не вдалося очистити кеш. Спробуйте ще раз.</value></data>
   <data name="gs_clearOk" xml:space="preserve"><value>Очистити</value></data>
   <data name="gs_clearT" xml:space="preserve"><value>Очистити кеш?</value></data>
   <data name="gs_cleared" xml:space="preserve"><value>Звільнено {size}</value></data>
+  <data name="gs_clearedPart" xml:space="preserve"><value>Звільнено {size}. Зайняті файли лишились у кеші.</value></data>
   <data name="gs_diag" xml:space="preserve"><value>Діагностика</value></data>
   <data name="gs_dl" xml:space="preserve"><value>Завантаження</value></data>
   <data name="gs_nt" xml:space="preserve"><value>Сповіщення</value></data>
@@ -481,16 +497,24 @@
   <data name="imp_go" xml:space="preserve"><value>Додати</value></data>
   <data name="imp_gone" xml:space="preserve"><value>Дописи видалено з каналів</value></data>
   <data name="imp_have" xml:space="preserve"><value>Уже є</value></data>
+  <data name="imp_manual_one" xml:space="preserve"><value>І ще {n} картинка, додана вручну</value></data>
+  <data name="imp_manual_few" xml:space="preserve"><value>І ще {n} картинки, додані вручну</value></data>
+  <data name="imp_manual_many" xml:space="preserve"><value>І ще {n} картинок, доданих вручну</value></data>
+  <data name="imp_manual_other" xml:space="preserve"><value>І ще {n} картинок, доданих вручну</value></data>
   <data name="imp_nameTaken" xml:space="preserve"><value>Добірка «{name}» уже є — нова називатиметься «{new}».</value></data>
   <data name="imp_noFit" xml:space="preserve"><value>Не додам — уже 10 каналів</value></data>
   <data name="imp_noFitHelp" xml:space="preserve"><value>Їхні картинки будуть у добірці, але сховані, доки ви не додасте ці канали.</value></data>
   <data name="imp_offline" xml:space="preserve"><value>Немає зв’язку — не можу перевірити канали. Нічого не додано.</value></data>
   <data name="imp_private" xml:space="preserve"><value>не відкривається як публічний канал</value></data>
   <data name="imp_result" xml:space="preserve"><value>Додам {m} з {n} картинок</value></data>
+  <data name="imp_rule" xml:space="preserve"><value>Правило</value></data>
+  <data name="imp_ruleSkipB" xml:space="preserve"><value>Правило братиме картинки з каналів, які додано.</value></data>
   <data name="imp_signInB" xml:space="preserve"><value>Без входу канали з посилання не перевірити. Нічого не змінено.</value></data>
   <data name="imp_signInT" xml:space="preserve"><value>Спершу увійдіть у Telegram</value></data>
   <data name="imp_skip" xml:space="preserve"><value>Пропущу</value></data>
   <data name="imp_skipB" xml:space="preserve"><value>Такі канали видалили, перейменували, закрили або вони недоступні вашому акаунту. Картинки з них до добірки не потраплять.</value></data>
+  <data name="imp_sub" xml:space="preserve"><value>{pics} · {channels}</value></data>
+  <data name="imp_subRule" xml:space="preserve"><value>Поповнюється сама · {channels}</value></data>
   <data name="imp_title" xml:space="preserve"><value>Додати добірку «{name}»?</value></data>
   <data name="imp_willAdd" xml:space="preserve"><value>Додадуться канали</value></data>
   <data name="login_emailBody" xml:space="preserve"><value>Додайте пошту для входу в застосунку Telegram і поверніться сюди.</value></data>
@@ -557,6 +581,8 @@
   <data name="mix_count_few" xml:space="preserve"><value>{n} картинки</value></data>
   <data name="mix_count_many" xml:space="preserve"><value>{n} картинок</value></data>
   <data name="mix_count_other" xml:space="preserve"><value>{n} картинок</value></data>
+  <data name="mix_create" xml:space="preserve"><value>Створити нову</value></data>
+  <data name="mix_createB" xml:space="preserve"><value>З ваших каналів: найновіші, за словом або вибрані вами</value></data>
   <data name="mix_delBody" xml:space="preserve"><value>Картинки лишаться в каналах та інших добірках.</value></data>
   <data name="mix_delOk" xml:space="preserve"><value>Видалити</value></data>
   <data name="mix_delOnBoth" xml:space="preserve"><value>Зараз вона на обох екранах — там лишаться поточні картинки.</value></data>
@@ -572,7 +598,9 @@
   <data name="mix_emptyB" xml:space="preserve"><value>Додавайте картинки з галереї каналів або кнопкою «В добірку» під час перегляду.</value></data>
   <data name="mix_emptyT" xml:space="preserve"><value>Тут поки порожньо</value></data>
   <data name="mix_fitName" xml:space="preserve"><value>Спосіб установки: {value}. Змінити</value></data>
-  <data name="mix_get" xml:space="preserve"><value>Отримати добірку</value></data>
+  <data name="mix_import" xml:space="preserve"><value>Імпортувати</value></data>
+  <data name="mix_importB" xml:space="preserve"><value>З посилання чи QR, яким з вами поділились</value></data>
+  <data name="mix_importBWin" xml:space="preserve"><value>З посилання, яким з вами поділились</value></data>
   <data name="mix_max" xml:space="preserve"><value>Своїх добірок може бути до 20</value></data>
   <data name="mix_menu" xml:space="preserve"><value>Дії з добіркою</value></data>
   <data name="mix_noneB" xml:space="preserve"><value>Добірка — набір картинок для екрана: найновіші з каналів, за словом або вибрані вами.</value></data>
@@ -620,10 +648,23 @@
   <data name="new_takeWord" xml:space="preserve"><value>За словом</value></data>
   <data name="new_takeWordHelp" xml:space="preserve"><value>Картинки з вашими словами в підписі</value></data>
   <data name="new_title" xml:space="preserve"><value>Нова добірка</value></data>
+  <data name="now_backup" xml:space="preserve"><value>Роблю копію в «Збереженому»…</value></data>
+  <data name="now_dl" xml:space="preserve"><value>Докачую {n} з {total} · @{channel}</value></data>
+  <data name="now_dlPaused" xml:space="preserve"><value>Докачано {n} з {total}</value></data>
+  <data name="now_done" xml:space="preserve"><value>Готово</value></data>
+  <data name="now_look" xml:space="preserve"><value>Дивлюсь на фото в @{channel}…</value></data>
+  <data name="now_name" xml:space="preserve"><value>{now}. {progress}</value></data>
+  <data name="now_ntAsk" xml:space="preserve"><value>Показувати це й у сповіщеннях</value></data>
+  <data name="now_ntAskNo" xml:space="preserve"><value>Більше не пропонувати</value></data>
+  <data name="now_orig" xml:space="preserve"><value>Шукаю оригінали в @{channel}…</value></data>
+  <data name="now_read" xml:space="preserve"><value>Читаю @{channel}…</value></data>
+  <data name="now_readPost" xml:space="preserve"><value>Читаю @{channel} · допис {post}</value></data>
+  <data name="now_sync" xml:space="preserve"><value>Оновлюю канали…</value></data>
   <data name="nt_chDlDesc" xml:space="preserve"><value>Поки Laterna докачує картинки з каналів у фоні</value></data>
   <data name="nt_chKeepDesc" xml:space="preserve"><value>Сповіщення, поки увімкнено «Працювати постійно»</value></data>
   <data name="nt_chNewDesc" xml:space="preserve"><value>Коли у ваших каналах з’являються нові картинки</value></data>
   <data name="nt_chUpdDesc" xml:space="preserve"><value>Коли виходить нова версія Laterna</value></data>
+  <data name="nt_chWorkDesc" xml:space="preserve"><value>Без звуку, поки Laterna оновлює канали, докачує картинки чи робить копію</value></data>
   <data name="nt_chans_one" xml:space="preserve"><value>{n} каналі</value></data>
   <data name="nt_chans_few" xml:space="preserve"><value>{n} каналах</value></data>
   <data name="nt_chans_many" xml:space="preserve"><value>{n} каналах</value></data>
@@ -648,6 +689,7 @@
   <data name="nt_updBody" xml:space="preserve"><value>Нова версія готова. Торкніться, щоб оновити.</value></data>
   <data name="nt_updHelp" xml:space="preserve"><value>Раз на кожну нову версію Laterna.</value></data>
   <data name="nt_updTitle" xml:space="preserve"><value>{app} {version}</value></data>
+  <data name="nt_work" xml:space="preserve"><value>Що робить Laterna</value></data>
   <data name="offline_body" xml:space="preserve"><value>Перевірте інтернет. Спробую ще раз сам за {s} с.</value></data>
   <data name="offline_retry" xml:space="preserve"><value>Спробувати зараз</value></data>
   <data name="offline_title" xml:space="preserve"><value>Немає зв’язку</value></data>
@@ -971,23 +1013,26 @@
   <data name="sh_close" xml:space="preserve"><value>Закрити</value></data>
   <data name="sh_copied" xml:space="preserve"><value>Скопійовано</value></data>
   <data name="sh_copy" xml:space="preserve"><value>Копіювати</value></data>
+  <data name="sh_copyName" xml:space="preserve"><value>Копіювати посилання</value></data>
   <data name="sh_dense" xml:space="preserve"><value>Код щільний: якщо камера його не бере, відкрийте його на весь екран або надішліть посилання.</value></data>
   <data name="sh_full" xml:space="preserve"><value>На весь екран</value></data>
   <data name="sh_nCh_one" xml:space="preserve"><value>{n} каналу</value></data>
   <data name="sh_nCh_few" xml:space="preserve"><value>{n} каналів</value></data>
   <data name="sh_nCh_many" xml:space="preserve"><value>{n} каналів</value></data>
   <data name="sh_nCh_other" xml:space="preserve"><value>{n} каналів</value></data>
-  <data name="sh_note" xml:space="preserve"><value>Посилання не таємне: хто його отримає чи побачить QR, прочитає назву добірки, @імена каналів і номери дописів. Про вас, ваш пристрій чи акаунт у ньому нічого немає.</value></data>
-  <data name="sh_qrHelp" xml:space="preserve"><value>На іншому телефоні: Laterna → «Добірки» → «Отримати добірку» → «Сканувати QR».</value></data>
-  <data name="sh_qrHelpWin" xml:space="preserve"><value>Відскануйте в Laterna на телефоні: «Добірки» → «Отримати добірку».</value></data>
+  <data name="sh_note" xml:space="preserve"><value>Посилання не таємне: хто його отримає чи побачить QR, прочитає назву добірки, @імена каналів, номери дописів і правило — слова, кольори, налаштування каналів. Про вас, ваш пристрій чи акаунт у ньому нічого немає.</value></data>
+  <data name="sh_qrHelp" xml:space="preserve"><value>На іншому телефоні: Laterna → «Добірки» → «Нова добірка» → «Імпортувати» → «Сканувати QR».</value></data>
+  <data name="sh_qrHelpWin" xml:space="preserve"><value>Відскануйте в Laterna на телефоні: «Добірки» → «Нова добірка» → «Імпортувати».</value></data>
   <data name="sh_qrName" xml:space="preserve"><value>QR добірки «{name}». Торкніться, щоб відкрити на весь екран</value></data>
+  <data name="sh_rule" xml:space="preserve"><value>Ділюся правилом: одержувач отримає добірку з тими самими каналами й умовами — вона поповнюватиметься сама.</value></data>
   <data name="sh_send" xml:space="preserve"><value>Надіслати</value></data>
-  <data name="sh_sendText" xml:space="preserve"><value>Добірка «{name}» для Laterna: {link}</value></data>
+  <data name="sh_sendText" xml:space="preserve"><value>Добірка «{name}» для Laterna:&#10;{link}&#10;Скопіюйте це повідомлення, далі в Laterna: «Добірки» → «Нова добірка» → «Імпортувати» → «Вставити».</value></data>
   <data name="sh_snapshot" xml:space="preserve"><value>Ділюся знімком: одержувач отримає картинки, що є в добірці зараз, без правила — нові до нього не додаватимуться.</value></data>
   <data name="sh_string" xml:space="preserve"><value>Посилання на добірку</value></data>
   <data name="sh_sub" xml:space="preserve"><value>{pics} з {channels}</value></data>
   <data name="sh_tgNote" xml:space="preserve"><value>У Telegram посилання laterna:// не натискається — одержувач копіює повідомлення й вставляє його в Laterna.</value></data>
   <data name="sh_title" xml:space="preserve"><value>Поділитись «{name}»</value></data>
+  <data name="sh_tooLong" xml:space="preserve"><value>Ця добірка завелика для QR-коду. Надішліть посилання рядком — його можна вставити в «Імпортувати».</value></data>
   <data name="src_coll" xml:space="preserve"><value>Добірка за розкладом</value></data>
   <data name="src_collHelp" xml:space="preserve"><value>Міняю картинки з добірки</value></data>
   <data name="src_empty" xml:space="preserve"><value>Добірка порожня — лишаю поточну</value></data>

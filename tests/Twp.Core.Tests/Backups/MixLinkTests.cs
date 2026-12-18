@@ -112,7 +112,8 @@ public sealed class MixLinkTests
     public void EachLimitHolds()
     {
         int[] Ids(int n, int top = 50_000) => [.. Enumerable.Range(0, n).Select(i => top - i)];
-        Assert.Null(MixLink.Decode(MixLink.LinkOfBody(Raw(2, "M", ("vizualhub", Ids(3))))));           // newer format
+        Assert.Null(MixLink.Decode(MixLink.LinkOfBody(Raw(3, "M", ("vizualhub", Ids(3))))));           // newer format
+        Assert.Null(MixLink.Decode(MixLink.LinkOfBody(Raw(2, "M", ("vizualhub", Ids(3))))));           // a rule's format without its rule
         Assert.Null(MixLink.Decode(MixLink.LinkOfBody(Raw(1, "M", ("vizualhub", Ids(1001))))));        // over 1000 in a channel
         var two = MixLink.Decode(MixLink.LinkOfBody(Raw(1, "M", ("vizualhub", Ids(600)), ("wallpapers", Ids(600)))));
         Assert.Equal(Twp.Core.Mixes.Mix.MaxManual, two!.Pictures.Count);                                // 1200 → 1000

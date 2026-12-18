@@ -39,6 +39,15 @@ public sealed class BackupTests
         Assert.Equal(["channels", "format", "hidden", "install", "mixes", "photos", "sources"], doc.RootElement.EnumerateObject().Select(p => p.Name).Order());
     }
 
+    [Fact] // 0.4.6: a mix without a name (null, spaces, control characters only) gets one; a name is kept cleaned
+    public void AMixWithoutANameGetsOne()
+    {
+        var d = Sample();
+        d.Mixes = [Custom("a", null!), Custom("b", "   "), Custom("c", "\u200e\u0007\u202e"), Custom("d", " Море\u0007 ")];
+        var clean = Backup.Clean(d);
+        Assert.Equal([Backup.UnnamedMix, Backup.UnnamedMix, Backup.UnnamedMix, "Море"], clean.Mixes!.Select(m => m.Name));
+    }
+
     [Fact] // 11: the same state, another order of «Не показувати» or another device — the same fingerprint; a change — another
     public void TheFingerprintFollowsTheStateOnly()
     {
@@ -121,7 +130,7 @@ public sealed class BackupTests
         Assert.True(data!.Mixes.Count <= Mix.MaxCustom);
         Assert.All(data.Mixes, m => Assert.Equal(MixKind.Custom, m.Kind));
         Assert.DoesNotContain(data.Mixes, m => m.Id is "b" or "c");                     // unknown kind / way: left out
-        Assert.Equal("", data.Mixes.Single(m => m.Id == "a").Name);
+        Assert.Equal(Backup.UnnamedMix, data.Mixes.Single(m => m.Id == "a").Name);                 // 0.4.6: no name — one
         var d = data.Mixes.Single(m => m.Id == "d").Rule!;
         Assert.True(d.Colors is not null && d.Keywords is not null && d.Channels is not null && d.Count >= 1);
         Assert.Empty(data.Hidden);

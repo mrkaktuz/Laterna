@@ -158,6 +158,7 @@ public class PhoneMixesTests
         var (app, ui, win) = Started(dir);
         var mixes = app.Host.Mixes!;
         Click(Find<Button>(ui.MixesTab!, "MixAdd"));
+        Click(Find<Button>(ui.Shell, "MixCreate"));                              // 0.4.6: «Створити нову»
         var sheet = ui.SheetForTests!;
         Assert.False(Find<Button>(sheet, "NewMixGo").IsEffectivelyEnabled); // no name
         Find<TextBox>(sheet, "NewMixName").Text = T.Get("mig.fav");        // a 0.3.0-dev built-in's name (an own mix now) is taken
@@ -176,6 +177,7 @@ public class PhoneMixesTests
         // A duplicate name.
         Click(Find<Button>(ui.Shell, "NavMixes"));                          // back to the list (tap on the active tab)
         Click(Find<Button>(ui.MixesTab!, "MixAdd"));
+        Click(Find<Button>(ui.Shell, "MixCreate"));                              // 0.4.6: «Створити нову»
         Find<TextBox>(ui.SheetForTests!, "NewMixName").Text = "море";
         Settle();
         Assert.Equal(T.Get("new.errDup"), Find<TextBlock>(ui.SheetForTests!, "NewMixError").Text);

@@ -32,8 +32,7 @@ internal sealed partial class PhoneUi
         view.SetDownloadBanner(NewDownloadBanner(NavTab.Mixes));
         view.SetDownloadBanner(NewUpdateHint(NavTab.Mixes));
         view.MixRequested += ShowMix;
-        view.AddRequested += () => ShowNewMix(null);
-        view.GetRequested += ShowGetMix; // 0.4.4
+        view.AddRequested += ShowNewMixChoice; // 0.4.6: «Створити нову» / «Імпортувати»
         return new PhonePage
         {
             Content = view,
@@ -115,6 +114,40 @@ internal sealed partial class PhoneUi
 
     /// <summary>0.3.1: the tour's preset of the "New mix" sheet (its name, and "Pick" or "Newest").</summary>
     internal (string Name, bool Pick)? TourNewMix { get; set; }
+
+    /// <summary>
+    /// 0.4.6: «Нова добірка» asks what — «Створити нову» (the new mix's sheet) or «Імпортувати» (a shared mix's link or QR).
+    /// The tour has no choice: its step opens «Створити» at once.
+    /// </summary>
+    internal void ShowNewMixChoice()
+    {
+        if (_tour31 is not null || TourNewMix is not null) { ShowNewMix(null); return; }
+        Button Row(string name, string icon, string title, string body, Action go)
+        {
+            var circle = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Child = MixUi.Icon(icon, 20, "Accent") };
+            ((Control)circle.Child!).HorizontalAlignment = HorizontalAlignment.Center;
+            circle[!Border.BackgroundProperty] = circle.GetResourceObservable("AccentSoft").ToBinding();
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children =
+            {
+                new TextBlock { Text = title, FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap, Classes = { "may-wrap" } },
+                new TextBlock { Text = body, FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap, Classes = { "muted", "may-wrap" } },
+            } };
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
+            Grid.SetColumn(texts, 1);
+            grid.Children.AddRange([circle, texts]);
+            var row = new Button { Name = name, Classes = { "row" }, MinHeight = 72, Padding = new Thickness(12, 0), HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default, Content = grid };
+            row.Click += (_, _) => { Shell.CloseModal(); go(); };
+            return row;
+        }
+        var create = Row("MixCreate", "Icon.plus", T.Get("mix.create"), T.Get("mix.createB"), () => ShowNewMix(null));
+        var import = Row("MixImport", "Icon.importIn", T.Get("mix.import"), T.Get(_app.Host.ScanQr is null ? "mix.importBWin" : "mix.importB"), ShowGetMix);
+        var cancel = new Button { Name = "MixChoiceCancel", Content = T.Get("set.cancel"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, MinHeight = 44 };
+        cancel.Click += (_, _) => Shell.CloseModal();
+        var sheet = Sheet("MixChoiceSheet", T.Get("mix.add"), new StackPanel { Children = { create, import } }, cancel);
+        if (_app.Host.WindowLayout) sheet.MaxWidth = 400;
+        Shell.ShowModal(sheet, Shell.CloseModal);
+    }
 
     /// <summary>0.3.1: the tour's check of «Далі» (true: go on); the argument — "Pick" chosen.</summary>
     internal Func<bool, bool>? TourNewMixCheck { get; set; }

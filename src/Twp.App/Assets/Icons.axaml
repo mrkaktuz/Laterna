@@ -102,4 +102,8 @@
   <StreamGeometry x:Key="Icon.plusC">M2,12 A10,10 0 1 0 22,12 A10,10 0 1 0 2,12 Z M8 12h8 M12 8v8</StreamGeometry>
   <StreamGeometry x:Key="Icon.expand">M8 3H5a2 2 0 0 0-2 2v3 M21 8V5a2 2 0 0 0-2-2h-3 M3 16v3a2 2 0 0 0 2 2h3 M16 21h3a2 2 0 0 0 2-2v-3</StreamGeometry>
   <StreamGeometry x:Key="Icon.login">M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4 M10,17 l5-5-5-5 M15 12H3</StreamGeometry>
+  <StreamGeometry x:Key="Icon.scanEye">M3 7V5a2 2 0 0 1 2-2h2 M17 3h2a2 2 0 0 1 2 2v2 M21 17v2a2 2 0 0 1-2 2h-2 M7 21H5a2 2 0 0 1-2-2v-2 M11,12 A1,1 0 1 0 13,12 A1,1 0 1 0 11,12 Z M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0</StreamGeometry>
+  <StreamGeometry x:Key="Icon.msgText">M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z M13 8H7 M17 12H7</StreamGeometry>
+  <StreamGeometry x:Key="Icon.importIn">M12 3v12 M8,11 l4 4 4-4 M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4</StreamGeometry>
+  <StreamGeometry x:Key="Icon.bookmark">M19,21 l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z</StreamGeometry>
 </ResourceDictionary>

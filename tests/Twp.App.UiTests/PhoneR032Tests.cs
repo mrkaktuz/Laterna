@@ -33,10 +33,12 @@ public class PhoneR032Tests
         Assert.Equal(T.Get("dl.wifi"), Find<TextBlock>(banner, "DownloadLine").Text);
         Click(Find<Button>(banner, "DownloadHide"));
         Assert.False(banner.IsVisible);
-        Click(Find<Button>(ui.Shell, "NavChannels"));
+        Click(Find<Button>(ui.Shell, "NavMixes"));
         ui.Update();
         Settle();
-        Assert.False(ui.DownloadBannersForTests[NavTab.Channels].IsVisible); // hidden on every tab
+        Assert.False(ui.DownloadBannersForTests[NavTab.Mixes].IsVisible);    // hidden on every tab
+        // 0.4.6: «Канали» has the status line instead (no ×): it says the same wait.
+        Assert.False(ui.DownloadBannersForTests.ContainsKey(NavTab.Channels));
         DownloadBanner.Hidden = false;
         Stop(app, win);
     });

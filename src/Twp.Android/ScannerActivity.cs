@@ -176,7 +176,6 @@ public sealed class ScannerActivity : Activity, TextureView.ISurfaceTextureListe
             AppLog.Info("Scanner: a mix's code read."); // never its contents
             RunOnUiThread(() =>
             {
-                try { (GetSystemService(VibratorManagerService) as VibratorManager)?.DefaultVibrator.Vibrate(VibrationEffect.CreateOneShot(20, VibrationEffect.DefaultAmplitude)); } catch (Java.Lang.Exception) { }
                 Finish();
                 Twp.App.AppHost.Current.RequestOpen("link:" + text);
             });

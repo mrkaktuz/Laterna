@@ -52,6 +52,7 @@ public static class LayoutChecks
         issues.AddRange(UnevenSegments(w));
         issues.AddRange(ComboTextOffCentre(w));
         issues.AddRange(NumberFramesWrong(w));
+        issues.AddRange(ButtonTextUnseen(w));
         return issues;
     }
 
@@ -277,6 +278,54 @@ public static class LayoutChecks
     // ---- 4b. text in a button ----------------------------------------------------------------------------------
 
     /// <summary>A button with a one-line text label (not a link): the text line is vertically centred in the button.</summary>
+    /// <summary>0.4.6: the contrast under which a button's label counts as not seen (0.4.5: «Додати» drawn in its own colour).</summary>
+    public const double MinButtonTextContrast = 3.0;
+
+    /// <summary>
+    /// 0.4.6: a button whose label is (nearly) the colour of what is under it — the button's own background, or the
+    /// nearest one behind it when the button has none.
+    /// </summary>
+    public static IEnumerable<string> ButtonTextUnseen(Window w)
+    {
+        foreach (var b in Shown(w).OfType<Button>().Where(b => b.IsEffectivelyEnabled && !b.Classes.Contains(FreeContent)))
+        {
+            foreach (var t in b.GetVisualDescendants().OfType<TextBlock>().Where(t => IsShown(t) && !string.IsNullOrWhiteSpace(t.Text)))
+            {
+                if (t.Foreground is not ISolidColorBrush fg || Behind(t, b) is not { } bg) continue;
+                var c = Contrast(Over(fg.Color, bg), bg);
+                if (c < MinButtonTextContrast) yield return $"button text not seen: {Name(b)} «{t.Text}» contrast {c:0.0}";
+            }
+        }
+    }
+
+    // The background inside the button (its template's border, its presenter, the button itself); none of its own — not
+    // judged (a segment's pill or a row's highlight is drawn beside the label, not under it in the tree).
+    private static Color? Behind(Visual v, Button button)
+    {
+        for (var p = v.GetVisualParent(); p is not null; p = p == button ? null : p.GetVisualParent())
+        {
+            var brush = p switch { Border x => x.Background, Panel x => x.Background, ContentPresenter x => x.Background, TemplatedControl x => x.Background, _ => null };
+            if (brush is ISolidColorBrush s && s.Color.A > 200 && s.Opacity > 0.8) return s.Color;
+            if (brush is ISolidColorBrush { Color.A: > 0 } || brush is not null and not ISolidColorBrush) return null; // see-through or a picture: not judged
+        }
+        return null;
+    }
+
+    private static Color Over(Color fg, Color? bg) => bg is not { } b || fg.A == 255 ? fg : Color.FromRgb(
+        (byte)((fg.R * fg.A + b.R * (255 - fg.A)) / 255), (byte)((fg.G * fg.A + b.G * (255 - fg.A)) / 255), (byte)((fg.B * fg.A + b.B * (255 - fg.A)) / 255));
+
+    private static double Contrast(Color a, Color? b)
+    {
+        static double L(Color c)
+        {
+            static double Ch(byte v) { var s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Ch(c.R) + 0.7152 * Ch(c.G) + 0.0722 * Ch(c.B);
+        }
+        if (b is not { } bb) return 21;
+        var (x, y) = (L(a), L(bb));
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
     public static IEnumerable<string> ButtonTextOffCentre(Window w)
     {
         foreach (var b in Shown(w).OfType<Button>().Where(b => b is not ToggleButton && !b.Classes.Contains("link") && !b.Classes.Contains("row")

@@ -99,7 +99,7 @@ public static class Backup
             if (m is null || !MixStore.Sane(m) || !ids.Add(m.Id)) continue;
             m.Kind = MixKind.Custom;                                   // a backup holds the person's own mixes only
             if (mixes.Count >= Mix.MaxCustom) continue;
-            m.Name = CleanName(m.Name ?? "");
+            m.Name = CleanName(m.Name ?? "") is { Length: > 0 } name ? name : UnnamedMix; // the merge makes it free (« 2»…)
             m.Manual = [.. m.Manual.Where(i => TelegramNames.IsUsername(i.Channel) && i.MessageId is > 0 and <= MaxMessageId
                 && i.MimeType is not null && i.FileName is not null && i.Caption is not null)
                 .DistinctBy(i => i.Key).Take(Mix.MaxManual)];
@@ -110,6 +110,9 @@ public static class Backup
         var hidden = (d.Hidden ?? []).Where(k => k is { Length: > 0 and <= 128 }).Distinct(StringComparer.Ordinal).Take(MaxHidden).ToList();
         return new BackupData { Format = d.Format, Install = CleanName(d.Install ?? "", 64), Channels = channels, Sources = sources, Photos = photos, Mixes = mixes, Hidden = hidden };
     }
+
+    /// <summary>0.4.6: the name of a mix that came without one (empty, spaces or control characters only) — any language.</summary>
+    public const string UnnamedMix = "Laterna";
 
     /// <summary>Telegram's post numbers stay below this.</summary>
     public const int MaxMessageId = int.MaxValue / 2;

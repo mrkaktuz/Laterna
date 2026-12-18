@@ -225,6 +225,7 @@ internal sealed partial class PhoneUi
         try { File.Delete(NotifyOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         try { File.Delete(BatteryOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // 0.3.7: offered again too
         try { File.Delete(BackupOfferMarker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // 0.4.4: the backups' card again (while they are off)
+        try { File.Delete(Path.Combine(_app.Host.Paths.Root, "shade-offer.done")); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // 0.4.6: the shade's offer again
         var now = _app.Engine.Settings;
         // The person's own switches stay — above all "Check for updates" (never turned on silently).
         var fresh = TwpSettings.ForNewInstall() with

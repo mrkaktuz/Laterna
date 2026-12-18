@@ -28,6 +28,13 @@ public sealed class ChannelsView : UserControl
     private readonly LineIcon _spinner = new() { Size = 16, VerticalAlignment = VerticalAlignment.Center, Classes = { "spin" } };
     private readonly Button _refresh = new() { Name = "RefreshButton", Classes = { "ghost" }, Width = double.NaN, MinHeight = 44, Padding = new Thickness(12, 0) };
     private readonly Dictionary<string, Bitmap?> _avatars = new(StringComparer.OrdinalIgnoreCase);
+    private readonly StatusLine _statusLine;
+
+    /// <summary>The status line (tests).</summary>
+    internal StatusLine StatusLineForTests => _statusLine;
+
+    /// <summary>A long @name in the status line: cut in the middle (a narrow phone — shorter).</summary>
+    private int NameMax => Bounds.Width is > 0 and < 380 ? 14 : 22;
     private string _key = "";
     private readonly Dictionary<string, ContentControl> _indexHosts = new(StringComparer.OrdinalIgnoreCase);
 
@@ -56,12 +63,27 @@ public sealed class ChannelsView : UserControl
         var card = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), ClipToBounds = true, Child = _rows };
         card[!Border.BackgroundProperty] = card.GetResourceObservable("Surface").ToBinding();
         card[!Border.BorderBrushProperty] = card.GetResourceObservable("Border").ToBinding();
-        _body = new StackPanel { Margin = new Thickness(16, 0, 16, 16), Children = { statusRow, card, _bgHint } };
+        // 0.4.6: the status line in the row's place (the row is under it, shown when nothing works).
+        _statusLine = new StatusLine(statusRow,
+            () => StatusNow.Of(_app.Engine.Activity, _app.Engine.Fill, _app.Host.BackupSending, _app.Engine.Settings.CacheLimitGb, NameMax),
+            () => _app.Engine.Status.LastSync, () => DateTimeOffset.UtcNow);
+        if (_app.Host.NotificationsAllowed is { } allowed && _app.Host.AskNotifications is { } ask)
+        {
+            var marker = Path.Combine(_app.Host.Paths.Root, "shade-offer.done");
+            _statusLine.OfferShade(() => !allowed() && !File.Exists(marker), ask, () =>
+            {
+                try { File.WriteAllText(marker, ""); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            });
+        }
+        _body = new StackPanel { Margin = new Thickness(16, 0, 16, 16), Children = { _statusLine, card, _bgHint } };
         _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Content = _scroll;
         _mixes.Changed += OnChanged;
         _screens.Changed += OnChanged;
+        _app.Host.BackupSendingChanged += OnBackup;
     }
+
+    private void OnBackup() => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!_closed) _statusLine.Update(); });
 
     public event Action<string>? ChannelRequested;
     public event Action? AddRequested;
@@ -76,6 +98,7 @@ public sealed class ChannelsView : UserControl
         _avatarsCts.Cancel();
         _mixes.Changed -= OnChanged;
         _screens.Changed -= OnChanged;
+        _app.Host.BackupSendingChanged -= OnBackup;
         foreach (var b in _avatars.Values) b?.Dispose();
         _avatars.Clear();
     }
@@ -170,8 +193,9 @@ public sealed class ChannelsView : UserControl
             _ = FetchAvatarsAsync();
         }
         var sync = SyncForTests ?? _app.Sync.Shown;
-        _spinner.IsVisible = sync;
-        _status.Text = sync ? T.Get("set.statusSync") : st.LastSync is { } ls ? T.Get("set.statusTime", ("time", T.Time(ls))) : "";
+        _spinner.IsVisible = false;                                                         // 0.4.6: the status line says it
+        _status.Text = st.LastSync is { } ls ? T.Get("set.statusTime", ("time", T.Time(ls))) : "";
+        _statusLine.Update();
         _refresh.IsEnabled = !sync && st.State is EngineState.Ok or EngineState.Empty or EngineState.Sync;
         var channels = _app.Engine.Settings.AllChannels;
         // 0.3.5: the channels update by themselves (no need to tap «Оновити» every time).

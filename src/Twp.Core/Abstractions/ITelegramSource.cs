@@ -17,8 +17,13 @@ public sealed record AccountInfo(long UserId, string DisplayName);
 
 /// <param name="ContentProtected">Channel forbids saving content (Telegram "restrict saving content"). Laterna must not download from it.</param>
 /// <param name="PhotoId">The channel's profile photo (a new id = a new photo); 0 = no photo (gallery tabs).</param>
-/// <summary>0.4.4: an image file in a post's comments, posted by the channel itself or the group's anonymous admin.</summary>
-public sealed record CommentFile(long DocumentId, long Chat, int MessageId, string MimeType, string FileName, long Size, int? Width, int? Height);
+/// <summary>
+/// 0.4.4: an image file in a post's comments, posted by the channel itself, the group's anonymous admin or (0.4.6) an
+/// admin of the group under their own name. <paramref name="SizeIsExact"/> false: the size is the largest thumbnail's
+/// (the proportion only — a file sent without its image size).
+/// </summary>
+public sealed record CommentFile(long DocumentId, long Chat, int MessageId, string MimeType, string FileName, long Size, int? Width, int? Height,
+    bool SizeIsExact = true);
 
 public sealed record ChannelRef(string Username, long Id, string Title, bool ContentProtected, long PhotoId = 0);
 

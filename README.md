@@ -20,7 +20,8 @@ pictures "compressed"; a photo beside the file of the same picture is never take
 
 - You sign in with your own Telegram account by scanning a QR code (Telegram → Settings → Devices → Link Desktop Device).
 - Laterna **reads** public channels (not groups) and, under a post that has only a compressed photo, its comments — to take
-  the original the channel posted there. It doesn’t post, join channels or groups,
+  the original the channel or an admin of its discussion group posted there (for that it may look at the group's list
+  of admins; it is kept only in memory, for up to an hour). It doesn’t post, join channels or groups,
   mark anything as read or read your chats — in Saved Messages it only looks for its own backups.
 - It writes only to your **Saved Messages**: backups of your channels and mixes, when you make one or turn automatic
   backups on (`#laterna_backup`; it deletes only its own older backups, keeping up to 10 per device). Saved Messages is a Telegram cloud chat, not
@@ -30,8 +31,10 @@ pictures "compressed"; a photo beside the file of the same picture is never take
 - Channels that restrict saving content are respected: Laterna does not download from them.
 - Images are kept in a local cache. Apart from the backups in your Saved Messages, nothing is uploaded
   anywhere; there is no Laterna server.
-- A mix can be shared as a link (`laterna://mix/…`) or a QR code: the mix’s name, the channels’ @names and the post
-  numbers — not a secret, and nothing about you or your account.
+- A mix can be shared as a link (`laterna://mix/…`) or a QR code: the mix’s name, the channels’ @names, the post
+  numbers and, for a mix with a rule, the rule (its words, colours and the channels' settings in the mix) — not a
+  secret, and nothing about you, your device or your account. To import one: **Mixes → New mix → Import → Paste**
+  (the clipboard is read only when you tap **Paste**).
 
 ## Install and first start
 
@@ -141,9 +144,9 @@ Laterna for Android 13+ is in beta: the APK comes with the releases that include
   that looks only (nothing changes on the screens) until **Set…**; **To mix**, **Save**, **More** (remove from the mix,
   don't show again).
 - **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to its 500 newest
-  pictures (at most one request every 1.5 s) and downloads them ahead: a channel can be used in mixes once
+  pictures (at most one request every 2 s) and downloads them ahead: a channel can be used in mixes once
   its first 25 are here ("Preparing the first pictures: N of 25"), the rest come in the background under the network
-  rule (a banner at the top shows the progress; × hides it until the download ends). Older pictures beyond 500 leave
+  rule (the status line at the top shows what Laterna is doing). Older pictures beyond 500 leave
   the phone, except the ones you picked by hand or that are on a screen. A channel's page filters the whole channel by
   **Colour**, **Orientation** and **Albums / Each**; older pages come from Telegram below a line. A tap
   on a picture opens its menu (view, Set…, to a mix, save, hide); a long press chooses several to add to mixes at once.
@@ -170,9 +173,10 @@ Laterna for Android 13+ is in beta: the APK comes with the releases that include
   Android settings); Android installs only an update signed with the same key. Updates come from your channel: stable,
   beta or dev (Diagnostics). Turn checking off in **Settings → Check for updates**.
 - **Notifications**: «New wallpapers» after the channels bring new posts and «New versions» — local, with no
-  server. Laterna asks for the permission only from its card or a switch in the settings; turn them off there or in
-  Android's settings. While pictures download in the background, a quiet ongoing notification shows the
-  progress — this is how Android lets the download go on when Laterna is not on the screen.
+  server. Laterna asks for the permission only from its card, a switch in the settings or **Show this in the
+  notification shade too** under the status line; turn them off there or in Android's settings. While Laterna works in
+  the background (updates the channels, downloads pictures, makes a backup), a quiet ongoing notification shows what it
+  is doing — this is how Android lets the work go on when Laterna is not on the screen.
 - **Background work**: Android holds back background work of an app that is not opened for a while — the
   wallpapers then change late. Laterna also sets an alarm Android lets go off in deep sleep. If the wallpapers still
   change late: **Settings → Background work → No battery limits** (Android's own dialog), or **Keep running** (off by
@@ -182,7 +186,9 @@ Laterna for Android 13+ is in beta: the APK comes with the releases that include
   5–10 GB; the cache limit is 10 GB on a new install (an existing one keeps its own) and the downloads always
   leave 1 GB free on the phone; **Save** downloads the original again (up to about 35 MB over your current network).
   **Settings → Storage** shows the pictures and the index and has **Clear cache** (the pictures on the screens and the
-  next ones stay). **Settings → Take the tour again**; the hidden Diagnostics has **Start from scratch** (like a new
+  next ones stay; a sheet shows the progress, downloads wait meanwhile). Removing a channel asks **Keep in cache** (its
+  files wait, its pictures come back if you add it again) or **Remove everywhere** (its files, its pictures in every
+  mix and in «Don't show» go; your backups are not touched). **Settings → Take the tour again**; the hidden Diagnostics has **Start from scratch** (like a new
   install, you stay signed in).
 - **Tablets** (in development): a tablet (the screen's shorter side at least 600 dp) turns with the system, a phone
   stays upright. Android keeps one wallpaper picture and shows it right only in the position it was set in: Laterna
@@ -218,8 +224,8 @@ account. Use at your own risk.
 
 ## Content and copyright
 
-Laterna does not host, provide or re-upload any images. It downloads files that a Telegram channel you choose
-posted (in its posts or, for originals, in the comments under them), to your own
+Laterna does not host, provide or re-upload any images. It downloads files posted in a Telegram channel you choose (in
+its posts or, for originals, in the comments under them — by the channel or an admin of its discussion group), to your own
 device, the same way you could save them in Telegram yourself; on Android it only scales them down to your screen and
 does not alter them otherwise. Images belong to their authors. Use them only as
 personal, non-commercial wallpapers and respect the authors' and channel's terms. You are responsible for the channels

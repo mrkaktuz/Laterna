@@ -68,8 +68,17 @@ public class PhoneI4ChannelTests
         Click(ui.Shell, "QuestionOk");
         Wait.Until(() => app.Engine.Settings.AllChannels.Count == 2, 10);
         Assert.Equal(["vizualhub", "seaside_pics"], app.Engine.Settings.AllChannels);
+        // 0.4.6: two ways, «Лишити в кеші» first; the main button says the way chosen; «Скасувати» has the focus
         ui.ShowChannel("seaside_pics"); Ui.Pump();
         Click(ui.Channel!, "ChannelDelete");
+        Ui.Pump();
+        var (keep, all, ok) = ui.RemoveChoiceForTests!.Value;
+        Assert.True(keep.IsChecked);
+        Assert.Equal(T.Get("ch.delKeep"), ok.Content);
+        Assert.Equal("QuestionCancel", (TopLevel.GetTopLevel(ui.Shell)!.FocusManager!.GetFocusedElement() as Button)?.Name);
+        all.IsChecked = true; Ui.Pump();
+        Assert.Equal(T.Get("ch.delAll"), ok.Content);
+        Assert.Contains("danger", ok.Classes);
         Click(ui.Shell, "QuestionOk");
         Wait.Until(() => app.Engine.Settings.AllChannels.Count == 1, 10);
         ui.ShowChannel("vizualhub"); Ui.Pump();

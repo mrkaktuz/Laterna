@@ -19,7 +19,10 @@ public sealed partial class WTelegramSource : ISavedMessages
         using var stream = new MemoryStream(content);
         var file = await Rpc(() => _client.UploadFileAsync(stream, fileName), ct, timeout: TimeSpan.FromMinutes(2), file: true);
         var media = new InputMediaUploadedDocument(file, "application/octet-stream", new DocumentAttributeFilename { file_name = fileName }) { flags = InputMediaUploadedDocument.Flags.force_file };
-        var sent = await Rpc(() => _client.Messages_SendMedia(InputPeer.Self, media, caption, System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue) * 4294967296L + System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue)), ct);
+        // 0.4.6: bold first line and labels, the tag a hashtag (given explicitly: with entities set, Telegram parses none).
+        MessageEntity[] entities = [.. Twp.Core.Backups.CaptionStyle.Of(caption).Select(s => s.Kind == Twp.Core.Backups.CaptionStyle.Kind.Bold
+            ? (MessageEntity)new MessageEntityBold { offset = s.Offset, length = s.Length } : new MessageEntityHashtag { offset = s.Offset, length = s.Length })];
+        var sent = await Rpc(() => _client.Messages_SendMedia(InputPeer.Self, media, caption, System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue) * 4294967296L + System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), entities: entities), ct);
         foreach (var update in sent.UpdateList)
             if (update is UpdateNewMessage { message: Message { media: MessageMediaDocument { document: Document doc } } m })
             {

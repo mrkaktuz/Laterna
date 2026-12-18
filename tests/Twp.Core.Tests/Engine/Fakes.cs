@@ -163,7 +163,9 @@ public sealed class EngineFixture : IAsyncDisposable
         Engine = Create();
     }
 
-    public WallpaperEngine Create() => new(Paths, Wallpaper, Clock, new Random(7));
+    // The real disk's free space is not the test's: a CI runner short of it (< the 1 GB reserve) stopped every download
+    // of an unrelated test (0.4.5: I1SourcesTests, 0 pictures after a sync). Tests of the reserve set their own.
+    public WallpaperEngine Create() => new(Paths, Wallpaper, Clock, new Random(7)) { FreeSpace = () => 64L << 30 };
 
     /// <summary>Simulates an app restart (same files on disk).</summary>
     public async Task RestartAsync()

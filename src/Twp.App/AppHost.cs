@@ -258,7 +258,24 @@ public sealed class AppHost
     /// </summary>
     public string DeviceForBackups { get; init; } = "";
 
+    /// <summary>
+    /// 0.4.6: the maker and the model for a backup's caption — the model alone when it already starts with the maker
+    /// («motorola edge 60 pro», not «motorola motorola edge 60 pro»).
+    /// </summary>
+    public static string DeviceName(string? maker, string? model)
+    {
+        maker = (maker ?? "").Trim();
+        model = (model ?? "").Trim();
+        return maker.Length > 0 && !model.StartsWith(maker, StringComparison.OrdinalIgnoreCase) ? $"{maker} {model}".Trim() : model.Length > 0 ? model : maker;
+    }
+
     private Twp.Core.Backups.BackupService? _backups;
+
+    /// <summary>0.4.6: a backup is being sent now (no service made for asking).</summary>
+    public bool BackupSending => _backups?.Sending == true;
+
+    /// <summary>0.4.6: <see cref="BackupSending"/> changed (any thread).</summary>
+    public event Action? BackupSendingChanged;
 
     /// <summary>0.4.4: the backups in «Збережене» (made once the engine is there).</summary>
     public Twp.Core.Backups.BackupService Backups
@@ -274,6 +291,7 @@ public sealed class AppHost
     private Twp.Core.Backups.BackupService MakeBackups(Twp.Core.Engine.WallpaperEngine engine)
     {
         var service = new Twp.Core.Backups.BackupService(new EngineSaved(engine), Paths.BackupsFile, () => BackupNow(engine), BackupCaption, new Twp.Core.Engine.SystemClock());
+        service.Changed += () => BackupSendingChanged?.Invoke();
         engine.SyncCompleted += () => _ = Task.Run(async () =>
         {
             try
@@ -300,13 +318,13 @@ public sealed class AppHost
         };
     }
 
-    private string BackupCaption(Twp.Core.Backups.BackupData d)
-    {
-        var now = DateTimeOffset.Now;
-        return T.Get("bk.caption", ("device", DeviceForBackups.Length > 0 ? DeviceForBackups : T.Get("bk.winBare")), ("date", now.ToString("d", T.Culture)),
-            ("time", now.ToString("t", T.Culture)), ("version", Version), ("c", d.Channels.Count), ("m", d.Mixes.Count(m => m.Kind == Twp.Core.Mixes.MixKind.Custom)),
+    private string BackupCaption(Twp.Core.Backups.BackupData d) => BackupCaptionOf(d, DeviceForBackups, DateTimeOffset.Now, Version);
+
+    /// <summary>The caption of a backup in «Збережене» (its look: <see cref="Twp.Core.Backups.CaptionStyle"/>).</summary>
+    internal static string BackupCaptionOf(Twp.Core.Backups.BackupData d, string device, DateTimeOffset now, string version) =>
+        T.Get("bk.caption", ("model", device.Length > 0 ? device : T.Get("bk.winBare")), ("date", now.ToString("d", T.Culture)),
+            ("time", now.ToString("t", T.Culture)), ("version", version), ("c", d.Channels.Count), ("m", d.Mixes.Count(m => m.Kind == Twp.Core.Mixes.MixKind.Custom)),
             ("p", d.Mixes.Sum(m => m.Manual.Count)), ("h", d.Hidden.Count));
-    }
 
     /// <summary>The signed-in source's «Збережене», whichever source the engine has now.</summary>
     private sealed class EngineSaved(Twp.Core.Engine.WallpaperEngine engine) : Twp.Core.Backups.ISavedMessages

@@ -257,6 +257,103 @@ public sealed partial class WallpaperEngine
         return Math.Max(0, before - _cache.TotalBytes() - _thumbs.TotalBytes());
     }
 
+    /// <summary>
+    /// 0.4.6 («Видалити звідусіль»): a channel already out of the list leaves nothing behind — its files (originals, the
+    /// ones made of them, thumbnails), its «Не показувати», its index, previews and photo choice; added again, it starts
+    /// from nothing. The mixes are the caller's. Returns the files removed.
+    /// </summary>
+    public int ForgetChannel(string channel)
+    {
+        var name = channel.Trim().TrimStart('@');
+        var own = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(name) + @"_\d+_-?\d+\.[A-Za-z0-9]+$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        // A download of it on its way does not land after this (the cache takes no file meanwhile); the picture on screen
+        // stays until it changes (the wallpaper is set from it).
+        var current = CurrentFileName();
+        var removed = 0;
+        if (!_cache.NoWrites) // the cache being moved (Windows): its files stay for now — eviction takes them later
+        {
+            _cache.Frozen = true;
+            try { removed = _cache.RemoveWhere(n => own.IsMatch(n) && !string.Equals(n, current, StringComparison.OrdinalIgnoreCase)); }
+            finally { _cache.Frozen = false; }
+        }
+        if (!_thumbs.IsUnsafe) _thumbs.RemoveWhere(own.IsMatch);
+        Masters.Keep(_cache.Files().Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        Masters.Flush();
+        var keyPrefix = name.ToLowerInvariant() + "/";
+        // «Back» on Windows: the channel's pictures leave the history (the one on screen stays).
+        lock (_gate)
+        {
+            var cur = _state.CurrentKey;
+            if (_history.Any(k => k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase) && k != cur))
+            {
+                _history = [.. _history.Where(k => !k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase) || k == cur)];
+                _state.History = [.. _history];
+                _state.HistoryCursor = cur is null ? _history.Count - 1 : _history.LastIndexOf(cur);
+            }
+        }
+        SaveState();
+        if (_blacklist.Keys.Any(k => k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase)))
+            _blacklist.ReplaceAll(_blacklist.Keys.Where(k => !k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase)));
+        IReadOnlyList<string> channels;
+        lock (_gate) channels = _settings.Settings.AllChannels;
+        if (!channels.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
+            if (_index.Keep(channels) > 0) _index.Save();
+            _previews.Keep(channels);
+            _photoChoices.Keep(channels);
+        }
+        RebuildRotation();
+        Raise();
+        AppLog.Info($"A channel removed everywhere: {removed} files.");
+        return removed;
+    }
+
+    /// <summary>The cache being cleared: files done and in all, bytes freed and in all (the originals, then the thumbnails).</summary>
+    public readonly record struct ClearProgress(int Files, int TotalFiles, long Bytes, long TotalBytes);
+
+    /// <summary>
+    /// 0.4.6: <see cref="ClearCache(IEnumerable{string})"/> with its progress (at most every 100 ms, and the last) and
+    /// what stayed (files in use). Returns the bytes freed and the files left.
+    /// </summary>
+    public (long Freed, int Left) ClearCache(IEnumerable<string> keep, IProgress<ClearProgress>? progress)
+    {
+        if (_cache.NoWrites) return (0, 0); // the cache being moved: nothing cleared now
+        // No download writes into the cache while it is cleared (they go on after; a part file is never committed).
+        _cache.Frozen = true;
+        try { return ClearFrozen(keep, progress); }
+        finally { _cache.Frozen = false; }
+    }
+
+    private (long Freed, int Left) ClearFrozen(IEnumerable<string> keep, IProgress<ClearProgress>? progress)
+    {
+        var keepSet = keep.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var thumbs = _thumbs.IsUnsafe ? 0 : _thumbs.Files().Count;
+        var thumbBytes = _thumbs.IsUnsafe ? 0 : _thumbs.TotalBytes();
+        var last = 0L;
+        var cacheFiles = 0;
+        var result = _cache.Clear(keepSet, CurrentFileName(), (n, total, done, size) =>
+        {
+            cacheFiles = total;
+            var now = Environment.TickCount64;
+            if (n < total && now - last < 100) return;
+            last = now;
+            progress?.Report(new(n, total + thumbs, done, size + thumbBytes));
+        });
+        if (!_thumbs.IsUnsafe)
+        {
+            var t = _thumbs.Clear(new HashSet<string>(), null, null);
+            result = (result.Freed + t.Freed, result.Left + t.Left);
+        }
+        progress?.Report(new(cacheFiles + thumbs, cacheFiles + thumbs, result.Freed, result.Freed));
+        Masters.Keep(_cache.Files().Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        Masters.Flush();
+        if (result.Left > 0) AppLog.Info($"Cache cleared; {result.Left} files in use stayed.");
+        RebuildRotation();
+        Raise();
+        return result;
+    }
+
     /// <summary>0.3.1: «Картинки» — the downloaded ones and what was made of them, and the gallery's thumbnails.</summary>
     public long PicturesBytes() => _cache.TotalBytes() + _thumbs.TotalBytes();
 

@@ -24,12 +24,28 @@ public sealed class CommentsOriginalTests
         // a JPEG original never takes the cached photo's file for its own.
         var jpeg = Assert.Single(WallpaperEngine.Match([p], [File(12, 1080, 2160) with { MimeType = "image/jpeg" }]));
         Assert.NotEqual(p.CacheFileName, jpeg.CacheFileName);
-        Assert.Empty(WallpaperEngine.Match([p], [File(10, 1080, 2000)]));                 // 8 % off: no
+        Assert.Empty(WallpaperEngine.Match([p], [File(10, 1080, 2000), File(11, 1000, 1000)])); // two files, 8 % off: no
         var album = new[] { Photo("c", 1, 1000, 2000), Photo("c", 2, 1000, 1000), Photo("c", 3, 2000, 1000) };
         var three = WallpaperEngine.Match(album, [File(20, 4000, 2000), File(21, 3000, 6000), File(22, 500, 500)]);
         Assert.Equal([21, 22, 20], three.Select(i => i.OriginalMessage));
         var two = WallpaperEngine.Match(album, [File(20, 4000, 2000), File(21, 3000, 6000)]);
         Assert.Equal(2, two.Count);
+    }
+
+    [Fact] // 0.4.6: one photo, exactly one file under it — its original whatever the proportion (a square preview of a
+    // phone wallpaper); two files — by proportion; none fits — none; a thumbnail's size stays not exact
+    public void OnePhotoOneFile()
+    {
+        var square = Photo("c", 1, 1280, 1280);
+        var m = Assert.Single(WallpaperEngine.Match([square], [File(10, 1080, 2400)]));
+        Assert.Equal((10, 1080, 2400, true), (m.OriginalMessage, m.Width!.Value, m.Height!.Value, m.SizeIsExact));
+        Assert.Empty(WallpaperEngine.Match([square], [File(10, 1080, 2400), File(11, 1320, 2868)]));
+        Assert.Equal(12, Assert.Single(WallpaperEngine.Match([square], [File(10, 1080, 2400), File(12, 2000, 2000)])).OriginalMessage);
+        var thumb = Assert.Single(WallpaperEngine.Match([square], [File(13, 148, 320) with { SizeIsExact = false }]));
+        Assert.False(thumb.SizeIsExact);
+        Assert.Empty(WallpaperEngine.Match([square], [File(14, 0, 0) with { Width = null, Height = null }]));  // no size at all
+        // an album of two: by proportion only
+        Assert.Empty(WallpaperEngine.Match([square, Photo("c", 2, 1280, 1280)], [File(15, 1080, 2400)]));
     }
 
     [Fact] // a channel of photos whose originals are in the comments is not «photos only» — Laterna does not
@@ -51,6 +67,25 @@ public sealed class CommentsOriginalTests
         Assert.False(f.Engine.TakesPhotos("oboi_pics"));                                   // not «photos only»
         Assert.Contains(f.Engine.KnownImages("oboi_pics"), i => i.HasOriginal);
         Assert.True(f.Engine.TakesPhotos("plain_pics"));                                   // no comments: as 0.4.3
+    }
+
+    [Fact] // 0.4.6 (@oboi_iphone_ua): square previews 1280 × 1280, a PNG 1080 × 2400 under each — originals, no
+    // «зменшене», the channel's photos stay off
+    public async Task SquarePreviewsGetTheirOriginals()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (w, _) => { f.Clock.Advance(w); return Task.CompletedTask; };
+        var t = new MultiTelegram();
+        t.Post("oboi_pics", [.. Enumerable.Range(1, 30).Select(i => Photo("oboi_pics", i, 1280, 1280, comments: 1))]);
+        foreach (var i in Enumerable.Range(1, 30)) t.Channels["oboi_pics"].Messages.Add(i);
+        t.CommentFiles = (_, post) => [File(100 + post, 1080, 2400)];
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["oboi_pics"] }));
+        f.Engine.SetSource(t);
+        await f.Engine.WhenIdleAsync();
+        await f.Engine.DeepTask;
+        Assert.False(f.Engine.TakesPhotos("oboi_pics"));
+        var known = f.Engine.KnownImages("oboi_pics");
+        Assert.Contains(known, i => i.HasOriginal && i is { Width: 1080, Height: 2400, IsPhoto: false });
     }
 
     [Fact] // a post younger than an hour waits; a post with its own file is never asked, comments or not

@@ -44,6 +44,7 @@ public class PhoneMixesRenderTests
                     Click(Find<Button>(ui.Shell, "NavMixes"));
                     Check("31k");
                     Click(Find<Button>(ui.MixesTab!, "MixAdd"));
+                    Click(Find<Button>(ui.Shell, "MixCreate"));                              // 0.4.6: «Створити нову»
                     Check("31k2");
                     Find<TextBox>(ui.SheetForTests!, "NewMixName").Text = "x";
                     Find<TextBox>(ui.SheetForTests!, "NewMixName").Text = "";

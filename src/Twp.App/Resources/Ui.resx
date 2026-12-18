@@ -55,7 +55,7 @@
   <data name="bk_auto" xml:space="preserve"><value>Automatic backups</value></data>
   <data name="bk_autoHelp" xml:space="preserve"><value>When something changes, I’ll send a backup to your Saved Messages in Telegram — at most once every 6 h.</value></data>
   <data name="bk_bad" xml:space="preserve"><value>Couldn’t read the backup: the file is damaged or isn’t a Laterna backup. Nothing changed.</value></data>
-  <data name="bk_caption" xml:space="preserve"><value>Laterna backup: channels and mixes&#10;Device: {device}&#10;Made: {date}, {time} · Laterna {version}&#10;Channels: {c} · Mixes: {m} · Pictures in mixes: {p} · Hidden: {h}&#10;To restore: Laterna → Settings → Backups. Your Telegram sign-in and keys never go into a backup.&#10;Laterna keeps up to 10 backups per device and deletes older ones itself.&#10;#laterna_backup</value></data>
+  <data name="bk_caption" xml:space="preserve"><value>Laterna backup&#10;Device: {model}&#10;Made: {date}, {time} · Laterna {version}&#10;Channels: {c} · Mixes: {m} · Pictures in mixes: {p} · Hidden: {h}&#10;To restore: Laterna → Settings → Backups&#10;#laterna_backup</value></data>
   <data name="bk_counts" xml:space="preserve"><value>{channels} · {mixes} · {pics}</value></data>
   <data name="bk_done" xml:space="preserve"><value>Backup sent to Saved Messages</value></data>
   <data name="bk_emptyB" xml:space="preserve"><value>There are no Laterna backups in Saved Messages. Make the first one in Settings — “Back up now”; it’ll show up here and on your other devices with Laterna.</value></data>
@@ -131,18 +131,27 @@
   <data name="bk_win" xml:space="preserve"><value>Windows · {maker} {model}</value></data>
   <data name="bk_winBare" xml:space="preserve"><value>Windows</value></data>
   <data name="bk_yesterday" xml:space="preserve"><value>yesterday, {time}</value></data>
+  <data name="cc_counting" xml:space="preserve"><value>Counting files…</value></data>
+  <data name="cc_name" xml:space="preserve"><value>Clearing the cache: {done} of {size}</value></data>
+  <data name="cc_note" xml:space="preserve"><value>The rest of Laterna waits while I clear it. Downloads carry on afterwards.</value></data>
+  <data name="cc_prog" xml:space="preserve"><value>Files: {n} of {total} · {done} of {size}</value></data>
+  <data name="cc_title" xml:space="preserve"><value>Clearing the cache…</value></data>
   <data name="ch_add" xml:space="preserve"><value>Add channel</value></data>
   <data name="ch_addHelp" xml:space="preserve"><value>A public channel. I start with its 10 latest portrait pictures — you can change that later.</value></data>
   <data name="ch_bgHint" xml:space="preserve"><value>Channels update by themselves every {h} h on Wi-Fi</value></data>
   <data name="ch_bgHintAny" xml:space="preserve"><value>Channels update by themselves every {h} h</value></data>
   <data name="ch_configure" xml:space="preserve"><value>Set up @{channel}</value></data>
   <data name="ch_count" xml:space="preserve"><value>{n} in the mix</value></data>
+  <data name="ch_delAll" xml:space="preserve"><value>Remove everywhere</value></data>
+  <data name="ch_delAllB" xml:space="preserve"><value>I’ll delete its files from the cache and its pictures from every mix and from hidden ones. If you add the channel again, I’ll start from scratch: hand-picked pictures won’t come back. Backups in Saved Messages stay.</value></data>
   <data name="ch_delBody" xml:space="preserve"><value>Its pictures leave the mix right away. You can add the channel again.</value></data>
-  <data name="ch_delBody0" xml:space="preserve"><value>None of its pictures are in your mixes. You can add the channel again.</value></data>
-  <data name="ch_delBodyN_one" xml:space="preserve"><value>{n} picture will leave {mixes}. You can add the channel again — it’ll come back.</value></data>
-  <data name="ch_delBodyN_few" xml:space="preserve"><value>{n} pictures will leave {mixes}. You can add the channel again — they’ll come back.</value></data>
-  <data name="ch_delBodyN_many" xml:space="preserve"><value>{n} pictures will leave {mixes}. You can add the channel again — they’ll come back.</value></data>
-  <data name="ch_delBodyN_other" xml:space="preserve"><value>{n} pictures will leave {mixes}. You can add the channel again — they’ll come back.</value></data>
+  <data name="ch_delBody0" xml:space="preserve"><value>None of its pictures are in your mixes.</value></data>
+  <data name="ch_delBodyN_one" xml:space="preserve"><value>{n} picture will leave {mixes}.</value></data>
+  <data name="ch_delBodyN_few" xml:space="preserve"><value>{n} pictures will leave {mixes}.</value></data>
+  <data name="ch_delBodyN_many" xml:space="preserve"><value>{n} pictures will leave {mixes}.</value></data>
+  <data name="ch_delBodyN_other" xml:space="preserve"><value>{n} pictures will leave {mixes}.</value></data>
+  <data name="ch_delKeep" xml:space="preserve"><value>Keep in cache</value></data>
+  <data name="ch_delKeepB" xml:space="preserve"><value>The files stay in the cache until newer ones push them out. If you add the channel again, its pictures return to your mixes, and what’s still cached won’t need downloading again.</value></data>
   <data name="ch_delOk" xml:space="preserve"><value>Remove</value></data>
   <data name="ch_delTitle" xml:space="preserve"><value>Remove @{channel}?</value></data>
   <data name="ch_failed" xml:space="preserve"><value>Couldn’t update — I’ll try again</value></data>
@@ -415,22 +424,29 @@
   <data name="gal_viewOrigErr" xml:space="preserve"><value>Couldn’t load the original — showing the thumbnail.</value></data>
   <data name="gal_viewPost" xml:space="preserve"><value>Post {post} · {date}</value></data>
   <data name="get_bad" xml:space="preserve"><value>This isn’t a Laterna mix link. Check that it was copied in full.</value></data>
+  <data name="get_camHint" xml:space="preserve"><value>If your phone’s camera read the QR, the link is already on the clipboard — tap “Paste”.</value></data>
+  <data name="get_clear" xml:space="preserve"><value>Clear the field</value></data>
   <data name="get_help" xml:space="preserve"><value>The link someone shared with you — the whole message is fine too. Spaces and line breaks don’t matter.</value></data>
   <data name="get_newer" xml:space="preserve"><value>This link is from a newer version of Laterna. Update Laterna to open it.</value></data>
   <data name="get_open" xml:space="preserve"><value>Open</value></data>
   <data name="get_or" xml:space="preserve"><value>or paste the link</value></data>
+  <data name="get_paste" xml:space="preserve"><value>Paste</value></data>
+  <data name="get_pasteName" xml:space="preserve"><value>Paste the link from the clipboard</value></data>
   <data name="get_pasteNone" xml:space="preserve"><value>There’s no mix link on the clipboard.</value></data>
   <data name="get_pasteWin" xml:space="preserve"><value>Ctrl+V to paste.</value></data>
   <data name="get_ph" xml:space="preserve"><value>laterna://mix/… or a message with it</value></data>
   <data name="get_scan" xml:space="preserve"><value>Scan QR</value></data>
+  <data name="get_title" xml:space="preserve"><value>Import a mix</value></data>
   <data name="gs_app" xml:space="preserve"><value>App</value></data>
   <data name="gs_bg" xml:space="preserve"><value>Background work</value></data>
   <data name="gs_bk" xml:space="preserve"><value>Backups</value></data>
   <data name="gs_clear" xml:space="preserve"><value>Clear cache</value></data>
   <data name="gs_clearB" xml:space="preserve"><value>Frees {size}. Pictures on the screens and the next ones stay; the rest downloads again when needed. The index stays.</value></data>
+  <data name="gs_clearFail" xml:space="preserve"><value>Couldn’t clear the cache. Try again.</value></data>
   <data name="gs_clearOk" xml:space="preserve"><value>Clear</value></data>
   <data name="gs_clearT" xml:space="preserve"><value>Clear the cache?</value></data>
   <data name="gs_cleared" xml:space="preserve"><value>{size} freed</value></data>
+  <data name="gs_clearedPart" xml:space="preserve"><value>{size} freed. Files in use stayed in the cache.</value></data>
   <data name="gs_diag" xml:space="preserve"><value>Diagnostics</value></data>
   <data name="gs_dl" xml:space="preserve"><value>Downloads</value></data>
   <data name="gs_nt" xml:space="preserve"><value>Notifications</value></data>
@@ -481,16 +497,24 @@
   <data name="imp_go" xml:space="preserve"><value>Add</value></data>
   <data name="imp_gone" xml:space="preserve"><value>Posts deleted from the channels</value></data>
   <data name="imp_have" xml:space="preserve"><value>Already here</value></data>
+  <data name="imp_manual_one" xml:space="preserve"><value>Plus {n} picture added by hand</value></data>
+  <data name="imp_manual_few" xml:space="preserve"><value>Plus {n} pictures added by hand</value></data>
+  <data name="imp_manual_many" xml:space="preserve"><value>Plus {n} pictures added by hand</value></data>
+  <data name="imp_manual_other" xml:space="preserve"><value>Plus {n} pictures added by hand</value></data>
   <data name="imp_nameTaken" xml:space="preserve"><value>You already have a “{name}” mix — the new one will be called “{new}”.</value></data>
   <data name="imp_noFit" xml:space="preserve"><value>Won’t add — 10 channels already</value></data>
   <data name="imp_noFitHelp" xml:space="preserve"><value>Their pictures will be in the mix but hidden until you add these channels.</value></data>
   <data name="imp_offline" xml:space="preserve"><value>No connection — I can’t check the channels. Nothing was added.</value></data>
   <data name="imp_private" xml:space="preserve"><value>doesn’t open as a public channel</value></data>
   <data name="imp_result" xml:space="preserve"><value>I’ll add {m} of {n} pictures</value></data>
+  <data name="imp_rule" xml:space="preserve"><value>Rule</value></data>
+  <data name="imp_ruleSkipB" xml:space="preserve"><value>The rule will take pictures from the channels that were added.</value></data>
   <data name="imp_signInB" xml:space="preserve"><value>Without signing in I can’t check the link’s channels. Nothing changed.</value></data>
   <data name="imp_signInT" xml:space="preserve"><value>Sign in to Telegram first</value></data>
   <data name="imp_skip" xml:space="preserve"><value>I’ll skip</value></data>
   <data name="imp_skipB" xml:space="preserve"><value>These channels were deleted, renamed, made private or aren’t available to your account. Their pictures won’t go into the mix.</value></data>
+  <data name="imp_sub" xml:space="preserve"><value>{pics} · {channels}</value></data>
+  <data name="imp_subRule" xml:space="preserve"><value>Updates itself · {channels}</value></data>
   <data name="imp_title" xml:space="preserve"><value>Add the “{name}” mix?</value></data>
   <data name="imp_willAdd" xml:space="preserve"><value>Channels to add</value></data>
   <data name="login_emailBody" xml:space="preserve"><value>Add a login email in the Telegram app, then come back here.</value></data>
@@ -557,6 +581,8 @@
   <data name="mix_count_few" xml:space="preserve"><value>{n} pictures</value></data>
   <data name="mix_count_many" xml:space="preserve"><value>{n} pictures</value></data>
   <data name="mix_count_other" xml:space="preserve"><value>{n} pictures</value></data>
+  <data name="mix_create" xml:space="preserve"><value>Create new</value></data>
+  <data name="mix_createB" xml:space="preserve"><value>From your channels: the newest, by word, or picked by you</value></data>
   <data name="mix_delBody" xml:space="preserve"><value>The pictures stay in the channels and in other mixes.</value></data>
   <data name="mix_delOk" xml:space="preserve"><value>Delete</value></data>
   <data name="mix_delOnBoth" xml:space="preserve"><value>It’s on both screens now — the current pictures will stay there.</value></data>
@@ -572,7 +598,9 @@
   <data name="mix_emptyB" xml:space="preserve"><value>Add pictures from channel galleries or with “Add to mix” while browsing.</value></data>
   <data name="mix_emptyT" xml:space="preserve"><value>Nothing here yet</value></data>
   <data name="mix_fitName" xml:space="preserve"><value>How to fit: {value}. Change</value></data>
-  <data name="mix_get" xml:space="preserve"><value>Get a mix</value></data>
+  <data name="mix_import" xml:space="preserve"><value>Import</value></data>
+  <data name="mix_importB" xml:space="preserve"><value>From a link or QR code someone shared with you</value></data>
+  <data name="mix_importBWin" xml:space="preserve"><value>From a link someone shared with you</value></data>
   <data name="mix_max" xml:space="preserve"><value>You can have up to 20 mixes of your own</value></data>
   <data name="mix_menu" xml:space="preserve"><value>Mix actions</value></data>
   <data name="mix_noneB" xml:space="preserve"><value>A mix is a set of pictures for a screen: the newest from channels, by word, or picked by you.</value></data>
@@ -620,10 +648,23 @@
   <data name="new_takeWord" xml:space="preserve"><value>By word</value></data>
   <data name="new_takeWordHelp" xml:space="preserve"><value>Pictures with your words in the caption</value></data>
   <data name="new_title" xml:space="preserve"><value>New mix</value></data>
+  <data name="now_backup" xml:space="preserve"><value>Backing up to Saved Messages…</value></data>
+  <data name="now_dl" xml:space="preserve"><value>Downloading {n} of {total} · @{channel}</value></data>
+  <data name="now_dlPaused" xml:space="preserve"><value>Downloaded {n} of {total}</value></data>
+  <data name="now_done" xml:space="preserve"><value>Done</value></data>
+  <data name="now_look" xml:space="preserve"><value>Checking photos in @{channel}…</value></data>
+  <data name="now_name" xml:space="preserve"><value>{now}. {progress}</value></data>
+  <data name="now_ntAsk" xml:space="preserve"><value>Show this in notifications too</value></data>
+  <data name="now_ntAskNo" xml:space="preserve"><value>Don’t suggest this again</value></data>
+  <data name="now_orig" xml:space="preserve"><value>Finding originals in @{channel}…</value></data>
+  <data name="now_read" xml:space="preserve"><value>Reading @{channel}…</value></data>
+  <data name="now_readPost" xml:space="preserve"><value>Reading @{channel} · post {post}</value></data>
+  <data name="now_sync" xml:space="preserve"><value>Updating channels…</value></data>
   <data name="nt_chDlDesc" xml:space="preserve"><value>While Laterna downloads pictures from your channels in the background</value></data>
   <data name="nt_chKeepDesc" xml:space="preserve"><value>Shown while “Keep running” is on</value></data>
   <data name="nt_chNewDesc" xml:space="preserve"><value>When your channels get new pictures</value></data>
   <data name="nt_chUpdDesc" xml:space="preserve"><value>When a new Laterna version is out</value></data>
+  <data name="nt_chWorkDesc" xml:space="preserve"><value>Silent while Laterna updates channels, downloads pictures or makes a backup</value></data>
   <data name="nt_chans_one" xml:space="preserve"><value>{n} channel</value></data>
   <data name="nt_chans_few" xml:space="preserve"><value>{n} channels</value></data>
   <data name="nt_chans_many" xml:space="preserve"><value>{n} channels</value></data>
@@ -648,6 +689,7 @@
   <data name="nt_updBody" xml:space="preserve"><value>A new version is ready. Tap to update.</value></data>
   <data name="nt_updHelp" xml:space="preserve"><value>Once for every new Laterna version.</value></data>
   <data name="nt_updTitle" xml:space="preserve"><value>{app} {version}</value></data>
+  <data name="nt_work" xml:space="preserve"><value>What Laterna is doing</value></data>
   <data name="offline_body" xml:space="preserve"><value>Check your internet. I’ll retry by myself in {s} s.</value></data>
   <data name="offline_retry" xml:space="preserve"><value>Try now</value></data>
   <data name="offline_title" xml:space="preserve"><value>No connection</value></data>
@@ -971,23 +1013,26 @@
   <data name="sh_close" xml:space="preserve"><value>Close</value></data>
   <data name="sh_copied" xml:space="preserve"><value>Copied</value></data>
   <data name="sh_copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="sh_copyName" xml:space="preserve"><value>Copy the link</value></data>
   <data name="sh_dense" xml:space="preserve"><value>The code is dense: if the camera can’t read it, open it full screen or send the link instead.</value></data>
   <data name="sh_full" xml:space="preserve"><value>Full screen</value></data>
   <data name="sh_nCh_one" xml:space="preserve"><value>{n} channel</value></data>
   <data name="sh_nCh_few" xml:space="preserve"><value>{n} channels</value></data>
   <data name="sh_nCh_many" xml:space="preserve"><value>{n} channels</value></data>
   <data name="sh_nCh_other" xml:space="preserve"><value>{n} channels</value></data>
-  <data name="sh_note" xml:space="preserve"><value>The link isn’t secret: anyone who gets it or sees the QR can read the mix name, channel @names and post numbers. There’s nothing about you, your device or your account in it.</value></data>
-  <data name="sh_qrHelp" xml:space="preserve"><value>On another phone: Laterna → “Mixes” → “Get a mix” → “Scan QR”.</value></data>
-  <data name="sh_qrHelpWin" xml:space="preserve"><value>Scan it with Laterna on your phone: Mixes → Get a mix.</value></data>
+  <data name="sh_note" xml:space="preserve"><value>The link isn’t secret: anyone who gets it or sees the QR can read the mix name, channel @names, post numbers and the rule — words, colours, channel settings. There’s nothing about you, your device or your account in it.</value></data>
+  <data name="sh_qrHelp" xml:space="preserve"><value>On another phone: Laterna → “Mixes” → “New mix” → “Import” → “Scan QR”.</value></data>
+  <data name="sh_qrHelpWin" xml:space="preserve"><value>Scan it with Laterna on your phone: “Mixes” → “New mix” → “Import”.</value></data>
   <data name="sh_qrName" xml:space="preserve"><value>QR for the “{name}” mix. Tap to open full screen</value></data>
+  <data name="sh_rule" xml:space="preserve"><value>I share the rule: they get a mix with the same channels and settings, and it keeps updating itself.</value></data>
   <data name="sh_send" xml:space="preserve"><value>Send</value></data>
-  <data name="sh_sendText" xml:space="preserve"><value>The “{name}” mix for Laterna: {link}</value></data>
+  <data name="sh_sendText" xml:space="preserve"><value>The “{name}” mix for Laterna:&#10;{link}&#10;Copy this message, then in Laterna: “Mixes” → “New mix” → “Import” → “Paste”.</value></data>
   <data name="sh_snapshot" xml:space="preserve"><value>I share a snapshot: they get the pictures in the mix right now, without the rule — new ones won’t be added.</value></data>
   <data name="sh_string" xml:space="preserve"><value>Mix link</value></data>
   <data name="sh_sub" xml:space="preserve"><value>{pics} from {channels}</value></data>
   <data name="sh_tgNote" xml:space="preserve"><value>Telegram won’t make a laterna:// link tappable — the recipient copies the message and pastes it into Laterna.</value></data>
   <data name="sh_title" xml:space="preserve"><value>Share “{name}”</value></data>
+  <data name="sh_tooLong" xml:space="preserve"><value>This mix is too big for a QR code. Send the link as text — it can be pasted into “Import”.</value></data>
   <data name="src_coll" xml:space="preserve"><value>Mix on a schedule</value></data>
   <data name="src_collHelp" xml:space="preserve"><value>Changes pictures from a mix</value></data>
   <data name="src_empty" xml:space="preserve"><value>The mix is empty — keeping the current one</value></data>

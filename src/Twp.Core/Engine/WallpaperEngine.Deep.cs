@@ -244,6 +244,7 @@ public sealed partial class WallpaperEngine
             {
                 var pending = DeepPending().Where(c => !skip.Contains(c)).ToList();
                 // 0.3.2: between the rounds of pages, the channels' pictures are downloaded (FillBatch at a time).
+                Doing(ActivityKind.None, null);                                   // the downloads say what they do themselves
                 var filling = FillPending() && await FillSomeAsync(source, ct);
                 // 0.4.4: a few posts' comments for their originals, between the rounds.
                 var comments = await CommentsSomeAsync(source, refs, ct);
@@ -256,6 +257,7 @@ public sealed partial class WallpaperEngine
                     var reread = NeedsReread(idx);
                     if (!reread && DeepDone(idx)) continue;
                     if (!await PaceAsync(ct)) return; // a FLOOD_WAIT of the account: stop (the finally keeps the index)
+                    Doing(ActivityKind.Read, name);
                     try
                     {
                         if (!refs.TryGetValue(name, out var channel)) refs[name] = channel = await source.ResolveChannelAsync(name, ct);
@@ -335,7 +337,7 @@ public sealed partial class WallpaperEngine
         finally
         {
             if (pages > 0) SaveIndexQuietly();
-            lock (_gate) _deepRunning = false;
+            lock (_gate) { _deepRunning = false; _deepActivity = EngineActivity.None; }
             Raise();
         }
     }

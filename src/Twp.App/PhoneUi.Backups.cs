@@ -149,7 +149,7 @@ internal sealed partial class PhoneUi
         problem[!TextBlock.ForegroundProperty] = problem.GetResourceObservable("Danger").ToBinding();
         var content = new StackPanel { Spacing = 12, Children = { add, addSum, rep, repSum, problem } };
         var cancel = new Button { Name = "RestoreCancel", Content = T.Get("set.cancel") };
-        var go = new Button { Name = "RestoreGo", Classes = { "accent" }, Content = T.Get("bk.goAdd") };
+        var go = new Button { Name = "RestoreGo", Classes = { "primary" }, Content = T.Get("bk.goAdd") };
         add.IsCheckedChanged += (_, _) => go.Content = T.Get(add.IsChecked == true ? "bk.goAdd" : "bk.replace");
         cancel.Click += (_, _) => Shell.CloseModal();
         go.Click += async (_, _) =>

@@ -44,7 +44,7 @@ internal sealed class DesktopWindow : Window
             Keep(); // 0.4.4: to the tray, quitting, an update — the next start opens it the same
             if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return; // "Close" in the tray shuts the app down
             e.Cancel = true; // the app lives in the tray
-            Hide();
+            HideToTray();
             ThumbMemory.Clear(); // 0.4.2: no bitmaps kept while it waits in the tray
         };
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -89,10 +89,24 @@ internal sealed class DesktopWindow : Window
     /// <summary>Tests: the bounds the window keeps (null until known).</summary>
     internal PixelRect? NormalForTests => _normal;
 
-    /// <summary>Brings the window up (from the tray, a notification of the app, a second start).</summary>
+    // 0.4.6: the state it was hidden in (maximized or normal) — shown again the same, whatever brings it up.
+    private WindowState? _hiddenAs;
+
+    /// <summary>To the tray: its state kept for <see cref="ShowUp"/>.</summary>
+    internal void HideToTray()
+    {
+        _hiddenAs = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        Hide();
+    }
+
+    /// <summary>Brings the window up (from the tray, a notification of the app, a link, a second start) as it was hidden.</summary>
     public void ShowUp()
     {
-        if (!IsVisible) Show();
+        if (!IsVisible)
+        {
+            Show();
+            if (_hiddenAs is { } was) { _hiddenAs = null; _maximizeOnOpen = false; WindowState = was; }
+        }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
     }

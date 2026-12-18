@@ -117,14 +117,14 @@ public sealed class KeepAliveService : Service
     }
 
     /// <summary>Shows the download's progress (or, with none, «Laterna працює»).</summary>
-    internal void Show(string? text, (int Done, int Total)? progress)
+    internal void Show(string? title, string? text, (int Done, int Total)? progress)
     {
-        var key = $"{text}|{progress}";
+        var key = $"{title}|{text}|{progress}";
         if (key == _shown) return;
         _shown = key;
         try
         {
-            var n = text is null ? KeepAlive.Build(this) : KeepAlive.Build(this, T.Get("dl.title"), text, progress);
+            var n = title is null ? KeepAlive.Build(this) : KeepAlive.Build(this, title, text ?? "", progress);
             if (GetSystemService(NotificationService) is NotificationManager nm) nm.Notify(KeepAlive.Id, n);
         }
         catch (Java.Lang.Exception) { }

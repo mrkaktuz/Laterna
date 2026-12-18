@@ -126,7 +126,7 @@ public class I1SourcesTests
         f.Telegram.Post(Enumerable.Range(1, 4).Select(i => FakeTelegram.Img(i)).ToArray());
         f.Engine.SetSource(f.Telegram);
         await f.SyncAsync();
-        Assert.Equal(4, f.Engine.Status.ImageCount);
+        Assert.True(f.Engine.Status.ImageCount == 4, $"{f.Engine.Status} downloads {f.Telegram.Downloads.Count}"); // what it was, if it fails again
         var files = Directory.GetFiles(f.Paths.CacheDir).Length;
         Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { Channels = ["other"], Channel = "other" }));
         Assert.Equal(files, Directory.GetFiles(f.Paths.CacheDir).Length);

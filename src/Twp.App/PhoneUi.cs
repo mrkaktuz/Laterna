@@ -388,9 +388,12 @@ internal sealed partial class PhoneUi
     /// <summary>The open channel page (tests).</summary>
     internal ChannelPageView? Channel { get; private set; }
 
-    /// <summary>"Remove @x?" — the channel leaves the list and the mix at once.</summary>
+    /// <summary>
+    /// "Remove @x?" — the channel leaves the list and the mix at once; 0.4.6: kept in the cache, or removed everywhere
+    /// (<see cref="ShowRemoveChannel"/>).
+    /// </summary>
     private void ConfirmRemove(string channel, Action? removed, string? body = null) =>
-        ShowConfirm(T.Get("ch.delTitle", ("channel", channel)), body ?? T.Get("ch.delBody"), T.Get("set.cancel"), T.Get("ch.delOk"), danger: true, async () =>
+        ShowRemoveChannel(channel, body ?? T.Get("ch.delBody0"), async everywhere =>
         {
             // One change of the list at a time: each one starts from the settings the previous one saved. A channel page's
             // apply still running ends first (it reads the settings before it writes them).
@@ -403,6 +406,12 @@ internal sealed partial class PhoneUi
                 if (left.Length == 0 || left.Length == s.AllChannels.Count) return;
                 var problems = await Task.Run(() => _app.Engine.ApplySettings(s with { Channels = left, Channel = left[0] }));
                 if (problems.Count > 0) { Twp.Core.AppLog.Warn($"Channel not removed ({problems[0].Error})."); return; }
+                if (everywhere)
+                {
+                    _app.Host.Mixes?.ForgetChannel(channel);
+                    _app.Host.Screens?.ForgetChannel(channel);
+                    await Task.Run(() => _app.Engine.ForgetChannel(channel));
+                }
             }
             finally { _listGate.Release(); }
             removed?.Invoke();
@@ -617,12 +626,8 @@ internal sealed partial class PhoneUi
             // what would go — the cache less the pictures on the screens and the next ones in their queues.
             var keep = KeptForClear();
             var size = Math.Max(0, _app.Engine.PicturesBytes() - keep.Sum(k => _app.Engine.PathOf(k) is { } p ? new FileInfo(p).Length : 0));
-            ShowConfirm(T.Get("gs.clearT"), T.Get("gs.clearB", ("size", SizeText(size))), T.Get("set.cancel"), T.Get("gs.clearOk"), danger: false, async () =>
-            {
-                var freed = await Task.Run(() => _app.Engine.ClearCache(keep.Select(i => i.CacheFileName)));
-                Shell.ShowToast(T.Get("gs.cleared", ("size", SizeText(freed))));
-                ShowSettings();
-            });
+            ShowConfirm(T.Get("gs.clearT"), T.Get("gs.clearB", ("size", SizeText(size))), T.Get("set.cancel"), T.Get("gs.clearOk"), danger: false,
+                () => _ = ClearCacheAsync([.. keep.Select(i => i.CacheFileName)]));
         };
         view.StartOverRequested += () => ShowConfirm(T.Get("gs.resetT"), T.Get(_app.Host.WindowLayout ? "win.resetB" : "gs.resetB"), T.Get("set.cancel"), T.Get("gs.reset"), danger: true, () => _ = StartOverAsync()); // No tour on Windows
         view.ToastRequested += Shell.ShowToast;

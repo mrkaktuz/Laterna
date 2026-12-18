@@ -312,4 +312,31 @@ public sealed class MixStore
         lock (_gate) mix.Rule = rule;
         return Save();
     }
+
+    /// <summary>
+    /// 0.4.6 («Видалити звідусіль»): the channel's pictures leave every mix (added by hand and taken out), the rules stop
+    /// naming it; a rule left with no channel stays — an empty mix, not removed. Whether anything changed.
+    /// </summary>
+    public bool ForgetChannel(string channel)
+    {
+        var name = channel.Trim().TrimStart('@');
+        var keyPrefix = name.ToLowerInvariant() + "/";
+        var changed = false;
+        lock (_gate)
+            foreach (var m in _mixes)
+            {
+                changed |= m.Manual.RemoveAll(i => string.Equals(i.Channel, name, StringComparison.OrdinalIgnoreCase)) > 0;
+                changed |= m.Excluded.RemoveAll(k => k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase)) > 0;
+                if (m.Rule is not { } r) continue;
+                changed |= r.Channels.RemoveAll(c => string.Equals(c, name, StringComparison.OrdinalIgnoreCase)) > 0;
+                if (r.PerChannel is { } own && own.Keys.FirstOrDefault(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase)) is { } key)
+                {
+                    own.Remove(key);
+                    if (own.Count == 0) r.PerChannel = null;
+                    changed = true;
+                }
+            }
+        if (changed) Save();
+        return changed;
+    }
 }

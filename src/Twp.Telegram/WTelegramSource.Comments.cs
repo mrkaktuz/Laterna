@@ -13,6 +13,8 @@ namespace Twp.Telegram;
 public sealed partial class WTelegramSource
 {
     private readonly Dictionary<long, InputChannel> _discussions = [];
+    /// <summary>0.4.6: the discussion groups' admins (in memory only), an hour long.</summary>
+    internal readonly GroupAdmins GroupAdmins;
 
     public async Task<IReadOnlyList<CommentFile>> GetCommentFilesAsync(ChannelRef channelRef, int messageId, CancellationToken ct = default)
     {
@@ -22,9 +24,27 @@ public sealed partial class WTelegramSource
         var chats = res switch { Messages_ChannelMessages cm => cm.chats, Messages_Messages mm => mm.chats, _ => null };
         if (chats is not null) foreach (var chat in chats.Values.OfType<Channel>()) lock (_discussions) _discussions[chat.id] = chat;
         var protectedGroups = chats?.Values.OfType<Channel>().Where(TlMapping.IsProtected).Select(c => c.id).ToHashSet() ?? [];
+        return await CommentFilesAsync([.. res.Messages.OfType<Message>()], channel.id, protectedGroups,
+            chats?.Values.OfType<Channel>() ?? [], g => GroupAdmins.OfAsync(g, ct));
+    }
+
+    /// <summary>
+    /// The thread's files that may be originals. 0.4.6: a person's file counts only when they are the group's admin —
+    /// the admins are asked only when such a file is there.
+    /// </summary>
+    internal static async Task<IReadOnlyList<CommentFile>> CommentFilesAsync(IReadOnlyList<Message> messages, long channelId, ISet<long> protectedGroups,
+        IEnumerable<Channel> chats, Func<Channel, Task<HashSet<long>>> admins)
+    {
+        Func<long, bool>? isAdmin = null;
+        if (messages.FirstOrDefault(m => TlMapping.ByPerson(m) && TlMapping.CommentFileOf(m, channelId, protectedGroups, _ => true) is not null) is { } byPerson
+            && byPerson.peer_id is PeerChannel { channel_id: var groupId } && chats.FirstOrDefault(c => c.id == groupId) is { } group)
+        {
+            var ids = await admins(group);
+            isAdmin = ids.Contains;
+        }
         var found = new List<CommentFile>();
-        foreach (var m in res.Messages.OfType<Message>())
-            if (TlMapping.CommentFileOf(m, channel.id, protectedGroups) is { } file) found.Add(file);
+        foreach (var m in messages)
+            if (TlMapping.CommentFileOf(m, channelId, protectedGroups, isAdmin) is { } file) found.Add(file);
         return found;
     }
 

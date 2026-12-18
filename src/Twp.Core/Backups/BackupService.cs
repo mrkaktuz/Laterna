@@ -80,6 +80,8 @@ public sealed class BackupService(ISavedMessages saved, string stateFile, Func<B
                 if (State.LastAt is { } last && clock.UtcNow - last < AutoEvery) return (null, BackupSkip.TooSoon);
             }
             var file = Backup.Pack(data);
+            Sending = true;
+            Changed?.Invoke();
             var name = $"{FilePrefix}{clock.UtcNow:yyyyMMdd-HHmmss}-{State.Install[..Math.Min(8, State.Install.Length)]}{FileExt}";
             SavedFile sent;
             using (RequestPace.As(automatic ? RequestKind.Backup : RequestKind.Wanted))
@@ -94,8 +96,20 @@ public sealed class BackupService(ISavedMessages saved, string stateFile, Func<B
             await PruneAsync(automatic, ct).ConfigureAwait(false);
             return (sent, BackupSkip.None);
         }
-        finally { _one.Release(); }
+        finally
+        {
+            var was = Sending;
+            Sending = false;
+            _one.Release();
+            if (was) Changed?.Invoke();
+        }
     }
+
+    /// <summary>0.4.6: a backup is being sent now (the status line says so).</summary>
+    public bool Sending { get; private set; }
+
+    /// <summary>0.4.6: <see cref="Sending"/> changed.</summary>
+    public event Action? Changed;
 
     /// <summary>More than <see cref="Keep"/> of its own: the oldest of them go — only those still there as it sent them.</summary>
     private async Task PruneAsync(bool automatic, CancellationToken ct)

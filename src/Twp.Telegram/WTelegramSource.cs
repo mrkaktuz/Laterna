@@ -119,6 +119,9 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
         _options = options;
         _sessionStore = sessionStore;
         _documentBatch = new DocumentBatcher<MessageMedia>(FetchDocumentsAsync, DocumentGather);
+        GroupAdmins = new GroupAdmins(async (g, ct) =>
+            (await Rpc(() => _client.Channels_GetParticipants(g, new ChannelParticipantsAdmins(), limit: 200), ct)).participants.Select(p => p.UserId),
+            () => DateTime.UtcNow);
         _client = new Client(Config, sessionStore)
         {
             FloodRetryThreshold = options.FloodWaitAutoSeconds,
@@ -628,6 +631,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
         await _client.DisposeAsync();
         _slots.Dispose();
         _reconnect.Dispose();
+        GroupAdmins.Dispose();
     }
 }
 

@@ -262,24 +262,8 @@ public sealed class MixesView : UserControl
             IsEnabled = !full, Content = addGrid };
         add.Click += (_, _) => AddRequested?.Invoke();
         _rows.Children.Add(add);
-        // 0.4.4: «Отримати добірку» — a shared mix by its link (or a QR on a phone).
-        _rows.Children.Add(Line());
-        var qr = MixUi.Icon("Icon.qr", 20, full ? "Muted" : "Accent");
-        qr.HorizontalAlignment = HorizontalAlignment.Center;
-        var getText = new TextBlock { Text = T.Get("mix.get"), FontSize = 14, LineHeight = 20, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-        getText[!TextBlock.ForegroundProperty] = getText.GetResourceObservable(full ? "Muted" : "Accent").ToBinding();
-        var getGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("56,*"), ColumnSpacing = 12 };
-        Grid.SetColumn(getText, 1);
-        getGrid.Children.AddRange([qr, getText]);
-        var get = new Button { Name = "MixGet", Classes = { "row" }, MinHeight = 64, Padding = new Thickness(12, 0), HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, BorderThickness = default, CornerRadius = default,
-            IsEnabled = !full, Content = getGrid };
-        get.Click += (_, _) => GetRequested?.Invoke();
-        _rows.Children.Add(get);
+        // 0.4.6: one row «Нова добірка» — it asks «Створити нову» / «Імпортувати» (no «Отримати добірку» row any more).
     }
-
-    /// <summary>0.4.4: «Отримати добірку» was tapped.</summary>
-    public event Action? GetRequested;
 
     private static Border Line()
     {

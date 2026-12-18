@@ -32,7 +32,7 @@ internal sealed partial class PhoneUi
     {
         var view = new ChannelsView(_app, ScreensOrThrow, MixesOrThrow);
         _channelsView = view;
-        view.SetDownloadBanner(NewDownloadBanner(NavTab.Channels));
+        // 0.4.6: «Канали» has the status line instead of the download banner.
         view.SetDownloadBanner(NewUpdateHint(NavTab.Channels));
         view.ChannelRequested += ShowChannel;
         view.AddRequested += ShowAddChannel;

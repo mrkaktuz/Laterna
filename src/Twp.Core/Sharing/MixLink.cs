@@ -6,8 +6,11 @@ using Twp.Core.Settings;
 
 namespace Twp.Core.Sharing;
 
-/// <summary>A mix as it is shared: its name, its way of setting the wallpaper, its pictures (channel + post).</summary>
-public sealed record MixShare(string Name, WallpaperFit Fit, IReadOnlyList<(string Channel, int MessageId)> Pictures)
+/// <summary>
+/// A mix as it is shared: its name, its way of setting the wallpaper, its pictures (channel + post) and (0.4.6) its rule
+/// — an automatic mix is shared as its rule, with its channels named (never «all of mine»: the sender's list).
+/// </summary>
+public sealed record MixShare(string Name, WallpaperFit Fit, IReadOnlyList<(string Channel, int MessageId)> Pictures, MixRule? Rule = null)
 {
     /// <summary>The channels of its pictures, in the order they first come.</summary>
     public IReadOnlyList<string> Channels => [.. Pictures.Select(p => p.Channel).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -22,15 +25,31 @@ public sealed record MixShare(string Name, WallpaperFit Fit, IReadOnlyList<(stri
 public static class MixLink
 {
     public const string Prefix = "laterna://mix/";
+    /// <summary>A mix of pictures only (0.4.4 reads it); <see cref="RuleFormat"/> — with its rule (0.4.6).</summary>
     public const int Format = 1;
+    public const int RuleFormat = 2;
+    /// <summary>A rule's words in a link: longer is not a mix of Laterna.</summary>
+    public const int MaxKeywordChars = 512;
     /// <summary>Longer text is not read at all (a mix of 1000 pictures from 10 channels far apart takes ≈ 5 000).</summary>
     public const int MaxChars = 8192;
     private const int MaxData = 64 * 1024;
 
-    public static string Encode(MixShare share)
+    public static string Encode(MixShare share) => Encode(share, pack: true);
+
+    /// <summary>Tests: <paramref name="pack"/> false — never deflated (a fuzz reaches the fields themselves).</summary>
+    internal static string Encode(MixShare share, bool pack)
     {
+        if (share.Rule is { } r)
+        {
+            // The rule's channels and the pictures' together within 10 (what a reader looks up): pictures of other
+            // channels past that are left out.
+            var allowed = (r.Channels ?? []).Where(TelegramNames.IsUsername).Distinct(StringComparer.OrdinalIgnoreCase).Take(TwpSettings.MaxChannels)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase); // the same channels WriteRule writes
+            foreach (var c in share.Pictures.Select(p => p.Channel)) if (allowed.Count < TwpSettings.MaxChannels) allowed.Add(c);
+            share = share with { Pictures = [.. share.Pictures.Where(p => allowed.Contains(p.Channel))] };
+        }
         var raw = new MemoryStream();
-        raw.WriteByte(Format);
+        raw.WriteByte((byte)(share.Rule is null ? Format : RuleFormat));
         raw.WriteByte((byte)share.Fit);
         WriteString(raw, Backup.CleanName(share.Name));
         var groups = share.Pictures.GroupBy(p => p.Channel.ToLowerInvariant()).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
@@ -43,10 +62,11 @@ public static class MixLink
             WriteVarint(raw, (uint)ids[0]);
             for (var i = 1; i < ids.Count; i++) WriteVarint(raw, (uint)(ids[i - 1] - ids[i]));
         }
+        if (share.Rule is { } rule) WriteRule(raw, rule);
         var plain = raw.ToArray();
         var packed = new MemoryStream();
         using (var z = new DeflateStream(packed, CompressionLevel.SmallestSize, leaveOpen: true)) z.Write(plain);
-        var body = packed.Length < plain.Length ? [1, .. packed.ToArray()] : (byte[])[0, .. plain];
+        var body = pack && packed.Length < plain.Length ? [1, .. packed.ToArray()] : (byte[])[0, .. plain];
         return Prefix + Base32(body);
     }
 
@@ -93,7 +113,8 @@ public static class MixLink
         else if (body[0] == 0) plain = body[1..];
         else return null;
         var r = new Reader(plain);
-        if (r.Byte() != Format) return null;                                            // another (newer) format
+        var format = r.Byte();
+        if (format is not (Format or RuleFormat)) return null;                         // another (newer) format
         var fitByte = r.Byte();
         var fit = Enum.IsDefined(typeof(WallpaperFit), (int)fitByte) ? (WallpaperFit)fitByte : WallpaperFit.Fill;
         var name = Backup.CleanName(r.String(256));
@@ -116,7 +137,92 @@ public static class MixLink
             }
         }
         var unique = pictures.Distinct().ToList();
-        return unique.Count == 0 ? null : new MixShare(name, fit, unique);
+        var rule = format == RuleFormat ? ReadRule(r) : null;
+        if (format == RuleFormat && rule is null) return null;
+        // The pictures' channels and the rule's together are the channels looked up: within the same 10 as format 1.
+        if (rule is not null && unique.Select(p => p.Item1).Concat(rule.Channels).Distinct(StringComparer.OrdinalIgnoreCase).Count() > TwpSettings.MaxChannels) return null;
+        return unique.Count == 0 && rule is null ? null : new MixShare(name, fit, unique, rule);
+    }
+
+    // The rule (0.4.6): flags, what it takes, how many, the orientation, the words, the colours, its channels, and the
+    // channels' own values in the mix.
+    private static void WriteRule(Stream s, MixRule rule)
+    {
+        s.WriteByte((byte)(rule.AllChannels ? 1 : 0));
+        s.WriteByte((byte)rule.Take);
+        WriteVarint(s, (uint)Math.Clamp(rule.Count, 1, Mix.MaxManual));
+        s.WriteByte((byte)rule.Orientation);
+        WriteString(s, Backup.CleanName(rule.Keywords ?? "", MaxKeywordChars));
+        var colors = (rule.Colors ?? []).Distinct().ToList();
+        s.WriteByte((byte)colors.Count);
+        foreach (var c in colors) s.WriteByte((byte)c);
+        var channels = (rule.Channels ?? []).Where(TelegramNames.IsUsername).Distinct(StringComparer.OrdinalIgnoreCase).Take(TwpSettings.MaxChannels).ToList();
+        WriteVarint(s, (uint)channels.Count);
+        foreach (var c in channels) WriteString(s, c);
+        var own = (rule.PerChannel ?? []).Where(e => TelegramNames.IsUsername(e.Key) && e.Value is { IsEmpty: false }).Take(TwpSettings.MaxChannels).ToList();
+        WriteVarint(s, (uint)own.Count);
+        foreach (var (channel, v) in own)
+        {
+            WriteString(s, channel);
+            var mask = (v.Mode is null ? 0 : 1) | (v.LatestCount is null ? 0 : 2) | (v.LatestOrientation is null ? 0 : 4)
+                | (v.Keywords is null ? 0 : 8) | (v.KeywordOrientation is null ? 0 : 16) | (v.Off is true ? 32 : 0);
+            s.WriteByte((byte)mask);
+            if (v.Mode is { } m) s.WriteByte((byte)m);
+            if (v.LatestCount is { } n) WriteVarint(s, (uint)Math.Clamp(n, 1, Mix.MaxManual));
+            if (v.LatestOrientation is { } lo) s.WriteByte((byte)lo);
+            if (v.Keywords is { } k) WriteString(s, Backup.CleanName(k, MaxKeywordChars));
+            if (v.KeywordOrientation is { } ko) s.WriteByte((byte)ko);
+        }
+    }
+
+    // Nobody vouches for it: unknown values take the defaults, names and words are cleaned, too many words / channels or
+    // a word list over its length — not a mix (null).
+    private static MixRule? ReadRule(Reader r)
+    {
+        var flags = r.Byte();
+        var take = r.Byte() is var t && Enum.IsDefined(typeof(MixTake), (int)t) ? (MixTake)t : MixTake.Latest;
+        var count = (int)Math.Clamp(r.Varint(), 1, Mix.MaxManual);
+        var orientation = Orientation(r.Byte()) ?? ImageOrientation.Portrait;
+        var keywords = Words(r.String(MaxKeywordChars * 4));
+        if (keywords is null) return null;
+        var colorCount = r.Byte();
+        if (colorCount > 32) return null;
+        var colors = new List<ColorTag>();
+        for (var i = 0; i < colorCount; i++) if (r.Byte() is var c && Enum.IsDefined(typeof(ColorTag), (int)c) && !colors.Contains((ColorTag)c)) colors.Add((ColorTag)c);
+        var channelCount = r.Varint();
+        if (channelCount > TwpSettings.MaxChannels) return null;
+        var channels = new List<string>();
+        for (var i = 0; i < channelCount; i++)
+            if (r.String(64) is var name && TelegramNames.IsUsername(name) && !channels.Contains(name, StringComparer.OrdinalIgnoreCase)) channels.Add(name);
+        var ownCount = r.Varint();
+        if (ownCount > TwpSettings.MaxChannels) return null;
+        Dictionary<string, ChannelSource>? own = null;
+        for (var i = 0; i < ownCount; i++)
+        {
+            var channel = r.String(64);
+            var mask = r.Byte();
+            SourceMode? mode = (mask & 1) != 0 && r.Byte() is var mb && Enum.IsDefined(typeof(SourceMode), (int)mb) && (SourceMode)mb != SourceMode.Posts ? (SourceMode)mb : null;
+            int? latest = (mask & 2) != 0 ? (int)Math.Clamp(r.Varint(), 1, Mix.MaxManual) : null;
+            var latestOrientation = (mask & 4) != 0 ? Orientation(r.Byte()) : null;
+            string? words = null;
+            if ((mask & 8) != 0 && (words = Words(r.String(MaxKeywordChars * 4))) is null) return null;
+            var keywordOrientation = (mask & 16) != 0 ? Orientation(r.Byte()) : null;
+            var source = new ChannelSource { Mode = mode, LatestCount = latest, LatestOrientation = latestOrientation, Keywords = words, KeywordOrientation = keywordOrientation, Off = (mask & 32) != 0 ? true : null };
+            if (TelegramNames.IsUsername(channel) && !source.IsEmpty) (own ??= new(StringComparer.OrdinalIgnoreCase))[channel] = source;
+        }
+        return new MixRule
+        {
+            AllChannels = (flags & 1) != 0 && channels.Count == 0, Channels = channels, Take = take, Count = count,
+            Orientation = orientation, Keywords = keywords, Colors = colors, PerChannel = own,
+        };
+    }
+
+    private static ImageOrientation? Orientation(byte b) => b is >= (byte)ImageOrientation.Landscape and <= (byte)ImageOrientation.All ? (ImageOrientation)b : null;
+
+    private static string? Words(string text)
+    {
+        var clean = Backup.CleanName(text, int.MaxValue);
+        return clean.Length > MaxKeywordChars || KeywordMatcher.CountRaw(clean) > KeywordMatcher.MaxKeywords ? null : clean;
     }
 
     // Base32 letters and digits (A–Z, 2–7), case ignored; spaces and line breaks skipped; with stopAtOther, the link ends at

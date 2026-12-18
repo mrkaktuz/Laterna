@@ -43,6 +43,51 @@ public class DesktopQaTests
         Settle();
     }
 
+    [Fact] // 0.4.6: clearing the cache — a sheet over everything that «Назад» and a tap outside do not close, then the toast
+    public void ClearingTheCacheBlocksUntilItEnds() => OnDesktop(dir =>
+    {
+        var (app, ui, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        Wait.Until(() => Directory.GetFiles(app.Host.Paths.CacheDir).Length > 0, 20);
+        var go = new TaskCompletionSource();
+        ui.ClearHoldForTests = () => go.Task;
+        ui.ShowSettings(); Ui.Pump();
+        Click(Find<Button>(ui.Settings!, "ClearCache"));
+        Click(Find<Button>(ui.Shell, "QuestionOk"));
+        Ui.Pump();
+        Assert.NotNull(ui.ClearSheetForTests);
+        Assert.True(ui.Shell.GoBack());                                                         // consumed, nothing closes
+        Assert.NotNull(ui.ClearSheetForTests);
+        Assert.True(ui.Shell.ModalOpen);
+        go.SetResult();
+        Wait.Until(() => ui.ClearSheetForTests is null, 20);
+        Ui.Pump();
+        Assert.False(ui.Shell.ModalOpen);
+        Assert.StartsWith(T.Get("gs.cleared", ("size", "")).Split(' ')[0], ui.Shell.ToastForTests ?? "");
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.6: hidden to the tray maximized — shown maximized (from the tray, a link…); hidden normal — normal
+    public void TheTrayKeepsTheWindowsState() => OnDesktop(dir =>
+    {
+        var (app, _, win) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        win.WindowState = Avalonia.Controls.WindowState.Maximized;
+        Settle();
+        win.HideToTray();
+        Assert.False(win.IsVisible);
+        win.WindowState = Avalonia.Controls.WindowState.Normal;                    // what Windows does to a hidden window (the bug of 0.4.5)
+        win.ShowUp();
+        Settle();
+        Assert.Equal(Avalonia.Controls.WindowState.Maximized, win.WindowState);
+        win.WindowState = Avalonia.Controls.WindowState.Normal;
+        Settle();
+        win.HideToTray();
+        win.WindowState = Avalonia.Controls.WindowState.Maximized;                 // the other way: a saved «maximized» must not win
+        win.ShowUp();
+        Settle();
+        Assert.Equal(Avalonia.Controls.WindowState.Normal, win.WindowState);
+        Stop(app, win);
+    });
+
     [Fact] // «Змінити» — two mixes, an order and 15 min are kept and read again after a restart
     public void ChangeIsKeptOverARestart() => OnDesktop(dir =>
     {
@@ -86,9 +131,12 @@ public class DesktopQaTests
         var store = new SettingsStore(Path.Combine(dir, "settings.json")).LoadOrCreate();
         Assert.Equal((UiTheme.Dark, 7, UiLanguage.Uk, 6), (store.Theme, store.CacheLimitGb, store.Language, store.SyncHours));
         var (app2, ui2, win2) = DesktopW2RenderTests.Desktop(dir, 1280, 688);
+        var markers = new[] { "backup-offer.done", "shade-offer.done" }.Select(m => Path.Combine(app2.Host.Paths.Root, m)).ToList();
+        foreach (var m in markers) File.WriteAllText(m, "");
         var go = ui2.StartOverAsync();
         Wait.Until(() => go.IsCompleted, 20);
         Assert.True(File.Exists(app2.Host.Paths.SessionFile));                           // still signed in
+        Assert.All(markers, m => Assert.False(File.Exists(m)));                          // the backups' and the shade's offers again
         Assert.Equal(ScreenMode.None, app2.Host.Screens!.PlanOf(ScreenKind.Home).Mode);
         Stop(app2, win2);
     });

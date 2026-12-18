@@ -55,7 +55,8 @@ public sealed partial class ImageCache
     }
 
     /// <summary>Windows 0.4.1: while the cache is being moved — no new downloads or deletions (reading goes on).</summary>
-    public bool Frozen { get; set; }
+    public bool Frozen { get => Volatile.Read(ref _frozen); set => Volatile.Write(ref _frozen, value); }
+    private bool _frozen;
 
     /// <summary>Nothing may be written here now: a link, the folder gone, or the cache being moved.</summary>
     public bool NoWrites => IsUnsafe || Frozen || Gone;
@@ -152,6 +153,8 @@ public sealed partial class ImageCache
     /// <summary>Moves a finished download into place (retried briefly: antivirus/indexer may hold files).</summary>
     public void Commit(string partPath, ChannelImage image)
     {
+        // 0.4.6: a download that was on its way when the cache froze (cleared, moved) does not land in it.
+        if (NoWrites) throw new IOException("The cache takes no files now.");
         var target = PathOf(image);
         if (File.Exists(target) && IsLink(new FileInfo(target))) File.Delete(target); // replace a link, never follow it
         for (var attempt = 1; ; attempt++)
@@ -178,6 +181,7 @@ public sealed partial class ImageCache
     public void CommitFile(string partPath, string name)
     {
         if (!OwnFile().IsMatch(name)) throw new InvalidOperationException("Unexpected cache file name.");
+        if (NoWrites) throw new IOException("The cache takes no files now.");
         var target = Path.Combine(_dir, name);
         if (File.Exists(target) && IsLink(new FileInfo(target))) File.Delete(target);
         for (var attempt = 1; ; attempt++)
@@ -245,6 +249,47 @@ public sealed partial class ImageCache
         if (!TryDelete(f)) return false;
         foreach (var d in DerivedOf(f.Name, derived)) TryDelete(d);
         return true;
+    }
+
+    /// <summary>
+    /// 0.4.6: the clearing with its progress — every file not in <paramref name="keep"/> and not <paramref name="protect"/>
+    /// (with what was made from it), one by one; <paramref name="step"/> after each with (files done, files in all, bytes
+    /// done, bytes in all). Returns the bytes freed and the files that could not go (in use).
+    /// </summary>
+    public (long Freed, int Left) Clear(ISet<string> keep, string? protect, Action<int, int, long, long>? step)
+    {
+        if (Off) return (0, 0); // frozen by the clearing itself is fine: nothing else writes meanwhile
+        var derived = DerivedFiles();
+        var keepCi = new HashSet<string>(keep, StringComparer.OrdinalIgnoreCase);
+        var files = Files().Where(f => !keepCi.Contains(f.Name) && !string.Equals(f.Name, protect, StringComparison.OrdinalIgnoreCase))
+            .Select(f => (File: f, With: DerivedOf(f.Name, derived).ToList())).ToList();
+        var total = files.Sum(x => x.File.Length + x.With.Sum(d => d.Length));
+        long freed = 0;
+        var left = 0;
+        for (var i = 0; i < files.Count; i++)
+        {
+            var (f, with) = files[i];
+            var size = f.Length;
+            if (TryDelete(f)) { freed += size; foreach (var d in with) { var ds = d.Length; if (TryDelete(d)) freed += ds; } }
+            else left++;
+            step?.Invoke(i + 1, files.Count, freed, total);
+        }
+        return (freed, left);
+    }
+
+    /// <summary>0.4.6: removes the files whose name <paramref name="match"/> takes, with what was made from them; how many.</summary>
+    public int RemoveWhere(Func<string, bool> match)
+    {
+        if (Off) return 0; // frozen by the caller is fine: it removes, nothing lands meanwhile
+        var derived = DerivedFiles();
+        var removed = 0;
+        foreach (var f in Files().Where(f => match(f.Name)))
+        {
+            if (!TryDelete(f)) continue;
+            removed++;
+            foreach (var d in DerivedOf(f.Name, derived)) TryDelete(d);
+        }
+        return removed;
     }
 
     private bool IsOwnPlainFile(FileInfo f) =>

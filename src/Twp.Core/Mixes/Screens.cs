@@ -345,6 +345,33 @@ public sealed class Screens
         }
     }
 
+    /// <summary>
+    /// 0.4.6 («Видалити звідусіль»): the channel's pictures leave both screens' history and queues (what was shown, what
+    /// comes next); the picture on a screen now stays until it changes.
+    /// </summary>
+    public void ForgetChannel(string channel)
+    {
+        var name = channel.Trim().TrimStart('@');
+        var keyPrefix = name.ToLowerInvariant() + "/";
+        bool Of(string? key) => key is not null && key.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase);
+        var changed = false;
+        lock (_gate)
+            foreach (var d in new[] { _file.Home, _file.Lock })
+            {
+                var cur = d.Cursor >= 0 && d.Cursor < d.History.Count ? d.History[d.Cursor] : null;
+                var keep = d.History.Where(i => !string.Equals(i.Channel, name, StringComparison.OrdinalIgnoreCase) || ReferenceEquals(i, d.Current) || i.Key == d.Current?.Key).ToList();
+                if (keep.Count != d.History.Count)
+                {
+                    d.History = keep;
+                    d.Cursor = cur is null ? keep.Count - 1 : Math.Max(-1, keep.FindIndex(i => i.Key == cur.Key) is var at && at >= 0 ? at : keep.Count - 1);
+                    changed = true;
+                }
+                changed |= d.Queue.Shown.RemoveAll(Of) > 0;
+                if (Of(d.Queue.PlannedKey)) { d.Queue.PlannedKey = null; d.Queue.PlannedMix = null; changed = true; }
+            }
+        if (changed) Save();
+    }
+
     /// <summary>Both screens are still not set up (the start card and C1 are shown).</summary>
     public bool NothingSetUp { get { lock (_gate) return _file.Home.Plan.Mode == ScreenMode.None && _file.Lock.Plan.Mode == ScreenMode.None; } }
 
