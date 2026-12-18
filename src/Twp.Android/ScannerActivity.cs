@@ -44,7 +44,7 @@ public sealed class ScannerActivity : Activity, TextureView.ISurfaceTextureListe
         root.SetBackgroundColor(Color.Black);
         _view = new TextureView(this) { SurfaceTextureListener = this };
         root.AddView(_view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-        var column = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        var column = new LinearLayout(this) { Orientation = global::Android.Widget.Orientation.Vertical };
         column.SetPadding(48, 96, 48, 96);
         var title = new TextView(this) { Text = Twp.App.T.Get("scan.title"), TextSize = 20 };
         title.SetTextColor(Color.White);
@@ -176,7 +176,7 @@ public sealed class ScannerActivity : Activity, TextureView.ISurfaceTextureListe
             AppLog.Info("Scanner: a mix's code read."); // never its contents
             RunOnUiThread(() =>
             {
-                try { (GetSystemService(VibratorService) as Vibrator)?.Vibrate(VibrationEffect.CreateOneShot(20, VibrationEffect.DefaultAmplitude)); } catch (Java.Lang.Exception) { }
+                try { (GetSystemService(VibratorManagerService) as VibratorManager)?.DefaultVibrator.Vibrate(VibrationEffect.CreateOneShot(20, VibrationEffect.DefaultAmplitude)); } catch (Java.Lang.Exception) { }
                 Finish();
                 Twp.App.AppHost.Current.RequestOpen("link:" + text);
             });

@@ -120,7 +120,7 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<Twp.App.App>
         {
             Paths = paths,
             AsksFirstWallpaper = true, // 0.3.0: the screens' first choice replaces it
-            DeviceForBackups = $"{Android.OS.Build.Manufacturer} {Android.OS.Build.Model}".Trim(), // 0.4.4: never the phone's own name
+            DeviceForBackups = $"{global::Android.OS.Build.Manufacturer} {global::Android.OS.Build.Model}".Trim(), // 0.4.4: never the phone's own name
             UsesScreens = true,        // 0.3.0: mixes and two screens
             CanInstallPackages = () => Platform.AndroidInstaller.CanInstall(context),
             OpenInstallPermission = () => Platform.AndroidInstaller.OpenPermission(context),
