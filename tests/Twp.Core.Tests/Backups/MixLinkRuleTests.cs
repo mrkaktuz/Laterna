@@ -128,3 +128,32 @@ public sealed class MixLinkRuleTests
         Assert.Empty(none.Pictures);
     }
 }
+
+/// <summary>0.4.7: a link is never longer than a reader takes.</summary>
+public sealed class MixLinkLengthTests
+{
+    [Fact] // the pictures by hand go (half at a time); the rule never changes, and the biggest one fits
+    public void AHugeRuleIsRefusedNotChanged()
+    {
+        var rnd = new Random(47);
+        string Words(int n) => string.Join(",", Enumerable.Range(0, n).Select(_ => new string([.. Enumerable.Range(0, 24).Select(_ => (char)('a' + rnd.Next(26)))])));
+        var chans = Enumerable.Range(0, 10).Select(i => $"chan{i:00}xx").ToArray();
+        var small = new MixRule { AllChannels = false, Channels = [.. chans], Take = MixTake.Keywords, Keywords = Words(3) };
+        var pictures = chans.SelectMany(c => Enumerable.Range(0, 100).Select(_ => (c, rnd.Next(1, 100_000_000)))).Distinct().ToList();
+        var link = MixLink.Encode(new MixShare("M", WallpaperFit.Fill, pictures, small));
+        Assert.True(MixLink.Fits(link));
+        var back = MixLink.Decode(link)!;
+        Assert.Equal(small.Keywords, back.Rule!.Keywords);                              // the rule as it was
+        var whole = MixLink.Encode(new MixShare("M", WallpaperFit.Fill, pictures, small), pack: true);
+        if (!MixLink.Fits(whole)) Assert.True(back.Pictures.Count < pictures.Count);     // some pictures by hand left out
+        var huge = new MixRule
+        {
+            AllChannels = false, Channels = [.. chans], Take = MixTake.Keywords, Keywords = Words(20),
+            PerChannel = chans.ToDictionary(c => c, _ => new ChannelSource { Keywords = Words(20) }, StringComparer.OrdinalIgnoreCase),
+        };
+        // the biggest rule the limits allow (20 words of 24 letters in each of its 11 lists) still fits whole
+        var biggest = MixLink.Encode(new MixShare("M", WallpaperFit.Fill, pictures, huge));
+        Assert.True(MixLink.Fits(biggest), $"{biggest.Length}");
+        Assert.Equal(huge.PerChannel!.Count, MixLink.Decode(biggest)!.Rule!.PerChannel!.Count);
+    }
+}

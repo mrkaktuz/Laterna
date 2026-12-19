@@ -467,7 +467,10 @@ public sealed partial class WallpaperEngine
     internal long ThumbLimit { get; set; } = ThumbLimitBytes;
 
     /// <summary>Thumbnails are JPEG and live under the same naming rules as the cache.</summary>
-    private static ChannelImage ThumbOf(ChannelImage image) => image with { MimeType = "image/jpeg" };
+    // 0.4.7: an original of another shape has its own thumbnail's name (its file's — not the post photo's, which 0.4.6
+    // kept under the original's name: those are left to the eviction, never shown again).
+    private static ChannelImage ThumbOf(ChannelImage image) =>
+        image.HasOriginal && !image.OriginalLikePhoto ? image with { MimeType = "image/jpeg", OriginalId = -image.OriginalId } : image with { MimeType = "image/jpeg" };
 
     /// <summary>The original in the cache, or null (zoomed view; no request).</summary>
     public string? CachedOriginal(ChannelImage image) => _cache.Has(image) ? _cache.PathOf(image) : null;

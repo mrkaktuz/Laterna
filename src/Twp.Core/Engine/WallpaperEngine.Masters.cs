@@ -265,19 +265,9 @@ public sealed partial class WallpaperEngine
     public int ForgetChannel(string channel)
     {
         var name = channel.Trim().TrimStart('@');
-        var own = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(name) + @"_\d+_-?\d+\.[A-Za-z0-9]+$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         // A download of it on its way does not land after this (the cache takes no file meanwhile); the picture on screen
         // stays until it changes (the wallpaper is set from it).
-        var current = CurrentFileName();
-        var removed = 0;
-        if (!_cache.NoWrites) // the cache being moved (Windows): its files stay for now — eviction takes them later
-        {
-            _cache.Frozen = true;
-            try { removed = _cache.RemoveWhere(n => own.IsMatch(n) && !string.Equals(n, current, StringComparison.OrdinalIgnoreCase)); }
-            finally { _cache.Frozen = false; }
-        }
-        if (!_thumbs.IsUnsafe) _thumbs.RemoveWhere(own.IsMatch);
+        var removed = ForgetFiles(name);
         Masters.Keep(_cache.Files().Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
         Masters.Flush();
         var keyPrefix = name.ToLowerInvariant() + "/";
@@ -309,6 +299,38 @@ public sealed partial class WallpaperEngine
         return removed;
     }
 
+    /// <summary>
+    /// The channel's files in the cache (but the one on screen) and its thumbnails. The cache being moved (Windows): kept in
+    /// a list (on disk too) and done when the move ends, in the folder it moved to.
+    /// </summary>
+    private int ForgetFiles(string name)
+    {
+        var own = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(name) + @"_-?\d+_-?\d+\.[A-Za-z0-9]+$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var current = CurrentFileName();
+        var removed = 0;
+        while (true)
+        {
+            var cache = _cache;
+            using (var hold = cache.Hold())
+            {
+                if (hold is not null)
+                {
+                    removed = cache.RemoveWhere(n => own.IsMatch(n) && !string.Equals(n, current, StringComparison.OrdinalIgnoreCase));
+                    break;
+                }
+            }
+            lock (_gate)
+            {
+                if (!ReferenceEquals(cache, _cache)) continue; // the move ended meanwhile: the new folder now
+                if (cache.Frozen && !_forgetAfterMove.Contains(name, StringComparer.OrdinalIgnoreCase)) { _forgetAfterMove.Add(name); SaveForgetLater(); }
+            }
+            break;
+        }
+        if (!_thumbs.IsUnsafe) _thumbs.RemoveWhere(own.IsMatch);
+        return removed;
+    }
+
     /// <summary>The cache being cleared: files done and in all, bytes freed and in all (the originals, then the thumbnails).</summary>
     public readonly record struct ClearProgress(int Files, int TotalFiles, long Bytes, long TotalBytes);
 
@@ -318,11 +340,19 @@ public sealed partial class WallpaperEngine
     /// </summary>
     public (long Freed, int Left) ClearCache(IEnumerable<string> keep, IProgress<ClearProgress>? progress)
     {
-        if (_cache.NoWrites) return (0, 0); // the cache being moved: nothing cleared now
-        // No download writes into the cache while it is cleared (they go on after; a part file is never committed).
-        _cache.Frozen = true;
-        try { return ClearFrozen(keep, progress); }
-        finally { _cache.Frozen = false; }
+        // No download writes into the cache while it is cleared (they go on after; a part file is never committed); the
+        // cache being moved — nothing cleared now.
+        (long Freed, int Left) result;
+        using (var hold = _cache.Hold())
+        {
+            if (hold is null) return (0, 0);
+            result = ClearFrozen(keep, progress);
+        }
+        FillChanged();                                            // the channels' pictures come again — at once, not with the next sync
+        lock (_gate) _deepAgain = _deepRunning;                   // a pass running now saw the hold and ends: it starts again
+        if (AutoSyncAllowed()) StartDeep(afterSync: false);       // (after the hold: the downloads may write again)
+        Raise();
+        return result;
     }
 
     private (long Freed, int Left) ClearFrozen(IEnumerable<string> keep, IProgress<ClearProgress>? progress)
@@ -348,9 +378,9 @@ public sealed partial class WallpaperEngine
         progress?.Report(new(cacheFiles + thumbs, cacheFiles + thumbs, result.Freed, result.Freed));
         Masters.Keep(_cache.Files().Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
         Masters.Flush();
-        if (result.Left > 0) AppLog.Info($"Cache cleared; {result.Left} files in use stayed.");
+        lock (_gate) { _readyChannels.Clear(); _firstHere.Clear(); }   // counted again as the pictures come back
+        AppLog.Info($"Cache cleared: {result.Freed / 1048576.0:0.0} MB freed" + (result.Left > 0 ? $", {result.Left} files in use stayed." : "."));
         RebuildRotation();
-        Raise();
         return result;
     }
 

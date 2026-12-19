@@ -144,9 +144,10 @@ Laterna for Android 13+ is in beta: the APK comes with the releases that include
   that looks only (nothing changes on the screens) until **Set…**; **To mix**, **Save**, **More** (remove from the mix,
   don't show again).
 - **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to its 500 newest
-  pictures (at most one request every 2 s) and downloads them ahead: a channel can be used in mixes once
-  its first 25 are here ("Preparing the first pictures: N of 25"), the rest come in the background under the network
-  rule (the status line at the top shows what Laterna is doing). Older pictures beyond 500 leave
+  pictures (at most one request every 2 s) and downloads them ahead: a channel counts in mixes from its
+  first downloaded picture and the mixes fill as the rest come (the first 25 of each come on any network — "Preparing the
+  first pictures: N of 25" — the rest in the background under the network rule; the status line at the top of every tab
+  shows what Laterna is doing). Older pictures beyond 500 leave
   the phone, except the ones you picked by hand or that are on a screen. A channel's page filters the whole channel by
   **Colour**, **Orientation** and **Albums / Each**; older pages come from Telegram below a line. A tap
   on a picture opens its menu (view, Set…, to a mix, save, hide); a long press chooses several to add to mixes at once.

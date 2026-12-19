@@ -54,12 +54,53 @@ public sealed partial class ImageCache
         }
     }
 
-    /// <summary>Windows 0.4.1: while the cache is being moved — no new downloads or deletions (reading goes on).</summary>
-    public bool Frozen { get => Volatile.Read(ref _frozen); set => Volatile.Write(ref _frozen, value); }
+    /// <summary>
+    /// Windows 0.4.1: while the cache is being moved — no new downloads or deletions (reading goes on). 0.4.7: setting it
+    /// waits for the engine's own holds (a clearing, a channel removed) to end; a hold never lifts it.
+    /// </summary>
+    public bool Frozen
+    {
+        get { lock (_holdGate) return _frozen; }
+        set
+        {
+            lock (_holdGate)
+            {
+                while (value && (_holds > 0 || _writers > 0)) Monitor.Wait(_holdGate);
+                _frozen = value;
+            }
+        }
+    }
     private bool _frozen;
+    private int _holds;
+    private readonly object _holdGate = new();
 
-    /// <summary>Nothing may be written here now: a link, the folder gone, or the cache being moved.</summary>
-    public bool NoWrites => IsUnsafe || Frozen || Gone;
+    /// <summary>
+    /// 0.4.7: the engine's own short freeze (no download lands meanwhile) while it deletes — null when the cache is being
+    /// moved (or not there): nothing is deleted then. Disposed — the downloads go on.
+    /// </summary>
+    public IDisposable? Hold()
+    {
+        lock (_holdGate)
+        {
+            if (_frozen || Off) return null;
+            _holds++;
+            while (_writers > 0) Monitor.Wait(_holdGate);                        // a file moving in now lands first (then is cleared)
+            return new Release(this);
+        }
+    }
+
+    private sealed class Release(ImageCache cache) : IDisposable
+    {
+        private int _done;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 1) return;
+            lock (cache._holdGate) { cache._holds--; Monitor.PulseAll(cache._holdGate); }
+        }
+    }
+
+    /// <summary>Nothing may be written here now: a link, the folder gone, the cache being moved, or the engine deleting.</summary>
+    public bool NoWrites { get { lock (_holdGate) if (_frozen || _holds > 0) return true; return IsUnsafe || Gone; } }
 
     private bool Off => IsUnsafe || Gone;
 
@@ -153,8 +194,9 @@ public sealed partial class ImageCache
     /// <summary>Moves a finished download into place (retried briefly: antivirus/indexer may hold files).</summary>
     public void Commit(string partPath, ChannelImage image)
     {
-        // 0.4.6: a download that was on its way when the cache froze (cleared, moved) does not land in it.
-        if (NoWrites) throw new IOException("The cache takes no files now.");
+        // 0.4.6: a download that was on its way when the cache froze (cleared, moved) does not land in it; 0.4.7: a hold
+        // or a freeze waits for a move into the cache already started (the check and the move are one step for them).
+        using var writing = Writing();
         var target = PathOf(image);
         if (File.Exists(target) && IsLink(new FileInfo(target))) File.Delete(target); // replace a link, never follow it
         for (var attempt = 1; ; attempt++)
@@ -171,6 +213,24 @@ public sealed partial class ImageCache
         }
     }
 
+    private int _writers;
+
+    /// <summary>0.4.7: a file being moved into the cache — refused while held or frozen; a hold and a freeze wait for it.</summary>
+    private IDisposable Writing()
+    {
+        lock (_holdGate)
+        {
+            if (_frozen || _holds > 0 || IsUnsafe || Gone) throw new IOException("The cache takes no files now.");
+            _writers++;
+        }
+        return new WriterDone(this);
+    }
+
+    private sealed class WriterDone(ImageCache cache) : IDisposable
+    {
+        public void Dispose() { lock (cache._holdGate) { cache._writers--; Monitor.PulseAll(cache._holdGate); } }
+    }
+
     /// <summary>The cache folder.</summary>
     public string Dir => _dir;
 
@@ -181,7 +241,7 @@ public sealed partial class ImageCache
     public void CommitFile(string partPath, string name)
     {
         if (!OwnFile().IsMatch(name)) throw new InvalidOperationException("Unexpected cache file name.");
-        if (NoWrites) throw new IOException("The cache takes no files now.");
+        using var writing = Writing();
         var target = Path.Combine(_dir, name);
         if (File.Exists(target) && IsLink(new FileInfo(target))) File.Delete(target);
         for (var attempt = 1; ; attempt++)

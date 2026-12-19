@@ -21,6 +21,7 @@ public static class PreviewBlur
     /// <summary>The blurred preview of <paramref name="image"/>, made once; null when there is none or it cannot be read.</summary>
     public static Bitmap? For(WallpaperEngine engine, ChannelImage image)
     {
+        if (image.HasOriginal && !image.OriginalLikePhoto) return null; // 0.4.7: the post's preview is another picture (a framed preview)
         lock (Gate)
             if (Map.TryGetValue(image.Key, out var hit)) { Order.Remove(hit); Order.AddFirst(hit); return hit.Value.Bitmap; }
         if (engine.PreviewOf(image) is not { } jpeg || Make(jpeg) is not { } made) return null;

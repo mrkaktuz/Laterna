@@ -23,11 +23,13 @@ public sealed class StatusNowTests : IDisposable
         Assert.Equal(T.Get("now.backup"), StatusNow.Of(read, Dl, backup: true).Text);
         var r = StatusNow.Of(read, Dl, backup: false);
         Assert.Equal((T.Get("now.read", ("channel", "vizualhub")), "Icon.refresh"), (r.Text, r.Icon));
-        Assert.Equal(T.Get("now.dl", ("n", 12), ("total", 100), ("channel", "vizualhub")), r.Second);
+        Assert.Equal(T.Get("now.dlAll", ("n", 12), ("total", 100)), r.Second);
         Assert.Equal(0.12, r.Share!.Value, 3);
         Assert.Equal("Icon.msgText", StatusNow.Of(new(ActivityKind.Comments, "oboi_iphone_ua"), Dl, false).Icon);
         Assert.Equal("Icon.scanEye", StatusNow.Of(new(ActivityKind.Look, "oboi_iphone_ua"), NoFill, false).Icon);
         Assert.Equal(T.Get("now.sync"), StatusNow.Of(new(ActivityKind.Sync, null), NoFill, false).Text);
+        Assert.Equal(T.Get("now.dlAll", ("n", 12), ("total", 100)), StatusNow.Of(new(ActivityKind.Sync, null), Dl, false).Text); // the sync's downloads
+        Assert.DoesNotContain("vizualhub", StatusNow.Of(EngineActivity.None, Dl, false).Text, StringComparison.Ordinal);       // all the channels' numbers
         var dl = StatusNow.Of(EngineActivity.None, Dl, false);
         Assert.Equal((StatusLook.Work, "Icon.download"), (dl.Look, dl.Icon));
         Assert.Null(dl.Second);
@@ -65,7 +67,7 @@ public sealed class StatusNowTests : IDisposable
         var a = pace.Next(StatusNow.Of(EngineActivity.None, Dl, false), t); t += TimeSpan.FromSeconds(1.1);
         a = pace.Next(StatusNow.Of(EngineActivity.None, Dl, false), t);
         var b = pace.Next(StatusNow.Of(EngineActivity.None, Dl with { Done = 13 }, false), t);              // same work: at once
-        Assert.Equal(T.Get("now.dl", ("n", 13), ("total", 100), ("channel", "vizualhub")), b.Text);
+        Assert.Equal(T.Get("now.dlAll", ("n", 13), ("total", 100)), b.Text);
         t += TimeSpan.FromSeconds(1.1);
         var done = pace.Next(StatusNow.Nothing, t);
         Assert.Equal(StatusLook.Done, done.Look);

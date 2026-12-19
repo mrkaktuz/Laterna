@@ -284,14 +284,7 @@
   <data name="ctx_view" xml:space="preserve"><value>Переглянути</value></data>
   <data name="dl_cacheFull" xml:space="preserve"><value>Кеш заповнено ({limit} ГБ) — завантаження зупинено</value></data>
   <data name="dl_flood" xml:space="preserve"><value>Telegram просить зачекати — продовжу о {time}</value></data>
-  <data name="dl_hide" xml:space="preserve"><value>Сховати</value></data>
-  <data name="dl_infoB" xml:space="preserve"><value>Laterna заздалегідь завантажує до 500 найновіших картинок із кожного вашого каналу й зберігає їх під ваш екран — так перегляд і добірки працюють швидко й без розмитих мініатюр. Канал можна брати в добірки вже з перших 25 картинок; решта докачується у фоні. Завантаження йде лише через нелімітний Wi-Fi (якщо в налаштуваннях не вибрано «Будь-яка мережа») і зупиняється, коли кеш досягне ліміту або на телефоні лишиться менше 1 ГБ вільного місця. «Сховати» лише прибирає банер — завантаження триває.</value></data>
-  <data name="dl_infoOk" xml:space="preserve"><value>Зрозуміло</value></data>
-  <data name="dl_infoT" xml:space="preserve"><value>Що докачується</value></data>
-  <data name="dl_name" xml:space="preserve"><value>Докачую картинки: {n} з {total}</value></data>
-  <data name="dl_prog" xml:space="preserve"><value>{n} з {total} · @{channel}</value></data>
   <data name="dl_space" xml:space="preserve"><value>Мало місця — завантаження зупинено</value></data>
-  <data name="dl_title" xml:space="preserve"><value>Докачую картинки</value></data>
   <data name="dl_wifi" xml:space="preserve"><value>Чекаю на Wi-Fi</value></data>
   <data name="every_1" xml:space="preserve"><value>щохвилини</value></data>
   <data name="every_1440" xml:space="preserve"><value>щодня</value></data>
@@ -649,7 +642,7 @@
   <data name="new_takeWordHelp" xml:space="preserve"><value>Картинки з вашими словами в підписі</value></data>
   <data name="new_title" xml:space="preserve"><value>Нова добірка</value></data>
   <data name="now_backup" xml:space="preserve"><value>Роблю копію в «Збереженому»…</value></data>
-  <data name="now_dl" xml:space="preserve"><value>Докачую {n} з {total} · @{channel}</value></data>
+  <data name="now_dlAll" xml:space="preserve"><value>Докачую картинки: {n} з {total}</value></data>
   <data name="now_dlPaused" xml:space="preserve"><value>Докачано {n} з {total}</value></data>
   <data name="now_done" xml:space="preserve"><value>Готово</value></data>
   <data name="now_look" xml:space="preserve"><value>Дивлюсь на фото в @{channel}…</value></data>
@@ -1025,6 +1018,7 @@
   <data name="sh_qrHelpWin" xml:space="preserve"><value>Відскануйте в Laterna на телефоні: «Добірки» → «Нова добірка» → «Імпортувати».</value></data>
   <data name="sh_qrName" xml:space="preserve"><value>QR добірки «{name}». Торкніться, щоб відкрити на весь екран</value></data>
   <data name="sh_rule" xml:space="preserve"><value>Ділюся правилом: одержувач отримає добірку з тими самими каналами й умовами — вона поповнюватиметься сама.</value></data>
+  <data name="sh_ruleTooLong" xml:space="preserve"><value>Правило цієї добірки задовге, щоб ним поділитись: забагато слів. Приберіть частину слів і спробуйте ще раз.</value></data>
   <data name="sh_send" xml:space="preserve"><value>Надіслати</value></data>
   <data name="sh_sendText" xml:space="preserve"><value>Добірка «{name}» для Laterna:&#10;{link}&#10;Скопіюйте це повідомлення, далі в Laterna: «Добірки» → «Нова добірка» → «Імпортувати» → «Вставити».</value></data>
   <data name="sh_snapshot" xml:space="preserve"><value>Ділюся знімком: одержувач отримає картинки, що є в добірці зараз, без правила — нові до нього не додаватимуться.</value></data>

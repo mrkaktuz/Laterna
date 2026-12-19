@@ -441,6 +441,17 @@ public partial class SettingsView : UserControl
     private DateTime _cacheMeasured;
     private bool _measuring;
 
+    /// <summary>
+    /// 0.4.7: the cache was cleared (or else changed at once) — "x of y GB used" and the storage card measured again now,
+    /// not when the page opens next.
+    /// </summary>
+    internal void CacheChanged()
+    {
+        _cacheMeasured = DateTime.MinValue;
+        UpdateCacheUsed();
+        RefreshStorageCard();
+    }
+
     /// <summary>"x of y GB used": the folder is measured off the UI thread, at most every 10 s.</summary>
     private void UpdateCacheUsed()
     {

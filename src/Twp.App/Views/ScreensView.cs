@@ -139,7 +139,7 @@ public sealed class ScreensView : UserControl
     /// <summary>0.3.2: the background download's banner at the top.</summary>
     internal void SetDownloadBanner(Control banner)
     {
-        banner.Margin = new Thickness(0, 0, 0, 12);
+        banner.Margin = banner is StatusLine ? default : new Thickness(0, 0, 0, 12); // a status line keeps its own space
         _body.Children.Insert(1, banner);
     }
 

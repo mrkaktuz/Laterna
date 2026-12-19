@@ -22,6 +22,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
     private readonly DocumentBatcher<MessageMedia> _documentBatch;
     /// <summary>0.4.2: the tiles' documents asked for within this time go as one request.</summary>
     internal static readonly TimeSpan DocumentGather = TimeSpan.FromMilliseconds(40);
+    private readonly DocumentBatcher<Message> _originalBatch; // 0.4.7: originals in the comments, a group's at a time
     private readonly Dictionary<long, (Document Doc, long At)> _documents = new(); // At: Environment.TickCount64 (not the wall clock)
     // rc.11: a remembered document's file reference expires after some hours; the night's sync then
     // met FILE_REFERENCE_EXPIRED on every download (one of the library's parallel parts failed unobserved). Older than
@@ -119,6 +120,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
         _options = options;
         _sessionStore = sessionStore;
         _documentBatch = new DocumentBatcher<MessageMedia>(FetchDocumentsAsync, DocumentGather);
+        _originalBatch = new DocumentBatcher<Message>(FetchOriginalsAsync, DocumentGather);
         GroupAdmins = new GroupAdmins(async (g, ct) =>
             (await Rpc(() => _client.Channels_GetParticipants(g, new ChannelParticipantsAdmins(), limit: 200), ct)).participants.Select(p => p.UserId),
             () => DateTime.UtcNow);
@@ -307,7 +309,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
         await RequestPace.TurnAsync(RequestPace.KindHere(RequestKind.Page), ct); // an original counts in the account's pace
         if (image.IsPhoto) { await DownloadPhotoAsync(image, destination, ct, thumb: false); return; }
         // 0.4.4: the original from the post's comments — its document from the discussion group's message.
-        Func<bool, CancellationToken, Task<Document>> get = image.HasOriginal ? (_, c) => GetOriginalDocumentAsync(image, c) : (refresh, c) => GetDocumentAsync(image, refresh, c);
+        Func<bool, CancellationToken, Task<Document>> get = image.HasOriginal ? (refresh, c) => GetOriginalDocumentAsync(image, c, refresh) : (refresh, c) => GetDocumentAsync(image, refresh, c);
         // 0.4.2: the document before the slot — a request waiting for the account's turn never holds a download slot.
         await _slots.RunAsync(thumb: false, c => get(false, c), async (doc, started) =>
         {
@@ -332,7 +334,9 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
     /// <summary>gallery: the document's own thumbnail (≤ 1 MB), in the thumbnails' own slots (0.4.2).</summary>
     public async Task DownloadThumbAsync(ChannelImage image, Stream destination, CancellationToken ct = default)
     {
-        // 0.4.4: a photo with its original in the comments — the post's photo gives the thumbnail.
+        // 0.4.4: a photo with its original in the comments — the post's photo gives the thumbnail; 0.4.7: an original of
+        // another shape — its own file's thumbnail (the group's message, as its download).
+        if (image.HasOriginal && !image.OriginalLikePhoto) { await DownloadOriginalThumbAsync(image, destination, ct); return; }
         if (image.IsPhoto || image.HasOriginal) { await DownloadPhotoAsync(image, destination, ct, thumb: true); return; }
         // 0.4.2: the document first (asked for with the page's other tiles), then a slot for the transfer only.
         await _slots.RunAsync(thumb: true, c => GetDocumentAsync(image, refresh: false, c), async (doc, started) =>
@@ -346,6 +350,24 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
             {
                 destination.SetLength(0);
                 doc = await GetDocumentAsync(image, refresh: true, ct);
+                thumb = TlMapping.LargestThumb(doc) ?? throw new ImageGoneException(image);
+                await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), started), ct, file: true);
+            }
+            return true;
+        }, ct);
+    }
+
+    /// <summary>0.4.7: the thumbnail of an original in the comments — from the group's message, checked as its download.</summary>
+    private async Task DownloadOriginalThumbAsync(ChannelImage image, Stream destination, CancellationToken ct)
+    {
+        await _slots.RunAsync(thumb: true, c => GetOriginalDocumentAsync(image, c), async (doc, started) =>
+        {
+            var thumb = TlMapping.LargestThumb(doc) ?? throw new ImageGoneException(image);
+            try { await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), started), ct, file: true); }
+            catch (TelegramRequestException ex) when (ex.Error.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal))
+            {
+                destination.SetLength(0);
+                doc = await GetOriginalDocumentAsync(image, ct, refresh: true);
                 thumb = TlMapping.LargestThumb(doc) ?? throw new ImageGoneException(image);
                 await Rpc(() => Started(_client.DownloadFileAsync(doc, destination, thumb), started), ct, file: true);
             }

@@ -24,12 +24,14 @@ internal sealed record StatusNow(StatusLook Look, string Text, string Icon, stri
     public static StatusNow Of(EngineActivity activity, FillStatus fill, bool backup, int cacheLimitGb = 0, int nameMax = 22)
     {
         var downloading = fill.State is FillState.Running or FillState.Waiting && fill.Total > fill.Done && fill.Channel is not null;
-        string Dl() => T.Get("now.dl", ("n", fill.Done), ("total", fill.Total), ("channel", Name(fill.Channel ?? "", nameMax)));
+        // 0.4.7: the numbers are all the channels' — no @channel beside them (it read as that channel's own).
+        string Dl() => T.Get("now.dlAll", ("n", fill.Done), ("total", fill.Total));
         double? share = fill.Total > 0 ? Math.Clamp((double)fill.Done / fill.Total, 0, 1) : null;
         StatusNow Work(string text, string icon) => downloading ? new(StatusLook.Work, text, icon, Dl(), share) : new(StatusLook.Work, text, icon);
         if (backup) return Work(T.Get("now.backup"), "Icon.archive");
         switch (activity.Kind)
         {
+            case ActivityKind.Sync when downloading: return new(StatusLook.Work, Dl(), "Icon.download", null, share); // the sync's own downloads
             case ActivityKind.Sync: return Work(T.Get("now.sync"), "Icon.refresh");
             case ActivityKind.Read: return Work(T.Get("now.read", ("channel", Name(activity.Channel ?? "", nameMax))), "Icon.refresh");
             case ActivityKind.Comments: return Work(T.Get("now.orig", ("channel", Name(activity.Channel ?? "", nameMax))), "Icon.msgText");

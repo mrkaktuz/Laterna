@@ -103,6 +103,8 @@ internal sealed partial class PhoneUi
     {
         if (MixesOrThrow.Find(id) is not { } mix || ShareOf(mix) is not { } share) { Shell.ShowToast(T.Get("mix.shareEmpty")); return; }
         var link = MixLink.Encode(share);
+        // 0.4.7: a rule too long for any reader (very many words) is not shared as something else — said so.
+        if (!MixLink.Fits(link) || !MixLink.RuleFits(share.Rule)) { Shell.ShowToast(T.Get("sh.ruleTooLong")); return; }
         var qrText = QrText(link);
         var scale = TopLevel.GetTopLevel(Shell)?.RenderScaling ?? 1;
         var qr = TryQrBitmap(qrText, (int)Math.Ceiling(400 * Math.Max(1, scale)));

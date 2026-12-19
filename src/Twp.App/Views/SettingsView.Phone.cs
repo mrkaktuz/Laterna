@@ -238,7 +238,7 @@ public partial class SettingsView
             return;
         }
         if (!screens) content.Children.Add(Group("gs.wall", first: true, interval, TargetSection, FitPSection)); // rc.12: after "Where to set"
-        if (screens) content.Children.Add(Group("gs.dl", first: true, sync, NetworkSection, cache, StorageLabel(), StorageCard()));
+        if (screens) content.Children.Add(Group("gs.dl", first: true, sync, NetworkSection, cache, StorageLabel(), _storage = StorageCard()));
         else content.Children.Add(Group("gs.dl", first: false, sync, NetworkSection, cache));
         if (screens) content.Children.Add(BackupsGroup()); // 0.4.4: between «Завантаження» and «Застосунок»
         if (screens && _app.Host.AskNotifications is not null) content.Children.Add(Group("gs.nt", first: false, NotificationsCard()));
@@ -553,6 +553,19 @@ public partial class SettingsView
         : "—";
 
     private TextBlock StorageLabel() => new() { Text = T.Get("gs.store"), FontSize = 13, FontWeight = Avalonia.Media.FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 6) };
+
+    private StackPanel? _storage;
+
+    /// <summary>0.4.7: the storage card built again (after the cache was cleared).</summary>
+    private void RefreshStorageCard()
+    {
+        if (_storage?.Parent is not Panel parent) return;
+        var at = parent.Children.IndexOf(_storage);
+        if (at < 0) return;
+        var card = StorageCard();
+        parent.Children[at] = card;
+        _storage = card;
+    }
 
     private StackPanel StorageCard()
     {

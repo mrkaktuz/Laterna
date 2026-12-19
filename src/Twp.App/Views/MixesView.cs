@@ -83,8 +83,9 @@ internal static class MixUi
     /// </summary>
     public static Control? IndexLine(Twp.Core.Engine.WallpaperEngine engine, string channel)
     {
-        // 0.3.2: until its first pictures are here the channel cannot be used — «Готую перші картинки: N з 50».
-        if (!engine.IsReady(channel) && engine.Status.ChannelProblems.ContainsKey(channel) == false)
+        // 0.3.2: until its first pictures are here — «Готую перші картинки: N з 25» (0.4.7: the channel is in the mixes
+        // from its first one already; this line counts the first 25).
+        if (!engine.FirstPicturesHere(channel) && engine.Status.ChannelProblems.ContainsKey(channel) == false)
         {
             var (here, need) = engine.Readiness(channel);
             var prepLine = new Grid { Name = "PrepLine", ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 4, Margin = new Thickness(0, 2, 0, 0) };
@@ -110,7 +111,7 @@ internal static class MixUi
 
     /// <summary>The key of <see cref="IndexLine"/> (a page rebuilds when it changes).</summary>
     public static string IndexKey(Twp.Core.Engine.WallpaperEngine engine, string channel) =>
-        !engine.IsReady(channel) && !engine.Status.ChannelProblems.ContainsKey(channel) ? $"prep{engine.Readiness(channel).Here}"
+        !engine.FirstPicturesHere(channel) && !engine.Status.ChannelProblems.ContainsKey(channel) ? $"prep{engine.Readiness(channel).Here}"
         : engine.IndexingImages(channel) is { } n ? (engine.DeepRunning ? $"run{n}" : "queued") : "done";
 
     /// <summary>"On home" / "On lock" / "On both screens" (AccentSoft, an icon); null when no screen follows it.</summary>
@@ -228,7 +229,7 @@ public sealed class MixesView : UserControl
     /// <summary>0.3.2: the background download's banner at the top.</summary>
     internal void SetDownloadBanner(Control banner)
     {
-        banner.Margin = new Thickness(0, 0, 0, 12);
+        banner.Margin = banner is StatusLine ? default : new Thickness(0, 0, 0, 12); // a status line keeps its own space
         _body.Children.Insert(0, banner);
     }
 

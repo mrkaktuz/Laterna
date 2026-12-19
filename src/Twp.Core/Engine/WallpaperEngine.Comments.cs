@@ -132,5 +132,10 @@ public sealed partial class WallpaperEngine
     {
         OriginalId = f.DocumentId, OriginalChat = f.Chat, OriginalMessage = f.MessageId,
         MimeType = f.MimeType, FileName = f.FileName, Size = f.Size, Width = f.Width, Height = f.Height, SizeIsExact = f.SizeIsExact,
+        OriginalLikePhoto = SameShape(p, f),
     };
+
+    private static bool SameShape(ChannelImage p, CommentFile f) =>
+        p.Width is > 0 && p.Height is > 0 && f.Width is > 0 && f.Height is > 0
+        && Math.Abs((double)f.Width.Value / f.Height.Value / ((double)p.Width.Value / p.Height.Value) - 1) <= 0.02;
 }

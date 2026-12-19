@@ -164,7 +164,7 @@ public class R032FillTests
         for (var i = 0; i < 100 && f.Engine.KnownImages("big_pics").Count == 0; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
         // Indexed, nothing downloaded yet: not used by a rule over all channels.
         Assert.False(f.Engine.IsReady("big_pics"));
-        Assert.Equal((0, WallpaperEngine.ReadyPictures), f.Engine.Readiness("big_pics"));
+        Assert.Equal((0, WallpaperEngine.FirstPictures), f.Engine.Readiness("big_pics"));      // «Готую перші картинки: 0 з 25»
         var (_, mix) = m.Create("All", new MixRule { AllChannels = true, Take = MixTake.Latest, Count = 10 }, auto: true);
         Assert.Empty(s.PicturesOf(m.Find(mix!.Id)!));
         t.HoldDownloads.SetResult();
@@ -172,6 +172,28 @@ public class R032FillTests
         Assert.True(f.Engine.IsReady("big_pics"));
         Assert.True(f.Engine.IsReady("small_pics"));               // 30 is all it has
         Assert.NotEmpty(s.PicturesOf(m.Find(mix.Id)!));
+        Assert.True(f.Engine.FirstPicturesHere("big_pics"));       // 0.4.7: its first 25 came with the sync
+    }
+
+    [Fact] // 0.4.7: one picture is enough for the mixes; «Готую перші картинки: N з 25» goes on until the 25 are here
+    public async Task AChannelIsInTheMixesWithItsFirstPicture()
+    {
+        var (f, t, s, m) = Phone(t => Channel(t, "big_pics", 300), ["big_pics"]);
+        await using var _f = f;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = 0;
+        t.HoldDownloads = gate;
+        t.HoldOnly = _ => Interlocked.Increment(ref first) > 1;                  // the first comes, the rest wait
+        f.Engine.SetSource(t);
+        for (var i = 0; i < 200 && !f.Engine.IsReady("big_pics"); i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.True(f.Engine.IsReady("big_pics"));                 // one picture here
+        var (here, need) = f.Engine.Readiness("big_pics");
+        Assert.Equal((1, WallpaperEngine.FirstPictures), (here, need));
+        Assert.False(f.Engine.FirstPicturesHere("big_pics"));
+        var (_, mix) = m.Create("All", new MixRule { AllChannels = true, Take = MixTake.Latest, Count = 10 }, auto: true);
+        Assert.NotEmpty(s.PicturesOf(m.Find(mix!.Id)!));           // in the mix already (its pictures fill in as they come)
+        gate.SetResult();
+        await f.Engine.WhenIdleAsync();
     }
 
     [Fact] // The sync brings the first 50 of every channel before anything beyond them
@@ -182,8 +204,8 @@ public class R032FillTests
         await Run(f, t);
         List<string> order;
         lock (t.Downloads) order = [.. t.Downloads];
-        var firstBeyond = order.FindIndex(k => int.Parse(k.Split('/')[1]) <= 120 - WallpaperEngine.ReadyPictures);
-        Assert.True(firstBeyond >= 4 * WallpaperEngine.ReadyPictures, $"the 51st of a channel came {firstBeyond}th");
+        var firstBeyond = order.FindIndex(k => int.Parse(k.Split('/')[1]) <= 120 - WallpaperEngine.FirstPictures);
+        Assert.True(firstBeyond >= 4 * WallpaperEngine.FirstPictures, $"the 51st of a channel came {firstBeyond}th");
         Assert.All(new[] { "a_pics", "b_pics", "c_pics", "d_pics" }, c => Assert.Equal(120, Here(f, c)));
     }
 
@@ -229,7 +251,7 @@ public class R032FillTests
         Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { SyncNetwork = SyncNetwork.WifiOnly }));
         await Run(f, t);
         Assert.True(f.Engine.IsReady("big_pics"));
-        Assert.Equal(WallpaperEngine.ReadyPictures, Here(f, "big_pics"));
+        Assert.Equal(WallpaperEngine.FirstPictures, Here(f, "big_pics"));                 // the sync's first ones, on any network
         Assert.Equal(FillState.WaitingWifi, f.Engine.Fill.State);
     }
 

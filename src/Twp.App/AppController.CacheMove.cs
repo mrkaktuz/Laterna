@@ -67,7 +67,7 @@ public sealed partial class AppController
             File.Move(marker + ".tmp", marker, overwrite: true); // whole or not at all
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn($"Cache move marker not written ({ex.GetType().Name})."); }
-        from.Frozen = true; // no downloads or deletions while copying; the wallpapers keep changing from it
+        await Task.Run(() => from.Frozen = true); // no downloads or deletions while copying (waits for a clearing's end, off the UI)
         Engine.CancelSync(); // a sync running now ends; the next one finishes it (in the new folder)
         AppLog.Info("Cache move started.");
         CacheMoveResult result;
@@ -86,7 +86,11 @@ public sealed partial class AppController
             AppLog.Error("Cache move failed", ex);
             result = CacheMoveResult.Failed;
         }
-        if (result is CacheMoveResult.Stopped or CacheMoveResult.Failed or CacheMoveResult.FailedSpace) from.Frozen = false; // the cache stayed there
+        if (result is CacheMoveResult.Stopped or CacheMoveResult.Failed or CacheMoveResult.FailedSpace)
+        {
+            from.Frozen = false; // the cache stayed there
+            await Task.Run(Engine.ForgetAfterMove);
+        }
         try { File.Delete(marker); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         _cacheMoveStop.Dispose();
         _cacheMoveStop = null;

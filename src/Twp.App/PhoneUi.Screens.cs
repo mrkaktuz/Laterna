@@ -73,7 +73,7 @@ internal sealed partial class PhoneUi
         MixPage?.UpdateFromEngine();
         _pageName = Shell.Top?.Content?.GetType().Name ?? "-";
         Shell.SetChannelsBadge(_app.Engine.Status.ChannelProblems.Values.Any(p => p is Twp.Core.Engine.ChannelProblem.NotFound or Twp.Core.Engine.ChannelProblem.Protected));
-        foreach (var b in _downloadBanners.Values) b.Update();
+        foreach (var s in _statusLines.Values) s.Update();
         foreach (var b in _updateHints.Values) b.Update();
     }
 
@@ -89,23 +89,22 @@ internal sealed partial class PhoneUi
 
     // ---- 0.3.2: the background download's banner on the three tabs ------------------------------------------
 
-    private readonly Dictionary<NavTab, DownloadBanner> _downloadBanners = [];
+    // 0.4.7: the status line on «Шпалери» and «Добірки» too (as on «Канали», without its «Оновити» row).
+    private readonly Dictionary<NavTab, Views.StatusLine> _statusLines = [];
 
-    /// <summary>The banner of a tab's root page (one per tab: a page made again replaces its banner).</summary>
-    private DownloadBanner NewDownloadBanner(NavTab tab)
+    /// <summary>The status lines of the tabs (tests).</summary>
+    internal IReadOnlyDictionary<NavTab, Views.StatusLine> StatusLinesForTests => _statusLines;
+
+    private Views.StatusLine NewStatusLine(NavTab tab)
     {
-        var b = new DownloadBanner(_app.Engine, () => _tour31 is not null);
-        b.InfoRequested += () => ShowConfirm(T.Get("dl.infoT"), T.Get("dl.infoB"), T.Get("dl.infoOk"), T.Get("dl.hide"), danger: false, () =>
-        {
-            DownloadBanner.Hidden = true;
-            foreach (var x in _downloadBanners.Values) x.Update();
-        });
-        _downloadBanners[tab] = b;
-        return b;
+        var line = new Views.StatusLine(new Border { IsVisible = false, Height = 0 },
+            () => _tour31 is not null ? StatusNow.Nothing // not while the tour runs (as the download banner was)
+                : StatusNow.Of(_app.Engine.Activity, _app.Engine.Fill, _app.Host.BackupSending, _app.Engine.Settings.CacheLimitGb),
+            () => _app.Engine.Status.LastSync, () => DateTimeOffset.UtcNow) { Name = $"StatusLine_{tab}" };
+        _statusLines[tab] = line;
+        return line;
     }
 
-    /// <summary>The banners (tests).</summary>
-    internal IReadOnlyDictionary<NavTab, DownloadBanner> DownloadBannersForTests => _downloadBanners;
 
     /// <summary>A tapped notification: "wallpapers", "update", "channels" or "channel:&lt;name&gt;" (not during the tour).</summary>
     internal void OpenFromNotification(string open)
@@ -289,7 +288,7 @@ internal sealed partial class PhoneUi
         var view = new ScreensView(_app, ScreensOrThrow, MixesOrThrow);
         _screensView?.OnClosed();
         _screensView = view;
-        view.SetDownloadBanner(NewDownloadBanner(NavTab.Wallpapers));
+        view.SetDownloadBanner(NewStatusLine(NavTab.Wallpapers));
         view.ChangeRequested += ShowChangeSheet;
         view.PreviewRequested += ShowScreenPreview;
         view.AddMixRequested += () => { Shell.SwitchTab(NavTab.Mixes); ShowNewMix(null); };

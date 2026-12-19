@@ -54,6 +54,13 @@ public sealed record ChannelImage(
 
     public bool HasOriginal => OriginalId != 0;
 
+    /// <summary>
+    /// 0.4.7: the original has the post photo's shape (found by proportion) — the photo's thumbnail and blurred preview
+    /// show it. False (another shape — a square preview of a phone wallpaper — or an index of 0.4.4–0.4.6 that did not
+    /// tell): they come from the original's file, never from the post's photo.
+    /// </summary>
+    public bool OriginalLikePhoto { get; init; }
+
     public ImageTarget Target => ImageClassifier.IsWallpaper(Width, Height, SizeIsExact) ? ImageClassifier.Classify(Width, Height, Caption) : ImageTarget.NotWallpaper;
 
     /// <summary>

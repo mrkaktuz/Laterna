@@ -337,7 +337,9 @@ public sealed partial class WallpaperEngine
         finally
         {
             if (pages > 0) SaveIndexQuietly();
-            lock (_gate) { _deepRunning = false; _deepActivity = EngineActivity.None; }
+            bool again;
+            lock (_gate) { _deepRunning = false; _deepActivity = EngineActivity.None; again = _deepAgain; _deepAgain = false; }
+            if (again && !ct.IsCancellationRequested && AutoSyncAllowed()) StartDeep(afterSync: false); // 0.4.7: after a clearing
             Raise();
         }
     }

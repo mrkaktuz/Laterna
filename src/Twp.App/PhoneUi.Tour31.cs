@@ -436,7 +436,7 @@ internal sealed partial class PhoneUi
                 if (_app.Engine.Settings.AllChannels.Contains(TwpSettings.TourChannel, StringComparer.OrdinalIgnoreCase))
                 {
                     // 0.3.2: the step goes on once the channel's first pictures are here.
-                    if (!_app.Engine.IsReady(TwpSettings.TourChannel) && External() is null)
+                    if (!_app.Engine.FirstPicturesHere(TwpSettings.TourChannel) && External() is null)
                     {
                         var (n, need) = _app.Engine.Readiness(TwpSettings.TourChannel);
                         return new Scene("1wait", CardKind.Float, $"Channel_{TwpSettings.TourChannel}", title, T.Get("tr.s1Wait", ("n", n), ("total", need)), Body: WaitBar(n, need));
@@ -964,7 +964,7 @@ internal sealed partial class PhoneUi
         {
             // 0.3.2: «N з 50» and a thin bar under the name while it comes; done — a check; a problem — the alert.
             var problem = problems.ContainsKey(c);
-            var done = !problem && _app.Engine.IsReady(c);
+            var done = !problem && _app.Engine.FirstPicturesHere(c);
             var (here, need) = _app.Engine.Readiness(c);
             if (!problem) { allHere += Math.Min(here, need); allNeed += need; }
             if (done || problem) readyCount++;
@@ -992,7 +992,7 @@ internal sealed partial class PhoneUi
         box[!Border.BackgroundProperty] = box.GetResourceObservable("Surface").ToBinding();
         box[!Border.BorderBrushProperty] = box.GetResourceObservable("Border").ToBinding();
         // 0.3.2: low storage — a warning over the list (the downloads go on as far as they can).
-        var needBytes = (long)Twp.Core.Engine.WallpaperEngine.ReadyPictures * Math.Max(1, channels.Count) * FirstPictureBytes;
+        var needBytes = (long)Twp.Core.Engine.WallpaperEngine.FirstPictures * Math.Max(1, channels.Count) * FirstPictureBytes;
         if (_app.Engine.FreeBytes() is { } free && free - Twp.Core.Engine.WallpaperEngine.FreeSpaceReserve < needBytes)
         {
             var warnText = new TextBlock { Name = "FirstSpace", Text = T.Get("fl.space", ("free", SizeText(free)), ("need", SizeText(needBytes))), FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.Wrap };

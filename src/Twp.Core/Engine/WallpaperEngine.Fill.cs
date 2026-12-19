@@ -39,12 +39,14 @@ public sealed partial class WallpaperEngine
     /// <summary>The newest pictures a channel keeps (index and cache).</summary>
     public const int ChannelPictures = 500;
     /// <summary>A channel can be used once this many of its newest pictures are here (or all it has, if fewer).</summary>
-    public const int ReadyPictures = 25; // 0.3.3: was 50
+    public const int ReadyPictures = 1; // 0.4.7: a channel counts in the mixes with its first picture (0.3.3: 25, before: 50)
     /// <summary>
     /// 0.3.3: the newest pictures a channel's first ones are taken from — the smaller first (a channel of 50 MB originals
     /// held the first load for many minutes); the large ones come in the background.
     /// </summary>
-    public const int ReadyWindow = ReadyPictures * 2;
+    public const int ReadyWindow = FirstPictures * 2;
+    /// <summary>0.4.7: the first pictures of every channel a sync brings (any network while a channel has none); the rest come in the background.</summary>
+    public const int FirstPictures = 25;
     /// <summary>Files downloaded between two rounds of the deep index.</summary>
     public const int FillBatch = 10;
     /// <summary>The free space the downloads leave on the phone.</summary>
@@ -54,6 +56,7 @@ public sealed partial class WallpaperEngine
     internal Func<long?>? FreeSpace { get; set; }
 
     private readonly HashSet<string> _readyChannels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _firstHere = new(StringComparer.OrdinalIgnoreCase); // 0.4.7: all its first pictures came
     private FillState? _fillProblem;
     /// <summary>
     /// pictures that cannot be downloaded (the post is gone, the file too large) — not asked for again in
@@ -106,16 +109,28 @@ public sealed partial class WallpaperEngine
         return true;
     }
 
-    /// <summary>How many of the channel's first pictures are here (for «Готую: N з 50»), and how many it waits for.</summary>
+    /// <summary>
+    /// How many of the channel's first pictures are here (for «Готую перші картинки: N з 25»), and how many of them come
+    /// first (<see cref="FirstPictures"/>; all it has when fewer). 0.4.7: the channel is in the mixes from its first
+    /// picture already (<see cref="IsReady"/>) — this counts its first ones until they are all here.
+    /// </summary>
     public (int Here, int Need) Readiness(string channel)
     {
-        if (IsReady(channel)) return (ReadyPictures, ReadyPictures);
+        if (Wanted is null) return (FirstPictures, FirstPictures);
+        lock (_gate) if (_firstHere.Contains(channel)) return (FirstPictures, FirstPictures);
         var idx = _index.Existing(channel);
-        if (idx is null) return (0, ReadyPictures);
+        if (idx is null) return (0, FirstPictures);
         var newest = ImagesOf(channel).Where(i => i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ReadyWindow).ToList();
-        var need = newest.Count >= ReadyPictures || !DeepDone(idx) ? ReadyPictures : newest.Count;
-        return (Math.Min(need, newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i))), need);
+        var need = newest.Count >= FirstPictures || !DeepDone(idx) ? FirstPictures : newest.Count;
+        var here = Math.Min(need, newest.Count(i => i.IsTooLarge || IsUnfetchable(i) || _cache.Has(i)));
+        bool full;
+        lock (_gate) full = _fillProblem == FillState.CacheFull;
+        if (here >= need || full && here > 0) { lock (_gate) _firstHere.Add(channel); return (need, need); }
+        return (here, need);
     }
+
+    /// <summary>0.4.7: the channel's first pictures (<see cref="FirstPictures"/>) are all here — «Готую перші картинки» ends.</summary>
+    public bool FirstPicturesHere(string channel) => Readiness(channel) is var (here, need) && here >= need;
 
     /// <summary>The channels of the list that can be used now.</summary>
     public IReadOnlyList<string> ReadyChannels(IEnumerable<string> channels) => [.. channels.Where(IsReady)];
@@ -172,7 +187,7 @@ public sealed partial class WallpaperEngine
         var seen = first.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         var result = first;
         // 0.3.3: a channel's first pictures — the smaller half of its newest ReadyWindow (the large ones after).
-        var firsts = lists.Select(l => l.Take(ReadyWindow).OrderBy(i => i.Size).Take(ReadyPictures).ToList()).ToList();
+        var firsts = lists.Select(l => l.Take(ReadyWindow).OrderBy(i => i.Size).Take(FirstPictures).ToList()).ToList();
         foreach (var i in ImageSelector.Interleaved([.. firsts.SelectMany(l => l)]))
             if (seen.Add(i.Key)) result.Add(i);
         if (withRest)

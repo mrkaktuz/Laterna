@@ -29,7 +29,7 @@ internal sealed partial class PhoneUi
     {
         var view = new MixesView(_app, ScreensOrThrow, MixesOrThrow);
         _mixesView = view;
-        view.SetDownloadBanner(NewDownloadBanner(NavTab.Mixes));
+        view.SetDownloadBanner(NewStatusLine(NavTab.Mixes)); // 0.4.7: the status line, as on «Канали»
         view.SetDownloadBanner(NewUpdateHint(NavTab.Mixes));
         view.MixRequested += ShowMix;
         view.AddRequested += ShowNewMixChoice; // 0.4.6: «Створити нову» / «Імпортувати»

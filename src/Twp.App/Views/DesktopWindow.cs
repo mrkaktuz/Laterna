@@ -97,6 +97,7 @@ internal sealed class DesktopWindow : Window
     {
         _hiddenAs = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
         Hide();
+        Twp.Core.AppLog.Info($"Window hidden to the tray ({_hiddenAs}).");
     }
 
     /// <summary>Brings the window up (from the tray, a notification of the app, a link, a second start) as it was hidden.</summary>
@@ -104,8 +105,10 @@ internal sealed class DesktopWindow : Window
     {
         if (!IsVisible)
         {
-            Show();
+            // The state first, then shown (0.4.6 showed it a moment in the other size).
             if (_hiddenAs is { } was) { _hiddenAs = null; _maximizeOnOpen = false; WindowState = was; }
+            Show();
+            Twp.Core.AppLog.Info($"Window shown ({WindowState}).");
         }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();

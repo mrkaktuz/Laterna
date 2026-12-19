@@ -284,14 +284,7 @@
   <data name="ctx_view" xml:space="preserve"><value>View</value></data>
   <data name="dl_cacheFull" xml:space="preserve"><value>Cache is full ({limit} GB) — downloads stopped</value></data>
   <data name="dl_flood" xml:space="preserve"><value>Telegram asks to wait — I’ll carry on at {time}</value></data>
-  <data name="dl_hide" xml:space="preserve"><value>Hide</value></data>
-  <data name="dl_infoB" xml:space="preserve"><value>Laterna downloads up to the 500 newest pictures of each of your channels ahead of time and keeps them fitted to your screen — so viewing and mixes are quick, without blurry thumbnails. A channel can be used in mixes from its first 25 pictures; the rest come in the background. Downloads use unmetered Wi-Fi only (unless “Any network” is chosen in the settings) and stop when the cache reaches its limit or the phone has less than 1 GB free. “Hide” only removes the banner — the download goes on.</value></data>
-  <data name="dl_infoOk" xml:space="preserve"><value>Got it</value></data>
-  <data name="dl_infoT" xml:space="preserve"><value>What is downloading</value></data>
-  <data name="dl_name" xml:space="preserve"><value>Downloading pictures: {n} of {total}</value></data>
-  <data name="dl_prog" xml:space="preserve"><value>{n} of {total} · @{channel}</value></data>
   <data name="dl_space" xml:space="preserve"><value>Not enough storage — downloads stopped</value></data>
-  <data name="dl_title" xml:space="preserve"><value>Downloading pictures</value></data>
   <data name="dl_wifi" xml:space="preserve"><value>Waiting for Wi-Fi</value></data>
   <data name="every_1" xml:space="preserve"><value>every minute</value></data>
   <data name="every_1440" xml:space="preserve"><value>daily</value></data>
@@ -649,7 +642,7 @@
   <data name="new_takeWordHelp" xml:space="preserve"><value>Pictures with your words in the caption</value></data>
   <data name="new_title" xml:space="preserve"><value>New mix</value></data>
   <data name="now_backup" xml:space="preserve"><value>Backing up to Saved Messages…</value></data>
-  <data name="now_dl" xml:space="preserve"><value>Downloading {n} of {total} · @{channel}</value></data>
+  <data name="now_dlAll" xml:space="preserve"><value>Downloading pictures: {n} of {total}</value></data>
   <data name="now_dlPaused" xml:space="preserve"><value>Downloaded {n} of {total}</value></data>
   <data name="now_done" xml:space="preserve"><value>Done</value></data>
   <data name="now_look" xml:space="preserve"><value>Checking photos in @{channel}…</value></data>
@@ -1025,6 +1018,7 @@
   <data name="sh_qrHelpWin" xml:space="preserve"><value>Scan it with Laterna on your phone: “Mixes” → “New mix” → “Import”.</value></data>
   <data name="sh_qrName" xml:space="preserve"><value>QR for the “{name}” mix. Tap to open full screen</value></data>
   <data name="sh_rule" xml:space="preserve"><value>I share the rule: they get a mix with the same channels and settings, and it keeps updating itself.</value></data>
+  <data name="sh_ruleTooLong" xml:space="preserve"><value>This mix’s rule is too long to share: too many words. Remove some words and try again.</value></data>
   <data name="sh_send" xml:space="preserve"><value>Send</value></data>
   <data name="sh_sendText" xml:space="preserve"><value>The “{name}” mix for Laterna:&#10;{link}&#10;Copy this message, then in Laterna: “Mixes” → “New mix” → “Import” → “Paste”.</value></data>
   <data name="sh_snapshot" xml:space="preserve"><value>I share a snapshot: they get the pictures in the mix right now, without the rule — new ones won’t be added.</value></data>

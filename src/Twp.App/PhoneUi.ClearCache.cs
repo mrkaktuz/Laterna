@@ -67,5 +67,6 @@ internal sealed partial class PhoneUi
         if (result.Freed < 0) { Shell.ShowToast(T.Get("gs.clearFail")); ShowSettings(); return; }
         Shell.ShowToast(T.Get(result.Left > 0 ? "gs.clearedPart" : "gs.cleared", ("size", SizeText(result.Freed))));
         ShowSettings();
+        _settingsView?.CacheChanged(); // 0.4.7: the sizes on the open page measured again now
     }
 }

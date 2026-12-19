@@ -34,7 +34,29 @@ public static class MixLink
     public const int MaxChars = 8192;
     private const int MaxData = 64 * 1024;
 
-    public static string Encode(MixShare share) => Encode(share, pack: true);
+    /// <summary>
+    /// The link. A mix with a rule past what a reader takes (<see cref="MaxChars"/>) drops its pictures added by hand
+    /// (half at a time) — never anything of the rule; still too long — the link is longer than <see cref="MaxChars"/>
+    /// (<see cref="Fits"/> false): the caller refuses to share it and says why.
+    /// </summary>
+    public static string Encode(MixShare share)
+    {
+        var link = Encode(share, pack: true);
+        while (link.Length > MaxChars && share.Rule is not null && share.Pictures.Count > 0)
+        {
+            share = share with { Pictures = [.. share.Pictures.Take(share.Pictures.Count / 2)] };
+            link = Encode(share, pack: true);
+        }
+        return link;
+    }
+
+    /// <summary>0.4.7: the link is one a reader takes (a rule with too many words is not).</summary>
+    public static bool Fits(string link) => link.Length <= MaxChars;
+
+    /// <summary>0.4.7: every list of the rule's words fits a link whole (longer ones would be cut on the way).</summary>
+    public static bool RuleFits(MixRule? rule) =>
+        rule is null || Backup.CleanName(rule.Keywords ?? "", int.MaxValue).Length <= MaxKeywordChars
+        && (rule.PerChannel ?? []).Values.All(v => v.Keywords is null || Backup.CleanName(v.Keywords, int.MaxValue).Length <= MaxKeywordChars);
 
     /// <summary>Tests: <paramref name="pack"/> false — never deflated (a fuzz reaches the fields themselves).</summary>
     internal static string Encode(MixShare share, bool pack)

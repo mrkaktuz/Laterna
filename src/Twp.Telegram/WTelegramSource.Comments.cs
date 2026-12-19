@@ -48,27 +48,58 @@ public sealed partial class WTelegramSource
         return found;
     }
 
-    /// <summary>The original's document from the discussion group's message (checked to be the same file).</summary>
-    private async Task<Document> GetOriginalDocumentAsync(ChannelImage image, CancellationToken ct)
+    /// <summary>
+    /// The original's document from the discussion group's message (checked to be the same file). 0.4.7: remembered as the
+    /// posts' documents are, and asked with the other tiles of the moment — one request for the group's messages.
+    /// </summary>
+    private async Task<Document> GetOriginalDocumentAsync(ChannelImage image, CancellationToken ct, bool refresh = false)
     {
         // A channel that turned «restrict saving» on meanwhile gives nothing more (as its own posts).
         var owner = await GetChannelAsync(image.Channel, ct);
         if (TlMapping.IsProtected(owner)) throw new ContentProtectedException(image.Channel);
+        lock (_gate)
+            if (!refresh && _documents.TryGetValue(image.OriginalId, out var cached) && Environment.TickCount64 - cached.At < (long)DocumentTtl.TotalMilliseconds) return cached.Doc;
+        var key = $"{image.Channel}|{image.OriginalChat.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        var m = await _originalBatch.GetAsync(key, image.OriginalMessage, RequestPace.KindHere(RequestKind.Document), ct);
+        if (m is { media: MessageMediaDocument { document: Document doc } } && doc.id == image.OriginalId) return doc;
+        throw new ImageGoneException(image);
+    }
+
+    /// <summary>
+    /// 0.4.7: the messages of a discussion group that hold originals (its channel and the group in the batch's key), in one
+    /// request; protected ones give none; a group that restricts saving now — nothing.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, Message>> FetchOriginalsAsync(string key, IReadOnlyList<int> ids, RequestKind? kind, CancellationToken ct)
+    {
+        var at = key.LastIndexOf('|');
+        var channelName = key[..at];
+        var groupId = long.Parse(key[(at + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+        var owner = await GetChannelAsync(channelName, ct);
+        if (TlMapping.IsProtected(owner)) throw new ContentProtectedException(channelName);
         InputChannel? group;
-        lock (_discussions) group = _discussions.TryGetValue(image.OriginalChat, out var known) ? known : null;
+        lock (_discussions) group = _discussions.TryGetValue(groupId, out var known) ? known : null;
         if (group is null)
         {
             var full = await Rpc(() => _client.Channels_GetFullChannel(owner), ct);
             foreach (var chat in full.chats.Values.OfType<Channel>()) lock (_discussions) _discussions[chat.id] = chat;
-            lock (_discussions) group = _discussions.TryGetValue(image.OriginalChat, out var again) ? again : null;
-            if (group is null) throw new ImageGoneException(image);
+            lock (_discussions) group = _discussions.TryGetValue(groupId, out var again) ? again : null;
+            if (group is null) return new Dictionary<int, Message>();
         }
-        var res = await Rpc(() => _client.Channels_GetMessages(group, [new InputMessageID { id = image.OriginalMessage }]), ct);
-        var groupChat = res switch { Messages_ChannelMessages cm => cm.chats, Messages_Messages mm => mm.chats, _ => null };
-        if (groupChat?.Values.OfType<Channel>().FirstOrDefault(c => c.id == image.OriginalChat) is { } now && TlMapping.IsProtected(now))
-            throw new ContentProtectedException(image.Channel); // the group restricts saving now
-        if (res.Messages.OfType<Message>().FirstOrDefault() is { media: MessageMediaDocument { document: Document doc } } m
-            && !m.flags.HasFlag(Message.Flags.noforwards) && doc.id == image.OriginalId) return doc;
-        throw new ImageGoneException(image);
+        var res = await Rpc(() => _client.Channels_GetMessages(group, [.. ids.Select(id => (InputMessage)new InputMessageID { id = id })]), ct, kind: kind, counted: kind is null);
+        var chats = res switch { Messages_ChannelMessages cm => cm.chats, Messages_Messages mm => mm.chats, _ => null };
+        if (chats?.Values.OfType<Channel>().FirstOrDefault(c => c.id == groupId) is { } now && TlMapping.IsProtected(now))
+            throw new ContentProtectedException(channelName); // the group restricts saving now
+        var found = new Dictionary<int, Message>();
+        foreach (var m in res.Messages.OfType<Message>())
+        {
+            if (m.flags.HasFlag(Message.Flags.noforwards) || m.media is not MessageMediaDocument { document: Document doc }) continue;
+            found[m.id] = m;
+            lock (_gate)
+            {
+                if (_documents.Count >= MaxCachedDocuments) _documents.Clear();
+                _documents[doc.id] = (doc, Environment.TickCount64);
+            }
+        }
+        return found;
     }
 }

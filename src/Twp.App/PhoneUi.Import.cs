@@ -212,7 +212,7 @@ internal sealed partial class PhoneUi
                 rule.Channels = [.. rule.Channels.Where(c => !plan.OverLimit.Any(o => string.Equals(o.Channel, c, StringComparison.OrdinalIgnoreCase)))];
             var (error, mix) = mixes.Create(name, rule, auto: rule is not null, plan.Pictures, plan.Fit);
             if (error != MixError.None || mix is null) { Shell.ShowToast(T.Get("imp.fail")); add.IsEnabled = true; return; }
-            AppLog.Info($"A shared mix added: {plan.Pictures.Count} pictures, {plan.ChannelsToAdd.Count} channels added, {plan.Skipped.Count} skipped.");
+            AppLog.Info($"A shared mix added: {(rule is null ? "" : $"a rule of {rule.Channels.Count} channels, ")}{plan.Pictures.Count} pictures, {plan.ChannelsToAdd.Count} channels added, {plan.Skipped.Count} skipped.");
             Shell.Close(page);
             Shell.ShowToast(T.Get("imp.added", ("name", name)));
             ShowMix(mix.Id);

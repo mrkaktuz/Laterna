@@ -186,8 +186,15 @@ public sealed class ImageIndex
                 var next = i with { Channel = c.Channel, Caption = Short(i.Caption) };
                 // 0.4.4: a post read again keeps the original found in its comments.
                 if (!next.HasOriginal && byId.TryGetValue((i.MessageId, i.DocumentId), out var had) && had.HasOriginal)
+                {
+                    // 0.4.7: the post read again is the photo itself — whether the original has its shape is known again
+                    // from it (an index of 0.4.4–0.4.6 did not keep it).
+                    var like = had.OriginalLikePhoto || i.Width is > 0 && i.Height is > 0 && had.Width is > 0 && had.Height is > 0
+                        && Math.Abs((double)had.Width.Value / had.Height.Value / ((double)i.Width.Value / i.Height.Value) - 1) <= 0.02;
                     next = next with { OriginalId = had.OriginalId, OriginalChat = had.OriginalChat, OriginalMessage = had.OriginalMessage,
-                        MimeType = had.MimeType, FileName = had.FileName, Size = had.Size, Width = had.Width, Height = had.Height, SizeIsExact = had.SizeIsExact };
+                        MimeType = had.MimeType, FileName = had.FileName, Size = had.Size, Width = had.Width, Height = had.Height, SizeIsExact = had.SizeIsExact,
+                        OriginalLikePhoto = like };
+                }
                 byId[(i.MessageId, i.DocumentId)] = next;
             }
             c.Images = AlbumCaptions.Spread(byId.Values).OrderByDescending(i => i.MessageId).ToList();

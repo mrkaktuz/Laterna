@@ -101,6 +101,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     {
         _wallpaper = wallpaper;
         _clock = clock ?? SystemClock.Instance;
+        _paths = paths;
         _settingsStore = new SettingsStore(paths.SettingsFile);
         _blacklist = Blacklist.Load(paths.HiddenFile);
         _colors = new ColorStore(paths.ColorsFile);
@@ -133,6 +134,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         }
         _state.History = [.. history];
         _history = history;
+        LoadForgetLater(); // 0.4.7: a move's channels to forget (done by the first tick, TickAsync)
         _state.HistoryCursor = Math.Clamp(_state.HistoryCursor, -1, history.Count - 1);
         // A pause or backoff from the previous process (a phone's process ends between jobs); a time too far ahead
         // (clock moved, edited file) is dropped.
@@ -330,6 +332,10 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     public async Task TickAsync()
     {
         await ChangeAsync(onlyIfDue: true, "schedule");
+        // 0.4.7: channels removed «everywhere» during a cache move that did not end in this process (Laterna closed).
+        bool later;
+        lock (_gate) later = _forgetAfterMove.Count > 0 && !_cache.Frozen;
+        if (later) ForgetAfterMove();
 
         var now = _clock.UtcNow;
         if (IsSyncDue(now)) { if (AutoSyncAllowed()) _ = StartSync(force: false); }
@@ -440,9 +446,11 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
     public void UseCacheFolder(string dir, bool external)
     {
         var old = _cache;
-        _cache = new ImageCache(dir, external);
+        lock (_gate) _cache = new ImageCache(dir, external); // under the gate: a channel forgotten meanwhile sees the new one
         old.Frozen = true;
         AppLog.Info($"Cache folder switched ({(external ? "chosen" : "default")}).");
+        ForgetAfterMove(); // 0.4.7: channels removed «everywhere» while it moved — their files go from the new folder now
+
         RebuildRotation();
         FillChanged();
         Raise();
@@ -875,6 +883,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (sourceChanged) { _protected = _notFound = _nothingFound = false; _channelProblems.Clear(); }
             // 0.3.2: a channel removed is not "ready" any more (added again later, it waits for its pictures again).
             _readyChannels.RemoveWhere(c => !valid.Settings.AllChannels.Contains(c, StringComparer.OrdinalIgnoreCase));
+            _firstHere.RemoveWhere(c => !valid.Settings.AllChannels.Contains(c, StringComparer.OrdinalIgnoreCase));
             _fillAllHere = false;
         }
         RebuildRotation();
@@ -1019,6 +1028,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                     if (!force && _channelProblems.TryGetValue(name, out var p) && _clock.UtcNow < p.RetryAt) { problems++; continue; }
                 // A light run: only a channel whose rule wants older posts than its index has is asked.
                 if (light && _index.For(name) is var known && (known.NewestScannedId == 0 ? false : known.ReachedStart || known.OldestScannedId <= 1 || !NeedsOlder(valid, known))) continue;
+                lock (_gate) _syncAsking = name;                                 // the status line's channel now
                 SetProgress(name, new ChannelSync(SyncStep.Checking));
                 try
                 {
@@ -1047,6 +1057,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                     AppLog.Error($"Channel @{name} failed (next try in {delay.TotalMinutes:0} min)", ex);
                 }
             }
+            lock (_gate) _syncAsking = null;                                   // the channels asked; the downloads now
             lock (_gate)
             {
                 // The flags mean "no channel works": then the sync as a whole backs off too.
@@ -1127,6 +1138,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             lock (_gate)
             {
                 _syncing = false;
+                _syncAsking = null;
                 _downloading = null;
                 foreach (var c in _progress.Keys.ToList()) _progress[c] = Finished(_progress[c]); // The rows go back to their summary
                 restart = _restartSync && !_disposed;
@@ -1162,7 +1174,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (known.ChannelId != 0 || known.NewestScannedId != 0)
                 AppLog.Warn($"@{channel.Username} now belongs to another channel (or the index has no id); its index is reset.");
             _index.Reset(channel.Username, channel.Id);
-            lock (_gate) _readyChannels.Remove(channel.Username);
+            lock (_gate) { _readyChannels.Remove(channel.Username); _firstHere.Remove(channel.Username); }
             fromStart = true;
         }
         await ScanAsync(source, channel, valid, ct);

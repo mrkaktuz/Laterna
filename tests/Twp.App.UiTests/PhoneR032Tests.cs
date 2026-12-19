@@ -9,10 +9,10 @@ using static Twp.App.UiTests.PhoneScreensTests;
 
 namespace Twp.App.UiTests;
 
-/// <summary>0.3.2: the background download's banner, «Готую першу картинку…», the UI watchdog.</summary>
+/// <summary>0.3.2: the background download's banner (0.4.7: the status line), «Готую першу картинку…», the UI watchdog.</summary>
 public class PhoneR032Tests
 {
-    [Fact] // mobile data with "Wi-Fi only" — the first 50 came, the banner says it waits for Wi-Fi; × hides it on every tab
+    [Fact] // mobile data with "Wi-Fi only" — the first ones came, the status line on every tab says it waits for Wi-Fi
     public void TheBannerShowsWhatTheBackgroundDownloadWaitsFor() => OnPhone(dir =>
     {
         GalleryTelegram.MakeImage();
@@ -28,18 +28,18 @@ public class PhoneR032Tests
         Assert.True(app.Engine.IsReady("vizualhub"));
         ui.Update();
         Settle();
-        var banner = ui.DownloadBannersForTests[NavTab.Wallpapers];
-        Assert.True(banner.IsEffectivelyVisible);
-        Assert.Equal(T.Get("dl.wifi"), Find<TextBlock>(banner, "DownloadLine").Text);
-        Click(Find<Button>(banner, "DownloadHide"));
-        Assert.False(banner.IsVisible);
-        Click(Find<Button>(ui.Shell, "NavMixes"));
+        // 0.4.7: the status line on every tab says the same wait (no ×: it shows while the wait lasts).
         ui.Update();
         Settle();
-        Assert.False(ui.DownloadBannersForTests[NavTab.Mixes].IsVisible);    // hidden on every tab
-        // 0.4.6: «Канали» has the status line instead (no ×): it says the same wait.
-        Assert.False(ui.DownloadBannersForTests.ContainsKey(NavTab.Channels));
-        DownloadBanner.Hidden = false;
+        var line = ui.StatusLinesForTests[NavTab.Wallpapers];
+        Wait.Until(() => { ui.Update(); Settle(); return Find<TextBlock>(line, "StatusText").Text == T.Get("dl.wifi"); }, 10); // a work's text holds a second
+        Assert.True(line.IsEffectivelyVisible);
+        Assert.Equal(T.Get("dl.wifi"), Find<TextBlock>(line, "StatusText").Text);
+        Assert.DoesNotContain(line.GetVisualDescendants().OfType<Button>(), b => b.Name == "DownloadHide");
+        Click(Find<Button>(ui.Shell, "NavMixes"));
+        Wait.Until(() => { ui.Update(); Settle(); return Find<TextBlock>(ui.StatusLinesForTests[NavTab.Mixes], "StatusText").Text == T.Get("dl.wifi"); }, 10);
+        Click(Find<Button>(ui.Shell, "NavChannels"));
+        Wait.Until(() => { ui.Update(); Settle(); return Find<TextBlock>(ui.ChannelsTab!.StatusLineForTests, "StatusText").Text == T.Get("dl.wifi"); }, 10); // the same on all three
         Stop(app, win);
     });
 
