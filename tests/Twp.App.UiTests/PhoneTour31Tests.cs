@@ -452,4 +452,44 @@ public class PhoneTour31Tests : IDisposable
             }
         }
     }
+
+    [Fact] // 0.4.8: a new install's tour skipped, copies in «Збережене» — they are offered first (their list); «Не зараз» — the channels
+    public void ANewInstallOffersItsBackupsAfterTheTour() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = NewInstall(dir);
+        tg.Saved.Add((new Twp.Core.Backups.SavedFile(77, DateTimeOffset.UtcNow.AddDays(-1), "#laterna_backup\nДе: Test Phone 7", "laterna-backup-1.ltrn", 100, 7077), [1]));
+        Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourSecond"), 40);
+        Click(TourButton(ui, "TourSecond"));
+        Click(TourButton(ui, "TourMain"));                                  // «Розберуся без туру»
+        Click(TourButton(ui, "TourMain"));                                  // «Гаразд»
+        Tick(ui, () => ui.Tour31Step is null);
+        Tick(ui, () => ui.Shell.ModalOpen);
+        Assert.True(ui.BackupsOfferedForTests);
+        Assert.Contains(ui.Shell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("bk.foundT"));
+        Assert.Contains(ui.Shell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Test Phone 7", StringComparison.Ordinal) == true);
+        Click(Find<Button>(ui.Shell, "QuestionOk"));                         // «Переглянути копії»
+        Tick(ui, () => ui.BackupsListForTests is { Children.Count: > 0 });
+        Assert.Contains(ui.BackupsListForTests!.Children.OfType<Button>(), b => b.Name == "Backup_77");
+        Assert.DoesNotContain(ui.Shell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("sug.title")); // not offered over it
+        Stop(app, win);
+    });
+
+    [Fact] // 0.4.8: «Не зараз» on the copies — the suggested channels come as before
+    public void NotNowOnTheBackupsLeadsToTheChannels() => OnPhone(dir =>
+    {
+        var (app, ui, win, tg) = NewInstall(dir);
+        tg.Saved.Add((new Twp.Core.Backups.SavedFile(78, DateTimeOffset.UtcNow, "#laterna_backup\nДе: Windows", "laterna-backup-2.ltrn", 100, 7078), [1]));
+        Tick(ui, () => ui.Shell.TourLayer.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "TourSecond"), 40);
+        Click(TourButton(ui, "TourSecond"));
+        Click(TourButton(ui, "TourMain"));
+        Click(TourButton(ui, "TourMain"));
+        Tick(ui, () => ui.Tour31Step is null);
+        Tick(ui, () => ui.BackupsOfferedForTests && ui.Shell.ModalOpen);
+        Click(Find<Button>(ui.Shell, "QuestionCancel"));                     // «Не зараз»
+        Tick(ui, () => ui.Shell.ModalOpen);
+        Assert.Contains(ui.Shell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == T.Get("sug.title"));
+        Click(Find<Button>(ui.Shell, "QuestionOk"));
+        Assert.All(TwpSettings.SuggestedChannels, c => Assert.Contains(c, app.Engine.Settings.AllChannels));
+        Stop(app, win);
+    });
 }

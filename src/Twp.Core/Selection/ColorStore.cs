@@ -9,7 +9,7 @@ namespace Twp.Core;
 /// </summary>
 public sealed class ColorStore
 {
-    public const long MaxBytes = 8 * 1024 * 1024;
+    public const long MaxBytes = 32 * 1024 * 1024; // 0.4.8: 10 channels × 3000 labels take ≈ 10 MB (was 8 MiB for 500 a channel)
 
     /// <summary>Labels of another version of the classifier are decided again (kept with each label as "v").</summary>
     public const int Algorithm = 1;

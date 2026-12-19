@@ -90,6 +90,13 @@ public interface ITelegramSource : IAsyncDisposable
     Task<IReadOnlyList<CommentFile>> GetCommentFilesAsync(ChannelRef channel, int messageId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<CommentFile>>([]);
 
+    /// <summary>
+    /// 0.4.8: the documents of the files about to be downloaded, asked for ahead — one request per channel (and per
+    /// discussion group for originals in the comments) instead of one per file, so a download then takes only its own turn
+    /// of the account's pace. Best effort: what fails here is asked again by its download.
+    /// </summary>
+    Task PrepareAsync(IReadOnlyList<ChannelImage> images, CancellationToken ct = default) => Task.CompletedTask;
+
     /// <summary>Terminates the session on Telegram's side.</summary>
     Task LogOutAsync(CancellationToken ct = default);
 

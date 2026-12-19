@@ -36,8 +36,17 @@ public sealed record FillStatus(FillState State, string? Channel, int Done, int 
 /// </summary>
 public sealed partial class WallpaperEngine
 {
-    /// <summary>The newest pictures a channel keeps (index and cache).</summary>
-    public const int ChannelPictures = 500;
+    /// <summary>
+    /// The newest pictures a channel keeps in its index (0.4.8: 3000; 0.3.2–0.4.7: 500, all of them downloaded ahead).
+    /// Older ones are read from the network when the gallery scrolls to them.
+    /// </summary>
+    public const int ChannelPictures = 3000;
+    /// <summary>
+    /// 0.4.8: the pictures of a channel downloaded ahead — what the screens' mixes want of it first, then its newest, up
+    /// to this many together. The person's own choices (picked or added by hand, a screen's one picture, the one on
+    /// screen) are beyond it; files already here beyond it stay until the cache needs their room.
+    /// </summary>
+    public const int AheadPictures = 100;
     /// <summary>A channel can be used once this many of its newest pictures are here (or all it has, if fewer).</summary>
     public const int ReadyPictures = 1; // 0.4.7: a channel counts in the mixes with its first picture (0.3.3: 25, before: 50)
     /// <summary>
@@ -49,6 +58,15 @@ public sealed partial class WallpaperEngine
     public const int FirstPictures = 25;
     /// <summary>Files downloaded between two rounds of the deep index.</summary>
     public const int FillBatch = 10;
+    /// <summary>
+    /// 0.4.8: the files whose documents are asked for ahead at once (<see cref="ITelegramSource.PrepareAsync"/>) — one
+    /// request per channel for up to this many, then each download takes one turn of the pace (0.4.7: two — its document
+    /// and its start, ≈ 15 pictures a minute in the background's 30).
+    /// </summary>
+    internal const int PrepareWindow = 100;
+    /// <summary>Asked for ahead (key → when); the source remembers documents for an hour, so an older entry is asked again.</summary>
+    private readonly Dictionary<string, DateTimeOffset> _prepared = new(StringComparer.Ordinal);
+    private static readonly TimeSpan PreparedFor = TimeSpan.FromMinutes(50);
     /// <summary>The free space the downloads leave on the phone.</summary>
     public static long FreeSpaceReserve { get; set; } = 1L << 30;
 
@@ -72,6 +90,42 @@ public sealed partial class WallpaperEngine
     }
 
     private bool IsUnfetchable(ChannelImage i) { lock (_gate) return _unfetchable.Contains(i.Key); }
+
+    /// <summary>
+    /// 0.4.8: before <paramref name="list"/>[<paramref name="at"/>] is downloaded — unless asked for ahead already, the
+    /// documents of it and of the next ones to download (<see cref="PrepareWindow"/> in all) are asked for together.
+    /// </summary>
+    private async Task PrepareFromAsync(ITelegramSource source, IReadOnlyList<ChannelImage> list, int at, Func<ChannelImage, bool> needed, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        lock (_gate) if (_prepared.TryGetValue(list[at].Key, out var asked) && now - asked < PreparedFor && asked <= now) return;
+        var next = new List<ChannelImage>(PrepareWindow);
+        for (var i = at; i < list.Count && next.Count < PrepareWindow; i++)
+            if (needed(list[i])) next.Add(list[i]);
+        lock (_gate)
+        {
+            if (_prepared.Count > 10 * PrepareWindow) _prepared.Clear();
+            foreach (var i in next) _prepared[i.Key] = now;
+        }
+        // The first file waits only for its own channel's request; the other channels' go meanwhile (a slow one never
+        // holds the first wallpaper back) — a download that comes before its channel's answer joins the request.
+        var first = list[at].Channel;
+        var mine = next.Where(i => string.Equals(i.Channel, first, StringComparison.OrdinalIgnoreCase)).ToList();
+        var others = next.Where(i => !string.Equals(i.Channel, first, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (others.Count > 0) _ = PrepareQuietlyAsync(source, others, ct);
+        await PrepareQuietlyAsync(source, mine, ct);
+    }
+
+    private static async Task PrepareQuietlyAsync(ITelegramSource source, IReadOnlyList<ChannelImage> images, CancellationToken ct)
+    {
+        if (images.Count == 0) return;
+        try { await source.PrepareAsync(images, ct); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Debug($"Documents ahead not asked ({ex.GetType().Name}); each download asks for its own.");
+        }
+    }
     private string? _fillChannel;
     private int _fillDone, _fillTotal;
     private bool _fillRunning;
@@ -169,8 +223,9 @@ public sealed partial class WallpaperEngine
 
     /// <summary>
     /// The order of the downloads: what the screens want first (as before), then on a phone the first
-    /// <see cref="ReadyPictures"/> of every channel, then (<paramref name="withRest"/>) the rest of them up to
-    /// <see cref="ChannelPictures"/> — each part with the channels in turn, newest first.
+    /// <see cref="FirstPictures"/> of every channel, then (<paramref name="withRest"/>) the rest of its pictures ahead —
+    /// each part with the channels in turn, newest first. 0.4.8: of a listed channel, <see cref="AheadPictures"/> at most
+    /// (its first ones, what the screens' mixes want of it, its newest — in this order), besides the person's own choices.
     /// </summary>
     private IReadOnlyList<ChannelImage> DownloadOrder(IReadOnlyList<ChannelImage> wanted, bool withRest)
     {
@@ -178,21 +233,51 @@ public sealed partial class WallpaperEngine
         // What cannot be downloaded is left out of the screens' part too (asked once per run).
         var first = ImageSelector.Interleaved(wanted).Where(i => !IsUnfetchable(i)).ToList();
         List<string> channels;
+        string? onScreen;
         lock (_gate)
         {
             var s = _settings.Settings;
             channels = [.. s.AllChannels.Where(c => !s.RuleOf(c).Off && !_channelProblems.ContainsKey(c))];
+            onScreen = _state.CurrentKey;
         }
         var lists = channels.Select(c => ImagesOf(c).Where(i => !i.IsTooLarge && !IsUnfetchable(i) && i.Target != ImageTarget.NotWallpaper).OrderByDescending(i => i.MessageId).Take(ChannelPictures).ToList()).ToList();
-        var seen = first.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
-        var result = first;
         // 0.3.3: a channel's first pictures — the smaller half of its newest ReadyWindow (the large ones after).
         var firsts = lists.Select(l => l.Take(ReadyWindow).OrderBy(i => i.Size).Take(FirstPictures).ToList()).ToList();
+        // 0.4.8: the person's own choices are beyond the limit; the rest of a channel's — up to AheadPictures.
+        var kept = (KeptPictures?.Invoke() ?? []).ToList();
+        var chosen = kept.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+        if (onScreen is not null) chosen.Add(onScreen);
+        var listed = channels.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var screensWant = first.Where(i => !chosen.Contains(i.Key)).GroupBy(i => i.Channel, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        var ahead = new HashSet<string>(StringComparer.Ordinal);
+        for (var k = 0; k < channels.Count; k++)
+        {
+            var taken = 0;
+            var mine = new HashSet<string>(StringComparer.Ordinal);
+            // While its deep index is still read, a channel's newest do not fill the hundred yet: what the screens' rules
+            // find deeper comes first (else the newest are here before them and the channel ends beyond the hundred).
+            var filler = _index.Existing(channels[k]) is { } idx && DeepDone(idx) ? lists[k] : [];
+            foreach (var i in firsts[k].Concat(screensWant.GetValueOrDefault(channels[k]) ?? []).Concat(filler))
+            {
+                if (taken >= AheadPictures) break;
+                if (mine.Add(i.Key)) { ahead.Add(i.Key); taken++; }
+            }
+        }
+        // A channel not synced now (off, a problem) keeps what the screens want of it, as before.
+        var result = first.Where(i => chosen.Contains(i.Key) || ahead.Contains(i.Key) || !listed.Contains(i.Channel)).ToList();
+        var seen = result.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var i in ImageSelector.Interleaved([.. firsts.SelectMany(l => l)]))
             if (seen.Add(i.Key)) result.Add(i);
         if (withRest)
-            foreach (var i in ImageSelector.Interleaved([.. lists.SelectMany(l => l)]))
+        {
+            // 0.4.8: the pictures picked or added by hand to any mix (not only the screens') come too — with 100 ahead most
+            // of what is picked in a channel's gallery is not here (0.4.7: the newest 500 were). Of listed channels only.
+            foreach (var i in ImageSelector.Interleaved([.. kept.Where(i => listed.Contains(i.Channel) && !i.IsTooLarge && !IsUnfetchable(i)).DistinctBy(i => i.Key)]))
                 if (seen.Add(i.Key)) result.Add(i);
+            foreach (var i in ImageSelector.Interleaved([.. lists.SelectMany(l => l.Where(x => ahead.Contains(x.Key)))]))
+                if (seen.Add(i.Key)) result.Add(i);
+        }
         return result;
     }
 
@@ -204,6 +289,11 @@ public sealed partial class WallpaperEngine
     {
         using var kind = RequestPace.As(RequestKind.Ahead); // 0.4.2: behind what is on screen
         if (Wanted is null || _cache.NoWrites) return false;
+        // 0.4.8: the deep index grew since the screens' wish was last read — read it again first (what the rules find
+        // deeper goes before a channel's newest fill its hundred).
+        bool grew;
+        lock (_gate) { grew = _indexGrew; _indexGrew = false; }
+        if (grew) RebuildRotation();
         var (fitting, missing, limit) = LookAtFill();
         if (missing.Count == 0) { lock (_gate) _fillAllHere = true; Raise(); return false; }
         if (!StrictSyncAllowed()) { lock (_gate) _fillProblem = FillState.WaitingWifi; Raise(); return false; }
@@ -214,8 +304,9 @@ public sealed partial class WallpaperEngine
             keep.UnionWith(KeptNames());
             var stored = false;
             var cut = 0;
-            foreach (var image in missing.Take(FillBatch))
+            for (var at = 0; at < missing.Count && at < FillBatch; at++)
             {
+                var image = missing[at];
                 ct.ThrowIfCancellationRequested();
                 lock (_gate)
                 {
@@ -228,6 +319,7 @@ public sealed partial class WallpaperEngine
                 if (!Listed(image.Channel)) return true;
                 if (LowOnSpace(image)) { lock (_gate) _fillProblem = FillState.LowSpace; Raise(); return false; }
                 if (_cache.TotalBytes() + image.Size > limit) _cache.Evict(limit - image.Size, keep, CurrentFileName(), onlyUnkept: true);
+                await PrepareFromAsync(source, missing, at, _ => true, ct);
                 bool ok;
                 try { ok = await DownloadOneAsync(source, image, ct); cut = 0; }
                 catch (Exception ex) when (NetworkErrors.IsNetwork(ex) && ++cut < FilesCutInRow && !ct.IsCancellationRequested)
@@ -322,6 +414,9 @@ public sealed partial class WallpaperEngine
     /// <summary>The index or what fits changed: the background download looks again.</summary>
     private void FillChanged() { lock (_gate) _fillAllHere = false; }
 
+    /// <summary>0.4.8: a deep page came in since the background download last read what the screens want.</summary>
+    private bool _indexGrew;
+
     /// <summary>The network rule as set ("Wi-Fi only" holds the background back on mobile data).</summary>
     private bool StrictSyncAllowed()
     {
@@ -338,14 +433,17 @@ public sealed partial class WallpaperEngine
     private int TrimChannel(string channel, ISet<string> kept)
     {
         var counted = ImagesOf(channel).Where(i => !kept.Contains(i.Key)).OrderByDescending(i => i.MessageId).ToList();
-        if (counted.Count <= ChannelPictures) return 0;
+        if (counted.Count < ChannelPictures) return 0;
         var gone = counted.Skip(ChannelPictures).ToList();
         // The bookmark: the oldest post still counted — older ones are the network's again (the gallery reads them there).
         var bookmark = counted[ChannelPictures - 1].MessageId;
         var keys = gone.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
-        // 0.4.2: the photos not taken (not counted) older than the bookmark go too — the index stays within its 500.
+        // 0.4.2: the photos not taken (not counted) older than the bookmark go too — the index stays within its count.
+        // 0.4.8: also at exactly the count (a page that ended on it left the untaken photos below it behind).
         foreach (var i in _index.Images(channel)) if (i.IsPhoto && i.MessageId < bookmark && !kept.Contains(i.Key)) keys.Add(i.Key);
+        if (keys.Count == 0) return 0;
         _index.RemoveImages(channel, keys, bookmark);
+        if (gone.Count == 0) return 0; // only untaken photos went: nothing of the rotation
         var protect = CurrentFileName();
         foreach (var i in gone)
             if (!string.Equals(i.CacheFileName, protect, StringComparison.OrdinalIgnoreCase)) { _cache.Remove(i); Masters.Forget(i.CacheFileName); }

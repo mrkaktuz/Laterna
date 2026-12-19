@@ -157,3 +157,117 @@ public sealed class MixLinkLengthTests
         Assert.Equal(huge.PerChannel!.Count, MixLink.Decode(biggest)!.Rule!.PerChannel!.Count);
     }
 }
+
+/// <summary>0.4.8: the words a field takes keep the biggest rule shareable in any script.</summary>
+public sealed class MixLinkWordLimitTests
+{
+    /// <summary>20 words of random letters in <paramref name="from"/>..<paramref name="to"/>, the field's whole length.</summary>
+    private static string Longest(Random rnd, char from, char to)
+    {
+        if (from == '\0') return Mixed(rnd);
+        var per = System.Text.Encoding.UTF8.GetByteCount(new string(from, 1));
+        var letters = Math.Min(KeywordMatcher.MaxKeywordBytes / per, MixLink.MaxKeywordChars) - KeywordMatcher.MaxKeywords; // and the commas
+        var words = Enumerable.Range(0, KeywordMatcher.MaxKeywords)
+            .Select(_ => new string([.. Enumerable.Range(0, letters / KeywordMatcher.MaxKeywords).Select(_ => Letter(rnd, from, to))]));
+        var text = string.Join(",", words);
+        Assert.Null(KeywordMatcher.FieldProblem(text));                                       // the field takes it
+        return text;
+    }
+
+    /// <summary>A random letter of the range (no marks or format characters — a typed word has none of its own).</summary>
+    private static char Letter(Random rnd, char from, char to)
+    {
+        while (true) { var c = (char)rnd.Next(from, to + 1); if (char.IsLetter(c)) return c; }
+    }
+
+    /// <summary>Cyrillic, Latin and digits mixed, up to the field's limit in bytes.</summary>
+    private static string Mixed(Random rnd)
+    {
+        const string pool = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        var text = string.Join(",", Enumerable.Range(0, KeywordMatcher.MaxKeywords)
+            .Select(_ => new string([.. Enumerable.Range(0, 40).Select(_ => pool[rnd.Next(pool.Length)])])));
+        while (KeywordMatcher.FieldProblem(text) is not null) text = text[..^1];             // as much as the field takes
+        Assert.True(System.Text.Encoding.UTF8.GetByteCount(text) > KeywordMatcher.MaxKeywordBytes - 4);
+        return text;
+    }
+
+    [Theory] // the biggest rule a person can type — 11 lists at the field's limit, the longest names — fits whole and reads back
+    [InlineData('а', 'я')]
+    [InlineData('a', 'z')]
+    [InlineData('一', '鿿')]
+    [InlineData('\u0400', '\u07ff')]                                                    // random 2-byte letters of any script
+    [InlineData('\0', '\0')]                                                            // Cyrillic, Latin and digits mixed
+    public void TheBiggestRuleFitsInAnyScript(char from, char to)
+    {
+        var rnd = new Random(48);
+        var chans = Enumerable.Range(0, 10).Select(i => $"channel_name_long_{i:00}_xxxxxxxxxxxx"[..32]).ToArray();
+        var rule = new MixRule
+        {
+            AllChannels = false, Channels = [.. chans], Take = MixTake.Keywords, Keywords = Longest(rnd, from, to), Colors = [.. Enum.GetValues<ColorTag>()],
+            PerChannel = chans.ToDictionary(c => c, _ => new ChannelSource
+            {
+                Mode = SourceMode.Keywords, Keywords = Longest(rnd, from, to), LatestCount = 99,
+                LatestOrientation = ImageOrientation.Landscape, KeywordOrientation = ImageOrientation.Portrait,
+            }, StringComparer.OrdinalIgnoreCase),
+        };
+        var link = MixLink.Encode(new MixShare(new string('Ж', Mix.MaxName), WallpaperFit.Fill, [], rule));
+        Assert.True(MixLink.Fits(link), $"{link.Length}");
+        Assert.True(MixLink.RuleFits(rule));
+        var back = MixLink.Decode(link)!.Rule!;
+        Assert.Equal(rule.Keywords, back.Keywords);
+        Assert.All(chans, c => Assert.Equal(rule.PerChannel![c].Keywords, back.PerChannel![c].Keywords));
+    }
+
+    [Fact] // a field says why it does not take words: more than 20, or longer than its limit; a rule saved before stays as it is
+    public void AFieldSaysWhyAndASavedRuleStays()
+    {
+        Assert.Equal("set.src.wordTooMany", KeywordMatcher.FieldProblem(string.Join(",", Enumerable.Range(0, 21).Select(i => $"w{i}"))));
+        var cyrillic = string.Join(",", Enumerable.Range(0, 20).Select(i => new string('ж', 16) + i));
+        Assert.True(System.Text.Encoding.UTF8.GetByteCount(cyrillic) > KeywordMatcher.MaxKeywordBytes);
+        Assert.Equal("set.src.wordTooLong", KeywordMatcher.FieldProblem(cyrillic));
+        Assert.Null(KeywordMatcher.FieldProblem("море, гори, ліс"));
+        // A rule of 0.4.7 past the limit: its words are all there for the matching (20 of them), nothing cut on loading.
+        Assert.Equal(20, KeywordMatcher.Parse(cyrillic).Count);
+        var mix = new Mix { Name = "Стара", Auto = true, Rule = new MixRule { Take = MixTake.Keywords, Keywords = cyrillic } };
+        var dir = Directory.CreateTempSubdirectory("laterna-words").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "mixes.json");
+            var store = new MixStore(path);
+            var (error, made) = store.Create(mix.Name, mix.Rule, auto: true);
+            Assert.Equal(MixError.None, error);
+            Assert.Equal(cyrillic, new MixStore(path).Find(made!.Id)!.Rule!.Keywords);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
+
+/// <summary>0.4.8: a shared rule made for the other kind of screen is offered turned for this one.</summary>
+public sealed class ImportOrientationTests
+{
+    private static MixRule Rule(ImageOrientation o, ImageOrientation? own = null) => new()
+    {
+        AllChannels = false, Channels = ["aa_pics", "bb_pics"], Take = MixTake.Keywords, Keywords = "море", Orientation = o,
+        PerChannel = own is null ? null : new Dictionary<string, ChannelSource>(StringComparer.OrdinalIgnoreCase) { ["bb_pics"] = new() { KeywordOrientation = own, LatestCount = 7 } },
+    };
+
+    [Fact]
+    public void APhonesRuleIsTurnedForAComputerAndBack()
+    {
+        Assert.Equal(ImageOrientation.Landscape, MixImport.OtherScreen(Rule(ImageOrientation.Portrait), desktop: true));
+        Assert.Null(MixImport.OtherScreen(Rule(ImageOrientation.Portrait), desktop: false));
+        Assert.Equal(ImageOrientation.Portrait, MixImport.OtherScreen(Rule(ImageOrientation.Landscape), desktop: false));
+        Assert.Null(MixImport.OtherScreen(Rule(ImageOrientation.Landscape), desktop: true));
+        Assert.Null(MixImport.OtherScreen(Rule(ImageOrientation.All), desktop: true));                       // all: nothing to offer
+        Assert.Equal(ImageOrientation.Landscape, MixImport.OtherScreen(Rule(ImageOrientation.All, ImageOrientation.Portrait), desktop: true)); // a channel's own
+
+        var turned = MixImport.Turned(Rule(ImageOrientation.Portrait, ImageOrientation.Portrait), ImageOrientation.Landscape);
+        Assert.Equal(ImageOrientation.Landscape, turned.Orientation);
+        Assert.Equal(ImageOrientation.Landscape, turned.PerChannel!["bb_pics"].KeywordOrientation);
+        Assert.Equal(7, turned.PerChannel!["bb_pics"].LatestCount);                                       // the rest as it was
+        Assert.Equal(["aa_pics", "bb_pics"], turned.Channels);
+        Assert.Equal("море", turned.Keywords);
+        var all = MixImport.Turned(Rule(ImageOrientation.All), ImageOrientation.Portrait);
+        Assert.Equal(ImageOrientation.All, all.Orientation);
+    }
+}

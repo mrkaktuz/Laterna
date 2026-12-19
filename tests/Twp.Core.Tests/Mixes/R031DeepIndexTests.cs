@@ -7,7 +7,7 @@ using Twp.Core.Tests.Gallery;
 
 namespace Twp.Core.Tests.Mixes;
 
-/// <summary>0.3.1: the deep index — up to 1000 (0.3.2: 500) pictures a channel, paced, resumable, the gallery and hints from it.</summary>
+/// <summary>0.3.1: the deep index — up to 1000 (0.3.2: 500, 0.4.8: 3000) pictures a channel, paced, resumable, the gallery and hints from it.</summary>
 public class R031DeepIndexTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -19,7 +19,7 @@ public class R031DeepIndexTests
         foreach (var i in Enumerable.Range(1, posts)) t.Channels[name].Messages.Add(i);
     }
 
-    private static bool ThreeOfFive(int i) => i % 5 < 3; // 2500 posts → 1500 pictures
+    private static bool ThreeOfFive(int i) => i % 5 < 3; // 6000 posts → 3600 pictures (0.4.8: more than the index keeps)
 
     /// <summary>Waits on the fake clock (it moves on by the wait); the times of the deep requests are kept.</summary>
     private static void FakePace(EngineFixture f) => f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
@@ -42,11 +42,11 @@ public class R031DeepIndexTests
     private static List<(string Channel, int Before)> Deep(MultiTelegram t) { lock (t.HistoryCalls) return [.. t.HistoryCalls.Where(c => c.Before > 0)]; }
 
     [Fact]
-    public async Task AThousandNewestPicturesWithSizesAndColoursInAtMostThirtyRequests()
+    public async Task TheNewestPicturesWithSizesAndColoursInAtMostFiftyRequests()
     {
         var (f, t) = await Synced(["a_pics"], t =>
         {
-            Channel(t, "a_pics", 2500, ThreeOfFive);
+            Channel(t, "a_pics", 6000, ThreeOfFive);
             foreach (var i in t.Channels["a_pics"].Images.Values) t.InlineThumbs[i.Key] = [1, 2, 3];
         }, f => f.Engine.ClassifyInline = _ => new ColorInfo(ColorTag.Blue, new Dictionary<ColorTag, double> { [ColorTag.Blue] = 1 }, 0.5));
         await using var _ = f;
@@ -57,7 +57,7 @@ public class R031DeepIndexTests
         Assert.Equal(t.Channels["a_pics"].Images.Keys.Count(id => id >= oldest), known.Count);
         Assert.All(known, i => Assert.True(i.Width > 0 && i.Height > 0));
         Assert.All(known, i => Assert.NotNull(f.Engine.ColorOf(i)));
-        Assert.True(t.HistoryCalls.Count <= 30, $"{t.HistoryCalls.Count} history requests");
+        Assert.True(t.HistoryCalls.Count <= 50, $"{t.HistoryCalls.Count} history requests"); // 0.4.8: 3000 pictures in 5000 posts (was 30 for 500)
         Assert.Null(f.Engine.IndexingImages("a_pics"));
         // No file beyond what the sync downloads anyway (its rotation): the deep run asks for none.
         var downloads = t.Downloads.Count;
@@ -73,16 +73,16 @@ public class R031DeepIndexTests
         var (f, t) = await Synced(["small", "poor"], t =>
         {
             Channel(t, "small", 400, _ => true);
-            Channel(t, "poor", 5000, i => i % 100 == 0); // 50 pictures in 5000 posts
+            Channel(t, "poor", 8000, i => i % 100 == 0); // 80 pictures in 8000 posts (0.4.8: the ceiling is 6000 posts)
         });
         await using var _ = f;
         Assert.Equal(400, f.Engine.KnownImages("small").Count);
         Assert.Null(f.Engine.IndexingImages("small"));
         var poor = t.HistoryCalls.Where(c => c.Channel == "poor").ToList();
-        Assert.True(poor.Count <= 30, $"{poor.Count} requests");
-        // 3000 posts read: 5000..2001.
+        Assert.True(poor.Count <= 60, $"{poor.Count} requests");
+        // 6000 posts read: 8000..2001.
         Assert.Equal(2001, Deep(t).Where(c => c.Channel == "poor").Min(c => c.Before) - 100);
-        Assert.Equal(30, f.Engine.KnownImages("poor").Count);
+        Assert.Equal(60, f.Engine.KnownImages("poor").Count);
         Assert.Null(f.Engine.IndexingImages("poor"));
     }
 
@@ -114,7 +114,7 @@ public class R031DeepIndexTests
         var deepCalls = 0;
         var (f, t) = await Synced(["a_pics"], t =>
         {
-            Channel(t, "a_pics", 2500, ThreeOfFive);
+            Channel(t, "a_pics", 6000, ThreeOfFive);
             t.Post("other", 1);
             t.OnHistory = (_, _, before) =>
             {
@@ -141,13 +141,13 @@ public class R031DeepIndexTests
         await f.Engine.TickAsync();
         await f.Engine.WhenIdleAsync();
         await f.Engine.DeepTask;
-        // Read before the wait: 2101, 2001, 1901; the fourth (1801) was refused — it is the first one asked again.
-        Assert.Equal(1901, lastBefore);
+        // Read before the wait: 5601, 5501, 5401; the fourth (5301) was refused — it is the first one asked again.
+        Assert.Equal(5401, lastBefore);
         var after = Deep(t).Skip(3).ToList();
         Assert.NotEmpty(after);
-        Assert.Equal(1801, after[0].Before);
+        Assert.Equal(5301, after[0].Before);
         Assert.DoesNotContain(after, c => c.Before >= lastBefore);
-        Assert.True(oldest >= 1801);
+        Assert.True(oldest >= 5301);
         var all = f.Engine.KnownImages("a_pics");
         Assert.Equal(all.Count, all.DistinctBy(i => (i.MessageId, i.DocumentId)).Count());
         Assert.True(all.Count >= WallpaperEngine.DeepIndexImages);
@@ -158,12 +158,12 @@ public class R031DeepIndexTests
     {
         var waits = 0;
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (f, t) = await Synced(["a_pics"], t => Channel(t, "a_pics", 2500, ThreeOfFive), f =>
+        var (f, t) = await Synced(["a_pics"], t => Channel(t, "a_pics", 6000, ThreeOfFive), f =>
             f.Engine.DeepWait = async (w, ct) => { if (Interlocked.Increment(ref waits) >= 3) { stopped.TrySetResult(); await Task.Delay(Timeout.Infinite, ct); } f.Clock.Advance(w); },
             stopped.Task);
         await using var _ = f;
-        // Pages before 2101, 2001, 1901 read (the first one 400 posts: 2500..2101); stopped before the fourth.
-        Assert.Equal([2101, 2001, 1901], Deep(t).Select(c => c.Before));
+        // Pages before 5601, 5501, 5401 read (the first one 400 posts: 6000..5601); stopped before the fourth.
+        Assert.Equal([5601, 5501, 5401], Deep(t).Select(c => c.Before));
         Assert.NotNull(f.Engine.IndexingImages("a_pics"));
         await f.RestartAsync();
         t.HistoryCalls.Clear();
@@ -172,7 +172,7 @@ public class R031DeepIndexTests
         await f.Engine.WhenIdleAsync();
         await f.Engine.DeepTask;
         var deep = Deep(t);
-        Assert.Equal(1801, deep[0].Before);
+        Assert.Equal(5301, deep[0].Before);
         Assert.Equal(deep.Count, deep.Select(c => c.Before).Distinct().Count());
         Assert.All(t.HistoryCalls.Where(c => c.Before == 0), c => Assert.Equal("a_pics", c.Channel)); // the top: only what is new
         Assert.True(f.Engine.KnownImages("a_pics").Count >= WallpaperEngine.DeepIndexImages);
@@ -181,7 +181,7 @@ public class R031DeepIndexTests
     [Fact]
     public async Task AChannelAddedIsTheOnlyOneReadDeep()
     {
-        var (f, t) = await Synced(["a_pics"], t => { Channel(t, "a_pics", 2500, ThreeOfFive); Channel(t, "b_pics", 2500, ThreeOfFive); });
+        var (f, t) = await Synced(["a_pics"], t => { Channel(t, "a_pics", 6000, ThreeOfFive); Channel(t, "b_pics", 6000, ThreeOfFive); });
         await using var _ = f;
         Assert.Null(f.Engine.IndexingImages("a_pics"));
         t.HistoryCalls.Clear();
@@ -196,7 +196,7 @@ public class R031DeepIndexTests
     [Fact]
     public async Task TheGalleryShowsTheIndexAndThenOlderPagesFromTheNetwork()
     {
-        var (f, t) = await Synced(["a_pics"], t => Channel(t, "a_pics", 2500, ThreeOfFive));
+        var (f, t) = await Synced(["a_pics"], t => Channel(t, "a_pics", 6000, ThreeOfFive));
         await using var _ = f;
         var known = f.Engine.KnownImages("a_pics");
         t.HistoryCalls.Clear();
@@ -206,9 +206,9 @@ public class R031DeepIndexTests
         Assert.False(first.End);
         Assert.Equal(known.Min(i => i.MessageId), first.NextBefore);
         // Posts that came after the sync are on top.
-        t.Post("a_pics", 2501, 2502);
+        t.Post("a_pics", 6001, 6002);
         var again = await f.Engine.LoadGalleryPageAsync("a_pics", 0, Ct);
-        Assert.Equal(2502, again.Images[0].MessageId);
+        Assert.Equal(6002, again.Images[0].MessageId);
         Assert.Equal(known.Count + 2, again.Images.Count);
         t.HistoryCalls.Clear();
         var older = await f.Engine.LoadGalleryPageAsync("a_pics", first.NextBefore, Ct);
@@ -238,7 +238,7 @@ public class R031DeepIndexTests
     }
 
     [Fact]
-    public async Task TenChannelsOfAThousandFilterAndHintFastAndTheIndexStaysSmall()
+    public async Task TenChannelsOfThreeThousandFilterAndHintFastAndTheIndexStaysSmall()
     {
         string[] vocabulary = [.. Enumerable.Range(0, 300).Select(i => "слово" + (char)('а' + i % 30) + (char)('а' + i / 30))];
         var names = Enumerable.Range(0, 10).Select(i => $"chan_{i}").ToArray();
@@ -246,7 +246,7 @@ public class R031DeepIndexTests
         {
             var r = new Random(3);
             foreach (var n in names)
-                Channel(t, n, 1000, _ => true, _ => string.Join(' ', Enumerable.Range(0, 12).Select(_ => vocabulary[r.Next(vocabulary.Length)])) + " #шпалери");
+                Channel(t, n, 3000, _ => true, _ => string.Join(' ', Enumerable.Range(0, 12).Select(_ => vocabulary[r.Next(vocabulary.Length)])) + " #шпалери");
         });
         await using var _ = f;
         Assert.All(names, n => Assert.Equal(WallpaperEngine.DeepIndexImages, f.Engine.KnownImages(n).Count));
@@ -258,9 +258,9 @@ public class R031DeepIndexTests
         Assert.NotEmpty(hints);
         Assert.Equal(10 * WallpaperEngine.DeepIndexImages, shown);
         // ≤ 200 ms on a developer's machine; shared CI runners (a slow macOS VM measured 1.2 s) get room.
-        var ceiling = Environment.GetEnvironmentVariable("CI") is { Length: > 0 } ? 2000 : 200;
+        var ceiling = Environment.GetEnvironmentVariable("CI") is { Length: > 0 } ? 2000 : 600; // 0.4.8: 3× the pictures (was 200)
         Assert.True(watch.ElapsedMilliseconds <= ceiling, $"{watch.ElapsedMilliseconds} ms (ceiling {ceiling})");
-        Assert.True(new FileInfo(f.Paths.IndexFile).Length <= 8 * 1024 * 1024, $"{new FileInfo(f.Paths.IndexFile).Length} bytes");
+        Assert.True(new FileInfo(f.Paths.IndexFile).Length <= 24 * 1024 * 1024, $"{new FileInfo(f.Paths.IndexFile).Length} bytes"); // 0.4.8: 3× the pictures (was 8 MiB); 19.7 MB measured
     }
 
     [Fact] // the core side
@@ -328,8 +328,8 @@ public class R031DeepIndexTests
     {
         var (f, t) = await Synced(["a_pics", "b_pics"], t =>
         {
-            Channel(t, "a_pics", 2500, ThreeOfFive);
-            Channel(t, "b_pics", 2500, ThreeOfFive);
+            Channel(t, "a_pics", 6000, ThreeOfFive);
+            Channel(t, "b_pics", 6000, ThreeOfFive);
             t.OnHistory = (c, _, before) => { if (c == "a_pics" && before > 0) throw new TelegramRequestException(500, "INTERNAL", new Exception("x")); };
         });
         await using var _ = f;
@@ -346,7 +346,7 @@ public class R031DeepIndexTests
     {
         var names = Enumerable.Range(0, 10).Select(i => $"long_{i}").ToArray();
         var caption = string.Join(' ', Enumerable.Repeat("довгийпідпис", 300)); // ≈ 3900 characters
-        var (f, t) = await Synced(names, t => { foreach (var n in names) Channel(t, n, 1000, _ => true, _ => caption); });
+        var (f, t) = await Synced(names, t => { foreach (var n in names) Channel(t, n, 3000, _ => true, _ => caption); });
         await using var _ = f;
         Assert.All(names, n => Assert.Equal(WallpaperEngine.DeepIndexImages, f.Engine.KnownImages(n).Count));
         Assert.All(f.Engine.KnownImages(names[0]), i => Assert.True(i.Caption.Length <= ImageIndex.MaxCaption));

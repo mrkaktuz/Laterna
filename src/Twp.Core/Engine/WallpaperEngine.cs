@@ -1,3 +1,4 @@
+using System.Globalization;
 using Twp.Core.Abstractions;
 using Twp.Core.Settings;
 
@@ -251,6 +252,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (_disposed) return;
             if (!ReferenceEquals(source, _source))
             {
+                _prepared.Clear(); // 0.4.8: what the old source asked for ahead is nothing to the new one
                 if (_source is IPreviewSource before) before.PreviewsSeen -= KeepPreviews;
                 if (source is IPreviewSource after) after.PreviewsSeen += KeepPreviews;
             }
@@ -1346,8 +1348,9 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
         if (fitting.Count < order.Count) AppLog.Info($"Cache limit: {fitting.Count} of {order.Count} wanted images fit.");
 
         var cut = 0;
-        foreach (var image in fitting)
+        for (var at = 0; at < fitting.Count; at++)
         {
+            var image = fitting[at];
             ct.ThrowIfCancellationRequested();
             lock (_gate)
                 if (!_network || _source != source || !_authorized) return false; // offline / signed out meanwhile
@@ -1362,6 +1365,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 total = _cache.TotalBytes();
             }
 
+            await PrepareFromAsync(source, fitting, at, i => !_cache.Has(i) || NeedsOriginal(i), ct);
             bool stored;
             try { stored = await DownloadOneAsync(source, image, ct); cut = 0; }
             catch (Exception ex) when (NetworkErrors.IsNetwork(ex) && ++cut < FilesCutInRow && !ct.IsCancellationRequested)
@@ -1444,6 +1448,7 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
                 await source.DownloadAsync(image, fs, progress, ct);
             _cache.Commit(part, image);
             MasterLater(image.CacheFileName); // 0.3.1: the original becomes a master copy soon
+            NoteDownloaded(image.Size);
             return true;
         }
         catch (Exception ex) when (ex is ImageGoneException or ImageTooLargeException)
@@ -1471,6 +1476,37 @@ public sealed partial class WallpaperEngine : IAsyncDisposable
             if (part is not null) TryDelete(part);
             lock (_gate) _downloading = null;
         }
+    }
+
+    private int _minuteFiles;
+    private long _minuteBytes;
+    private DateTimeOffset _minuteFrom = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// 0.4.8: the downloads' speed in the log — at most once a minute, the files and megabytes stored since the last line
+    /// and the background's requests in the last minute (the speed was read off the screen before).
+    /// </summary>
+    private void NoteDownloaded(long bytes)
+    {
+        string? line = null;
+        var background = RequestPace.BackgroundInLastMinute; // the pace's lock never inside the engine's
+        lock (_gate)
+        {
+            var now = _clock.UtcNow;
+            if (_minuteFrom == DateTimeOffset.MinValue || now < _minuteFrom) _minuteFrom = now;
+            _minuteFiles++;
+            _minuteBytes += bytes;
+            var span = now - _minuteFrom;
+            if (span >= TimeSpan.FromMinutes(1))
+            {
+                line = string.Create(CultureInfo.InvariantCulture,
+                    $"Downloads: {_minuteFiles} files, {_minuteBytes / 1048576.0:0.0} MB in {span.TotalSeconds:0} s (background requests in the last minute: {background}).");
+                _minuteFiles = 0;
+                _minuteBytes = 0;
+                _minuteFrom = now;
+            }
+        }
+        if (line is not null) AppLog.Info(line);
     }
 
     /// <summary>A file is in the cache: the screens hear of it (their first picture), the pages follow.</summary>

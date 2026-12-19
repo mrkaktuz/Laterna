@@ -323,7 +323,7 @@ public sealed partial class WallpaperEngine
             lock (_gate)
             {
                 if (!ReferenceEquals(cache, _cache)) continue; // the move ended meanwhile: the new folder now
-                if (cache.Frozen && !_forgetAfterMove.Contains(name, StringComparer.OrdinalIgnoreCase)) { _forgetAfterMove.Add(name); SaveForgetLater(); }
+                if (cache.FrozenOrFreezing && !_forgetAfterMove.Contains(name, StringComparer.OrdinalIgnoreCase)) { _forgetAfterMove.Add(name); SaveForgetLater(); }
             }
             break;
         }

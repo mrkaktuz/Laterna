@@ -113,7 +113,10 @@ public partial class GalleryTests
             HeadlessApp.OnUi(() =>
             {
                 Localization.Apply(UiLanguage.En);
-                var (app, _) = Start(Path.Combine(dir.FullName, "p"), tg => tg.Channels["vizualhub"] = new() { Count = 600 }, s => s with { Channels = ["vizualhub"] });
+                // 0.4.8: the index takes the whole channel at once (3000) — more than «Вибрати все» may tick (1000): here the
+                // newest 5500 posts are text, so the index (6000 posts at most) holds 500 pictures and the next page is older.
+                var (app, _) = Start(Path.Combine(dir.FullName, "p"), tg => tg.Channels["vizualhub"] = new() { Count = 6200, TextAbove = 700 }, s => s with { Channels = ["vizualhub"] },
+                    deepSeconds: 120);
                 var g = Open(app, 760, 620);
                 Wait.Until(() => g.LoadedCount > 0 && g.LiveTiles.Any(t => t.HasBitmap));
                 Wait.For(200);

@@ -114,6 +114,16 @@ public static class RequestPace
     /// <summary>The kind in force here: the scope's, else <paramref name="fallback"/>.</summary>
     public static RequestKind KindHere(RequestKind fallback) => Current.Value ?? fallback;
 
+    /// <summary>0.4.8: the background's requests in the last minute (the downloads' line in the log).</summary>
+    public static int BackgroundInLastMinute
+    {
+        get
+        {
+            var now = Now();
+            lock (Sent) return SentBack.Count(t => now - t < Window);
+        }
+    }
+
     public static bool IsBackground(RequestKind kind) => kind is RequestKind.Index or RequestKind.Ahead or RequestKind.Analysis or RequestKind.Backup;
 
     /// <summary>0.4.4: background work that never takes a turn while the screen waits (downloads ahead, automatic backups).</summary>

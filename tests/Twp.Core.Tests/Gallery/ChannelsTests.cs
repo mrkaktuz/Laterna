@@ -99,8 +99,33 @@ public sealed class MultiTelegram : ITelegramSource
     /// <summary>0.3.2: a download fails with this (once per call that returns it).</summary>
     public Func<ChannelImage, Exception?>? FailDownload { get; set; }
 
+    /// <summary>
+    /// 0.4.8: the account's turns the files took, as the real source takes them — a download one (its start) plus one
+    /// for its document unless asked for ahead; asking ahead one per channel and 100 documents.
+    /// </summary>
+    public int FileTurns => Volatile.Read(ref _fileTurns);
+    private int _fileTurns;
+    private readonly HashSet<string> _documentsAhead = new(StringComparer.Ordinal);
+    public List<int> PreparedBatches { get; } = [];
+
+    public Task PrepareAsync(IReadOnlyList<ChannelImage> images, CancellationToken ct = default)
+    {
+        lock (_documentsAhead)
+        {
+            var asked = images.Where(i => _documentsAhead.Add(i.Key)).ToList();
+            foreach (var g in asked.GroupBy(i => i.Channel, StringComparer.OrdinalIgnoreCase))
+            {
+                var turns = (g.Count() + 99) / 100;
+                Interlocked.Add(ref _fileTurns, turns);
+                PreparedBatches.Add(g.Count());
+            }
+        }
+        return Task.CompletedTask;
+    }
+
     public async Task DownloadAsync(ChannelImage image, Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
     {
+        lock (_documentsAhead) Interlocked.Add(ref _fileTurns, _documentsAhead.Contains(image.Key) ? 1 : 2);
         if (FailDownload?.Invoke(image) is { } fail) throw fail;
         var now = Interlocked.Increment(ref _parallel);
         lock (Downloads) { Downloads.Add($"{image.Channel}/{image.MessageId}"); _maxParallel = Math.Max(_maxParallel, now); }

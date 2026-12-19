@@ -261,12 +261,12 @@ public class PhotoChoiceTests
         }
     }
 
-    [Fact] // 0.4.3: reading again goes to the newest 3000 posts at most — an old index that reached the start does not take it further
-    public async Task TheReadingAgainStopsAtThreeThousandPosts()
+    [Fact] // 0.4.3: reading again goes to the newest 3000 posts at most (0.4.8: 6000) — an old index that reached the start does not take it further
+    public async Task TheReadingAgainStopsAtThePostCeiling()
     {
         await using var f = new EngineFixture();
         f.Engine.DeepWait = (t, _) => { f.Clock.Advance(t); return Task.CompletedTask; };
-        f.Telegram.Post([.. Enumerable.Range(1, 5000).Select(i => i % 50 == 0 ? Img(i) : Photo(i))]);
+        f.Telegram.Post([.. Enumerable.Range(1, 8000).Select(i => i % 50 == 0 ? Img(i) : Photo(i))]); // 0.4.8: the ceiling is 6000 posts (was 3000 of 5000)
         f.Engine.SetSource(f.Telegram);
         await f.SyncAsync();
         await f.Engine.DeepTask;
@@ -286,7 +286,7 @@ public class PhotoChoiceTests
         List<(int After, int Before, int Max)> calls;
         lock (f.Telegram.HistoryCalls) calls = [.. f.Telegram.HistoryCalls.Skip(before).Where(h => h.After == 0 && h.Before > 0)];
         Assert.NotEmpty(calls);
-        Assert.True(calls.Min(h => h.Before) > 5000 - 3000 - WallpaperEngine.DeepPage, $"read down to {calls.Min(h => h.Before)}");
+        Assert.True(calls.Min(h => h.Before) > 8000 - WallpaperEngine.DeepIndexPosts - WallpaperEngine.DeepPage, $"read down to {calls.Min(h => h.Before)}");
         Assert.True(ImageIndex.Load(f.Paths.IndexFile).For("vizualhub").PhotosRead);
     }
 

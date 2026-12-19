@@ -1,4 +1,5 @@
 using Twp.Core.Abstractions;
+using Twp.Core.Mixes;
 using Twp.Core.Settings;
 
 namespace Twp.Core.Sharing;
@@ -70,5 +71,32 @@ public static class MixImport
         var room = Math.Max(0, TwpSettings.MaxChannels - channels.Count);
         var fresh = found.Where(f => !channels.Contains(f.Channel, StringComparer.OrdinalIgnoreCase)).OrderByDescending(f => f.Pictures).ToList();
         return new ImportPlan(share.Name, share.Fit, pictures, [.. fresh.Take(room)], there, [.. fresh.Skip(room)], skipped) { Rule = rule };
+    }
+
+    /// <summary>
+    /// 0.4.8: a shared rule made for the other kind of screen — portrait pictures on a computer, landscape ones on a phone
+    /// (the rule's or a channel's own) — gives the orientation this screen wants instead; null when it fits (or takes all).
+    /// </summary>
+    public static ImageOrientation? OtherScreen(MixRule rule, bool desktop)
+    {
+        var wrong = desktop ? ImageOrientation.Portrait : ImageOrientation.Landscape;
+        var own = (rule.PerChannel ?? []).Values.Where(v => v is not null);
+        return rule.Orientation == wrong || own.Any(v => v.LatestOrientation == wrong || v.KeywordOrientation == wrong)
+            ? desktop ? ImageOrientation.Landscape : ImageOrientation.Portrait : null;
+    }
+
+    /// <summary>0.4.8: the rule with the other screen's orientation turned to <paramref name="to"/> (all-orientation values stay).</summary>
+    public static MixRule Turned(MixRule rule, ImageOrientation to)
+    {
+        var from = to == ImageOrientation.Landscape ? ImageOrientation.Portrait : ImageOrientation.Landscape;
+        ImageOrientation? Turn(ImageOrientation? o) => o == from ? to : o;
+        return new MixRule
+        {
+            AllChannels = rule.AllChannels, Channels = [.. rule.Channels], Take = rule.Take, Count = rule.Count,
+            Orientation = rule.Orientation == from ? to : rule.Orientation, Keywords = rule.Keywords, Colors = [.. rule.Colors],
+            PerChannel = rule.PerChannel?.ToDictionary(e => e.Key,
+                e => e.Value with { LatestOrientation = Turn(e.Value.LatestOrientation), KeywordOrientation = Turn(e.Value.KeywordOrientation) },
+                StringComparer.OrdinalIgnoreCase),
+        };
     }
 }

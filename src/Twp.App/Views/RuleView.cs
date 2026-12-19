@@ -32,6 +32,8 @@ public sealed class RuleView : UserControl
     private readonly StackPanel _wordPanel = new();
     private readonly NumericUpDown _count = new() { Name = "RuleCount", Minimum = 1, Maximum = 100, Increment = 1, FormatString = "0", MinHeight = 44, Width = 140, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _words = new() { Name = "RuleWords", MinHeight = 44, TextWrapping = TextWrapping.NoWrap };
+    /// <summary>0.4.8: words the field does not take (too many, too long for a shared link) — the rule keeps its last ones.</summary>
+    private readonly TextBlock _wordErr = new() { Name = "RuleWordsErr", Classes = { "errtext" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
     private readonly StackPanel _perRows = new() { Name = "RulePerRows" };
     private readonly Avalonia.Threading.DispatcherTimer _debounce = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -208,9 +210,18 @@ public sealed class RuleView : UserControl
         _count.ValueChanged += (_, _) => { if (_count.Value is { } v) { _rule.Count = (int)v; Touched(now: false); } };
         _newestPanel.Children.AddRange([new TextBlock { Text = T.Get("rule.count"), FontSize = 13, Margin = new Thickness(0, 12, 0, 6) }, _count]);
         _words.Text = _rule.Keywords;
-        _words.TextChanged += (_, _) => { _rule.Keywords = _words.Text ?? ""; Touched(now: false); };
+        _words.TextChanged += (_, _) =>
+        {
+            var problem = KeywordMatcher.FieldProblem(_words.Text);
+            _wordErr.Text = problem is null ? "" : T.Get(problem, ("n", KeywordMatcher.MaxKeywords));
+            _wordErr.IsVisible = problem is not null;
+            if (problem is not null) return; // not taken: the rule keeps its last words
+            _rule.Keywords = _words.Text ?? "";
+            Touched(now: false);
+        };
         _wordPanel.Children.Add(new Border { Height = 12 });
         _wordPanel.Children.Add(_words);
+        _wordPanel.Children.Add(_wordErr);
         // 0.3.1: the words of all the rule's channels (off ones per channel left out), from their whole index.
         Hints = new WordHintsRow(_app, _words, () => [.. (_rule.AllChannels ? _app.Engine.Settings.AllChannels : _rule.Channels)
             .Where(c => _rule.PerChannel?.TryGetValue(c, out var own) != true || own?.Off != true)], T.Get("rule.suggName"), "rule.noCaptions");

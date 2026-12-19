@@ -14,9 +14,9 @@ namespace Twp.Core.Engine;
 public sealed partial class WallpaperEngine
 {
     /// <summary>The pictures a channel's deep index aims for (the newest ones).</summary>
-    public const int DeepIndexImages = ChannelPictures; // 0.3.2: 500 (was 1000)
+    public const int DeepIndexImages = ChannelPictures; // 0.4.8: 3000 (0.3.2: 500, before: 1000)
     /// <summary>The posts a channel's deep index reads at most (a channel with few pictures does not eat the budget).</summary>
-    public const int DeepIndexPosts = 3000;
+    public const int DeepIndexPosts = 2 * DeepIndexImages; // 0.4.8: 6000 (0.3.1–0.4.7: 3000 for 500 pictures)
     /// <summary>Posts per deep request (one getHistory).</summary>
     public const int DeepPage = 100;
     /// <summary>At least this long between two deep requests of the account (≤ 40 a minute).</summary>
@@ -284,6 +284,7 @@ public sealed partial class WallpaperEngine
                         if (page.OldestId > 0 && page.OldestId < idx.OldestScannedId) idx.OldestScannedId = page.OldestId;
                         if (page.ReachedStart || page.OldestId == 0) idx.ReachedStart = true;
                         if (TrimChannel(name, kept) > 0) RebuildRotation();
+                        else lock (_gate) _indexGrew = true; // read again before the next downloads (0.4.8)
                         FillChanged();
                     }
                     catch (Exception ex) when (ex is ContentProtectedException or ChannelNotFoundException)

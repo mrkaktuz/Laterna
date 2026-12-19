@@ -376,18 +376,30 @@ internal sealed partial class PhoneUi
         var count = new NumericUpDown { Name = "PerCount", Minimum = 1, Maximum = 100, Value = own?.LatestCount ?? rule.Count, FormatString = "0", MinHeight = 44, Width = 140,
             Margin = new Thickness(32, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
         var text = new TextBox { Name = "PerWordsText", Text = own?.Keywords ?? "", MinHeight = 44, Margin = new Thickness(32, 0, 0, 8) };
+        var textErr = new TextBlock { Name = "PerWordsErr", Classes = { "errtext" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(32, 0, 0, 8) };
         // 0.3.1: this channel's words under the field.
         var hints = new WordHintsRow(_app, text, () => [channel], T.Get("chp.suggestList"), "chp.noCaptions") { Name = "PerHints", Margin = new Thickness(32, 0, 0, 8) };
         PerHintsForTests = hints;
-        void Refresh() { count.IsVisible = newest.IsChecked == true; text.IsVisible = hints.IsVisible = words.IsChecked == true; }
+        // 0.4.8: words the field does not take (too many, too long for a shared link) — said under it, «Done» waits.
+        string? Problem() => words.IsChecked == true ? KeywordMatcher.FieldProblem(text.Text) : null;
+        void Refresh()
+        {
+            count.IsVisible = newest.IsChecked == true;
+            text.IsVisible = hints.IsVisible = words.IsChecked == true;
+            var p = Problem();
+            textErr.Text = p is null ? "" : T.Get(p, ("n", KeywordMatcher.MaxKeywords));
+            textErr.IsVisible = p is not null;
+        }
+        text.TextChanged += (_, _) => Refresh();
         foreach (var r in new[] { same, newest, words, off }) r.IsCheckedChanged += (_, _) => Refresh();
         Refresh();
-        var content = new StackPanel { Children = { same, newest, count, words, text, hints, off } };
+        var content = new StackPanel { Children = { same, newest, count, words, text, textErr, hints, off } };
         var cancel = new Button { Name = "PerCancel", Content = T.Get("set.cancel") };
         var done = new Button { Name = "PerDone", Content = T.Get("chg.done"), Classes = { "primary" } };
         cancel.Click += (_, _) => CloseSheet();
         done.Click += (_, _) =>
         {
+            if (Problem() is not null) { Refresh(); text.Focus(); return; }
             ChannelSource? result = same.IsChecked == true ? null
                 : off.IsChecked == true ? new ChannelSource { Off = true }
                 : words.IsChecked == true ? new ChannelSource { Mode = SourceMode.Keywords, Keywords = text.Text ?? "" }

@@ -66,6 +66,10 @@
   <data name="bk_failOther" xml:space="preserve"><value>Не вдалося зробити копію. Спробуйте ще раз.</value></data>
   <data name="bk_failRestore" xml:space="preserve"><value>Не вдалося відновити — дані лишились як були. Спробуйте ще раз.</value></data>
   <data name="bk_find" xml:space="preserve"><value>Копії — звичайні повідомлення з тегом #laterna_backup у вашому «Збереженому». Видалити їх можна там.</value></data>
+  <data name="bk_foundB" xml:space="preserve"><value>У «Збереженому» Telegram є копії каналів і добірок — остання з {from}, {when}. Можна відновити з неї або з іншої.</value></data>
+  <data name="bk_foundGo" xml:space="preserve"><value>Переглянути копії</value></data>
+  <data name="bk_foundLater" xml:space="preserve"><value>Не зараз</value></data>
+  <data name="bk_foundT" xml:space="preserve"><value>Знайшлися ваші копії</value></data>
   <data name="bk_from" xml:space="preserve"><value>{device} · {when}</value></data>
   <data name="bk_goAdd" xml:space="preserve"><value>Додати</value></data>
   <data name="bk_last" xml:space="preserve"><value>Остання копія з цього пристрою: {when}</value></data>
@@ -509,6 +513,8 @@
   <data name="imp_sub" xml:space="preserve"><value>{pics} · {channels}</value></data>
   <data name="imp_subRule" xml:space="preserve"><value>Поповнюється сама · {channels}</value></data>
   <data name="imp_title" xml:space="preserve"><value>Додати добірку «{name}»?</value></data>
+  <data name="imp_turnLand" xml:space="preserve"><value>Брати горизонтальні — під екран комп’ютера (у добірці були вертикальні)</value></data>
+  <data name="imp_turnPort" xml:space="preserve"><value>Брати вертикальні — під екран телефона (у добірці були горизонтальні)</value></data>
   <data name="imp_willAdd" xml:space="preserve"><value>Додадуться канали</value></data>
   <data name="login_emailBody" xml:space="preserve"><value>Додайте пошту для входу в застосунку Telegram і поверніться сюди.</value></data>
   <data name="login_emailTitle" xml:space="preserve"><value>Telegram просить пошту для входу</value></data>
@@ -975,6 +981,7 @@
   <data name="set_src_wordHelp" xml:space="preserve"><value>Кілька слів — через кому. Досить збігу будь-якого.</value></data>
   <data name="set_src_wordNone" xml:space="preserve"><value>Впишіть хоча б одне слово.</value></data>
   <data name="set_src_wordPh" xml:space="preserve"><value>осінь, #ліс</value></data>
+  <data name="set_src_wordTooLong" xml:space="preserve"><value>Задовгий список — скоротіть слова.</value></data>
   <data name="set_src_wordTooMany" xml:space="preserve"><value>Не більше {n} слів.</value></data>
   <data name="set_statusCount_one" xml:space="preserve"><value>{n} шпалера в черзі</value></data>
   <data name="set_statusCount_few" xml:space="preserve"><value>{n} шпалери в черзі</value></data>
@@ -1166,7 +1173,7 @@
   <data name="tr_s5hW" xml:space="preserve"><value>Добірка вирішує, які картинки ставитимуться на цей екран, а порядок і період — у якій черзі й як часто.</value></data>
   <data name="tr_s5lW" xml:space="preserve"><value>Для блокування візьмемо іншу добірку, інший порядок і період — так екрани не повторюватимуть один одного.</value></data>
   <data name="tr_s6T" xml:space="preserve"><value>Готово!</value></data>
-  <data name="tr_s6b" xml:space="preserve"><value>Екрани вже міняються самі. Канали, добірки й екрани — у вкладках унизу. Тур можна пройти знову в налаштуваннях.</value></data>
+  <data name="tr_s6b" xml:space="preserve"><value>Екрани вже міняються самі. Канали, добірки й екрани — у вкладках унизу. Добіркою можна поділитися — меню ⋮ на її сторінці. Тур можна пройти знову в налаштуваннях.</value></data>
   <data name="tr_skipAll" xml:space="preserve"><value>Пропустити тур</value></data>
   <data name="tr_skipB" xml:space="preserve"><value>Добірок ще немає, екрани не налаштовані — це доведеться зробити без підказок.</value></data>
   <data name="tr_skipBack" xml:space="preserve"><value>Повернутися до туру</value></data>

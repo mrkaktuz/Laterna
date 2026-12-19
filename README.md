@@ -9,11 +9,11 @@ not the compressed previews. A channel that posts only photos (not files) can be
 in the channel's ⋮ menu — Laterna turns it on by itself for a channel whose newest posts have no files, and marks such
 pictures "compressed"; a photo beside the file of the same picture is never taken.
 
-**Android: beta. Windows: the new version (0.4) is in testing.** Builds and what changed: [Releases](../../releases).
+**Android and Windows: beta.** Builds and what changed: [Releases](../../releases).
 
 | Platform | Status |
 |---|---|
-| Windows 11 / 10 (22H2), x64 | 0.4 in testing (checked by hand on Windows 11; Windows 10 only in CI) |
+| Windows 11 / 10 (22H2), x64 | beta (checked by hand on Windows 11; Windows 10 only in CI) |
 | Android 13+ | beta |
 
 ## How it works
@@ -56,9 +56,9 @@ pictures "compressed"; a photo beside the file of the same picture is never take
 
 Limits: channels that restrict saving content are skipped.
 
-## Windows (0.4, in testing)
+## Windows (beta)
 
-The next Windows version works like the phone app: mixes and two screens, **Desktop** and **Lock screen**.
+The Windows version works like the phone app: mixes and two screens, **Desktop** and **Lock screen**.
 
 - **The window.** Left click on the tray icon (or starting Laterna again) opens it: **Channels · Wallpaper · Mixes** on
   a rail on the left (Ctrl+1/2/3), the settings under the gear (Ctrl+,). Closing the window (×) keeps Laterna in the
@@ -143,11 +143,12 @@ Laterna for Android 13+ is in beta: the APK comes with the releases that include
   it over a blurred copy; **Stretch**). A mix's page filters by colour and orientation; tapping a picture opens a view
   that looks only (nothing changes on the screens) until **Set…**; **To mix**, **Save**, **More** (remove from the mix,
   don't show again).
-- **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to its 500 newest
-  pictures (at most one request every 2 s) and downloads them ahead: a channel counts in mixes from its
+- **Channels:** every channel with "N pictures in M mixes"; Laterna reads each channel's posts up to its 3000 newest
+  pictures (at most one request every 2 s) and downloads 100 of each channel ahead — what the screens' mixes want of it
+  first, then its newest; the rest come when you open or pick them. A channel counts in mixes from its
   first downloaded picture and the mixes fill as the rest come (the first 25 of each come on any network — "Preparing the
   first pictures: N of 25" — the rest in the background under the network rule; the status line at the top of every tab
-  shows what Laterna is doing). Older pictures beyond 500 leave
+  shows what Laterna is doing). Pictures older than the channel's 3000 newest leave
   the phone, except the ones you picked by hand or that are on a screen. A channel's page filters the whole channel by
   **Colour**, **Orientation** and **Albums / Each**; older pages come from Telegram below a line. A tap
   on a picture opens its menu (view, Set…, to a mix, save, hide); a long press chooses several to add to mixes at once.
@@ -183,8 +184,8 @@ Laterna for Android 13+ is in beta: the APK comes with the releases that include
   change late: **Settings → Background work → No battery limits** (Android's own dialog), or **Keep running** (off by
   default) — Laterna stays active with a quiet notification and changes the wallpaper on time and right after an unlock.
 - **Pictures on the phone**: a big picture is kept as a copy scaled to your screen (nothing your screen can show is
-  lost; JPEG at quality 95, PNG stays PNG), so the cache holds more — up to 10 channels × 500 pictures, roughly
-  5–10 GB; the cache limit is 10 GB on a new install (an existing one keeps its own) and the downloads always
+  lost; JPEG at quality 95, PNG stays PNG), so the cache holds more — 10 channels × 100 pictures ahead are roughly
+  1–2 GB; the cache limit is 10 GB on a new install (an existing one keeps its own) and the downloads always
   leave 1 GB free on the phone; **Save** downloads the original again (up to about 35 MB over your current network).
   **Settings → Storage** shows the pictures and the index and has **Clear cache** (the pictures on the screens and the
   next ones stay; a sheet shows the progress, downloads wait meanwhile). Removing a channel asks **Keep in cache** (its

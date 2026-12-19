@@ -52,7 +52,11 @@ public sealed class IndexFile
 /// </summary>
 public sealed class ImageIndex
 {
-    public const long MaxBytes = 32L * 1024 * 1024;
+    /// <summary>
+    /// The file is not trusted: a larger one is set aside unread (a damaged or planted file never takes the app's memory).
+    /// 0.4.8: 128 MiB — 10 channels × 3000 posts with 1024-character captions fit (0.3.1: 32 MiB for 1000).
+    /// </summary>
+    public const long MaxBytes = 128L * 1024 * 1024;
     private readonly string _path;
     private readonly IndexFile _file;
     private readonly Lock _lock = new();
@@ -202,7 +206,7 @@ public sealed class ImageIndex
     }
 
     /// <summary>
-    /// 0.3.1: a caption is kept up to this many characters — 10 channels × 1000 posts of long captions
+    /// 0.3.1: a caption is kept up to this many characters — 10 channels × 3000 posts of long captions
     /// (premium ones reach 4096) must stay under <see cref="MaxBytes"/>, or the whole index is set aside at the next start.
     /// </summary>
     public const int MaxCaption = 1024;

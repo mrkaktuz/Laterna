@@ -171,6 +171,8 @@ internal sealed partial class PhoneUi
                 body.Children.Add(line);
             }
         }
+        CheckBox? turn = null;
+        var turnTo = ImageOrientation.All;
         if (plan.Rule is { } rule)
         {
             // What it takes (the same words as the mix page's rule row), and the pictures added by hand beside it.
@@ -178,6 +180,17 @@ internal sealed partial class PhoneUi
             var ruleCard = new StackPanel { Name = "ImportRule", Spacing = 2, Children = { new TextBlock { Text = T.Get("imp.rule"), FontSize = 14, FontWeight = FontWeight.SemiBold }, Views.MixUi.Muted(summary) } };
             if (plan.Pictures.Count > 0) ruleCard.Children.Add(Views.MixUi.Muted(T.Plural("imp.manual", plan.Pictures.Count)));
             body.Children.Add(ruleCard);
+            // 0.4.8: a rule made for the other kind of screen — its orientation turned for this one (offered, ticked).
+            if (MixImport.OtherScreen(rule, _app.Host.WindowLayout) is { } better)
+            {
+                turn = new CheckBox
+                {
+                    Name = "ImportTurn", IsChecked = true, MinHeight = 44,
+                    Content = new TextBlock { Text = T.Get(better == ImageOrientation.Landscape ? "imp.turnLand" : "imp.turnPort"), TextWrapping = TextWrapping.Wrap },
+                };
+                body.Children.Add(turn);
+                turnTo = better;
+            }
         }
         if (plan.Pictures.Count == 0 && plan.Rule is null)
         {
@@ -208,6 +221,7 @@ internal sealed partial class PhoneUi
             var name = BackupMerge.FreeName(Backup.CleanName(plan.Name.Length > 0 ? plan.Name : Backup.UnnamedMix), mixes.All);
             // 0.4.6: a rule comes as a rule (it fills itself here); the channels over the limit are not in it.
             var rule = plan.Rule;
+            if (rule is not null && turn?.IsChecked == true) rule = MixImport.Turned(rule, turnTo);
             if (rule is not null && plan.OverLimit.Count > 0)
                 rule.Channels = [.. rule.Channels.Where(c => !plan.OverLimit.Any(o => string.Equals(o.Channel, c, StringComparison.OrdinalIgnoreCase)))];
             var (error, mix) = mixes.Create(name, rule, auto: rule is not null, plan.Pictures, plan.Fit);

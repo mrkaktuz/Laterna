@@ -384,9 +384,9 @@ public partial class SettingsView : UserControl
         {
             var text = CfgWords.Text ?? "";
             if (KeywordMatcher.Parse(text).Count == 0) { ShowWordError(T.Get("set.src.wordNone")); CfgWords.Focus(); return; }
-            if (KeywordMatcher.CountRaw(text) > KeywordMatcher.MaxKeywords)
+            if (KeywordMatcher.FieldProblem(text) is { } problem) // 0.4.8: too many or too long
             {
-                ShowWordError(T.Get("set.src.wordTooMany", ("n", KeywordMatcher.MaxKeywords)));
+                ShowWordError(T.Get(problem, ("n", KeywordMatcher.MaxKeywords)));
                 CfgWords.Focus();
                 return;
             }

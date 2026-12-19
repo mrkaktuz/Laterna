@@ -182,12 +182,40 @@ internal sealed partial class PhoneUi
         });
     }
 
+    /// <summary>
+    /// 0.4.8: a new install after its tour (or its skip) — copies of the channels and mixes in the account's «Збережене»
+    /// (from another device, an earlier install) are offered first: their list, to restore one; none, a look that fails,
+    /// or «Not now» — the suggested channels as before.
+    /// </summary>
+    private async Task OfferBackupsAsync()
+    {
+        IReadOnlyList<Twp.Core.Backups.SavedFile> list = [];
+        if (_app.Engine.SignedInSource is not null)
+        {
+            try { list = await Task.Run(() => _app.Host.Backups.ListAsync()); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Backups not looked for after the tour ({ex.GetType().Name})."); }
+        }
+        try
+        {
+            var latest = list.MaxBy(f => f.Date);
+            if (latest is null) { OfferSuggestedChannels(); return; }
+            AppLog.Info($"Backups found after the tour: {list.Count}.");
+            BackupsOfferedForTests = true;
+            ShowConfirm(T.Get("bk.foundT"), T.Get("bk.foundB", ("from", DeviceOf(latest.Caption)), ("when", SettingsView.When(latest.Date))),
+                T.Get("bk.foundLater"), T.Get("bk.foundGo"), danger: false, ShowBackups, OfferSuggestedChannels);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Backups not offered after the tour ({ex.GetType().Name})."); }
+    }
+
+    /// <summary>Tests: the copies were offered after the tour.</summary>
+    internal bool BackupsOfferedForTests { get; private set; }
+
     private void FinishTour()
     {
         SaveTour(null);
         EndTourUi();
         AppLog.Info("Tour finished.");
-        if (_tourFresh) Avalonia.Threading.Dispatcher.UIThread.Post(OfferSuggestedChannels, Avalonia.Threading.DispatcherPriority.Background);
+        if (_tourFresh) Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = OfferBackupsAsync(), Avalonia.Threading.DispatcherPriority.Background);
         // The old cache becomes masters now (it waited for the tour).
         _ = Task.Run(() => { try { _app.Engine.ProcessOldCache(); } catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn($"Old cache not checked ({ex.GetType().Name})."); } });
     }

@@ -39,10 +39,17 @@ public sealed partial class WallpaperEngine
         if (later.Count == 0) return;
         ImageCache cache;
         lock (_gate) cache = _cache;
-        using (var probe = cache.Hold()) if (probe is null) return; // the folder not there (or frozen again): kept for later
-        lock (_gate) { _forgetAfterMove.Clear(); SaveForgetLater(); } // off the list only once the files can go now
-        foreach (var name in later.Where(n => !channels.Contains(n, StringComparer.OrdinalIgnoreCase))) ForgetFiles(name);
-        { Masters.Keep(_cache.Files().Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)); Masters.Flush(); RebuildRotation(); Raise(); }
+        // 0.4.8: the hold lasts until every file went (0.4.7: a probe released before — a new move could start between).
+        using (var hold = cache.Hold())
+        {
+            if (hold is null) return; // the folder not there (or frozen again): kept for later
+            lock (_gate) { _forgetAfterMove.Clear(); SaveForgetLater(); } // off the list only once the files can go now
+            foreach (var name in later.Where(n => !channels.Contains(n, StringComparer.OrdinalIgnoreCase))) ForgetFiles(name);
+        }
+        Masters.Keep(cache.Files().Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        Masters.Flush();
+        RebuildRotation();
+        Raise();
     }
 
     private readonly AppPaths _paths;

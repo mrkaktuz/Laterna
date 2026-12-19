@@ -24,6 +24,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
     internal static readonly TimeSpan DocumentGather = TimeSpan.FromMilliseconds(40);
     private readonly DocumentBatcher<Message> _originalBatch; // 0.4.7: originals in the comments, a group's at a time
     private readonly Dictionary<long, (Document Doc, long At)> _documents = new(); // At: Environment.TickCount64 (not the wall clock)
+    private readonly Dictionary<long, (Photo Photo, long At)> _photos = new(); // 0.4.8: as the documents (a photo's file reference expires too)
     // rc.11: a remembered document's file reference expires after some hours; the night's sync then
     // met FILE_REFERENCE_EXPIRED on every download (one of the library's parallel parts failed unobserved). Older than
     // this, the message is read again first.
@@ -234,6 +235,15 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
             // A typo must not hit contacts.resolveUsername (strict limits) again and again.
             if (_notFound.TryGetValue(username, out var at) && DateTime.UtcNow - at < ChannelTtl) throw new ChannelNotFoundException(username, isGroup: _groups.Contains(username));
         }
+        // 0.4.8: the documents of 100 files asked for at once ask for their channel at once — one resolve for all of them.
+        return await _resolving.RunAsync(username, () => ResolveChannelNowAsync(username), ct);
+    }
+
+    private readonly SingleFlight<string, Channel> _resolving = new(StringComparer.OrdinalIgnoreCase);
+
+    private async Task<Channel> ResolveChannelNowAsync(string username)
+    {
+        var ct = CancellationToken.None; // shared by every caller waiting: one that gives up never cancels it for the others (the call has its timeout)
         Contacts_ResolvedPeer resolved;
         try
         {
@@ -393,7 +403,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
             catch (TelegramRequestException ex) when (ex.Error.StartsWith("FILE_REFERENCE_", StringComparison.Ordinal))
             {
                 destination.SetLength(0);
-                photo = await GetPhotoAsync(image, ct); // the batch asks again (nothing is kept for photos)
+                photo = await GetPhotoAsync(image, ct, refresh: true); // the batch asks again
                 size = Size(photo);
                 await Rpc(() => Started(_client.DownloadFileAsync(photo, destination, size), started), ct, file: true);
             }
@@ -422,10 +432,12 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
     }
 
     /// <summary>0.4.2: a post's photo (asked for with the other tiles, as documents are).</summary>
-    private async Task<Photo> GetPhotoAsync(ChannelImage image, CancellationToken ct)
+    private async Task<Photo> GetPhotoAsync(ChannelImage image, CancellationToken ct, bool refresh = false)
     {
         var channel = await GetChannelAsync(image.Channel, ct);
         if (TlMapping.IsProtected(channel)) throw new ContentProtectedException(image.Channel);
+        lock (_gate)
+            if (!refresh && _photos.TryGetValue(-image.DocumentId, out var cached) && Environment.TickCount64 - cached.At < (long)DocumentTtl.TotalMilliseconds) return cached.Photo;
         var media = await _documentBatch.GetAsync(image.Channel, image.MessageId, RequestPace.KindHere(RequestKind.Document), ct);
         if (media is not MessageMediaPhoto { photo: Photo photo } || -photo.id != image.DocumentId) throw new ImageGoneException(image);
         return photo;
@@ -452,6 +464,7 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
             else if (m.media is MessageMediaPhoto { photo: Photo photo } mp)
             {
                 found[m.id] = mp;
+                RememberPhoto(photo);
                 if (StrippedThumb.Of(photo) is { } jpeg) previews.Add((username, $"{username.ToLowerInvariant()}/{-photo.id}", jpeg));
             }
         }
@@ -477,6 +490,42 @@ public sealed partial class WTelegramSource : ITelegramSource, IPreviewSource
         if (img is not null && m.media is MessageMediaDocument { document: Document doc })
             Remember(doc);
         return img;
+    }
+
+    private void RememberPhoto(Photo photo)
+    {
+        lock (_gate)
+        {
+            if (_photos.Count >= MaxCachedDocuments) _photos.Clear();
+            _photos[photo.id] = (photo, Environment.TickCount64);
+        }
+    }
+
+    /// <summary>
+    /// 0.4.8: the documents (photos, originals in the comments) of the files about to be downloaded, not remembered yet —
+    /// asked for together, so the batchers make one request per channel / group of them (on the kind in force, the
+    /// downloads ahead's). What fails is left to the download (it asks again and reports).
+    /// </summary>
+    public async Task PrepareAsync(IReadOnlyList<ChannelImage> images, CancellationToken ct = default)
+    {
+        var asks = new List<Task>();
+        foreach (var image in images)
+        {
+            if (image.IsTooLarge) continue;
+            bool known;
+            lock (_gate)
+            {
+                var now = Environment.TickCount64;
+                var ttl = (long)DocumentTtl.TotalMilliseconds;
+                known = image.IsPhoto ? _photos.TryGetValue(-image.DocumentId, out var p) && now - p.At < ttl
+                    : _documents.TryGetValue(image.HasOriginal ? image.OriginalId : image.DocumentId, out var d) && now - d.At < ttl;
+            }
+            if (known) continue;
+            asks.Add(image.IsPhoto ? GetPhotoAsync(image, ct) : image.HasOriginal ? GetOriginalDocumentAsync(image, ct) : GetDocumentAsync(image, refresh: false, ct));
+        }
+        if (asks.Count == 0) return;
+        try { await Task.WhenAll(asks); }
+        catch (Exception) when (!ct.IsCancellationRequested) { } // each download asks again for what failed here
     }
 
     private void Remember(Document doc)

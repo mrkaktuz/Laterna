@@ -8,7 +8,7 @@ using Twp.Core.Tests.Gallery;
 namespace Twp.Core.Tests.Mixes;
 
 /// <summary>
-/// 0.3.2: the channels' pictures (the newest 500) are downloaded while they are
+/// 0.3.2: the channels' pictures (the newest 500; 0.4.8: 3000 indexed, 100 downloaded ahead) are downloaded while they are
 /// indexed; a channel is used once its first 50 are here; older ones beyond the limit go, except the kept ones.
 /// </summary>
 public class R032FillTests
@@ -42,18 +42,19 @@ public class R032FillTests
 
     private static int Here(EngineFixture f, string channel) => f.Engine.KnownImages(channel).Count(i => File.Exists(Path.Combine(f.Paths.CacheDir, i.CacheFileName)));
 
-    [Fact] // A channel of 1500 → its newest 500 indexed and downloaded, older ones not
-    public async Task AChannelKeepsItsNewestFiveHundredDownloaded()
+    [Fact] // A channel of 4000 → its newest 3000 indexed, its newest 100 downloaded (0.3.2–0.4.7: 500 both), older ones not
+    public async Task AChannelKeepsItsNewestIndexedAndAHundredDownloaded()
     {
-        var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 1500), ["big_pics"]);
+        var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 4000), ["big_pics"]);
         await using var _f = f;
         await Run(f, t);
         var known = f.Engine.KnownImages("big_pics");
         Assert.Equal(WallpaperEngine.ChannelPictures, known.Count);
         Assert.Equal(1001, known.Min(i => i.MessageId));
-        Assert.Equal(WallpaperEngine.ChannelPictures, Here(f, "big_pics"));
-        Assert.Equal(WallpaperEngine.ChannelPictures, t.Downloads.Distinct().Count());
-        Assert.True(t.HistoryCalls.Count <= 30, $"{t.HistoryCalls.Count} history requests");
+        Assert.Equal(WallpaperEngine.AheadPictures, Here(f, "big_pics"));
+        Assert.Equal(WallpaperEngine.AheadPictures, t.Downloads.Distinct().Count());
+        Assert.All(t.Downloads, d => Assert.True(int.Parse(d.Split('/')[1]) > 4000 - WallpaperEngine.AheadPictures, d)); // the newest
+        Assert.True(t.HistoryCalls.Count <= 40, $"{t.HistoryCalls.Count} history requests"); // 0.4.8: 3000 of 4000 (was 30 for 500 of 1500)
         Assert.Equal(FillState.Done, f.Engine.Fill.State);
     }
 
@@ -65,8 +66,8 @@ public class R032FillTests
             : MultiTelegram.Img("mixed_pics", i) with { Width = 1080, Height = 1920 };
         var (f, t, _, _) = Phone(t =>
         {
-            t.Post("mixed_pics", Enumerable.Range(1, 1500).Select(Post).ToArray());
-            foreach (var i in Enumerable.Range(1, 1500)) t.Channels["mixed_pics"].Messages.Add(i);
+            t.Post("mixed_pics", Enumerable.Range(1, 5000).Select(Post).ToArray());
+            foreach (var i in Enumerable.Range(1, 5000)) t.Channels["mixed_pics"].Messages.Add(i);
         }, ["mixed_pics"]);
         await using var _f = f;
         await Run(f, t);
@@ -129,8 +130,8 @@ public class R032FillTests
         static ChannelImage Post(int i) => MultiTelegram.Img("photo_pics", i) with { Width = 1080, Height = 1920, DocumentId = -(900_000 + i), MimeType = "image/jpeg", FileName = "" };
         var (f, t, _, _) = Phone(t =>
         {
-            t.Post("photo_pics", Enumerable.Range(1, 3000).Select(Post).ToArray());
-            foreach (var i in Enumerable.Range(1, 3000)) t.Channels["photo_pics"].Messages.Add(i);
+            t.Post("photo_pics", Enumerable.Range(1, 4000).Select(Post).ToArray());
+            foreach (var i in Enumerable.Range(1, 4000)) t.Channels["photo_pics"].Messages.Add(i);
         }, ["photo_pics"]);
         await using var _f = f;
         f.Engine.NeedsOlderPosts = (_, _) => true; // a mix that wants every picture (the phone's «Нове з каналів» across all)
@@ -146,7 +147,7 @@ public class R032FillTests
     {
         await using var f = new EngineFixture();
         Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["photo_pics"] }));
-        var photos = Enumerable.Range(1001, 600).Select(i => MultiTelegram.Img("photo_pics", i) with { DocumentId = -(900_000 + i), MimeType = "image/jpeg", FileName = "", Width = 1080, Height = 1920 }).ToList();
+        var photos = Enumerable.Range(1001, 3100).Select(i => MultiTelegram.Img("photo_pics", i) with { DocumentId = -(900_000 + i), MimeType = "image/jpeg", FileName = "", Width = 1080, Height = 1920 }).ToList();
         Assert.True(f.Engine.DeepDoneForTests("photo_pics", photos));                       // not looked at: the photos count
         f.Engine.ChoosePhotos("photo_pics", false);                                          // decided: not taken
         Assert.False(f.Engine.DeepDoneForTests("photo_pics"));                               // files only count: read on
@@ -206,21 +207,21 @@ public class R032FillTests
         lock (t.Downloads) order = [.. t.Downloads];
         var firstBeyond = order.FindIndex(k => int.Parse(k.Split('/')[1]) <= 120 - WallpaperEngine.FirstPictures);
         Assert.True(firstBeyond >= 4 * WallpaperEngine.FirstPictures, $"the 51st of a channel came {firstBeyond}th");
-        Assert.All(new[] { "a_pics", "b_pics", "c_pics", "d_pics" }, c => Assert.Equal(120, Here(f, c)));
+        Assert.All(new[] { "a_pics", "b_pics", "c_pics", "d_pics" }, c => Assert.Equal(WallpaperEngine.AheadPictures, Here(f, c))); // 0.4.8: 100 of 120
     }
 
     [Fact] // new posts push the oldest beyond 500 out of the index and the cache — not the ones kept by hand
     public async Task OlderPicturesBeyondTheLimitGoExceptTheKeptOnes()
     {
-        var (f, t, s, m) = Phone(t => Channel(t, "big_pics", 500), ["big_pics"]);
+        var (f, t, s, m) = Phone(t => Channel(t, "big_pics", WallpaperEngine.ChannelPictures), ["big_pics"]);
         await using var _f = f;
         await Run(f, t);
         var oldest = f.Engine.KnownImages("big_pics").OrderBy(i => i.MessageId).ToList();
         var (_, mix) = m.Create("Picked", null, auto: false, pictures: [oldest[0]]); // picked by hand: stays
         Assert.NotNull(mix);
         // 20 new posts.
-        t.Post("big_pics", Enumerable.Range(501, 20).Select(i => MultiTelegram.Img("big_pics", i) with { Width = 1080, Height = 1920 }).ToArray());
-        foreach (var i in Enumerable.Range(501, 20)) t.Channels["big_pics"].Messages.Add(i);
+        t.Post("big_pics", Enumerable.Range(WallpaperEngine.ChannelPictures + 1, 20).Select(i => MultiTelegram.Img("big_pics", i) with { Width = 1080, Height = 1920 }).ToArray());
+        foreach (var i in Enumerable.Range(WallpaperEngine.ChannelPictures + 1, 20)) t.Channels["big_pics"].Messages.Add(i);
         await f.SyncAsync();
         await f.Engine.DeepTask;
         var known = f.Engine.KnownImages("big_pics");
@@ -229,17 +230,18 @@ public class R032FillTests
         Assert.DoesNotContain(known, i => i.Key == oldest[1].Key);         // gone from the index…
         Assert.False(File.Exists(Path.Combine(f.Paths.CacheDir, oldest[1].CacheFileName))); // …and the cache
         Assert.Equal(WallpaperEngine.ChannelPictures + 1, known.Count);   // 500 counted + the kept one
-        Assert.Equal(20, Here(f, "big_pics") - (WallpaperEngine.ChannelPictures + 1 - 20));
+        // 0.4.8: the newest 100 + the 20 downloaded before them (they stay until the cache needs room) + the kept one.
+        Assert.Equal(WallpaperEngine.AheadPictures + 20 + 1, Here(f, "big_pics"));
     }
 
     [Fact] // The downloads leave the free-space reserve; the state says why
     public async Task TheDownloadsStopAtTheFreeSpaceReserve()
     {
-        long free = WallpaperEngine.FreeSpaceReserve + 120 * 1000; // room for ~120 files of 1000 bytes
+        long free = WallpaperEngine.FreeSpaceReserve + 60 * 1000; // room for ~60 files of 1000 bytes (0.4.8: 100 ahead; was 120)
         var (f, t, _, _) = Phone(t => Channel(t, "big_pics", 400), ["big_pics"], f => f.Engine.FreeSpace = () => free - f.Engine.KnownImages("big_pics").Count(i => File.Exists(Path.Combine(f.Paths.CacheDir, i.CacheFileName))) * 1000L);
         await using var _f = f;
         await Run(f, t);
-        Assert.InRange(Here(f, "big_pics"), 100, 121);
+        Assert.InRange(Here(f, "big_pics"), 50, 61);
         Assert.Equal(FillState.LowSpace, f.Engine.Fill.State);
     }
 

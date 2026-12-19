@@ -756,10 +756,11 @@ public sealed class ChannelPageView : UserControl
                 _applyAgain = false;
                 var d = Draft();
                 var countBad = _count.Value is not { } n || n < TwpSettings.MinLatestCount || n > TwpSettings.MaxLatestCount;
-                var wordsBad = KeywordMatcher.CountRaw(d.Keywords) > KeywordMatcher.MaxKeywords;
+                var wordsProblem = KeywordMatcher.FieldProblem(d.Keywords); // 0.4.8: too many or too long
+                var wordsBad = wordsProblem is not null;
                 _countErr.Text = T.Get("set.cfg.countErr");
                 _countErr.IsVisible = countBad && Mode == SourceMode.Latest;
-                _wordErr.Text = T.Get("set.src.wordTooMany", ("n", KeywordMatcher.MaxKeywords));
+                _wordErr.Text = T.Get(wordsProblem ?? "set.src.wordTooMany", ("n", KeywordMatcher.MaxKeywords));
                 _wordErr.IsVisible = wordsBad && Mode == SourceMode.Keywords;
                 var source = d with
                 {

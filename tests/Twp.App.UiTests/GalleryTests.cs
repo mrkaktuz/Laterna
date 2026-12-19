@@ -28,7 +28,7 @@ public partial class GalleryTests
     private static void Key(Window w, Key key) => w.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
 
     private static (AppController App, GalleryTelegram Tg) Start(string dir, Action<GalleryTelegram> channels, Func<TwpSettings, TwpSettings> settings,
-        IEnumerable<string>? hidden = null, IEnumerable<ChannelImage>? picked = null)
+        IEnumerable<string>? hidden = null, IEnumerable<ChannelImage>? picked = null, int deepSeconds = 30)
     {
         GalleryTelegram.MakeImage();
         NextPreview.SizedMaker = (p, side) => Task.FromResult(NextPreview.Decode(p, side)); // on the session's thread (headless)
@@ -41,7 +41,7 @@ public partial class GalleryTests
         Assert.Empty(app.Engine.ApplySettings(settings(app.Engine.Settings)));
         app.Engine.SetSource(tg);
         Wait.Until(() => app.Engine.SyncTask.IsCompleted && app.Engine.Status.State != Twp.Core.Engine.EngineState.Sync, 30);
-        Wait.Until(() => app.Engine.DeepTask.IsCompleted, 30); // its index read too (a page it asks later is not the gallery's)
+        Wait.Until(() => app.Engine.DeepTask.IsCompleted, deepSeconds); // its index read too (a page it asks later is not the gallery's)
         lock (tg.Pages) tg.Pages.Clear();
         return (app, tg);
     }

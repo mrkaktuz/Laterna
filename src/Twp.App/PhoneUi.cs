@@ -422,7 +422,7 @@ internal sealed partial class PhoneUi
     private readonly SemaphoreSlim _listGate = new(1, 1);
 
     /// <summary>A question card: a title, a text, "cancel" (= Back, focused) and the action.</summary>
-    internal void ShowConfirm(string title, string body, string cancel, string ok, bool danger, Action confirmed)
+    internal void ShowConfirm(string title, string body, string cancel, string ok, bool danger, Action confirmed, Action? declined = null)
     {
         var keep = new Button { Name = "QuestionCancel", Content = cancel, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, MinHeight = 44 };
@@ -465,9 +465,9 @@ internal sealed partial class PhoneUi
         card[!Border.BorderBrushProperty] = card.GetResourceObservable("ModalBorder").ToBinding();
         if (danger) act[!Button.BackgroundProperty] = act.GetResourceObservable("Danger").ToBinding();
         void Close() { Shell.ModalBack = null; Shell.CloseModal(); }
-        keep.Click += (_, _) => Close();
+        keep.Click += (_, _) => { Close(); declined?.Invoke(); };
         act.Click += (_, _) => { Close(); confirmed(); };
-        Shell.ModalBack = () => { Close(); return true; };
+        Shell.ModalBack = () => { Close(); declined?.Invoke(); return true; };
         Shell.ShowModal(card);
         Avalonia.Threading.Dispatcher.UIThread.Post(() => keep.Focus());
     }

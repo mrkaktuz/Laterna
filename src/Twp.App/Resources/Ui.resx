@@ -66,6 +66,10 @@
   <data name="bk_failOther" xml:space="preserve"><value>Couldn’t back up. Try again.</value></data>
   <data name="bk_failRestore" xml:space="preserve"><value>Couldn’t restore — your data stayed as it was. Try again.</value></data>
   <data name="bk_find" xml:space="preserve"><value>Backups are ordinary messages tagged #laterna_backup in your Saved Messages. You can delete them there.</value></data>
+  <data name="bk_foundB" xml:space="preserve"><value>Telegram Saved Messages has backups of channels and mixes — the latest from {from}, {when}. You can restore from it or another one.</value></data>
+  <data name="bk_foundGo" xml:space="preserve"><value>See backups</value></data>
+  <data name="bk_foundLater" xml:space="preserve"><value>Not now</value></data>
+  <data name="bk_foundT" xml:space="preserve"><value>Your backups are here</value></data>
   <data name="bk_from" xml:space="preserve"><value>{device} · {when}</value></data>
   <data name="bk_goAdd" xml:space="preserve"><value>Add</value></data>
   <data name="bk_last" xml:space="preserve"><value>Last backup from this device: {when}</value></data>
@@ -509,6 +513,8 @@
   <data name="imp_sub" xml:space="preserve"><value>{pics} · {channels}</value></data>
   <data name="imp_subRule" xml:space="preserve"><value>Updates itself · {channels}</value></data>
   <data name="imp_title" xml:space="preserve"><value>Add the “{name}” mix?</value></data>
+  <data name="imp_turnLand" xml:space="preserve"><value>Take landscape ones — for a computer screen (the mix took portrait)</value></data>
+  <data name="imp_turnPort" xml:space="preserve"><value>Take portrait ones — for a phone screen (the mix took landscape)</value></data>
   <data name="imp_willAdd" xml:space="preserve"><value>Channels to add</value></data>
   <data name="login_emailBody" xml:space="preserve"><value>Add a login email in the Telegram app, then come back here.</value></data>
   <data name="login_emailTitle" xml:space="preserve"><value>Telegram asks for a login email</value></data>
@@ -975,6 +981,7 @@
   <data name="set_src_wordHelp" xml:space="preserve"><value>Separate words with commas. Any match is enough.</value></data>
   <data name="set_src_wordNone" xml:space="preserve"><value>Enter at least one word.</value></data>
   <data name="set_src_wordPh" xml:space="preserve"><value>autumn, #forest</value></data>
+  <data name="set_src_wordTooLong" xml:space="preserve"><value>The list is too long — shorten the words.</value></data>
   <data name="set_src_wordTooMany" xml:space="preserve"><value>At most {n} words.</value></data>
   <data name="set_statusCount_one" xml:space="preserve"><value>{n} wallpaper in rotation</value></data>
   <data name="set_statusCount_few" xml:space="preserve"><value>{n} wallpapers in rotation</value></data>
@@ -1166,7 +1173,7 @@
   <data name="tr_s5hW" xml:space="preserve"><value>The mix decides which pictures go on this screen; the order and interval decide in what order and how often.</value></data>
   <data name="tr_s5lW" xml:space="preserve"><value>For the lock screen we’ll take a different mix, order and interval — so the screens don’t repeat each other.</value></data>
   <data name="tr_s6T" xml:space="preserve"><value>All done!</value></data>
-  <data name="tr_s6b" xml:space="preserve"><value>The screens change by themselves now. Channels, mixes and screens are in the tabs below. You can take the tour again in Settings.</value></data>
+  <data name="tr_s6b" xml:space="preserve"><value>The screens change by themselves now. Channels, mixes and screens are in the tabs below. To share a mix, use the ⋮ menu on its page. You can take the tour again in Settings.</value></data>
   <data name="tr_skipAll" xml:space="preserve"><value>Skip the tour</value></data>
   <data name="tr_skipB" xml:space="preserve"><value>There are no mixes yet and the screens aren’t set up — you’ll do it without hints.</value></data>
   <data name="tr_skipBack" xml:space="preserve"><value>Back to the tour</value></data>

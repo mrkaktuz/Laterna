@@ -65,12 +65,19 @@ public sealed partial class ImageCache
         {
             lock (_holdGate)
             {
-                while (value && (_holds > 0 || _writers > 0)) Monitor.Wait(_holdGate);
+                // 0.4.8: while it waits, no new file starts moving in and no new hold is given (0.4.7: they still could).
+                if (value) _freezing++;
+                try { while (value && (_holds > 0 || _writers > 0)) Monitor.Wait(_holdGate); }
+                finally { if (value) _freezing--; }
                 _frozen = value;
             }
         }
     }
     private bool _frozen;
+    private int _freezing;
+
+    /// <summary>0.4.8: frozen, or a freeze waits for the holds and the moves under way (nothing new starts).</summary>
+    public bool FrozenOrFreezing { get { lock (_holdGate) return _frozen || _freezing > 0; } }
     private int _holds;
     private readonly object _holdGate = new();
 
@@ -82,7 +89,7 @@ public sealed partial class ImageCache
     {
         lock (_holdGate)
         {
-            if (_frozen || Off) return null;
+            if (_frozen || _freezing > 0 || Off) return null;
             _holds++;
             while (_writers > 0) Monitor.Wait(_holdGate);                        // a file moving in now lands first (then is cleared)
             return new Release(this);
@@ -100,7 +107,7 @@ public sealed partial class ImageCache
     }
 
     /// <summary>Nothing may be written here now: a link, the folder gone, the cache being moved, or the engine deleting.</summary>
-    public bool NoWrites { get { lock (_holdGate) if (_frozen || _holds > 0) return true; return IsUnsafe || Gone; } }
+    public bool NoWrites { get { lock (_holdGate) if (_frozen || _freezing > 0 || _holds > 0) return true; return IsUnsafe || Gone; } }
 
     private bool Off => IsUnsafe || Gone;
 
@@ -197,6 +204,7 @@ public sealed partial class ImageCache
         // 0.4.6: a download that was on its way when the cache froze (cleared, moved) does not land in it; 0.4.7: a hold
         // or a freeze waits for a move into the cache already started (the check and the move are one step for them).
         using var writing = Writing();
+        BeforeMove?.Invoke(); // tests: a move under way
         var target = PathOf(image);
         if (File.Exists(target) && IsLink(new FileInfo(target))) File.Delete(target); // replace a link, never follow it
         for (var attempt = 1; ; attempt++)
@@ -215,12 +223,15 @@ public sealed partial class ImageCache
 
     private int _writers;
 
+    /// <summary>Tests: runs inside <see cref="Commit"/> once the move counts as under way.</summary>
+    internal Action? BeforeMove { get; set; }
+
     /// <summary>0.4.7: a file being moved into the cache — refused while held or frozen; a hold and a freeze wait for it.</summary>
     private IDisposable Writing()
     {
         lock (_holdGate)
         {
-            if (_frozen || _holds > 0 || IsUnsafe || Gone) throw new IOException("The cache takes no files now.");
+            if (_frozen || _freezing > 0 || _holds > 0 || IsUnsafe || Gone) throw new IOException("The cache takes no files now.");
             _writers++;
         }
         return new WriterDone(this);

@@ -14,6 +14,20 @@ public static class KeywordMatcher
 {
     public const int MaxKeywords = 20;
 
+    /// <summary>
+    /// 0.4.8: a list's length a field takes (UTF-8 bytes): the biggest rule allowed — its 11 lists at this — still fits a
+    /// shared mix's link in any script (≈ 270 Cyrillic letters, 512 Latin, 180 CJK; mixed scripts too). Rules saved before stay.
+    /// </summary>
+    public const int MaxKeywordBytes = 540; // 0.4.8: 600 let a mixed Cyrillic / Latin list past the link (8294 > 8192)
+
+    /// <summary>0.4.8: the words as typed are longer than a field takes.</summary>
+    public static bool TooLong(string? text) =>
+        (text ?? "").Trim() is var t && (Encoding.UTF8.GetByteCount(t) > MaxKeywordBytes || t.Length > Sharing.MixLink.MaxKeywordChars);
+
+    /// <summary>0.4.8: the field's message for words it does not take (null: they are fine); keys of the UI's strings.</summary>
+    public static string? FieldProblem(string? text) =>
+        CountRaw(text) > MaxKeywords ? "set.src.wordTooMany" : TooLong(text) ? "set.src.wordTooLong" : null;
+
     /// <summary>Normalized keywords (each a space-joined token list), no duplicates, at most <see cref="MaxKeywords"/>.</summary>
     public static IReadOnlyList<string> Parse(string? text) =>
         SplitRaw(text).Select(k => string.Join(' ', Tokens(k))).Where(k => k.Length > 0).Distinct().Take(MaxKeywords).ToList();
