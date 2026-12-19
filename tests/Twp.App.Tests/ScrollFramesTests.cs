@@ -18,8 +18,10 @@ public sealed class ScrollFramesTests
         }
     }
 
+    // Avalonia's controls only on the headless session's thread: a Border made on the test's thread first bound the
+    // dispatcher there and the session failed to start for the other classes (CI 19.12).
     [Fact] // a scroll of half a second with two slow frames, then a pause: one line, the counts and the channel
-    public void OneLineAScroll()
+    public void OneLineAScroll() => HeadlessApp.OnUi(() =>
     {
         var f = Make();
         f.Scrolled(new Avalonia.Controls.Border(), "esthetic_foryou");
@@ -31,18 +33,18 @@ public sealed class ScrollFramesTests
         Assert.Contains(" 2 over 32 ms", line);
         Assert.Contains("the longest 80 ms", line);
         Assert.Contains("@esthetic_foryou", line);
-    }
+    });
 
     [Fact] // no scrolling — no line, whatever is drawn
-    public void NothingWithoutScrolling()
+    public void NothingWithoutScrolling() => HeadlessApp.OnUi(() =>
     {
         var f = Make();
         Frames(f, 200, 16, scrolling: false);
         Assert.Empty(_lines);
-    }
+    });
 
     [Fact] // 25 s of scrolling without a pause — a line every 10 s, then the last one
-    public void ALineEveryTenSecondsOfScrolling()
+    public void ALineEveryTenSecondsOfScrolling() => HeadlessApp.OnUi(() =>
     {
         var f = Make();
         f.Scrolled(new Avalonia.Controls.Border(), "a");
@@ -50,5 +52,5 @@ public sealed class ScrollFramesTests
         Frames(f, 70, 16, scrolling: false);
         Assert.Equal(3, _lines.Count);
         Assert.All(_lines, l => Assert.Contains(" 0 over 32 ms", l));
-    }
+    });
 }
