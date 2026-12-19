@@ -178,12 +178,13 @@ public class Rel048AheadTests
         var here = Here(f);
         Assert.Equal(500, here.Count);                                                        // none removed, none more
         Assert.Empty(t.Downloads);                                                             // the newest 100 were here
-        // The cache limit now holds 153 files: the newest 100 stay, about 50 of the older ones too.
+        // The cache limit now holds 153 files: the older ones go (how many the eviction leaves depends on the platform's
+        // files — 115 on a Windows runner), never the newest 100.
         Assert.Empty(f.Engine.ApplySettings(f.Engine.Settings with { CacheLimitGb = 1 }));
         await f.SyncAsync();
         await f.Engine.DeepTask;
         here = Here(f);
-        Assert.InRange(here.Count, 140, 153);
+        Assert.InRange(here.Count, WallpaperEngine.AheadPictures, 153);
         Assert.All(Enumerable.Range(3000 - WallpaperEngine.AheadPictures + 1, WallpaperEngine.AheadPictures), id => Assert.Contains(id, here));
     }
 

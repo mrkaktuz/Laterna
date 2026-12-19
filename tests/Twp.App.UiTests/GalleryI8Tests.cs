@@ -144,7 +144,7 @@ public partial class GalleryTests
             HeadlessApp.OnUi(() =>
             {
                 Localization.Apply(UiLanguage.En);
-                var (app, tg) = Start(Path.Combine(dir.FullName, "f"), tg => tg.Channels["vizualhub"] = new() { Count = 3000, AllLandscape = true },
+                var (app, tg) = Start(Path.Combine(dir.FullName, "f"), tg => tg.Channels["vizualhub"] = new() { Count = Twp.Core.Engine.WallpaperEngine.ChannelPictures + 1000, AllLandscape = true }, // older posts beyond the index (0.4.8: 3000)
                     s => s with { Channels = ["vizualhub"] });
                 var g = Open(app, 760, 620);
                 Wait.Until(() => g.LoadedCount > 0);
