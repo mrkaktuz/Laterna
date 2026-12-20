@@ -1,3 +1,4 @@
+using Twp.Core.Mixes;
 using Twp.Core.Abstractions;
 using Twp.Core.Engine;
 using Twp.Core.Settings;
@@ -167,5 +168,57 @@ public sealed class CommentsOriginalTests
         await f.Engine.DeepTask;
         Assert.True(f.Engine.KnownImages("oboi_pics").Single(i => i.MessageId == 10).HasOriginal);
         Assert.Equal(asked, t.CommentsAsked.Count);
+    }
+
+    [Fact] // 0.4.8: many threads to look at, nothing to download — the work shown never drops to «nothing» between two
+    // rounds of the deep run (the status line said «Готово» between every 5 threads)
+    public async Task TheCommentsStayShownBetweenRounds()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (w, _) => { f.Clock.Advance(w); return Task.CompletedTask; };
+        var t = new MultiTelegram();
+        t.Post("oboi_pics", [.. Enumerable.Range(1, 30).Select(i => Photo("oboi_pics", i, comments: 2))]);
+        foreach (var i in Enumerable.Range(1, 30)) t.Channels["oboi_pics"].Messages.Add(i);
+        t.CommentFiles = (_, post) => [File(100 + post, 1080, 2160)];
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["oboi_pics"] }));
+        var seen = new List<(ActivityKind Kind, FillState Fill, bool Deep)>();
+        f.Engine.StatusChanged += _ => { lock (seen) seen.Add((f.Engine.Activity.Kind, f.Engine.Fill.State, f.Engine.DeepRunning)); };
+        f.Engine.SetSource(t);
+        await f.Engine.WhenIdleAsync();
+        await f.Engine.DeepTask;
+        List<(ActivityKind Kind, FillState Fill, bool Deep)> all;
+        lock (seen) all = [.. seen];
+        var first = all.FindIndex(s => s.Kind == ActivityKind.Comments);
+        var last = all.FindLastIndex(s => s.Kind == ActivityKind.Comments);
+        Assert.True(first >= 0 && last > first, "no comments looked at in rounds");
+        lock (t.CommentsAsked) Assert.True(t.CommentsAsked.Count > 10, $"{t.CommentsAsked.Count} threads");
+        var gaps = all.Skip(first).Take(last - first + 1).Where(s => s.Kind == ActivityKind.None && s.Fill != FillState.Running).ToList();
+        Assert.True(gaps.Count == 0, $"{gaps.Count} moments of nothing between the rounds: {string.Join(", ", all.Skip(first).Take(last - first + 1).Select(s => $"{s.Kind}/{s.Fill}"))}");
+    }
+
+    [Fact] // 0.5.0: the downloads ahead go first — the comments' threads are asked only once nothing waits to be downloaded
+    public async Task TheDownloadsGoBeforeTheComments()
+    {
+        await using var f = new EngineFixture();
+        f.Engine.DeepWait = (w, _) => { f.Clock.Advance(w); return Task.CompletedTask; };
+        var t = new MultiTelegram();
+        t.Post("files_pics", [.. Enumerable.Range(1, 60).Select(i => MultiTelegram.Img("files_pics", i) with { Width = 1080, Height = 1920 })]);
+        foreach (var i in Enumerable.Range(1, 60)) t.Channels["files_pics"].Messages.Add(i);
+        t.Post("oboi_pics", [.. Enumerable.Range(1, 12).Select(i => Photo("oboi_pics", i, comments: 2))]);
+        foreach (var i in Enumerable.Range(1, 12)) t.Channels["oboi_pics"].Messages.Add(i);
+        var downloadsAtFirstThread = -1;
+        t.CommentFiles = (_, post) =>
+        {
+            lock (t.Downloads) if (downloadsAtFirstThread < 0) downloadsAtFirstThread = t.Downloads.Count(d => d.StartsWith("files_pics/", StringComparison.Ordinal));
+            return [File(100 + post, 1080, 2160)];
+        };
+        _ = new Screens(f.Engine, new MixStore(f.Paths.MixesFile), f.Wallpaper, f.Paths.ScreensFile, f.Clock);
+        Assert.Empty(f.Engine.ApplySettings(new TwpSettings { Channels = ["files_pics", "oboi_pics"] }));
+        f.Engine.SetSource(t);
+        await f.Engine.WhenIdleAsync();
+        await f.Engine.DeepTask;
+        Assert.Equal(60, downloadsAtFirstThread);                                              // all of them before any thread
+        lock (t.CommentsAsked) Assert.NotEmpty(t.CommentsAsked);                              // and the threads after them
+        Assert.Contains(f.Engine.KnownImages("oboi_pics"), i => i.HasOriginal);
     }
 }

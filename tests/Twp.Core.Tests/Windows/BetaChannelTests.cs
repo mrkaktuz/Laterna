@@ -24,6 +24,17 @@ public class BetaChannelTests
         Assert.DoesNotContain(both, r => Updater.Pick(V("0.4.7-beta"), [r], platform)?.Version.Pre == "dev");                    // a beta never sees dev
     }
 
+    [Fact] // 0.5.0-beta, the first common beta: the old beta, a 0.4.8-dev and a 0.4.7-dev take it; it never takes a -dev
+    public void TheFirstCommonBetaReachesEveryone()
+    {
+        ReleaseInfo[] list = [R("0.5.0-beta", "android", "win-x64"), R("0.4.8-dev", "android", "win-x64"), R("0.3.7-beta", "android")];
+        Assert.Equal("0.5.0-beta", Updater.Pick(V("0.3.7-beta"), list, "android")!.Version.ToString());
+        Assert.Equal("0.5.0-beta", Updater.Pick(V("0.4.8-dev"), list, "android")!.Version.ToString());
+        Assert.Equal("0.5.0-beta", Updater.Pick(V("0.4.8-dev"), list, "win-x64")!.Version.ToString());
+        Assert.Equal("0.5.0-beta", Updater.Pick(V("0.4.7-dev"), list, "win-x64")!.Version.ToString());
+        Assert.Null(Updater.Pick(V("0.5.0-beta"), [R("0.5.1-dev", "android")], "android"));
+    }
+
     [Fact] // a dev install that took the beta build by hand stays on dev
     public void ADevInstallStaysOnDevWithTheBetaBuild()
     {

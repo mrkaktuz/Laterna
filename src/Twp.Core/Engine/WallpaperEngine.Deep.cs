@@ -244,10 +244,14 @@ public sealed partial class WallpaperEngine
             {
                 var pending = DeepPending().Where(c => !skip.Contains(c)).ToList();
                 // 0.3.2: between the rounds of pages, the channels' pictures are downloaded (FillBatch at a time).
-                Doing(ActivityKind.None, null);                                   // the downloads say what they do themselves
-                var filling = FillPending() && await FillSomeAsync(source, ct);
-                // 0.4.4: a few posts' comments for their originals, between the rounds.
-                var comments = await CommentsSomeAsync(source, refs, ct);
+                // 0.4.8: the step shown is cleared only for downloads (they say what they do themselves) — with nothing to
+                // download it stays until the next one, so the status line never says «Готово» between two rounds.
+                var fillDue = FillPending();
+                if (fillDue) Doing(ActivityKind.None, null);
+                var filling = fillDue && await FillSomeAsync(source, ct);
+                // 0.4.4: a few posts' comments for their originals, between the rounds. 0.5.0: only once nothing waits to be
+                // downloaded — the downloads ahead take the background's share first (they shared it: ≈ 17 a minute).
+                var comments = !filling && await CommentsSomeAsync(source, refs, ct);
                 if (pending.Count == 0 && !filling && !comments) break;
                 // Channels in turn, one page each: every channel's gallery fills at the same time.
                 foreach (var name in pending)
